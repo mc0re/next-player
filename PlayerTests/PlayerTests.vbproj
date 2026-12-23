@@ -326,6 +326,7 @@
     <None Include="app.config" />
     <None Include="Audio tests\AudioManagerTest.vb" />
     <Compile Include="Audio tests\FixedModelTests.vb" />
+    <Compile Include="Audio tests\AudioPhysicalChannelTests.vb" />
     <Compile Include="Audio tests\ConstantPowerModelTests.vb" />
     <Compile Include="Audio tests\ConstantVolumeModelTests.vb" />
     <Compile Include="Audio tests\PlaybackTestUtility.vb" />
@@ -383,6 +384,15 @@
     <Compile Include="Audio tests\PositionModelTests.vb" />
     <Compile Include="Geometry tests\Geometry3DTests.vb" />
     <Compile Include="Utility\TestAssert.vb" />
+    <Compile Include="Audio tests\AudioPlaybackLibraryTriggerTest.vb" />
+    <Compile Include="Audio tests\PlaylistEditTriggerTest.vb" />
+    <Compile Include="Audio tests\PlayFromMarkModelTest.vb" />
+    <Compile Include="Audio tests\PlayFromMarkPlaybackTest.vb" />
+    <Compile Include="Audio tests\PlaybackStatusReportTest.vb" />
+    <Compile Include="AudioLib helpers\TestFailingList.vb" />
+    <Compile Include="AudioLib helpers\TestPlaybackDriver.vb" />
+    <Compile Include="AudioLib helpers\TestPlayerEffect.vb" />
+    <Compile Include="AudioLib helpers\TestPlayerProducer.vb" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AudioPlayerLibrary\AudioPlayerLibrary.vbproj">

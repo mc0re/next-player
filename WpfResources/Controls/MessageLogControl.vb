@@ -474,6 +474,23 @@ Public Class MessageLogControl
             Case CommandMessages.Selected
                 AddVoiceMessage(String.Format("Selected {0}, {1}.", args))
 
+            Case CommandMessages.StartedFromMark
+                AddTextMessage(String.Format("{0}: playing from the mark at {1:mm\:ss}.", args))
+                AddVoiceMessage(String.Format("Playing {0} from the mark.", args))
+
+            Case CommandMessages.MarkSet
+                AddVoiceMessage(String.Format("Mark at {0:mm\:ss}.", args))
+
+            Case CommandMessages.MarkRemoved
+                AddVoiceMessage("Mark removed.")
+
+            Case CommandMessages.MarksRemoved
+                AddVoiceMessage(String.Format("{0} mark(s) removed.", args))
+
+            Case CommandMessages.MarkOnAutoStarted
+                AddTextMessage(String.Format("{0}: the mark is used only for a manual start.", args))
+                AddVoiceMessage(String.Format("{0}: the mark is used only for a manual start.", args))
+
             Case Else
                 AddTextMessage(String.Format("Unknown command message '{0}'.", message))
         End Select

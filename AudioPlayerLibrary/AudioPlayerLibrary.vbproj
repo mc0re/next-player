@@ -93,6 +93,7 @@
     <Compile Include="Audio interfaces\ExecutionTypes.vb" />
     <Compile Include="Audio interfaces\IDurationElement.vb" />
     <Compile Include="Audio interfaces\IPlayerAction.vb" />
+    <Compile Include="Audio library\AnchorStates.vb" />
     <Compile Include="Audio library\AudioActions.vb" />
     <Compile Include="Audio library\NotificationCollection.vb" />
     <Compile Include="Audio library\AudioPlaybackLibrary.vb" />

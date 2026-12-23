@@ -30,6 +30,10 @@ Public Class AudioPhysicalChannel
     ''' <summary>
     ''' Used to change the interface.
     ''' </summary>
+    ''' <remarks>
+    ''' A type other than the current interface's creates a fresh interface with default settings;
+    ''' the type of the current interface keeps it, with the settings loaded from the file.
+    ''' </remarks>
     <XmlIgnore>
     Public Property AudioInterfaceType As TypeImplementationInfo
         Get
@@ -39,6 +43,8 @@ Public Class AudioPhysicalChannel
             If mAudioInterfaceType = value Then Return
 
             SetField(mAudioInterfaceType, value, Function() AudioInterfaceType)
+
+            If mAudioInterface?.GetType() Is value.ImplementingType Then Return
 
             AudioInterface = CType(
                 Activator.CreateInstance(value.ImplementingType),

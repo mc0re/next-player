@@ -1,4 +1,6 @@
-﻿Imports PlayerActions
+﻿Imports System.Collections.Specialized
+Imports AudioPlayerLibrary
+Imports PlayerActions
 
 
 <TestClass>
@@ -133,6 +135,41 @@ Public Class ActionCollectionTest
         Assert.AreEqual(2, me3.TargetList.Count)
         Assert.AreSame(mf2, me3.TargetList(0))
         Assert.AreSame(pf2, me3.TargetList(1))
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_PropertyChange_OldItemsHasItem()
+        Dim coll = TestPlaylistUtility.CreateCollection("PA PB-S1")
+        Dim changed As IList = Nothing
+        AddHandler coll.CollectionChanged, Sub(sender, args) changed = args.OldItems
+
+        coll.Items(1).IsEnabled = False
+
+        Assert.IsNotNull(changed)
+        Assert.AreSame(coll.Items(1), changed(0))
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_Insert_StructureArrangedBeforeOtherHandlers()
+        Dim coll = TestPlaylistUtility.CreateCollection("PA PB-S1")
+        Dim dependant = coll.Items(1)
+        Dim seen As New List(Of IPlayerAction)()
+        AddHandler coll.CollectionChanged,
+            Sub(sender, args)
+                If args.Action = NotifyCollectionChangedAction.Add Then
+                    seen.Add(dependant.ReferenceAction)
+                End If
+            End Sub
+
+        Dim inserted = TestPlaylistUtility.CreatePlayerAction("PN", TimeSpan.FromSeconds(10))
+        coll.Items.Insert(1, inserted)
+
+        Assert.IsTrue(seen.Any())
+        Assert.AreSame(inserted, seen.First())
     End Sub
 
 End Class

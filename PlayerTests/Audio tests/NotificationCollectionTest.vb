@@ -644,6 +644,113 @@ Public Class NotificationCollectionTest
 #End Region
 
 
+#Region " Clock trigger tests "
+
+    <TestMethod>
+    Public Sub Notifications_PlaylistClockTriggerDue_Triggered()
+        Dim clockItem = New TestActionProducer With {
+            .Name = "PC",
+            .DelayType = DelayTypes.TimedFromStart,
+            .DelayReference = DelayReferences.MainClock,
+            .DelayBefore = TimeSpan.FromSeconds(1)}
+        mNotif.SetNotification(0, 0, clockItem)
+        Dim time0 = mTimeService.GetCurrentTime()
+
+        Dim toTrigger = mNotif.CheckNotifications(time0, time0 + 1000, 500, 1500)
+
+        Assert.AreEqual(1, toTrigger.Count)
+        Assert.AreSame(clockItem, toTrigger.First())
+        Assert.AreEqual(0, mTriggerList.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Notifications_ClearDependentWithClockTrigger_ClockTriggerKept()
+        Dim list = TestPlaylistUtility.CreatePlaylist("PP1 EE1-S5")
+        PlaylistStructureLibrary.ArrangeStructure(list)
+        mNotif.SetNotification(0, 0, list(1))
+        mNotif.SetNotification(0, 0, New TestActionProducer With {
+            .Name = "PC",
+            .DelayType = DelayTypes.TimedFromStart,
+            .DelayReference = DelayReferences.MainClock,
+            .DelayBefore = TimeSpan.FromSeconds(10)})
+        Assert.AreEqual(2, mTriggerList.Count)
+
+        mNotif.ClearDependentNotification(list(0))
+
+        Assert.AreEqual(1, mTriggerList.Count)
+        Assert.AreEqual("PC", mTriggerList.Single().NextAction)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Notifications_RecalculatePlaylistClockTrigger_Kept()
+        mNotif.SetNotification(0, 0, New TestActionProducer With {
+            .Name = "PC",
+            .DelayType = DelayTypes.TimedFromStart,
+            .DelayReference = DelayReferences.MainClock,
+            .DelayBefore = TimeSpan.FromSeconds(10)})
+
+        mNotif.RecalculateTriggers(mTimeService.GetCurrentTime(), 1000)
+
+        Assert.AreEqual(1, mTriggerList.Count)
+        Assert.AreEqual(New Date(1970, 1, 1, 0, 0, 10), mTriggerList.Last.NextTime)
+    End Sub
+
+#End Region
+
+
+#Region " Seek tests "
+
+    <TestMethod>
+    Public Sub Notifications_SeekInReference_AfterEndMoves()
+        Dim list = TestPlaylistUtility.CreatePlaylist("PP1 pP2-E1")
+        PlaylistStructureLibrary.ArrangeStructure(list)
+        mNotif.SetNotification(0, 0, list(1))
+        Assert.AreEqual(New Date(1970, 1, 1, 0, 0, 11), mTriggerList.Last.NextTime)
+
+        ' At playlist time 1 s the reference jumps from 1 s to 5 s; the playlist clock does not jump
+        list(0).PlayPosition = TimeSpan.FromSeconds(5)
+        mNotif.RecalculateTriggers(mTimeService.GetCurrentTime(), 1000)
+
+        Assert.AreEqual(1, mTriggerList.Count)
+        Assert.AreEqual(New Date(1970, 1, 1, 0, 0, 7), mTriggerList.Last.NextTime)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Notifications_SeekInReference_BeforeEndMoves()
+        Dim list = TestPlaylistUtility.CreatePlaylist("PP1 pP2-E1")
+        list(1).DelayType = DelayTypes.TimedBeforeEnd
+        PlaylistStructureLibrary.ArrangeStructure(list)
+        mNotif.SetNotification(0, 0, list(1))
+        Assert.AreEqual(New Date(1970, 1, 1, 0, 0, 9), mTriggerList.Last.NextTime)
+
+        list(0).PlayPosition = TimeSpan.FromSeconds(5)
+        mNotif.RecalculateTriggers(mTimeService.GetCurrentTime(), 1000)
+
+        Assert.AreEqual(1, mTriggerList.Count)
+        Assert.AreEqual(New Date(1970, 1, 1, 0, 0, 5), mTriggerList.Last.NextTime)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Notifications_SeekInClockDrivingReference_AfterEndKept()
+        Dim list = TestPlaylistUtility.CreatePlaylist("PP1 PP2-E1")
+        PlaylistStructureLibrary.ArrangeStructure(list)
+        mNotif.SetNotification(0, 0, list(1))
+
+        ' The reference drives the playlist clock, which jumps along from 1 s to 5 s
+        list(0).PlayPosition = TimeSpan.FromSeconds(5)
+        mNotif.RecalculateTriggers(mTimeService.GetCurrentTime(), 5000)
+
+        Assert.AreEqual(1, mTriggerList.Count)
+        Assert.AreEqual(New Date(1970, 1, 1, 0, 0, 11), mTriggerList.Last.NextTime)
+    End Sub
+
+#End Region
+
+
 #Region " Trigger batch tests "
 
     <TestMethod>

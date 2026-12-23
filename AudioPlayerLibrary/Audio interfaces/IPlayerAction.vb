@@ -151,6 +151,10 @@ Public Interface IPlayerAction
     ''' <summary>
     ''' When was the action started, in playlist time.
     ''' </summary>
+    ''' <remarks>
+    ''' For a start from the "play from here" mark: when its start position would have been played, that is,
+    ''' earlier by the skipped part.
+    ''' </remarks>
     Property StartTime As Double
 
 #End Region

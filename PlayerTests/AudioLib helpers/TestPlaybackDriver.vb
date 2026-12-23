@@ -1,0 +1,309 @@
+﻿Imports System.Collections.Specialized
+Imports AudioPlayerLibrary
+Imports PlayerActions
+
+
+''' <summary>
+''' Plays a <see cref="PlayerActionCollection"/> with the real <see cref="AudioPlaybackLibrary"/> the way
+''' <see cref="AudioManager"/> does, but on the calling thread and in a fixed order: no thread pool, no timer.
+''' </summary>
+''' <remarks>
+''' Time moves only in <see cref="AdvanceTo"/>: every playing <see cref="TestPlayerProducer"/> moves its
+''' play position and the wall clock (<see cref="TestTimeService"/>) follows; then one tick runs.
+''' Do not advance while the playback is paused.
+''' </remarks>
+Friend Class TestPlaybackDriver
+
+#Region " Fields "
+
+    Private ReadOnly mList As PlayerActionCollection
+
+
+    ''' <summary>
+    ''' Every producer ever started, also those deleted from the list since.
+    ''' </summary>
+    Private ReadOnly mProducers As New List(Of TestPlayerProducer)()
+
+
+    ''' <summary>
+    ''' Whether a list change asks for a reconcile at the end of the burst (<see cref="EditsDone"/>).
+    ''' </summary>
+    Private mIsChangePending As Boolean
+
+#End Region
+
+
+#Region " PlaylistTime read-only property "
+
+    Private mPlaylistTime As Double
+
+
+    ''' <summary>
+    ''' The playlist time the test has let run to [ms].
+    ''' </summary>
+    Public ReadOnly Property PlaylistTime As Double
+        Get
+            Return mPlaylistTime
+        End Get
+    End Property
+
+#End Region
+
+
+#Region " Properties "
+
+    Public ReadOnly Property Library As New AudioPlaybackLibrary()
+
+
+    ''' <summary>
+    ''' Names of the items started so far, in order.
+    ''' </summary>
+    Public ReadOnly Property Started As New List(Of String)()
+
+
+    ''' <summary>
+    ''' Names of the items stopped so far (not paused), in order.
+    ''' </summary>
+    Public ReadOnly Property Stopped As New List(Of String)()
+
+
+    ''' <summary>
+    ''' The status after each tick that changed it (<see cref="TimerTickResult.IsStatusChanged"/>), as
+    ''' <see cref="AudioManager"/> reports it: "Active", "Playing", "Paused" for the flags that are set.
+    ''' </summary>
+    Public ReadOnly Property StatusReports As New List(Of String)()
+
+#End Region
+
+
+#Region " Init and clean-up "
+
+    ''' <summary>
+    ''' Give the list to the library, as <see cref="AudioManager.SetPlaylist"/> does.
+    ''' </summary>
+    Public Sub New(list As PlayerActionCollection)
+        mList = list
+        AddHandler mList.CollectionChanged, AddressOf CollectionChangedHandler
+        Process(Library.SetPlaylist(Snapshot()), False)
+    End Sub
+
+#End Region
+
+
+#Region " Playback API "
+
+    Public Sub Play(act As IPlayerAction, interrupt As ExecutionTypes)
+        Process(Library.Play(act, interrupt))
+    End Sub
+
+
+    ''' <summary>
+    ''' As <see cref="AudioManager.Restart"/> ("Again"): stop the item, then start it by hand.
+    ''' </summary>
+    Public Sub Restart(act As IPlayerAction, interrupt As ExecutionTypes)
+        Process(Library.StopSingle(act))
+        Process(Library.Play(act, interrupt))
+    End Sub
+
+
+    Public Sub StopSingle(act As IPlayerAction)
+        Process(Library.StopSingle(act))
+    End Sub
+
+
+    Public Sub PauseAll()
+        Process(Library.PauseAll())
+    End Sub
+
+
+    Public Sub ResumeMain()
+        Process(Library.ResumeMain())
+    End Sub
+
+
+    ''' <summary>
+    ''' Let the playlist clock run to the given time [ms].
+    ''' </summary>
+    Public Sub AdvanceTo(playlistTime As Double)
+        Dim delta = playlistTime - mPlaylistTime
+
+        For Each prod In mProducers.Where(Function(p) p.IsPlaying).ToList()
+            prod.Progress(prod.PlayPosition + TimeSpan.FromMilliseconds(delta))
+        Next
+
+        mPlaylistTime = playlistTime
+        TestTimeService.CurrentTime += delta
+        Tick(delta)
+    End Sub
+
+
+    ''' <summary>
+    ''' The producer reaches its end by itself.
+    ''' </summary>
+    Public Sub ReachEnd(prod As TestPlayerProducer)
+        prod.ReachEnd()
+    End Sub
+
+
+    ''' <summary>
+    ''' The operator moves the play position of a playing producer [ms]; the next tick follows.
+    ''' </summary>
+    ''' <remarks>A main producer drives the playlist clock, which jumps along.</remarks>
+    Public Sub Seek(prod As TestPlayerProducer, position As Double)
+        If prod.ExecutionType <> ExecutionTypes.Parallel Then
+            mPlaylistTime += position - prod.PlayPosition.TotalMilliseconds
+        End If
+
+        prod.PlayPosition = TimeSpan.FromMilliseconds(position)
+        Tick(0)
+    End Sub
+
+
+    ''' <summary>
+    ''' A tick of the playback timer.
+    ''' </summary>
+    Public Sub Tick(stepMs As Double)
+        Dim res = Library.AdvancePlaylistTime(stepMs)
+
+        If res.IsStatusChanged Then
+            StatusReports.Add(DescribeStatus())
+        End If
+
+        If Not res.HasActions Then Return
+
+        Process(res.Actions)
+    End Sub
+
+#End Region
+
+
+#Region " Edit API "
+
+    ''' <summary>
+    ''' The UI command that edited the list has finished: the end of a burst of list and item changes.
+    ''' </summary>
+    ''' <remarks>
+    ''' As the call <see cref="AudioManager"/> posts once per burst: if a change of the burst can affect the
+    ''' triggers or the structure, the library gets a snapshot of the list, and the returned actions are processed
+    ''' without a tick.
+    ''' </remarks>
+    Public Sub EditsDone()
+        If Not mIsChangePending Then Return
+
+        mIsChangePending = False
+        Process(Library.PlaylistChanged(Snapshot()), False)
+    End Sub
+
+#End Region
+
+
+#Region " Event listeners "
+
+    ''' <summary>
+    ''' As <see cref="AudioManager"/>.ActionListChangedHandler: note the change, the library is called once per
+    ''' burst (<see cref="EditsDone"/>).
+    ''' </summary>
+    Private Sub CollectionChangedHandler(sender As Object, args As NotifyCollectionChangedEventArgs)
+        Dim pargs = CType(args, PlayerNotifyCollectionChangedEventArgs)
+        If Not PlayerActionCollection.CanAffectTriggers(pargs) AndAlso
+           Not PlayerActionCollection.CanAffectStructure(pargs) Then Return
+
+        mIsChangePending = True
+    End Sub
+
+
+    ''' <summary>
+    ''' As <see cref="AudioManager"/>: recalculate after a seek, the timer ticks later.
+    ''' </summary>
+    Private Sub PositionChangedHandler(sender As ISoundProducer)
+        Library.RecalculateNotifications()
+    End Sub
+
+
+    Private Sub EndReachedHandler(sender As ISoundProducer)
+        Process(Library.NotifyEndReached(sender))
+    End Sub
+
+#End Region
+
+
+#Region " Utility "
+
+    ''' <summary>
+    ''' What <see cref="AudioManager"/>.ProcessActions does, followed by its immediate tick.
+    ''' </summary>
+    Private Sub Process(actions As AudioActions, Optional withTick As Boolean = True)
+        For Each act In actions.Pausing
+            act.Stop(True)
+        Next
+
+        For Each act In actions.Stopping
+            act.Stop(False)
+            Stopped.Add(act.Name)
+        Next
+
+        For Each act In actions.StartingProducers
+            Dim position As TimeSpan
+            Watch(act)
+
+            If actions.StartPositions.TryGetValue(act, position) Then
+                act.PrepareStartAt(position)
+            Else
+                act.PrepareStart()
+            End If
+        Next
+
+        For Each act In actions.StartingNonProducers
+            act.PrepareStart()
+            act.Start()
+            Started.Add(act.Name)
+        Next
+
+        For Each act In actions.StartingProducers
+            act.Start()
+            Started.Add(act.Name)
+        Next
+
+        For Each act In actions.Resuming
+            act.Start()
+        Next
+
+        If withTick Then
+            Tick(0)
+        End If
+    End Sub
+
+
+    ''' <summary>
+    ''' The list as <see cref="AudioManager"/> passes it: a copy taken after the edit.
+    ''' </summary>
+    Private Function Snapshot() As IReadOnlyList(Of IPlayerAction)
+        Return mList.Items.Cast(Of IPlayerAction)().ToList()
+    End Function
+
+
+    ''' <summary>
+    ''' The status flags that are set, as <see cref="StatusReports"/> lists them.
+    ''' </summary>
+    Private Function DescribeStatus() As String
+        Dim status = Library.PlaybackStatus
+        Dim flags = {If(status.IsActive, "Active", ""), If(status.IsPlaying, "Playing", ""), If(status.IsManuallyPaused, "Paused", "")}
+        Return String.Join(" ", flags.Where(Function(f) f <> ""))
+    End Function
+
+
+    ''' <summary>
+    ''' Listen to a producer's seeks and end, once.
+    ''' </summary>
+    Private Sub Watch(act As ISoundProducer)
+        Dim prod = TryCast(act, TestPlayerProducer)
+        If prod Is Nothing OrElse mProducers.Contains(prod) Then Return
+
+        mProducers.Add(prod)
+        AddHandler prod.PositionChanged, AddressOf PositionChangedHandler
+        AddHandler prod.EndReached, AddressOf EndReachedHandler
+    End Sub
+
+#End Region
+
+End Class

@@ -6,7 +6,7 @@ Imports AudioPlayerLibrary
 
 ''' <summary>
 ''' Offload the UI with audio playback management.
-''' The playback control runs on a dedicated thread.
+''' The library calls run on pool threads, one at a time; events come back on the creator's thread.
 ''' </summary>
 Public Class AudioManager
     Implements IAudioManager
@@ -108,6 +108,24 @@ Public Class AudioManager
     ''' </remarks>
     Private WithEvents mActionList As PlayerActionCollection
 
+
+    ''' <summary>
+    ''' 1 while a call to <see cref="TakePlaylistSnapshot"/> is posted and has not yet run.
+    ''' </summary>
+    Private mIsSnapshotPosted As Integer
+
+
+    ''' <summary>
+    ''' The newest snapshot of the list not yet given to the library.
+    ''' </summary>
+    Private mPendingSnapshot As IReadOnlyList(Of IPlayerAction)
+
+
+    ''' <summary>
+    ''' Keeps the snapshots given to the library in order: never an older one after a newer one.
+    ''' </summary>
+    Private ReadOnly mSnapshotLock As New Object()
+
 #End Region
 
 
@@ -165,12 +183,18 @@ Public Class AudioManager
     ''' <summary>
     ''' Set a new playlist to operate on. Resets the status.
     ''' </summary>
+    ''' <remarks>Call it on the UI thread: the list is copied here.</remarks>
     Public Sub SetPlaylist(actionList As PlayerActionCollection) Implements IAudioManager.SetPlaylist
         mActionList = actionList
+        Dim snapshot = actionList.Items.Cast(Of IPlayerAction)().ToList()
 
         StartOperation(Sub()
-                           ProcessActions(mAudioLib.SetPlaylist(actionList.Items), False)
-                           RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
+                           SyncLock mSnapshotLock
+                               ' A snapshot of the previous list is stale now
+                               Interlocked.Exchange(mPendingSnapshot, Nothing)
+                               ProcessActions(mAudioLib.SetPlaylist(snapshot), False)
+                               RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
+                           End SyncLock
                        End Sub)
     End Sub
 
@@ -248,22 +272,50 @@ Public Class AudioManager
 
 #Region " Action list event handlers "
 
+    ''' <summary>
+    ''' A change that can move triggers or the structure: let the library reconcile once the edit has finished.
+    ''' </summary>
+    ''' <remarks>
+    ''' Runs on the thread that changed the list, usually the UI thread. A move is a removal and an insertion,
+    ''' a removal does not say what was removed, and every change is raised twice; so the library is never called
+    ''' from here, but once per burst of changes (<see cref="TakePlaylistSnapshot"/> is posted).
+    ''' </remarks>
     Private Sub ActionListChangedHandler(sender As Object, args As NotifyCollectionChangedEventArgs) Handles mActionList.CollectionChanged
         Dim pargs = CType(args, PlayerNotifyCollectionChangedEventArgs)
+        If Not PlayerActionCollection.CanAffectTriggers(pargs) AndAlso
+           Not PlayerActionCollection.CanAffectStructure(pargs) Then Return
+        If Interlocked.Exchange(mIsSnapshotPosted, 1) = 1 Then Return
 
-        If PlayerActionCollection.CanAffectTriggers(pargs) Then
-            ' Remove possibly modified triggers
-            For Each item In pargs.OldItems.Cast(Of PlayerAction)()
-                mAudioLib.ClearNotification(item)
-            Next
+        mCallbackSc.Post(Sub(s) TakePlaylistSnapshot(), Nothing)
+    End Sub
 
-            mAudioLib.SetActiveActions()
+
+    ''' <summary>
+    ''' Copy the edited list and give it to the library.
+    ''' </summary>
+    ''' <remarks>
+    ''' Runs on the UI thread after the command that edited the list has finished; the newest snapshot wins.
+    ''' </remarks>
+    Private Sub TakePlaylistSnapshot()
+        Interlocked.Exchange(mIsSnapshotPosted, 0)
+        Interlocked.Exchange(Of IReadOnlyList(Of IPlayerAction))(
+            mPendingSnapshot, mActionList.Items.Cast(Of IPlayerAction)().ToList())
+        StartOperation(AddressOf ApplyPlaylistSnapshot)
+    End Sub
+
+
+    ''' <summary>
+    ''' Reconcile the library with the newest snapshot, if no other call has taken it.
+    ''' </summary>
+    ''' <remarks>Runs on a pool thread.</remarks>
+    Private Sub ApplyPlaylistSnapshot()
+        SyncLock mSnapshotLock
+            Dim snapshot = Interlocked.Exchange(mPendingSnapshot, Nothing)
+            If snapshot Is Nothing Then Return
+
+            ProcessActions(mAudioLib.PlaylistChanged(snapshot), False)
             RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
-
-        ElseIf PlayerActionCollection.CanAffectStructure(pargs) Then
-            mAudioLib.SetActiveActions()
-            RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
-        End If
+        End SyncLock
     End Sub
 
 #End Region
@@ -301,6 +353,10 @@ Public Class AudioManager
     ''' Synchronize playback progress.
     ''' Check notifications.
     ''' </summary>
+    ''' <remarks>
+    ''' The state is reported when the tick started or stopped something, or changed whether the playback is active,
+    ''' playing or paused (a started item plays only after the UI thread has started it); not on every tick.
+    ''' </remarks>
     Private Sub OnProgressTickEvent(sender As Object, args As ElapsedEventArgs) Handles mTickTimer.Elapsed
         StartOperation(Sub()
                            Dim upd = mAudioLib.AdvancePlaylistTime(mTickTimer.Interval)
@@ -308,6 +364,8 @@ Public Class AudioManager
 
                            If upd.HasActions Then
                                ProcessActions(upd.Actions)
+                               RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
+                           ElseIf upd.IsStatusChanged Then
                                RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
                            End If
                        End Sub)
@@ -351,14 +409,14 @@ Public Class AudioManager
 
                              For Each act In playActions.Stopping
                                  act.Stop(False)
+                                 UnwatchProducer(act)
                                  RaisePlaybackEnded(act)
                              Next
 
                              ' First prepare to start the producers, so non-producers have references
                              For Each act In playActions.StartingProducers
-                                 AddHandler act.PositionChanged, AddressOf PositionChangedHandler
-                                 AddHandler act.EndReached, AddressOf EndReachedHandler
-                                 act.PrepareStart()
+                                 WatchProducer(act)
+                                 PrepareProducer(act, playActions)
                              Next
 
                              ' Start the non-producers, so their effect is applied at once
@@ -392,6 +450,44 @@ Public Class AudioManager
 
 
     ''' <summary>
+    ''' Prepare a starting producer at the position the library decided: its start position, or the mark.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread.</remarks>
+    Private Shared Sub PrepareProducer(act As ISoundProducer, playActions As AudioActions)
+        Dim position As TimeSpan
+
+        If playActions.StartPositions.TryGetValue(act, position) Then
+            act.PrepareStartAt(position)
+        Else
+            act.PrepareStart()
+        End If
+    End Sub
+
+
+    ''' <summary>
+    ''' Listen to the seeks and the end of a starting producer, once however often it is started.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread.</remarks>
+    Private Sub WatchProducer(act As ISoundProducer)
+        UnwatchProducer(act)
+        AddHandler act.PositionChanged, AddressOf PositionChangedHandler
+        AddHandler act.EndReached, AddressOf EndReachedHandler
+    End Sub
+
+
+    ''' <summary>
+    ''' Stop listening to a stopped or ended producer.
+    ''' </summary>
+    Private Sub UnwatchProducer(act As IPlayerAction)
+        Dim producer = TryCast(act, ISoundProducer)
+        If producer Is Nothing Then Return
+
+        RemoveHandler producer.PositionChanged, AddressOf PositionChangedHandler
+        RemoveHandler producer.EndReached, AddressOf EndReachedHandler
+    End Sub
+
+
+    ''' <summary>
     ''' Event handler for sudden position change.
     ''' </summary>
     Private Sub PositionChangedHandler(sender As ISoundProducer)
@@ -403,7 +499,7 @@ Public Class AudioManager
     ''' Event handler for natural end of the media.
     ''' </summary>
     Private Sub EndReachedHandler(act As ISoundProducer)
-        RemoveHandler act.EndReached, AddressOf EndReachedHandler
+        UnwatchProducer(act)
 
         StartOperation(Sub() ProcessActions(mAudioLib.NotifyEndReached(act)))
     End Sub

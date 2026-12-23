@@ -89,8 +89,12 @@
             act.HasParallelIndex = False
             globalIndex += 1
 
-            If Not act.IsEnabled Then Continue For
-            If Not act.CanExecute Then Continue For
+            ' A skipped action refers to nothing and is followed by nothing
+            If Not act.IsEnabled OrElse Not act.CanExecute Then
+                act.ReferenceAction = Nothing
+                act.NextAction = Nothing
+                Continue For
+            End If
 
             If act.ExecutionType = ExecutionTypes.Parallel Then
                 ' Parallel action
@@ -100,6 +104,11 @@
                 ArrangeMainAction(act, cache)
             End If
         Next
+
+        ' The last main action is followed by nothing
+        If cache.LastMainAction IsNot Nothing Then
+            cache.LastMainAction.NextAction = Nothing
+        End If
 
         Dim data As New PlaylistStructureData With {
             .MaxActions = list.Count,

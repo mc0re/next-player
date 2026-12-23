@@ -23,20 +23,20 @@ Class Application
 
     Private Sub UnhandledDispatcherException(sender As Object, e As DispatcherUnhandledExceptionEventArgs) Handles Me.DispatcherUnhandledException
         mLogger.Error(e.Exception, "UnhandledDispatcherException")
-        Debugger.Break()
+        If Debugger.IsAttached Then Debugger.Break()
     End Sub
 
 
     Private Sub UnhandledAppDomainException(sender As Object, e As UnhandledExceptionEventArgs)
         mLogger.Error(TryCast(e.ExceptionObject, Exception), "UnhandledAppDomainException")
-        Debugger.Break()
+        If Debugger.IsAttached Then Debugger.Break()
     End Sub
 
 
     Private Sub UnhandledTaskException(sender As Object, e As UnobservedTaskExceptionEventArgs)
         mLogger.Error(e.Exception, "UnhandledTaskException")
         e.SetObserved()
-        Debugger.Break()
+        If Debugger.IsAttached Then Debugger.Break()
     End Sub
 
 End Class

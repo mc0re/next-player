@@ -1,0 +1,126 @@
+# Claus - notes about the NexT Player code
+
+## Playback and triggers (`AudioPlayerLibrary/Audio library`, `PlayerActions/Audio manager`)
+
+- `AudioPlaybackLibrary` is a `ContextBoundObject` with `<Synchronization>`: public calls are serialized, not ordered.
+  `AudioManager.StartOperation` queues every call to the thread pool; results are posted to the creator's
+  `SynchronizationContext` (`ProcessActions`), so `IsPlaying`, `PlayPosition` (`PrepareStart`) and `IsActive` of a
+  started action change later, on the UI thread.
+- The library works on a copy of the list (`SetPlaylist`, `PlaylistChanged(snapshot)`); item properties are still
+  read live from the items.
+- Anchors: `mAnchors` holds one `TriggerReference` per action started since the reset, with `State`
+  (`AnchorStates`: Running, Paused, Ended, Stopped). Only Running and Ended anchors trigger dependants
+  (`GetAnchor`, passed to `NotificationCollection` as its anchor resolver). The end time comes from a base
+  (playlist time, play position): the start (`StartTime`, `StartPosition`) until a seek rebases it
+  (`CalculateEndTime(now)`); `UpdateEndTime` recomputes it from the current duration and stop position.
+- Two ways to set triggers: `Play` adds the dependants of the starting action and the clock items with `>=` the
+  last tick (a zero-delay dependant fires in the same call); the reconcile (`ReconcileTriggers` ->
+  `NotificationCollection.ReplaceTriggers`) replaces all pending triggers and sets only those strictly after the
+  last tick. Never rebuild everything inside `Play`: within one tick a fired, not yet playing item would be set again.
+- The reconcile runs on `PlaylistChanged`, `ResumeMain` and `RecalculateNotifications` (seek); never while
+  `PlaybackStatus.IsActive` is False. A seek first moves `PlaylistTime` with the main producer and lowers
+  `mLastPlayTick` on a seek back.
+- `ActiveMainAction` is not "the main action started last": `SetMainProducer` never overwrites it, so for files it
+  stays at the first main item. `SetActiveActions` alone gives a wrong "Next" after an edit; `PlaylistChanged`
+  uses `mLastStartedMain` and the position in the list instead.
+- Generated fades (`EffectGenerator`): `ReferenceAction` is the target, fade-in from start, fade-out before end with
+  `DelayBefore` = fade length; they live in `mGeneratedList`, not in the playlist. `CreateFadeOutEffects` makes one
+  copy per playing main producer, all on the same target.
+- Cross-fade (`MainCrossFade`): `DelayBefore` is both the start delay and the fade length (fade-in of the item,
+  fade-out of the producer before it). Setting the execution type forces `TimedBeforeEnd` / `LastProducer`
+  (`PlayerAction.ExecutionType`), but a loaded file applies its own `DelayType` afterwards, so a `.tpl` can hold a
+  "from start" cross-fade (the example's "Undiscovered creature"). A fade-out is generated only when the producer's
+  `NextAction` is the cross-fade item: an effect between them means no fade-out. Any cross-fade start stops the
+  playing main items at once (`StopMainSounds`).
+- A start from the mark sets no trigger whose time lies before the start (`SetNotification` needs `>=` the last
+  tick): "from start" cues the mark skipped, and also a "before end" cue when the mark lies inside its window.
+- Non-audio main items (text, PowerPoint) are never in `mPlayingList` and never get `NotifyEndReached`.
+- `Play(act, interruptType)` is the manual path (window, `Restart`), `Play(act)` the trigger path
+  (`GetTriggeredActions`); both go to a private `Play(act, interruptType, isManual)`. Only the manual path uses the
+  "play from here" mark (`ISoundProducer.UsablePlayFromPosition`); the position travels to the UI thread in
+  `AudioActions.StartPositions` and is applied by `PrepareStartAt`.
+- `IPlayerAction.StartTime` is "when the start position was (or would have been) played": a start from a mark sets
+  it back by the skipped part, a seek moves the anchor's start along (`TriggerReference.CalculateEndTime`). With
+  that one rule the clock, the ends and the "from start" dependants stay right.
+- `NotificationCollection.ActionStarted` removes the starting action's own trigger and remembers the anchor of a
+  pending one (started ahead): `GetTriggerInfo` skips that anchor until the reference starts again.
+- `PlaylistChanged` copies every `Parallels` list it needs at its top: the UI thread rebuilds them in place
+  (`ArrangeStructure` clears and refills), and a failure must happen before any state changes.
+- `PlaybackStatus.IsPlaying` flips on the first tick after the UI thread started the item (`VerifyPlayingStatus`),
+  not in `Play`. Every manager operation raises `StateChanged`; a tick only with actions or
+  `TimerTickResult.IsStatusChanged`. The window re-queries the commands (`CommandManager.InvalidateRequerySuggested`)
+  in `StateChangedHandler`; the transport `CanExecute` handlers read the live flags.
+
+## Playback items (`PlayerActions/Data models`)
+
+- `PlayerAction.Stop(False)` sets `PlayPosition` to zero: a derived `Stop` that wants another resting position
+  must set it after the base call (`PlayerActionFile` puts it at the start position, also at the natural end).
+- `PlayerActionFile.StopPlayer` claims the player with `Interlocked.Exchange`; the UI, the tick and the player
+  thread all reach it.
+- A property change of a derived class reaches the list with `ChangedProperty = Nothing`: not a trigger or
+  structure change, and `IsSaveNeeded` stays False when the property is `<XmlIgnore>` (the item flag is set in
+  `PlayerAction.RaisePropertyChanged`). The collection's `IsSaveNeeded` setter is private; `Save(stream, path)`
+  clears it in a test.
+- "Play from here" on `PlayerActionFile`: `CanSetPlayFromPosition` (not `IsLoadingFailed`, `HasDuration`,
+  `Duration > 0`) gates `IsPlayFromPositionUsable` / `UsablePlayFromPosition`. A file missing at load gets
+  `IsLoadingFailed = True` and `HasDuration = False` from `DurationLibrary` at once (the saved `Duration` stays).
+  `HasPlayFromPosition` is an overridable base property, so the list (and the window's re-query) sees its change.
+- `Enumerable.ToList` on an `ICollection` uses `CopyTo`, and not even that for an empty one: a failing test list
+  must throw there too and must not be empty.
+
+## Playlist change events
+
+- `BindingList(Of PlayerAction)` only sees base-class properties: a derived property must be relayed under a base
+  name (`StartPositionReadOnly`, `StopPositionReadOnly` from `PlayerActionFile`), whose attributes
+  (`<AffectsTriggers>`, `<AffectsStructure>`) then count.
+- `AudioManager.ActionListChangedHandler` only posts `TakePlaylistSnapshot` once per burst; the snapshot is taken on
+  the UI thread when the post runs, `ApplyPlaylistSnapshot` (under `mSnapshotLock`) gives the newest to the library.
+- `PlaylistStructureLibrary.ArrangeStructure` clears `ReferenceAction` and `NextAction` of skipped (disabled) items
+  and the `NextAction` of the last main item.
+
+## Tests
+
+- `TestPlaybackDriver` mirrors `AudioManager`: list changes set a flag, `EditsDone()` calls `PlaylistChanged`
+  without a tick, `PositionChanged` calls `RecalculateNotifications`.
+- To show that a test catches a fault: comment out the one call, `player.ps1 build`, run the named tests, restore.
+- `TestPlaybackDriver.Restart` mirrors "Again"; `TestMessageLog.Commands` records `LogCommandExecuted` as
+  "Message arg1 arg2"; `TestFailingList` throws on enumeration on demand.
+- Lars may edit in parallel when told not to build: two agents building the same solution at once collide.
+- To learn what the library does in a case, add a throw-away `Assert.Fail($"pending={...}; started={...}")` test,
+  build, run it by name, delete it; `driver.Started` lists non-producers before producers of one call.
+- `TestPlaylistUtility.CreateCollection` names cannot hold spaces; set `ExecutionType = MainCrossFade` before the
+  delay type, which it overwrites. Build the list, change it, then create the driver.
+
+## Running the player
+
+- `player.ps1 start ... -Copy`, then a scratch UI Automation script: select a row (`SelectionItemPattern`), set the
+  mark with `RangeValuePattern.SetValue(ms)` on id `PlayFromMarkLane`, `invoke 'Start next action'`. Find the
+  window with `FindAll` on the root's children filtered by process id.
+- `run-smoke.ps1` can fail S1 ("waiting for the tool bar") on a slow first start of a fresh copy: rerun S1 alone,
+  then the whole suite, before suspecting the change. The log rolls: read `C:\Temp\NextPlayer*.log`, not only
+  `NextPlayer.log`; check crashes with `Get-WinEvent` (Application Error).
+- A native crash without a managed trace: add a throw-away `IO.File.AppendAllText` of `Environment.StackTrace` to
+  the suspect constructor and a `Finalize` that logs, build, run one smoke scenario, restore the file with
+  `git checkout --`. That is how the WASAPI crash was pinned (`.claude/tasks/wasapi-crash.md`).
+
+## Audio devices (`AudioChannelLibrary/Audio interfaces`)
+
+- MMDevAPI keeps no reference to a registered `IMMNotificationClient`: a registered client (and its enumerator)
+  that becomes garbage crashes the process in `MMDevAPI.dll` at the next notification. All device notifications go
+  through the one `AudioChangedListener.Instance` (a Shared singleton); it raises `DevicesUpdated` on a thread pool
+  thread, coalesced. Never register another client; interfaces subscribe with `WeakEventManager`.
+- `AudioPhysicalChannel`: `AudioInterface` and `AudioInterfaceType` set each other. The type setter creates a fresh
+  interface only when the type differs from the current interface's, so the instance the `XmlSerializer` loads is
+  kept (`AudioPhysicalChannelTests`). The constructor first creates the default type, which the load then replaces.
+- A device missing at load is only found at playback: WASAPI `CreatePlayer` returns `Nothing` (channel skipped,
+  no message), ASIO logs and returns `Nothing`, DirectSound fails in NAudio's playback thread.
+- The real interfaces need `Application.Current` (their constructors post to the dispatcher) and WaveOut queries the
+  devices: unit tests use `TestMono/Stereo/TripleOutputInterface` (`SetupTestIo`) and an `XmlSerializer` with those
+  as extra types.
+- `.tpl` round trip outside the player: 32-bit Windows PowerShell (STA), `New-Object System.Windows.Application`,
+  `LoadFrom` Common, AudioChannelLibrary, TextChannelLibrary, PlayerActions and a copied `PlayerTests.dll` from one
+  folder; map `IAudioOutputInterface` -> WaveOut, `ITextOutputInterface` -> `RenderTextInterface`, instances of
+  `TestConfig` (IVolumeConfiguration), `TestEffectDurationConfiguration`, `TestMessageLog`; take the private Shared
+  `PlayerActionCollection.Serializer` by reflection (no `AfterLoad`, so no `IConfiguration`). Output differs from
+  the file only in the root's namespace order and `Metadata` player name / version.
+- A playback start sends about 13 property notifications to every endpoint client.

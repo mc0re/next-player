@@ -766,6 +766,11 @@ Class PlayerWindow
                 If PlayerActionCollection.CanAffectStructure(pargs) Then
                     mVoiceControl.Restart(ActionList.MaxParallels, ActionList.Items.Count)
                 End If
+
+                ' A mark set or removed by the lane (a binding, not a command) enables or disables the mark commands
+                If pargs.ChangedProperty?.Name = NameOf(PlayerAction.HasPlayFromPosition) Then
+                    CommandManager.InvalidateRequerySuggested()
+                End If
             End Sub)
     End Sub
 
@@ -1269,7 +1274,7 @@ Class PlayerWindow
     Private Sub SetActiveCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim item = CType(Playlist.SelectedItem, PlayerAction)
         SetItemActiveAndPlay(item, ExecutionTypes.MainStopPrev)
-        MessageLog.LogCommandExecuted(CommandMessages.Started, item.Name)
+        LogStarted(item)
     End Sub
 
 
@@ -1487,13 +1492,24 @@ Class PlayerWindow
 
 
     ''' <summary>
+    ''' Confirm a manual start by voice; the playback library confirms a start from a usable mark itself.
+    ''' </summary>
+    Private Sub LogStarted(item As IPlayerAction)
+        Dim file = TryCast(item, PlayerActionFile)
+        If file IsNot Nothing AndAlso file.IsPlayFromPositionUsable Then Return
+
+        MessageLog.LogCommandExecuted(CommandMessages.Started, item.Name)
+    End Sub
+
+
+    ''' <summary>
     ''' Play next main action.
     ''' Parallel actions are left untouched.
     ''' </summary>
     Private Sub PlayNextCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         If NextAction IsNot Nothing Then
             SetItemActiveAndPlay(NextAction, ExecutionTypes.MainContinuePrev)
-            MessageLog.LogCommandExecuted(CommandMessages.Started, NextAction.Name)
+            LogStarted(NextAction)
             SetPlaylistInFocus()
         ElseIf ActionList.GlobalParallelList.Any() Then
             mAudioMgr.StartWaiting()
@@ -1510,7 +1526,7 @@ Class PlayerWindow
         If ReplayAction Is Nothing Then Return
 
         SetItemActiveAndPlay(ReplayAction, ExecutionTypes.MainStopAll, True)
-        MessageLog.LogCommandExecuted(CommandMessages.Started, ReplayAction.Name)
+        LogStarted(ReplayAction)
         SetPlaylistInFocus()
     End Sub
 
@@ -1572,9 +1588,145 @@ Class PlayerWindow
                 MessageLog.LogCommandExecuted(CommandMessages.Stopped, act.Name)
             Else
                 mAudioMgr.Play(act, ExecutionTypes.Parallel)
-                MessageLog.LogCommandExecuted(CommandMessages.Started, act.Name)
+                LogStarted(act)
             End If
         End If
+    End Sub
+
+#End Region
+
+
+#Region " Play from here mark commands "
+
+    ''' <summary>
+    ''' Whether the mark can be set at the playback position of the file action.
+    ''' </summary>
+    Private Sub SetPlayFromMarkCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
+        Dim item = GetMarkCommandItem(args.Parameter)
+        args.CanExecute = item IsNot Nothing AndAlso CanSetMarkAtPlayPosition(item)
+    End Sub
+
+
+    ''' <summary>
+    ''' Set the "play from here" mark of the file action at its playback position.
+    ''' </summary>
+    Private Sub SetPlayFromMarkCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        Dim item = GetMarkCommandItem(args.Parameter)
+        If item Is Nothing OrElse Not CanSetMarkAtPlayPosition(item) Then Return
+
+        SetMark(item, item.PlayPosition)
+        CommandManager.InvalidateRequerySuggested()
+        SetPlaylistInFocus()
+    End Sub
+
+
+    ''' <summary>
+    ''' Whether the file action has a mark to remove.
+    ''' </summary>
+    Private Sub RemovePlayFromMarkCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
+        Dim item = GetMarkCommandItem(args.Parameter)
+        args.CanExecute = item IsNot Nothing AndAlso HasMark(item)
+    End Sub
+
+
+    ''' <summary>
+    ''' Remove the "play from here" mark of the file action.
+    ''' </summary>
+    Private Sub RemovePlayFromMarkCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        Dim item = GetMarkCommandItem(args.Parameter)
+        If item Is Nothing OrElse Not HasMark(item) Then Return
+
+        RemoveMark(item)
+        CommandManager.InvalidateRequerySuggested()
+        SetPlaylistInFocus()
+    End Sub
+
+
+    ''' <summary>
+    ''' Whether any file action of the playlist has a mark.
+    ''' </summary>
+    Private Sub RemoveAllPlayFromMarksCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
+        args.CanExecute = GetMarkedItems().Any()
+    End Sub
+
+
+    ''' <summary>
+    ''' Remove the "play from here" marks of all file actions.
+    ''' </summary>
+    Private Sub RemoveAllPlayFromMarksCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        RemoveAllMarks(GetMarkedItems().ToList())
+        CommandManager.InvalidateRequerySuggested()
+        SetPlaylistInFocus()
+    End Sub
+
+
+    ''' <summary>
+    ''' The file action a mark command acts on: the command parameter (editor buttons)
+    ''' or the selected item (keys, voice).
+    ''' </summary>
+    Private Function GetMarkCommandItem(parameter As Object) As PlayerActionFile
+        If Playlist Is Nothing OrElse ActionControl Is Nothing Then Return Nothing
+
+        Return GetSelectedItem(Of PlayerActionFile)(If(parameter, Playlist.SelectedItem))
+    End Function
+
+
+    ''' <summary>
+    ''' File actions of the playlist that have a mark.
+    ''' </summary>
+    Private Function GetMarkedItems() As IEnumerable(Of PlayerActionFile)
+        If ActionList Is Nothing Then Return Enumerable.Empty(Of PlayerActionFile)()
+
+        Return ActionList.Items.OfType(Of PlayerActionFile)().Where(Function(a) HasMark(a))
+    End Function
+
+
+    ''' <summary>
+    ''' Whether the playback position lies inside the played part and after its start,
+    ''' that is, the file plays or is paused there.
+    ''' </summary>
+    Private Shared Function CanSetMarkAtPlayPosition(item As PlayerActionFile) As Boolean
+        If Not item.CanSetPlayFromPosition Then Return False
+
+        Return item.PlayPosition > item.StartPosition AndAlso item.PlayPosition < item.Duration - item.StopPosition
+    End Function
+
+
+    ''' <summary>
+    ''' Whether the file action has a "play from here" mark.
+    ''' </summary>
+    Private Shared Function HasMark(item As PlayerActionFile) As Boolean
+        Return item.HasPlayFromPosition
+    End Function
+
+
+    ''' <summary>
+    ''' Set the mark and confirm it by voice.
+    ''' </summary>
+    Private Sub SetMark(item As PlayerActionFile, position As TimeSpan)
+        MessageLog.LogCommandExecuted(CommandMessages.MarkSet, position)
+        item.PlayFromPosition = position
+    End Sub
+
+
+    ''' <summary>
+    ''' Remove the mark and confirm it by voice.
+    ''' </summary>
+    Private Sub RemoveMark(item As PlayerActionFile)
+        item.PlayFromPosition = Nothing
+        MessageLog.LogCommandExecuted(CommandMessages.MarkRemoved)
+    End Sub
+
+
+    ''' <summary>
+    ''' Remove the marks of the given file actions and say how many were removed.
+    ''' </summary>
+    Private Sub RemoveAllMarks(items As IList(Of PlayerActionFile))
+        For Each item In items
+            item.PlayFromPosition = Nothing
+        Next
+
+        MessageLog.LogCommandExecuted(CommandMessages.MarksRemoved, items.Count)
     End Sub
 
 #End Region
@@ -1740,7 +1892,7 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' The playback state is changed.
+    ''' The playback state is changed: the transport buttons may change their enabled state.
     ''' </summary>
     ''' <remarks>To be called on UI thread</remarks>
     Private Sub StateChangedHandler(sender As IAudioManager, state As PlaylistState) Handles mAudioMgr.StateChanged
@@ -1751,6 +1903,7 @@ Class PlayerWindow
         NextAction = state.NextAction
 
         AssignFollowedAction()
+        CommandManager.InvalidateRequerySuggested()
     End Sub
 
 

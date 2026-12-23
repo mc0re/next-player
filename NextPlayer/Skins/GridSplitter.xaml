@@ -51,8 +51,19 @@
 	</Style>
 
 
+	<!-- Start or stop line of a waveform: the splitter is the line; a transparent area around it, as far as a negative
+		 Padding reaches, grabs it as well -->
+	<ControlTemplate x:Key="WaveSplitterTemplate" TargetType="{x:Type GridSplitter}">
+		<Grid>
+			<Border Background="Transparent" Margin="{TemplateBinding Padding}"/>
+			<Border Background="{TemplateBinding Background}"/>
+		</Grid>
+	</ControlTemplate>
+
+
 	<Style x:Key="WaveSplitterStyle" TargetType="{x:Type GridSplitter}">
 		<Setter Property="Background" Value="{DynamicResource GraphicsMarkBrush}"/>
+		<Setter Property="Template" Value="{DynamicResource WaveSplitterTemplate}"/>
 		<Setter Property="HorizontalAlignment" Value="Center"/>
 		<Setter Property="Width" Value="1"/>
 

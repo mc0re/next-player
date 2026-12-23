@@ -52,6 +52,21 @@ Public Interface ISoundProducer
 
 
     ''' <summary>
+    ''' The "play from here" mark where a start by the operator begins; Nothing when there is no mark or it lies
+    ''' outside the played part.
+    ''' </summary>
+    ''' <remarks>Read by the library on a pool thread.</remarks>
+    ReadOnly Property UsablePlayFromPosition As TimeSpan?
+
+
+    ''' <summary>
+    ''' Prepare a start at the given play position instead of the start position.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread, instead of <see cref="IPlayerAction.PrepareStart"/>.</remarks>
+    Sub PrepareStartAt(position As TimeSpan)
+
+
+    ''' <summary>
     ''' Get currently effective volume for the producer,
     ''' when asked by an automation.
     ''' The first automation always gets the playback volume.

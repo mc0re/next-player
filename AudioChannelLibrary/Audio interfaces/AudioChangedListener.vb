@@ -1,12 +1,25 @@
-﻿Imports NAudio.CoreAudioApi
+﻿Imports System.Threading
+Imports Common
+Imports NAudio.CoreAudioApi
 Imports NAudio.CoreAudioApi.Interfaces
 
 
+''' <summary>
+''' The one registration for audio endpoint notifications of the process.
+''' </summary>
+''' <remarks>
+''' MMDevAPI keeps no reference to a registered client: the client and its enumerator must stay reachable
+''' until the client is unregistered, or MMDevAPI calls into freed memory. The singleton keeps both.
+''' </remarks>
 Public NotInheritable Class AudioChangedListener
     Implements IMMNotificationClient, IDisposable
 
 #Region " Events "
 
+    ''' <summary>
+    ''' Audio devices were added, removed, enabled, disabled or the default device changed.
+    ''' </summary>
+    ''' <remarks>Raised on a thread pool thread, never inside the MMDevAPI notification.</remarks>
     <CodeAnalysis.SuppressMessage("Microsoft.Design", "CA1009:DeclareEventHandlersCorrectly")>
     Public Event DevicesUpdated(sender As Object, args As EventArgs)
 
@@ -18,9 +31,15 @@ Public NotInheritable Class AudioChangedListener
 #End Region
 
 
-#Region " Listening "
+#Region " Fields "
 
-    Private mDeviceEnum As New MMDeviceEnumerator()
+    Private ReadOnly mDeviceEnum As New MMDeviceEnumerator()
+
+
+    ''' <summary>
+    ''' 1 while a raise of <see cref="DevicesUpdated"/> is queued and has not started.
+    ''' </summary>
+    Private mIsRaiseQueued As Integer
 
 #End Region
 
@@ -44,22 +63,22 @@ Public NotInheritable Class AudioChangedListener
 #Region " IMMNotificationClient implementation "
 
     Public Sub OnDeviceAdded(pwstrDeviceId As String) Implements IMMNotificationClient.OnDeviceAdded
-        RaiseDevicesUpdated()
+        QueueDevicesUpdated()
     End Sub
 
 
     Public Sub OnDeviceRemoved(deviceId As String) Implements IMMNotificationClient.OnDeviceRemoved
-        RaiseDevicesUpdated()
+        QueueDevicesUpdated()
     End Sub
 
 
     Public Sub OnDefaultDeviceChanged(flow As DataFlow, role As Role, defaultDeviceId As String) Implements IMMNotificationClient.OnDefaultDeviceChanged
-        RaiseDevicesUpdated()
+        QueueDevicesUpdated()
     End Sub
 
 
     Public Sub OnDeviceStateChanged(deviceId As String, newState As DeviceState) Implements IMMNotificationClient.OnDeviceStateChanged
-        ' Ignore
+        QueueDevicesUpdated()
     End Sub
 
 
@@ -75,14 +94,43 @@ Public NotInheritable Class AudioChangedListener
     Private mDisposed As Boolean ' To detect redundant calls
 
 
+    ''' <summary>
+    ''' Unregister from the notifications and release the enumerator.
+    ''' </summary>
     Public Sub Dispose() Implements IDisposable.Dispose
-        If mDisposed Then
-            Return
-        End If
+        If mDisposed Then Return
 
-        mDeviceEnum.Dispose()
-        Instance.Dispose()
         mDisposed = True
+        mDeviceEnum.UnregisterEndpointNotificationCallback(Me)
+        mDeviceEnum.Dispose()
+    End Sub
+
+#End Region
+
+
+#Region " Utility "
+
+    ''' <summary>
+    ''' Raise <see cref="DevicesUpdated"/> on a thread pool thread; a burst of notifications raises it once.
+    ''' </summary>
+    ''' <remarks>
+    ''' Runs on the MMDevAPI notification thread, which must not call MMDevAPI or wait for anything.
+    ''' </remarks>
+    Private Sub QueueDevicesUpdated()
+        If mDisposed OrElse Interlocked.Exchange(mIsRaiseQueued, 1) = 1 Then Return
+
+        ThreadPool.QueueUserWorkItem(
+            Sub()
+                Interlocked.Exchange(mIsRaiseQueued, 0)
+                If mDisposed Then Return
+
+                Try
+                    RaiseDevicesUpdated()
+                Catch ex As Exception
+                    InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
+                        "Audio device list update failed: {0}", ex.Message)
+                End Try
+            End Sub)
     End Sub
 
 #End Region

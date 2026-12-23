@@ -99,6 +99,19 @@
 	</Style>
 
 
+	<!-- "Remove all marks": in the "playing" colour while it is enabled, that is, while any mark exists. -->
+	<Style x:Key="RemoveAllMarksButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource RoundImageButtonStyle}">
+		<Style.Triggers>
+			<Trigger Property="IsEnabled" Value="True">
+				<Setter Property="Background" Value="{DynamicResource ButtonPlayingBackgroundBrush}"/>
+			</Trigger>
+			<Trigger Property="IsPressed" Value="True">
+				<Setter Property="Background" Value="{DynamicResource ActionButtonPressedBackgroundBrush}"/>
+			</Trigger>
+		</Style.Triggers>
+	</Style>
+
+
 	<!-- Assumption: is contained in a DataTemplate with DataType=PlayerAction. -->
 	<Style x:Key="ParallelPlayFileButtonStyle" TargetType="{x:Type res:ParallelPlayButton}" BasedOn="{StaticResource RoundButtonStyle}">
 		<Setter Property="ContentTemplate" Value="{DynamicResource TextContentTemplate}"/>

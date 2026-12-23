@@ -1,6 +1,7 @@
 ﻿Imports System.Collections.ObjectModel
 Imports System.ComponentModel
 Imports System.IO
+Imports System.Threading
 Imports System.Xml.Serialization
 Imports AudioChannelLibrary
 Imports AudioPlayerLibrary
@@ -319,6 +320,8 @@ Public Class PlayerActionFile
             mStartPosition = value
             RaisePropertyChanged(Function() StartPosition)
             RaisePropertyChanged(Function() StartPositionMilliseconds)
+            RaisePropertyChanged(Function() StartPositionReadOnly)
+            RaisePropertyChanged(Function() IsPlayFromPositionUsable)
         End Set
     End Property
 
@@ -371,6 +374,8 @@ Public Class PlayerActionFile
             mStopPosition = value
             RaisePropertyChanged(Function() StopPosition)
             RaisePropertyChanged(Function() StopPositionMilliseconds)
+            RaisePropertyChanged(Function() StopPositionReadOnly)
+            RaisePropertyChanged(Function() IsPlayFromPositionUsable)
         End Set
     End Property
 
@@ -573,7 +578,113 @@ Public Class PlayerActionFile
             If mIsLoadingFailed = value Then Return
             mIsLoadingFailed = value
             RaisePropertyChanged(Function() IsLoadingFailed)
+            RaisePropertyChanged(Function() CanSetPlayFromPosition)
+            RaisePropertyChanged(Function() IsPlayFromPositionUsable)
         End Set
+    End Property
+
+#End Region
+
+
+#Region " CanSetPlayFromPosition read-only notifying property "
+
+    ''' <summary>
+    ''' Whether the file can play, so a "play from here" mark can be set and used: it was found and loaded,
+    ''' and its duration is known.
+    ''' </summary>
+    ''' <remarks>A missing file is known by <see cref="IsLoadingFailed"/>, set when it is loaded or started.</remarks>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    Public ReadOnly Property CanSetPlayFromPosition As Boolean
+        Get
+            Return Not IsLoadingFailed AndAlso HasDuration AndAlso Duration > TimeSpan.Zero
+        End Get
+    End Property
+
+#End Region
+
+
+#Region " PlayFromPosition notifying property "
+
+    Private mPlayFromPosition As TimeSpan?
+
+
+    ''' <summary>
+    ''' The "play from here" mark: where a start by the operator begins; Nothing when there is no mark.
+    ''' </summary>
+    ''' <remarks>
+    ''' A rehearsal aid: not saved, not copied, does not make the playlist modified.
+    ''' A new mark on an action that a trigger starts tells the operator that only a manual start uses it.
+    ''' </remarks>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    Public Property PlayFromPosition As TimeSpan?
+        Get
+            Return mPlayFromPosition
+        End Get
+        Set(value As TimeSpan?)
+            If Nullable.Equals(mPlayFromPosition, value) Then Return
+
+            Dim isNewMark = Not mPlayFromPosition.HasValue AndAlso value.HasValue
+            mPlayFromPosition = value
+            RaisePropertyChanged(Function() PlayFromPosition)
+            RaisePropertyChanged(Function() HasPlayFromPosition)
+            RaisePropertyChanged(Function() IsPlayFromPositionUsable)
+
+            If isNewMark AndAlso DelayType <> DelayTypes.Manual Then
+                InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogCommandExecuted(
+                    CommandMessages.MarkOnAutoStarted, Name)
+            End If
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " HasPlayFromPosition read-only property "
+
+    ''' <summary>
+    ''' Whether the action has a "play from here" mark.
+    ''' </summary>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    Public Overrides ReadOnly Property HasPlayFromPosition As Boolean
+        Get
+            Return mPlayFromPosition.HasValue
+        End Get
+    End Property
+
+#End Region
+
+
+#Region " IsPlayFromPositionUsable read-only property "
+
+    ''' <summary>
+    ''' Whether a manual start uses the mark: it lies in the played part, from the start position to the duration
+    ''' minus the stop position.
+    ''' </summary>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    Public ReadOnly Property IsPlayFromPositionUsable As Boolean
+        Get
+            Return IsInPlayedPart(mPlayFromPosition)
+        End Get
+    End Property
+
+#End Region
+
+
+#Region " UsablePlayFromPosition read-only property "
+
+    ''' <inheritdoc/>
+    ''' <remarks>Read by the playback library on a pool thread.</remarks>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    Public ReadOnly Property UsablePlayFromPosition As TimeSpan? Implements ISoundProducer.UsablePlayFromPosition
+        Get
+            Dim mark = mPlayFromPosition
+            Return If(IsInPlayedPart(mark), mark, Nothing)
+        End Get
     End Property
 
 #End Region
@@ -612,14 +723,19 @@ Public Class PlayerActionFile
     ''' Override it to update the playback position from inside the action.
     ''' Use SetPlayPosition(...) to set the value and raise the PropertyChanged.
     ''' </summary>
+    ''' <remarks>
+    ''' Runs on a pool thread (the tick) while the UI and the player thread may clear <see cref="mPlayer"/>:
+    ''' the player is read once.
+    ''' </remarks>
     Public Overrides Sub UpdatePlayPosition()
-        If mPlayer Is Nothing Then Return
+        Dim player = mPlayer
+        If player Is Nothing Then Return
 
-        mPlayer.Execute(
+        player.Execute(
             Sub()
-                If mPlayer Is Nothing Then Return
-                SetPlayPosition(mPlayer.Position)
-                If StopPositionMilliseconds > 0 AndAlso mPlayer.Position >= Duration - StopPosition Then StopPlayer(False)
+                If mPlayer IsNot player Then Return
+                SetPlayPosition(player.Position)
+                If StopPositionMilliseconds > 0 AndAlso player.Position >= Duration - StopPosition Then StopPlayer(False)
             End Sub)
     End Sub
 
@@ -693,6 +809,12 @@ Public Class PlayerActionFile
 
     ''' <inheritdoc/>
     Public Overrides Sub PrepareStart()
+        PrepareStartAt(StartPosition)
+    End Sub
+
+
+    ''' <inheritdoc/>
+    Public Sub PrepareStartAt(position As TimeSpan) Implements ISoundProducer.PrepareStartAt
         MyBase.PrepareStart()
 
         If mPlayer Is Nothing Then
@@ -707,7 +829,7 @@ Public Class PlayerActionFile
                                 .ActionName = Name
                             }
                             SetPlaybackInfo(Volume)
-                            SetPlayPosition(StartPosition)
+                            SetPlayPosition(position)
                         End Sub)
 
         mPlayer.Open(AbsFileToPlay, mPlaylistAudioConfig.Logical.Channel(Channel).Channel)
@@ -737,12 +859,12 @@ Public Class PlayerActionFile
     Public Overrides Sub [Stop](intendedResume As Boolean)
         If intendedResume And mPlayer IsNot Nothing Then
             mPlayer.Pause()
+            MyBase.Stop(intendedResume)
         Else
             StopPlayer(True)
+            MyBase.Stop(intendedResume)
             SetPlayPosition(StartPosition)
         End If
-
-        MyBase.Stop(intendedResume)
     End Sub
 
 
@@ -784,19 +906,23 @@ Public Class PlayerActionFile
     ''' Stop the playback, unregister event handlers.
     ''' </summary>
     ''' <param name="asCommand">If not UI command (False), send the EndReached event.</param>
+    ''' <remarks>
+    ''' Runs on the UI thread (a command) or the player thread (the end); the one that takes the player stops it.
+    ''' </remarks>
     Private Sub StopPlayer(asCommand As Boolean)
-        If mPlayer Is Nothing Then Return
+        Dim player = Interlocked.Exchange(mPlayer, Nothing)
+        If player Is Nothing Then Return
 
-        RemoveHandler mPlayer.MediaOpened, AddressOf MediaOpenedHandler
-        RemoveHandler mPlayer.MediaEnded, AddressOf MediaEndedHandler
-        RemoveHandler mPlayer.MediaFailed, AddressOf MediaFailedHandler
+        RemoveHandler player.MediaOpened, AddressOf MediaOpenedHandler
+        RemoveHandler player.MediaEnded, AddressOf MediaEndedHandler
+        RemoveHandler player.MediaFailed, AddressOf MediaFailedHandler
 
-        mPlayer.Stop()
-        mPlayer.Dispose()
-        mPlayer = Nothing
+        player.Stop()
+        player.Dispose()
 
         If Not asCommand Then
             MyBase.Stop(False)
+            SetPlayPosition(StartPosition)
             RaiseEvent EndReached(Me)
         End If
     End Sub
@@ -840,6 +966,16 @@ Public Class PlayerActionFile
     End Sub
 
 
+    ''' <summary>
+    ''' Whether the given mark lies in the played part of a file that can play.
+    ''' </summary>
+    Private Function IsInPlayedPart(mark As TimeSpan?) As Boolean
+        If Not mark.HasValue OrElse Not CanSetPlayFromPosition Then Return False
+
+        Return mark.Value >= StartPosition AndAlso mark.Value <= Duration - StopPosition
+    End Function
+
+
 #End Region
 
 
@@ -875,6 +1011,18 @@ Public Class PlayerActionFile
         MessageLog.LogFileError("{0}: {1}", Path.GetFileName(args.FileName), args.Reason)
         IsLoadingFailed = True
         StopPlayer(False)
+    End Sub
+
+
+    ''' <summary>
+    ''' The duration belongs to the base class: tell the views that the mark may have become usable or unusable,
+    ''' and whether one can be set.
+    ''' </summary>
+    Private Sub DurationChangedHandler(sender As Object, args As PropertyChangedEventArgs) Handles Me.PropertyChanged
+        If args.PropertyName <> NameOf(Duration) AndAlso args.PropertyName <> NameOf(HasDuration) Then Return
+
+        RaisePropertyChanged(Function() CanSetPlayFromPosition)
+        RaisePropertyChanged(Function() IsPlayFromPositionUsable)
     End Sub
 
 #End Region

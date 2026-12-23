@@ -11,6 +11,43 @@
 	<local:WaveformConverter x:Key="WaveformConverter"/>
 	<res:BooleanToVisibilityConverter x:Key="BooleanToVisibleCollapsedConverter"/>
 	<common:StringFormatConverter x:Key="StringFormatConverter"/>
+	<res:EnumToBooleanConverter x:Key="EnumToFalseTrueConverter" MatchValue="False" NonMatchValue="True"/>
+
+
+	<!-- "Play from here" mark: a 2 px line outlined on both sides... -->
+	<Style x:Key="PlayFromMarkLineStyle" TargetType="{x:Type Border}">
+		<Setter Property="Width" Value="4"/>
+		<Setter Property="HorizontalAlignment" Value="Left"/>
+		<Setter Property="BorderThickness" Value="1,0"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource ButtonTextBrush}"/>
+		<Setter Property="Background" Value="{DynamicResource PlayIndicatorBrush}"/>
+		<Setter Property="SnapsToDevicePixels" Value="True"/>
+	</Style>
+
+
+	<!-- ...with a pennant pointing right at its top. Hollow: Fill Transparent, Stroke PlayIndicatorBrush. -->
+	<Style x:Key="PlayFromMarkPennantStyle" TargetType="{x:Type Path}">
+		<Setter Property="Width" Value="8"/>
+		<Setter Property="Height" Value="8"/>
+		<Setter Property="Margin" Value="3,0,0,0"/>
+		<Setter Property="HorizontalAlignment" Value="Left"/>
+		<Setter Property="VerticalAlignment" Value="Top"/>
+		<Setter Property="Stretch" Value="Fill"/>
+		<Setter Property="Data" Value="M 0,0 L 1,0.5 L 0,1 Z"/>
+		<Setter Property="StrokeThickness" Value="1"/>
+		<Setter Property="StrokeLineJoin" Value="Round"/>
+		<Setter Property="Stroke" Value="{DynamicResource ButtonTextBrush}"/>
+		<Setter Property="Fill" Value="{DynamicResource PlayIndicatorBrush}"/>
+	</Style>
+
+
+	<!-- Dark edge under a hollow pennant, so that it shows on the played (light) part of a waveform:
+		 the pennant's triangle, 1 px larger on each side, stroked 3 px wide -->
+	<Style x:Key="PlayFromMarkPennantOutlineStyle" TargetType="{x:Type Path}" BasedOn="{StaticResource PlayFromMarkPennantStyle}">
+		<Setter Property="StrokeThickness" Value="3"/>
+		<Setter Property="Fill" Value="Transparent"/>
+		<Setter Property="Visibility" Value="Collapsed"/>
+	</Style>
 
 
 	<DataTemplate x:Key="PlaybackProgressBarTemplate">
@@ -30,15 +67,36 @@
 				<ColumnDefinition Width="{Binding StopGridLength, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
 			</Grid.ColumnDefinitions>
 
+			<!-- "Play from here" mark: over the waveform, under the dimmers. Symmetric around the mark, so that near the right end it can turn to point left. -->
+			<Grid Grid.ColumnSpan="5" IsHitTestVisible="False"
+				  Visibility="{Binding IsPlayFromShown, RelativeSource={RelativeSource TemplatedParent},
+							   Converter={StaticResource BooleanToVisibleCollapsedConverter}}">
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="{Binding PlayFromGridLength, RelativeSource={RelativeSource TemplatedParent}}"/>
+					<ColumnDefinition Width="*"/>
+				</Grid.ColumnDefinitions>
+
+				<Grid Name="PlayFromMark" Width="20" HorizontalAlignment="Right" Margin="0,0,-10,0"
+					  RenderTransformOrigin="0.5,0.5">
+					<Border Style="{DynamicResource PlayFromMarkLineStyle}" HorizontalAlignment="Center"/>
+					<Path Name="PlayFromPennantOutline" Style="{DynamicResource PlayFromMarkPennantOutlineStyle}"
+						  Width="10" Height="10" Margin="10,0,0,0"/>
+					<Path Name="PlayFromPennant" Style="{DynamicResource PlayFromMarkPennantStyle}" Margin="11,1,0,0"/>
+				</Grid>
+			</Grid>
+
 			<Border Name="LeftDimmer"
 					Background="{Binding Background, RelativeSource={RelativeSource AncestorType={x:Type res:PlaylistItem}}}"
 					Opacity="{StaticResource SkippedAudioBgOpacity}"/>
 			
-			<GridSplitter Grid.Column="1" Style="{DynamicResource WaveSplitterStyle}"
+			<!-- Over both dimmers, so that the grab area beside each line is not covered -->
+			<GridSplitter Grid.Column="1" Style="{DynamicResource WaveSplitterStyle}" Panel.ZIndex="1"
+						  Padding="{Binding StartLineGrabMargin, RelativeSource={RelativeSource TemplatedParent}}"
 						  Visibility="{Binding IsEnabled, RelativeSource={RelativeSource TemplatedParent},
 									   Converter={StaticResource BooleanToVisibleCollapsedConverter}}"/>
-			
-			<GridSplitter Grid.Column="3" Style="{DynamicResource WaveSplitterStyle}"
+
+			<GridSplitter Grid.Column="3" Style="{DynamicResource WaveSplitterStyle}" Panel.ZIndex="1"
+						  Padding="{Binding StopLineGrabMargin, RelativeSource={RelativeSource TemplatedParent}}"
 						  Visibility="{Binding IsEnabled, RelativeSource={RelativeSource TemplatedParent},
 									   Converter={StaticResource BooleanToVisibleCollapsedConverter}}"/>
 			
@@ -54,14 +112,44 @@
 				<Setter Property="Background" TargetName="LeftDimmer" Value="{DynamicResource BackgroundBrush}"/>
 				<Setter Property="Background" TargetName="RightDimmer" Value="{DynamicResource BackgroundBrush}"/>
 			</DataTrigger>
+			<Trigger Property="IsAutoStarted" Value="True">
+				<Setter Property="Fill" TargetName="PlayFromPennant" Value="Transparent"/>
+				<Setter Property="Stroke" TargetName="PlayFromPennant" Value="{DynamicResource PlayIndicatorBrush}"/>
+				<Setter Property="Visibility" TargetName="PlayFromPennantOutline" Value="Visible"/>
+			</Trigger>
+			<Trigger Property="ShowPlayFromPennant" Value="False">
+				<Setter Property="Visibility" TargetName="PlayFromPennant" Value="Collapsed"/>
+				<Setter Property="Visibility" TargetName="PlayFromPennantOutline" Value="Collapsed"/>
+			</Trigger>
+			<Trigger Property="IsPlayFromNearEnd" Value="True">
+				<Setter Property="RenderTransform" TargetName="PlayFromMark">
+					<Setter.Value>
+						<ScaleTransform ScaleX="-1"/>
+					</Setter.Value>
+				</Setter>
+			</Trigger>
 		</ControlTemplate.Triggers>
 	</ControlTemplate>
 
-	
+
+	<!-- Waveform overlay of the playlist rows, "Now" and "Next": start and stop lines, the mark with its pennant -->
 	<DataTemplate x:Key="StartStopOverlayItemTemplate" DataType="{x:Type act:PlayerActionFile}">
 		<res:StartStopOverlayControl StartPosition="{Binding StartPosition}"
 									 StopPosition="{Binding StopPosition}"
 									 Duration="{Binding Duration}"
+									 PlayFromPosition="{Binding PlayFromPosition, Mode=OneWay}"
+									 IsAutoStarted="{Binding DelayType, Converter={StaticResource EnumToFalseTrueConverter}, ConverterParameter=Manual}"
+									 Template="{DynamicResource StartStopOverlayTemplate}"/>
+	</DataTemplate>
+
+
+	<!-- Waveform overlay of the action editor: the pennant of the mark is in the lane above the waveform -->
+	<DataTemplate x:Key="StartStopOverlayEditorItemTemplate" DataType="{x:Type act:PlayerActionFile}">
+		<res:StartStopOverlayControl StartPosition="{Binding StartPosition}"
+									 StopPosition="{Binding StopPosition}"
+									 Duration="{Binding Duration}"
+									 PlayFromPosition="{Binding PlayFromPosition, Mode=OneWay}"
+									 ShowPlayFromPennant="False"
 									 Template="{DynamicResource StartStopOverlayTemplate}"/>
 	</DataTemplate>
 

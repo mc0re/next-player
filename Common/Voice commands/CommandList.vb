@@ -20,7 +20,10 @@
             {"StopActionCommand", "Stop action", "Stop this"},
             {"SetNextCommand", "Set action as next", "Set next", CommandFlags.Confirm},
             {"SelectActiveCommand", "Select active action in the playlist", "Select active", CommandFlags.Confirm},
-            {"SelectNextCommand", "Select 'next' action in the playlist", "Select next", CommandFlags.Confirm}
+            {"SelectNextCommand", "Select 'next' action in the playlist", "Select next", CommandFlags.Confirm},
+            {"SetPlayFromMarkCommand", "Set ""play from here"" mark at the playback position", "Mark here"},
+            {"RemovePlayFromMarkCommand", "Remove ""play from here"" mark", "Remove mark"},
+            {"RemoveAllPlayFromMarksCommand", "Remove all ""play from here"" marks", "Remove all marks"}
         }},
         {"Item editing", New VoiceCommandDescriptionCollection() From {
             {"RelativeVolumeUpCommand", "Decrease volume of all actions but this", "Emphasize up", CommandFlags.Confirm},

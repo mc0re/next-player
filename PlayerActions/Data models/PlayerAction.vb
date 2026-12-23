@@ -245,6 +245,7 @@ Public MustInherit Class PlayerAction
     ''' Whether the action has duration.
     ''' For an effect, this is whether to stop the target(s) after the <see cref="Duration"/> is reached.
     ''' </summary>
+    <AffectsTriggers>
     Public Property HasDuration As Boolean Implements IPlayerAction.HasDuration
         Get
             Return mHasDuration
@@ -269,6 +270,7 @@ Public MustInherit Class PlayerAction
     ''' Action duration.
     ''' </summary>
     <XmlIgnore, SerializedAs>
+    <AffectsTriggers>
     Public Property Duration As TimeSpan Implements IPlayerAction.Duration
         Get
             Return mDuration
@@ -608,8 +610,15 @@ Public MustInherit Class PlayerAction
 
 #Region " StartPosition non-persistent property "
 
+    ''' <summary>
+    ''' From which position the playback starts.
+    ''' </summary>
+    ''' <remarks>
+    ''' A derived class raises the change of this name, so the list sees it (it does not see derived properties).
+    ''' </remarks>
     <XmlIgnore()>
     <IgnoreForReport()>
+    <AffectsTriggers>
     Public Overridable ReadOnly Property StartPositionReadOnly As TimeSpan Implements IPlayerAction.StartPosition
         Get
             Return TimeSpan.Zero
@@ -621,11 +630,37 @@ Public MustInherit Class PlayerAction
 
 #Region " StopPosition non-persistent property "
 
+    ''' <summary>
+    ''' Where the playback stops, counted from the end.
+    ''' </summary>
+    ''' <remarks>
+    ''' A derived class raises the change of this name, so the list sees it (it does not see derived properties).
+    ''' </remarks>
     <XmlIgnore()>
     <IgnoreForReport()>
+    <AffectsTriggers>
     Public Overridable ReadOnly Property StopPositionReadOnly As TimeSpan Implements IPlayerAction.StopPosition
         Get
             Return TimeSpan.Zero
+        End Get
+    End Property
+
+#End Region
+
+
+#Region " HasPlayFromPosition non-persistent property "
+
+    ''' <summary>
+    ''' Whether the action has a "play from here" mark.
+    ''' </summary>
+    ''' <remarks>
+    ''' A derived class raises the change of this name, so the list sees it (it does not see derived properties).
+    ''' </remarks>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    Public Overridable ReadOnly Property HasPlayFromPosition As Boolean
+        Get
+            Return False
         End Get
     End Property
 

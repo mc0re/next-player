@@ -17,8 +17,39 @@
     <local:SlideIndexToImageConverter x:Key="SlideIndexToImageConverter"/>
 	<local:SlideIndexToTextConverter x:Key="SlideIndexToTextConverter"/>
 	<common:StringFormatConverter x:Key="StringFormatConverter"/>
+	<res:EnumToBooleanConverter x:Key="EnumToFalseTrueConverter" MatchValue="False" NonMatchValue="True"/>
 
-	
+
+	<!-- "Play from here" mark under the duration, in the place of the position while the file has a mark and is not
+		 playing. Text only: no wider than the duration, so that the time column and the rows do not move. -->
+	<Style x:Key="PlayFromMarkTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MainTextStyle}">
+		<Setter Property="Foreground" Value="{DynamicResource PlayIndicatorBrush}"/>
+		<Setter Property="HorizontalAlignment" Value="Right"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+		<Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+		<Setter Property="ToolTip" Value="Manual start from the mark (minutes:seconds)"/>
+		<Setter Property="Visibility"
+				Value="{Binding HasPlayFromPosition, Converter={StaticResource BooleanToVisibleCollapsedConverter}, FallbackValue=Collapsed}"/>
+
+		<Style.Triggers>
+			<!-- While playing, the position is shown here instead -->
+			<DataTrigger Binding="{Binding IsPlaying}" Value="True">
+				<Setter Property="Visibility" Value="Collapsed"/>
+			</DataTrigger>
+			<DataTrigger Binding="{Binding DelayType, Converter={StaticResource EnumToFalseTrueConverter}, ConverterParameter=Manual}" Value="True">
+				<Setter Property="ToolTip" Value="Mark, used only for a manual start (minutes:seconds)"/>
+			</DataTrigger>
+			<DataTrigger Binding="{Binding IsPlayFromPositionUsable, FallbackValue=True}" Value="False">
+				<Setter Property="Foreground" Value="{DynamicResource DisabledTextBrush}"/>
+				<Setter Property="ToolTip" Value="Mark outside the played part: not used"/>
+			</DataTrigger>
+			<DataTrigger Binding="{Binding CanSetPlayFromPosition, FallbackValue=True}" Value="False">
+				<Setter Property="ToolTip" Value="File not loaded: the mark is not used"/>
+			</DataTrigger>
+		</Style.Triggers>
+	</Style>
+
+
 	<!-- Unsupported action, should never appear -->
 	<DataTemplate x:Key="PlaylistItemUnsupportedTemplate">
 		<TextBlock Style="{DynamicResource PlaylistTextStyle}" Text="Unsupported action"/>
@@ -140,6 +171,9 @@
 					   Text="{Binding PlayPosition, Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='{}{0:mm\\:ss}'}"
 					   Visibility="{Binding IsPlaying, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
                        ToolTip="Playing position (minutes:seconds)" ToolTipService.ShowOnDisabled="True"/>
+
+			<TextBlock Grid.Column="3" Grid.Row="1" Margin="5,0,0,0" Style="{DynamicResource PlayFromMarkTextStyle}"
+					   Text="{Binding PlayFromPosition, Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='{}{0:mm\\:ss}'}"/>
 		</Grid>
 		
     	<DataTemplate.Triggers>
@@ -451,6 +485,9 @@
 							<KeyBinding Key="R" Command="{StaticResource ResetPlaylistCommand}" />
 							<KeyBinding Key="OemPeriod" Command="{StaticResource AddAutoVolumeCommand}" />
 							<KeyBinding Key="OemSemicolon" Command="{StaticResource AddCommentCommand}" />
+							<KeyBinding Key="M" Modifiers="Ctrl" Command="{StaticResource SetPlayFromMarkCommand}" />
+							<KeyBinding Key="M" Modifiers="Shift" Command="{StaticResource RemovePlayFromMarkCommand}" />
+							<KeyBinding Key="M" Modifiers="Ctrl+Shift" Command="{StaticResource RemoveAllPlayFromMarksCommand}" />
 
 							<KeyBinding Key="D1" Command="{StaticResource PlayStopParallelCommand}" CommandParameter="1" />
 							<KeyBinding Key="D2" Command="{StaticResource PlayStopParallelCommand}" CommandParameter="2" />

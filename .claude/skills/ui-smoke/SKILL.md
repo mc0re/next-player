@@ -17,8 +17,8 @@ triggered start) are described step by step in `.claude/tests/ui/smoke-tests.md`
    - `-Scenario S1,S7` runs a selection.
    - `-Silent` skips S7 and S8, which press transport buttons and play sound. Run them only when the user has
      agreed to sound or the volume is known to be 0.
-   - `-DropWasapiEnvironment` removes the example's environment that holds a WASAPI interface; without it the
-     player crashes about a second after a playback start on this machine (see `.claude/tasks/wasapi-crash.md`).
+   - `-DropWasapiEnvironment` removes the example's environment that holds a WASAPI interface. Not needed since
+     the MMDevAPI crash was fixed (`.claude/tasks/wasapi-crash.md`); use it only to compare with an older build.
    - `-PlayerExe <NextPlayer.exe>` runs against another build (a worktree of another branch, see
      `.claude/knowledge/agents/steve.md`); `-Out <folder>` writes the results elsewhere. From `pwsh -File`, pass
      the scenarios as one string: `-Scenario 'S7,S8'`.
@@ -28,7 +28,7 @@ triggered start) are described step by step in `.claude/tests/ui/smoke-tests.md`
    line in `C:\Temp\NextPlayer.log`.
 5. Compare with the baseline: `C:\Temp\next-player\update-nuget-packages\round1\baseline.md` (all eight pass
    with `-DropWasapiEnvironment`; the cache size and the number of listed Wave Out devices are the values to
-   compare). Report the build the run was made on: other work may rebuild the output between runs.
+   compare) and `C:\Temp\next-player\wasapi-crash\round2\full\results.md` (all eight pass with the full example). Report the build the run was made on: other work may rebuild the output between runs.
 
 What the scenarios do not cover is listed at the end of `smoke-tests.md`: the sound itself, the text windows, the
 PowerPoint slide, voice control.

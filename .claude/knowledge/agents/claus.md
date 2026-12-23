@@ -96,6 +96,31 @@
 - `player.ps1 start ... -Copy`, then a scratch UI Automation script: select a row (`SelectionItemPattern`), set the
   mark with `RangeValuePattern.SetValue(ms)` on id `PlayFromMarkLane`, `invoke 'Start next action'`. Find the
   window with `FindAll` on the root's children filtered by process id.
-- With `All features example.tpl` the player dies about a second after a sound starts (access violation in
-  `MMDevAPI.dll`, no managed log entry; see `.claude/tasks/wasapi-crash.md`): take the screenshot within that second, read the Windows
-  Application event log when the window is gone.
+- `run-smoke.ps1` can fail S1 ("waiting for the tool bar") on a slow first start of a fresh copy: rerun S1 alone,
+  then the whole suite, before suspecting the change. The log rolls: read `C:\Temp\NextPlayer*.log`, not only
+  `NextPlayer.log`; check crashes with `Get-WinEvent` (Application Error).
+- A native crash without a managed trace: add a throw-away `IO.File.AppendAllText` of `Environment.StackTrace` to
+  the suspect constructor and a `Finalize` that logs, build, run one smoke scenario, restore the file with
+  `git checkout --`. That is how the WASAPI crash was pinned (`.claude/tasks/wasapi-crash.md`).
+
+## Audio devices (`AudioChannelLibrary/Audio interfaces`)
+
+- MMDevAPI keeps no reference to a registered `IMMNotificationClient`: a registered client (and its enumerator)
+  that becomes garbage crashes the process in `MMDevAPI.dll` at the next notification. All device notifications go
+  through the one `AudioChangedListener.Instance` (a Shared singleton); it raises `DevicesUpdated` on a thread pool
+  thread, coalesced. Never register another client; interfaces subscribe with `WeakEventManager`.
+- `AudioPhysicalChannel`: `AudioInterface` and `AudioInterfaceType` set each other. The type setter creates a fresh
+  interface only when the type differs from the current interface's, so the instance the `XmlSerializer` loads is
+  kept (`AudioPhysicalChannelTests`). The constructor first creates the default type, which the load then replaces.
+- A device missing at load is only found at playback: WASAPI `CreatePlayer` returns `Nothing` (channel skipped,
+  no message), ASIO logs and returns `Nothing`, DirectSound fails in NAudio's playback thread.
+- The real interfaces need `Application.Current` (their constructors post to the dispatcher) and WaveOut queries the
+  devices: unit tests use `TestMono/Stereo/TripleOutputInterface` (`SetupTestIo`) and an `XmlSerializer` with those
+  as extra types.
+- `.tpl` round trip outside the player: 32-bit Windows PowerShell (STA), `New-Object System.Windows.Application`,
+  `LoadFrom` Common, AudioChannelLibrary, TextChannelLibrary, PlayerActions and a copied `PlayerTests.dll` from one
+  folder; map `IAudioOutputInterface` -> WaveOut, `ITextOutputInterface` -> `RenderTextInterface`, instances of
+  `TestConfig` (IVolumeConfiguration), `TestEffectDurationConfiguration`, `TestMessageLog`; take the private Shared
+  `PlayerActionCollection.Serializer` by reflection (no `AfterLoad`, so no `IConfiguration`). Output differs from
+  the file only in the root's namespace order and `Metadata` player name / version.
+- A playback start sends about 13 property notifications to every endpoint client.

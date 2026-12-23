@@ -10,16 +10,13 @@ rerun them after every change of packages, the build or the output code.
 ```powershell
 & .\.claude\scripts\player.ps1 build                                   # the scenarios run the last Debug build
 & .\.claude\tests\ui\run-smoke.ps1 -Task update-nuget-packages -Round 2   # all; about 80 s
-& .\.claude\tests\ui\run-smoke.ps1 -Round 2 -DropWasapiEnvironment       # all, on a copy without the WASAPI environment
 & .\.claude\tests\ui\run-smoke.ps1 -Scenario S1,S2 -Round 2               # some
 & .\.claude\tests\ui\run-smoke.ps1 -Silent -Round 2                       # without the two that play sound
 ```
 
-**Known crash (2026-12-23):** with the example as it is, the player dies about a second after any playback starts
-(`MMDevAPI.dll` access violation, or a call to address 0), so S7 and S8 fail. The example holds one environment
-(not this machine's) with a WASAPI output; without it nothing crashes. `-DropWasapiEnvironment` removes it from the
-copy (results go to `round<N>\no-wasapi\`). Run both until the defect is fixed: the plain run shows the defect,
-the other one the playback.
+Builds before the fix of `.claude/tasks/wasapi-crash.md` die in `MMDevAPI.dll` about a second after a playback
+start with the example as it is; `-DropWasapiEnvironment` removes its WASAPI environment from the copy (results go
+to `round<N>\no-wasapi\`) for such a build.
 
 - The runner copies `Examples\` to `C:\Temp\next-player\<task>\round<N>\Examples\` (fresh each run: S6 changes
   the copy) and starts the player with `player.ps1 start <copy> -Copy`: the user's settings, last playlist and the

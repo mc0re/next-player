@@ -56,14 +56,21 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   of a "playlist clock" trigger): "Big Ben chime, 5 sec after start" never starts after "Start the playlist in
   passive mode". Fixed on `feature/triggers-survive-edits` (the trigger fires at 5000 ms there); the entry goes with
   that merge. Run (smoke S8 against master), Steve.
+- The smoke start waits only 10 s for the tool bar after the "Loaded playlist" log line: on a slow first start of a
+  fresh copy (S1 took 78.7 s, S2 42.5 s in that run) S1 failed with "Timed out after 10 s waiting for the tool
+  bar", alone and in the next whole run it passed in 28 s. `.claude/tests/ui/smoke-lib.ps1:392`. Run
+  (`wasapi-crash\round4\full`), Claus.
 - After an aborted scenario `run-smoke.ps1` goes on without a reset: S8 after the aborted S7 failed because
   "Big Ben chime" had already played in S7 and the playlist was still active (in Steve's run S8 passed, although the
   log holds only S7's start of "Big Ben chime" at 16:52:03). `.claude/tests/ui/run-smoke.ps1:288-329`. Run, Vibeke.
 - The log has `UnhandledAppDomainException NAudio.MmException: InvalidParameter calling acmStreamClose at
   NAudio.Wave.Compression.AcmStream.Finalize()` (2026-12-23 15:22:46): an MP3 reader or ACM stream is left to the
   finalizer instead of being disposed. Log, Vibeke.
-- `AudioChangedListener.Dispose` calls `Instance.Dispose()`, i.e. itself, before it sets `mDisposed`: endless
-  recursion. `AudioChannelLibrary/Audio interfaces/AudioChangedListener.vb:78-86`. Reading, Vibeke.
+- A WASAPI channel whose device is not set or not present on this machine is skipped without a word:
+  `WasapiAudioInterface.CreatePlayer` returns `Nothing` and `NAudioPlayer.CollectLinks` leaves the channel out, so
+  that output stays silent and the message list says nothing (ASIO logs "Cannot open ASIO driver"). No fallback to
+  the default device. `AudioChannelLibrary/Audio interfaces/WasapiAudioInterface.vb:85`,
+  `NextPlayer/Audio/NAudioPlayer.vb:394`. Round-trip harness with an unknown device id, Claus.
 - `PlayerActionFile.Stop(True)` without a player takes the stop branch and resets the play position
   (`If intendedResume And mPlayer IsNot Nothing ... Else`). `PlayerActionFile.vb:740-745`. Reading, Rene.
 - `PlayerActionCollection` raises every list change twice (two handlers on `mItems.ListChanged`). Test, Telma.

@@ -38,7 +38,9 @@
 - The transport and load / save command handlers of the window end with `SetPlaylistInFocus()`, so that the
   playlist keys keep working after a button press; a new command that the operator uses between cues should too.
 - Colours of a waveform: track `GraphicsBrush`, played part `ProducerPlainBrush` (clipped from 0 to the position, so
-  after a seek everything left of the position looks played), progress line 1 px in the same brush.
+  after a seek everything left of the position looks played), progress line 1 px in the same brush. A disabled
+  waveform (playlist rows while clicks on rows are off, the default) plays in `GraphicsMarkBrush` instead: a mark on
+  a waveform has to show on three colours (track, producer, graphics mark).
 
 ## Start and stop position
 
@@ -91,6 +93,26 @@
 - DarkSkin values for mock-ups: background #282828, frame and graphics #8B8681, text #D3D3D3, selected #4D4B48,
   next #665437 with frame #EAFC56, producer and buttons #EF8316, play indicator #EAFC56, marks #FAF9F9,
   attention #FF0000, disabled text #808080.
+- A `.tps` file is the XAML of `SkinConfiguration` (`WpfResources/Skins`), one attribute per colour.
+  `SkinConfiguration.Load` reads it into a new object and copies every property: an attribute missing in an old
+  file keeps the field initializer of its property (the colours have none, so transparent - a new colour needs
+  one), and an attribute the player does not know fails the whole load ("Loading skin" box). Only the path is
+  stored (`My.Settings.CurrentSkin`); DarkSkin is an embedded resource, the two other skins are content files and,
+  says the manual, "more for demonstration purpose": weigh a finding in them accordingly.
+- Skin editor: `SkinEditorTemplate` in `WpfTemplates/Skins/SkinEditorControl.xaml`, groups "General settings",
+  "Headers", "Action types", "Playlist settings", "Action pane settings". A row is a `FontEditorControl`
+  (`Description` = the label; `BackColor` / `FrameColor` / `ForeColor` with an edit mode each; optional bold and
+  italic). The tool tip of a picker is built by the template ("Back: #AARRGGBB", "Frame: ...", "Text: ..."); a
+  one-colour row uses `ForeColor` with `BackColorEditMode="Hide"`. The manual (6.3.7 "Appearance") lists no
+  colours.
+- Round button backgrounds are radial gradients made from one skin colour with
+  `{res:SkinColorBinding <Colour>, ConverterParameter=<lightness change>}` (HSL lightness, stops 0 / 0.24 / 0.7 /
+  0): a button in a new colour needs a brush in `Colors.xaml`, not a second skin colour.
+- Lightness in DarkSkin: the waveform grey and the producer orange are both mid-light (contrast 1.3 with each
+  other); only yellow, teal and white are brighter. A saturated colour on a waveform is told apart by hue and by
+  its `ButtonTextBrush` edge, not by lightness; text in it needs relative luminance of 0.39 or more to reach 3:1 on
+  the "next" row. In "Black and white" greys appear only through opacity (dimmers, disabled images); in "Rainbow"
+  `ButtonTextBrush` is light peach and the skin's own button images have a contrast below 2.
 - Mouse-over convention: the content of a button fades to `MouseOverOpacity`; there is no hover background brush.
 - Per-environment safety switches exist ("Allow click on progress bar in playlist", "Allow drag-and-drop on
   playlist", `SettingsWindow.xaml`); the kinds of configuration are in `NextPlayer/Configuration/Readme.txt`.
@@ -104,5 +126,12 @@
   --window-size=1000,1500 --screenshot="C:\Temp\...\mockup.png" "file:///C:/Temp/.../mockup.html"` (one line, Git
   Bash). The window height cuts the page: raise it until the last caption is inside. The two "Missing value path"
   lines Chrome prints are harmless. Say in the mock-up that it is drawn from the XAML and is not a screenshot.
+  Chrome sometimes does not exit after writing the PNG (it shares the user's profile): prefix `timeout 60` and add
+  `--user-data-dir=<scratchpad>\chrome-profile`. For a close look render with `--force-device-scale-factor=2` into
+  the scratchpad and crop with a few lines of `System.Drawing` (the Read tool scales a large picture down).
+- The geometry of every button image is in `Skins/Graphics.xaml` (`PathGeometry Figures`, 100 x 100 grid, pen 20):
+  paste it into an SVG `path` and scale by content size / 120 (the pen counts into the bounds).
+- `node` is installed: contrast ratios (WCAG relative luminance) and hue distances for a colour proposal take a
+  ten-line script; give the figures per skin in the spec.
 - Manual text without Word: strip the RTF of `NextPlayer/Resources/LocalHelp.rtf` with a few regular expressions
   in a scratch script (it is 10 MB because of the pictures) and search the lines.

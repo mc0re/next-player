@@ -1,7 +1,6 @@
 ﻿Imports System.ComponentModel
 Imports System.Windows
 Imports NAudio.CoreAudioApi
-Imports NAudio.CoreAudioApi.Interfaces
 Imports NAudio.Wave
 
 
@@ -9,15 +8,6 @@ Imports NAudio.Wave
 <Serializable>
 Public Class WasapiAudioInterface
     Inherits AudioOutputInterfaceBase
-    Implements IMMNotificationClient
-
-#Region " Fields "
-
-    <NonSerialized>
-    Private mDeviceEnumerator As MMDeviceEnumerator
-
-#End Region
-
 
 #Region " Latency property "
 
@@ -75,8 +65,8 @@ Public Class WasapiAudioInterface
     ''' Create as a default audio interface.
     ''' </summary>
     Public Sub New()
-        mDeviceEnumerator = New MMDeviceEnumerator()
-        mDeviceEnumerator.RegisterEndpointNotificationCallback(Me)
+        WeakEventManager(Of AudioChangedListener, EventArgs).
+            AddHandler(AudioChangedListener.Instance, "DevicesUpdated", AddressOf DevicesUpdatedHandler)
         UpdateDeviceInfo()
     End Sub
 
@@ -86,14 +76,16 @@ Public Class WasapiAudioInterface
 #Region " IAudioOutputInterface methods "
 
     Public Overrides Function CreatePlayer() As IWavePlayer
-        Dim dev = (
-            From d In mDeviceEnumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
-            Where d.ID = DeviceId
-        ).FirstOrDefault()
+        Using deviceEnumerator As New MMDeviceEnumerator()
+            Dim dev = (
+                From d In deviceEnumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
+                Where d.ID = DeviceId
+            ).FirstOrDefault()
 
-        If dev Is Nothing Then Return Nothing
+            If dev Is Nothing Then Return Nothing
 
-        Return New WasapiOut(dev, AudioClientShareMode.Shared, True, Latency)
+            Return New WasapiOut(dev, AudioClientShareMode.Shared, True, Latency)
+        End Using
     End Function
 
 #End Region
@@ -101,24 +93,35 @@ Public Class WasapiAudioInterface
 
 #Region " Utility "
 
+    ''' <summary>
+    ''' React on audio device updates.
+    ''' </summary>
+    ''' <remarks>Runs on a thread pool thread.</remarks>
+    Private Sub DevicesUpdatedHandler(sender As Object, args As EventArgs)
+        UpdateDeviceInfo()
+    End Sub
+
+
     Private Sub UpdateDeviceInfo()
         Try
-            Dim devList = mDeviceEnumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
-            Dim defDevice = mDeviceEnumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia)
+            Dim wasapiList As List(Of WasapiInterfaceInfo)
 
-            If sDeviceList IsNot Nothing AndAlso devList.Count = sDeviceList.Count Then
-                Return
-            End If
+            Using deviceEnumerator As New MMDeviceEnumerator()
+                Dim devList = deviceEnumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
+                Dim defDevice = deviceEnumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia)
 
-            Dim wasapiList = (
-                From d In devList
-                Select New WasapiInterfaceInfo With {
-                    .Id = d.ID,
-                    .Name = d.FriendlyName,
-                    .Icon = d.IconPath,
-                    .IsDefault = (d.ID = defDevice.ID)
-                }
-            ).ToList()
+                If sDeviceList IsNot Nothing AndAlso devList.Count = sDeviceList.Count Then Return
+
+                wasapiList = (
+                    From d In devList
+                    Select New WasapiInterfaceInfo With {
+                        .Id = d.ID,
+                        .Name = d.FriendlyName,
+                        .Icon = d.IconPath,
+                        .IsDefault = (d.ID = defDevice.ID)
+                    }
+                ).ToList()
+            End Using
 
             Application.Current.Dispatcher.BeginInvoke(
                 Sub()
@@ -163,35 +166,6 @@ Public Class WasapiAudioInterface
         For Each delDev In toDel
             sDeviceList.Remove(delDev)
         Next
-    End Sub
-
-#End Region
-
-
-#Region " IMMNotificationClient implementation "
-
-    Public Sub OnDeviceStateChanged(deviceIdentifier As String, newState As DeviceState) Implements IMMNotificationClient.OnDeviceStateChanged
-        UpdateDeviceInfo()
-    End Sub
-
-
-    Public Sub OnDeviceAdded(deviceIdentifier As String) Implements IMMNotificationClient.OnDeviceAdded
-        UpdateDeviceInfo()
-    End Sub
-
-
-    Public Sub OnDeviceRemoved(deviceIdentifier As String) Implements IMMNotificationClient.OnDeviceRemoved
-        UpdateDeviceInfo()
-    End Sub
-
-
-    Public Sub OnDefaultDeviceChanged(flow As DataFlow, role As Role, defaultDeviceId As String) Implements IMMNotificationClient.OnDefaultDeviceChanged
-        UpdateDeviceInfo()
-    End Sub
-
-
-    Public Sub OnPropertyValueChanged(pwstrDeviceId As String, key As PropertyKey) Implements IMMNotificationClient.OnPropertyValueChanged
-        UpdateDeviceInfo()
     End Sub
 
 #End Region

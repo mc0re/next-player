@@ -89,8 +89,8 @@
 
 ## Traps of this machine (2026-12-23)
 
-- The example playlist crashes the player about a second after any playback start (MMDevAPI, see `wasapi-crash.md`);
-  remove the environment with a `WasapiAudioInterface` from the copy to play (`run-smoke.ps1 -DropWasapiEnvironment`).
+- Builds before the fix of `wasapi-crash.md` die about a second after any playback start with the example playlist
+  (MMDevAPI); for such a build remove its WASAPI environment from the copy (`run-smoke.ps1 -DropWasapiEnvironment`).
 - For trigger experiments also disable "Show PowerPoint slide" and the two text actions in the copy: they start
   PowerPoint and text windows on the user's screen after "Undiscovered creature".
 - Windows 10.0.26300 (Insider), the player runs as a 64-bit process (Any CPU build), computer volume 0.

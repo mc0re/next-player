@@ -1,0 +1,155 @@
+# Playback threading
+
+Status: APPROVED 2026-12-23: investigated by Rene, design proposed; the user said yes to step 1 (the ordered
+worker queue) as a task of its own, on its own branch. Steps 2 and 3 and the two questions under Open wait for
+the user. Step 0 is built within `triggers-survive-edits`.
+
+
+## Goal
+
+Playback operations run in the order they were given; the UI thread never waits for the playback library; a
+failure is logged and shown in the message list and does not lose the show.
+
+
+## What is known (Rene, 2026-12-23)
+
+Source: `C:\Temp\next-player\triggers-survive-edits\round2\rene-review.md`, part 2. M1 to M8 ran the real
+`AudioManager` in a harness (`round2\Verify2Mgr.cs`: thread pool and timer as in production, a pumped
+`SynchronizationContext` as the UI thread, stand-in producers, no sound); V scenarios ran the library on one thread.
+
+### Who runs what
+
+- **UI thread:** list edits and `ArrangeStructure` (it owns the items); the `AudioManager` API calls, each queued to
+  the pool; `TakePlaylistSnapshot`; the `ProcessActions` lambda (`Stop`, `PrepareStart`, `Start`, the events to the
+  window). It also enters the library: `IsPlaying` / `IsActive` / `IsManuallyPaused` (`AudioManager.vb:137-162`,
+  asked by every `CanExecute`), `CreateState` (`:435`) and the second half of `Restart` (`:240`, a full `Play`).
+- **Thread pool:** every library operation (`StartOperation`, `:376-379`), one work item each, not ordered. The
+  timer queues a tick every interval, also while the previous tick runs (`:356-366`). A tick runs
+  `UpdatePlayPosition` of every playing action, so automations apply their effect on the pool thread.
+- **Library context** (`<Synchronization>`): one caller at a time; no order between queued operations, no
+  protection for anything outside the library.
+- **Player thread, one per playing file** (`NAudioPlayer.vb:153-171`): open, play, pause, position; `MediaOpened`,
+  `MediaEnded`, `MediaFailed`, so `HasDuration`, `Duration`, `IsPlaying`, `PlayPosition`, `EndReached` and their
+  list events. `Execute` is a blocking `Dispatcher.Invoke` that swallows exceptions (`:269-277`); every tick uses
+  it for every file (`PlayerActionFile.vb:617-626`). With the environment option `UseNAudio` off
+  (`AppConfiguration.vb:870-877`, default on, only in the configuration file) the player is `MediaPlayerWrapper`,
+  whose `Execute` invokes into the UI thread (`MediaPlayerWrapper.vb:104-106`).
+- **NAudio audio threads:** `VolumeProvider.Read`, with its own Try/Catch and log. **Duration player thread:**
+  `DurationLibrary.OnMediaOpened` sets `HasDuration` and `Duration` after a load.
+- **Back to the UI:** `mCallbackSc.Post`; the window and the message log use `BeginInvoke`. With NAudio no blocking
+  call into the UI thread on the playback path; with `MediaPlayerWrapper` one per tick.
+
+### Shared without protection
+
+- The order of operations: only the playlist snapshots are ordered; "Play", "Stop", "Reset", ticks, seeks and ends
+  are separate pool items.
+- Structure read live on pool threads: `ReferenceAction`, `NextAction`, `Parallels`, the delay properties,
+  `IsEnabled` (`AudioPlaybackLibrary.vb:200, 214, 681-699, 721, 784`; `NotificationCollection.vb:316-359`;
+  `PlaybackStatus.vb:174, 190`). References are read atomically; `Parallels` is an enumerated list.
+- Writes to the items from pool threads: `GetGlobalParallels` (`PlaylistStructureLibrary.vb:52-64`) toggles
+  `HasParallelIndex` of every manual global parallel on each call (V3: one `PlaylistChanged` raised 2 property
+  changes and 4 list events on the pool thread, each walking the whole `BindingList`); `UpdateFadeOuts` and the
+  effect generator change `GeneratedEffects` (`AudioPlaybackLibrary.vb:730`, `EffectGenerator.vb:25`). Since the
+  trigger fix `SetActiveActions` runs on the pool on every edit burst.
+- State the library decides on, written later by other threads: `IsPlaying` (UI and player thread), `IsActive`
+  (two posts later), `PlayPosition`. V10: a dependant just put into `Stopping` still reads as playing and gets no
+  trigger.
+- `PlaybackStatus` outside the context: `CreateState` (`AudioManager.vb:382-390`) reads it on pool and UI threads;
+  `Reset` clears `ActiveParallels` in place (`PlaybackStatus.vb:149`).
+- `mPlayer` of `PlayerActionFile`: used by the UI thread, the pool and the player thread with check-then-use
+  (`PlayerActionFile.vb:618-620, 790-798`).
+- Effect targets: `TargetList` and `Effects` are refilled by `ArrangeStructure` while a tick enumerates them
+  (`PlayerActionAutomation.vb:211`, `PlayerActionVolumeAutomation.vb:143`).
+
+### What can bite in a show
+
+1. **The UI freezes while a tick waits for a player thread** (opening a file: `FileCache` reads it whole, then the
+   device starts). Ticks pile up behind it and the UI thread joins the queue at the next `CanExecute`. Measured
+   (M7): 400 ms per tick at a 20 ms timer made `IsPlaying` on the UI thread take 5.3 to 6.9 s. Real files and
+   devices not measured.
+2. **Two commands close together run in the other order** ("Reset" then "Next", "Stop" then "Resume" from a key, a
+   voice command or a controller). By reading; the window grows to the length of case 1.
+3. **An exception loses an operation halfway, silently for the operator.** Measured (M5): `PlaylistChanged`
+   enumerates `Parallels` (`AudioPlaybackLibrary.vb:214`) while the UI thread rearranges it; 7 and 8 failed
+   operations in two runs of about 4470 moves in 4 s, swallowed on the pool. A `Play` or a tick that throws loses
+   its starts (by reading). The log gets "UnhandledAppDomainException", the message list nothing.
+4. **`Debugger.Break()` in the unhandled-exception handlers** (`Application.xaml.vb:26, 32, 39`): without a debugger
+   Windows Error Reporting may show a dialog or end the process. Not run.
+5. **An exception on the UI thread ends the application** (`DispatcherUnhandledException` not marked handled). One
+   candidate: "Next" in the instant a track ends by itself, `StopPlayer` on two threads, `NullReferenceException`.
+   By reading.
+6. **An orphan sound:** a `PlaylistChanged` that fails after taking the new list never stops a deleted playing
+   item (case 3). By reading, on the M5 failures.
+7. **A deadlock with `UseNAudio` off:** the tick holds the library context and waits for the UI thread; the UI
+   thread waits for the library in `IsPlaying`. Measured (M8) with a stand-in for the blocking call: frozen after 281
+   `IsPlaying` calls, within two seconds. Not run with WPF itself.
+
+Also measured (M6): after `SetPlaylist`, a structural edit of the new list was lost in 7 of 1000 runs, because the
+queued switch clears `mPendingSnapshot` (`AudioManager.vb:187-199`); no window flow does that today.
+
+
+## Proposed design
+
+One ordered worker in `AudioManager`; the UI thread never enters the library; the library reads nothing the UI
+thread owns; failures are caught, logged and shown as a message.
+
+- `IOperationQueue` (`Post(action)`), injected. Production: one background thread with a queue, operations strictly
+  in the order posted, each in a Try/Catch. Test: runs on the test thread when told.
+- `ITickSource`, injected. Production: the timer, which posts a tick only when none is waiting. Test: fired by hand.
+- Everything that touches the library is an operation, also the second half of `Restart`. The three status
+  properties return a copy the worker stores after each operation; `CreateState` runs on the worker and travels by
+  value.
+- The snapshot carries values: per item `IsEnabled`, `CanExecute`, `ExecutionType`, the three delay properties,
+  `HasDuration`, `Duration`, start and stop position, and the arranged `ReferenceAction`, `NextAction`,
+  `Parallels`; plus the global parallels. Copied on the UI thread right after `ArrangeStructure`; the library reads
+  structure and trigger settings only from it and no longer calls `GetGlobalParallels`.
+- The library keeps its own set of running actions, also the silent ones, told "started" by an operation posted
+  from the UI lambda; it stops reading `IsPlaying` and `IsActive` (closes V10, V11).
+- A failed operation is logged with its stack and gives one message in the message list; the worker goes on; never
+  a dialog. `Debugger.Break()` only when a debugger is attached.
+- The library computing the structure itself (`ArrangeStructure` split into a pure "compute" and an "apply to the
+  items") is the end state, not the next step: copying the arranged fields gives the same safety for a tenth of the
+  work.
+
+### Steps
+
+- **Step 0, built** (within `triggers-survive-edits`): Rene's finding 1 (the started action's own trigger is
+  removed in `Play`); the parallel lists copied at the top of `PlaylistChanged`, before anything changes, so a
+  failure changes nothing (case 6; test `DeletePlaying_StructureChangedDuringReconcile_StoppedByNextReconcile`);
+  `If Debugger.IsAttached` in `Application.xaml.vb` (case 4); `StopPlayer` takes the player with
+  `Interlocked.Exchange`, so only one thread stops it, and `UpdatePlayPosition` reads it once (the candidate of
+  case 5). Case 5 itself (the unhandled UI exception ends the application) stays.
+- **Step 1, one to two days with tests:** the ordered worker, the coalesced tick, Try/Catch with a message, the
+  cached status, `Restart` and `CreateState` off the UI thread. Touches `AudioManager.vb`, two small new files in
+  `PlayerActions`, the test doubles; not the library. Removes `mSnapshotLock`, the lost snapshot after
+  `SetPlaylist` (M6), cases 1 (the UI part and the pile-up), 2, 3 and 7.
+- **Step 2, one to two days:** the snapshot with values. Touches `AudioPlaybackLibrary`, `NotificationCollection`
+  (`GetTriggerInfo`, `GetStartTime`), `PlaybackStatus` (the two setters), `TestPlaybackDriver`; Telma's 110 tests are
+  the net. Removes the M5 failure and the writes to the items from the worker.
+- **Step 3, a day:** the library's own running set and the "started" operation.
+- **Later:** remove `<Synchronization>` and `ContextBoundObject` (dead weight with one caller thread); let
+  `ArrangeStructure` replace its lists instead of clearing them; one thread for `DurationLibrary`.
+
+### Tests for step 1 (Telma)
+
+All on one thread with `TestOperationQueue`, `TestTickSource` and a queueing context:
+
+- Operations posted together are applied in that order ("Play", "Stop", "Reset").
+- A burst of list changes gives one `PlaylistChanged` with the final list; a move of the playing item does not stop
+  it; a delete stops it once on the callback context and leaves no handler.
+- A playlist switch followed at once by an edit: the library has the edit (M6 gives zero).
+- Ticks fired while one waits give one operation.
+- An operation that throws: the next one runs, one message, nothing escapes.
+- All four events arrive on the callback context, in order.
+- The status properties answer while the queue holds unprocessed operations.
+- Five restarts and one seek give one recalculation.
+- One stress test outside the normal run (the M5 loop against the production queue): zero failures after step 2.
+
+
+## Open
+
+- Which of steps 1 to 3 to build, and when.
+- `UseNAudio` off: remove it as an option, or keep it and make it safe? Step 1 removes the deadlock (the UI thread
+  no longer waits for the library), but every tick still blocks on the UI thread through `MediaPlayerWrapper`.
+- Should an exception on the UI thread be marked handled during a show (logged and shown) instead of ending the
+  application?

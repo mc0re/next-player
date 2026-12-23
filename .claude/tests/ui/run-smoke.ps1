@@ -1,0 +1,352 @@
+<#
+.SYNOPSIS
+    UI smoke tests of NexT Player: start, dialogs, save, playback, a triggered start. Prints PASS / FAIL per scenario.
+
+.DESCRIPTION
+    run-smoke.ps1 [-Scenario S1,S2,...] [-Task update-nuget-packages] [-Round 1] [-Out <folder>] [-Silent]
+                  [-DropWasapiEnvironment] [-PlayerExe <NextPlayer.exe>]
+
+    Copies Examples\ to C:\Temp\next-player\<Task>\round<Round>\Examples (or <Out>\Examples), starts the built
+    player (Debug) with "player.ps1 start -Copy -Owner run-smoke" on that copy, runs the scenarios (see
+    smoke-tests.md in this folder; a scenario may be listed more than once), takes one screenshot per scenario into
+    the round folder, writes results.md there and stops the player.
+    S7 and S8 play sound: the computer's volume must be down. -Silent skips them.
+    -DropWasapiEnvironment removes from the copy the one environment that holds a WASAPI output: with it the player
+    crashed in MMDevAPI.dll about a second after any playback started (2026-12-23, see .claude/tasks/wasapi-crash.md).
+    -PlayerExe starts another build, for example C:\Temp\next-player\master-check\NextPlayer\bin\Debug\NextPlayer.exe
+    of a worktree (the examples are still copied from this repository).
+    Build first ("player.ps1 build"). Exit code 0 when every scenario passed.
+#>
+param(
+    [string[]]$Scenario = @('S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'),
+    [string]$Task = 'update-nuget-packages',
+    [int]$Round = 1,
+    [string]$Out,
+    [switch]$Silent,
+    [switch]$DropWasapiEnvironment,
+    [string]$PlayerExe
+)
+
+. (Join-Path $PSScriptRoot 'smoke-lib.ps1')
+
+if (-not $Out) { $Out = "C:\Temp\next-player\$Task\round$Round" + $(if ($DropWasapiEnvironment) { '\no-wasapi' } else { '' }) }
+if ($PlayerExe) { $script:SmokeExe = (Resolve-Path $PlayerExe).Path }
+$SourceTree = if ($PlayerExe) { git -C (Split-Path -Parent $script:SmokeExe) rev-parse --show-toplevel } else { $script:Repo }
+$Examples = Join-Path $Out 'Examples'
+$PlaylistFile = Join-Path $Examples 'Playlists\All features example.tpl'
+$ErrorPattern = 'error|fail|cannot|could not|not found|exception|missing'
+# "pwsh -File run-smoke.ps1 -Scenario S7,S8" passes one string: split it
+$Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if ($Silent) { $Scenario = @($Scenario | Where-Object { $_ -notin 'S7', 'S8' }) }
+
+
+function Initialize-WorkCopy {
+    New-Item -ItemType Directory -Force $Out | Out-Null
+    robocopy (Join-Path $script:Repo 'Examples') $Examples /MIR /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "Copying the examples failed (robocopy $LASTEXITCODE)." }
+    $global:LASTEXITCODE = 0
+    Remove-Item "$PlaylistFile.bak" -ErrorAction Ignore
+    if (-not $DropWasapiEnvironment) { return }
+
+    $x = [xml](Get-Content $PlaylistFile -Raw)
+    $drop = @($x.DocumentElement.EnvironmentList.ChildNodes | Where-Object { $_.OuterXml -match 'WasapiAudioInterface' })
+    $drop | ForEach-Object { $_.ParentNode.RemoveChild($_) | Out-Null }
+    $x.Save($PlaylistFile)
+    "Copy without the $($drop.Count) environment(s) with a WASAPI output."
+}
+
+
+function Use-Player {
+    # Start the player on the work copy unless it already runs (a crash in one scenario does not block the next).
+    if (Get-PlayerPid) { return }
+    Start-SmokePlayer $PlaylistFile
+    # Other agents may build while the run goes on: every start copies the build output again.
+    $script:Builds += (Get-Item 'C:\Temp\next-player\run\Debug\NextPlayer.exe').LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')
+}
+
+
+function Read-Playlist {
+    # The player may be writing the file (it saves a second after a change): retry a locked or half-written file.
+    for ($i = 0; $i -lt 20; $i++) {
+        try { return [xml](Get-Content $PlaylistFile -Raw) } catch { Start-Sleep -Milliseconds 250 }
+    }
+
+    [xml](Get-Content $PlaylistFile -Raw)
+}
+
+
+function Assert-True([bool]$Condition, [string]$Text) {
+    $script:Checks += [pscustomobject]@{ Ok = $Condition; Text = $Text }
+}
+
+
+function Wait-Pass([scriptblock]$Condition, [int]$Seconds, [string]$Text) {
+    # A check that may need a moment: polls until true or the time is up, records the result.
+    try { Wait-Until -Seconds $Seconds -What $Text $Condition | Out-Null; Assert-True $true $Text }
+    catch { Assert-True $false "$Text (not within $Seconds s)" }
+}
+
+
+#region Scenarios
+
+$Scenarios = [ordered]@{}
+
+$Scenarios.S1 = @{ Title = 'Start and load the example playlist'; Body = {
+        Assert-True ((Get-LogSince | Where-Object { $_ -match '\[INF\] Starting NextPlayer' }).Count -ge 1) 'log: "Starting NextPlayer" (Serilog file sink works)'
+        Assert-True ((Get-LogSince | Where-Object { $_ -match "Loaded playlist '.*All features example\.tpl', 20 items\." }).Count -ge 1) 'log: "Loaded playlist ..., 20 items."'
+        $rows = Get-PlaylistRows
+        Assert-True ($rows.Count -eq 20) "playlist shows 20 rows (found $($rows.Count))"
+        $durations = Get-PlaylistDurations
+        Assert-True (($durations -join ' ') -eq '01:16 00:01 02:06 03:28 00:03 00:03 03:02') "durations of the 7 files: $($durations -join ' ')"
+        Wait-Pass { (Get-CacheSize) -gt 10000000 } 20 'status bar: audio cache filled (decoded by NAudio)'
+        $script:Info += "cache size: $(Get-CacheSize) bytes"
+        Assert-True ((Get-NextName) -eq 'Flute music') "next action is 'Flute music' (found '$(Get-NextName)')"
+        Assert-True ((Get-NowName) -eq 'No action') "Now panel shows 'No action' (found '$(Get-NowName)')"
+        Assert-True ((Get-ClockSeconds) -eq 0) 'clock 00:00:00'
+        Assert-True ((Get-TriggerCount) -eq 0) "status bar: Triggers: 0 (found $(Get-TriggerCount))"
+        $msgs = Get-MessageList
+        Assert-True ($msgs[0] -like '--- Loading *All features example.tpl') "message list starts with '--- Loading ...' (found '$($msgs[0])')"
+        $bad = @($msgs | Where-Object { $_ -match $ErrorPattern })
+        Assert-True ($bad.Count -eq 0) "no error in the message list ($($bad -join ' / '))"
+        $script:Info += "messages: $($msgs -join ' / ')"
+        Save-Shot "$Out\S1-loaded.png"
+    }
+}
+
+$Scenarios.S2 = @{ Title = 'Settings dialog: audio channels and output devices'; Body = {
+        Invoke-Ui -Tip 'Open settings dialog'
+        Wait-Window 'Settings'
+        Select-UiItem -Name 'Playlist settings' -Window 'Settings'
+        Start-Sleep -Milliseconds 500
+        $naudio = (Find-One -Name 'Use NAudio (Media Player if unchecked)' -Type 'CheckBox' -Window 'Settings').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+        Assert-True ($naudio -eq 'On') "'Use NAudio' is checked: the output goes through NAudio (found $naudio)"
+        Select-UiItem -Name 'Audio output' -Window 'Settings'
+        Start-Sleep -Milliseconds 800
+        $combos = @(Get-ComboInfo -Window 'Settings')
+        $env = @($combos | Where-Object { $_.Id -eq 'Dropdown' })
+        Assert-True ($env.Count -eq 1 -and $env[0].Selected -eq 'Default') "environment selector shows 'Default' (found '$($env.Selected)')"
+        Assert-True ($env.Count -eq 1 -and ($env[0].Items -contains 'Headset')) 'environment list holds the playlist environments (Headset, ...)'
+        $ifaces = @($combos | Where-Object { $_.Items -contains 'Wave Out: WaveOutAudioInterface' })
+        Assert-True ($ifaces.Count -eq 2) "two physical channels with an interface selector (found $($ifaces.Count))"
+        Assert-True (@($ifaces | Where-Object { $_.Selected -eq 'Wave Out: WaveOutAudioInterface' }).Count -eq 2) 'both physical channels use Wave Out'
+        Assert-True ((@($ifaces[0].Items) -join '|') -eq 'ASIO: AsioAudioInterface|Direct Sound: DirectSoundAudioInterface|WASAPI: WasapiAudioInterface|Wave Out: WaveOutAudioInterface') "interface kinds: $(@($ifaces[0].Items) -join ', ')"
+        $devices = @($combos | Where-Object { $_.Tip -eq 'Default windows device' })
+        Assert-True ($devices.Count -eq 2 -and $devices[0].Items.Count -ge 1) "device selector lists the Wave Out devices (found $($devices[0].Items.Count))"
+        $script:Info += "Wave Out devices listed: $($devices[0].Items.Count)"
+        $tests = @(Find-Ui -Tip 'Test channel' -Type 'Button' -Window 'Settings')
+        Assert-True ($tests.Count -eq 5) "3 logical + 2 physical channels have a 'Test channel' button (found $($tests.Count))"
+        Save-Shot "$Out\S2-settings-audio.png" -Window 'Settings'
+        Close-PlayerDialog 'Settings'
+        Assert-True $true 'settings dialog closed'
+    }
+}
+
+$Scenarios.S3 = @{ Title = 'About dialog'; Body = {
+        Invoke-Ui -Tip 'Open about dialog'
+        Wait-Window 'About NexT Player'
+        Start-Sleep -Milliseconds 500
+        $texts = @(Get-Texts -Window 'About NexT Player' | ForEach-Object { $_.Name })
+        Assert-True ($texts -contains 'NexT Player') 'application name shown'
+        $version = @($texts | Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' })
+        Assert-True ($version.Count -eq 1) "version shown ($($version -join ','))"
+        $doc = Find-One -Id 'AboutText' -Window 'About NexT Player'
+        $about = $doc.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(2000)
+        Assert-True ($about -match 'NexT Player is a') 'about text loaded (rich text resource)'
+        Save-Shot "$Out\S3-about.png" -Window 'About NexT Player'
+        Close-PlayerDialog 'About NexT Player'
+    }
+}
+
+$Scenarios.S4 = @{ Title = 'Print preview (ReportViewer)'; Body = {
+        Invoke-Ui -Tip 'Print playlist'
+        Wait-Window 'Print playlist'
+        Wait-Pass { @(Find-Ui -Name 'Print' -Type 'Button' -Window 'Print playlist').Count -eq 1 } 20 'report viewer tool bar with "Print" button'
+        $tpl = @(Get-ComboInfo -Window 'Print playlist' | Where-Object { $_.Id -eq 'TemplateList' })
+        Assert-True ($tpl.Count -eq 1 -and $tpl[0].Items.Count -ge 1) "report templates listed ($($tpl[0].Items.Count))"
+        $page = @(Find-Ui -Name 'Current Page' -Type 'Edit' -Window 'Print playlist')
+        $pageNo = if ($page.Count -eq 1) { $page[0].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value } else { '' }
+        Assert-True ($pageNo -eq '1') "report rendered, page box shows '1' (found '$pageNo')"
+        Start-Sleep 2
+        Save-Shot "$Out\S4-print-preview.png" -Window 'Print playlist'
+        Close-PlayerDialog 'Print playlist'
+    }
+}
+
+$Scenarios.S5 = @{ Title = 'Export dialog (counts only, nothing written)'; Body = {
+        Invoke-Ui -Tip 'Export playlist'
+        Wait-Window 'Export playlist'
+        Start-Sleep -Milliseconds 500
+        $texts = (@(Get-Texts -Window 'Export playlist' | ForEach-Object { $_.Name }) -join "`n")
+        Assert-True ($texts -match 'Number of audio file actions: 7') 'audio file actions: 7'
+        Assert-True ($texts -match 'Number of audio files to write: 7') 'audio files to write: 7'
+        Assert-True ($texts -match 'Number of presentations to write: 1') 'presentations to write: 1'
+        Save-Shot "$Out\S5-export.png" -Window 'Export playlist'
+        Close-PlayerDialog 'Export playlist'
+    }
+}
+
+$Scenarios.S6 = @{ Title = 'Edit and automatic save (XML round trip)'; Body = {
+        # "Increase relative volume" lowers every other action by 5 % (multiplied by 0.95); "Decrease" raises them by
+        # 5 % (1.05): the pair leaves 0.9975 of the volume, so the file is not byte-identical afterwards.
+        $before = (Get-Item $PlaylistFile).LastWriteTime
+        $volume = { param($n) (Read-Playlist).PlayerActionCollection.Items.ChildNodes | Where-Object { $_.Name -eq $n } | ForEach-Object { [double]$_.Volume } }
+        $flute0 = & $volume 'Flute music'
+        $ben0 = & $volume 'Big Ben chime, 5 sec after start'
+        Select-PlaylistRow 'Flute music*' | Out-Null
+        Wait-Pass { Test-Enabled 'Increase relative volume of the selected action' } 5 'volume buttons enabled for the selected file'
+        Invoke-Ui -Tip 'Increase relative volume of the selected action'
+        Wait-Pass { (Get-Item $PlaylistFile).LastWriteTime -gt $before } 10 'playlist saved to its file within 10 s of the change (no log line: the automatic save does not log)'
+        $x = Read-Playlist
+        Assert-True ($x.PlayerActionCollection.Items.ChildNodes.Count -eq 20) 'saved file parses, 20 items'
+        Assert-True (Test-Path "$PlaylistFile.bak") 'previous version kept as .tpl.bak'
+        $ben1 = & $volume 'Big Ben chime, 5 sec after start'
+        $flute1 = & $volume 'Flute music'
+        Assert-True ([math]::Abs($ben1 - $ben0 * 0.95) -lt 0.0001) "other action lowered: 'Big Ben' $ben0 -> $ben1 (x 0.95)"
+        Assert-True ($flute1 -eq $flute0) "selected action unchanged: 'Flute music' $flute0 -> $flute1"
+        Save-Shot "$Out\S6-saved.png"
+        $mid = (Get-Item $PlaylistFile).LastWriteTime
+        Invoke-Ui -Tip 'Decrease relative volume of the selected action'
+        Wait-Pass { (Get-Item $PlaylistFile).LastWriteTime -gt $mid -and [math]::Abs((& $volume 'Big Ben chime, 5 sec after start') - $ben0 * 0.9975) -lt 0.0001 } 10 "after 'Decrease': saved again, 'Big Ben' $($ben0 * 0.9975) (x 1.05)"
+    }
+}
+
+$Scenarios.S7 = @{ Title = 'Playback: next, pause, resume, next, reset (plays sound)'; Body = {
+        Invoke-Ui -Tip 'Start next action "Flute music"'
+        Wait-Pass { Get-LogSince $script:ScenarioStart | Where-Object { $_ -match "Started main action 'Flute music'" } } 5 'log: "Started main action ''Flute music''"'
+        Wait-Pass { (Get-NowName) -eq 'Flute music' } 5 "Now panel: 'Flute music'"
+        Assert-True ((Get-NextName) -eq 'Love letters') "next action: 'Love letters' (found '$(Get-NextName)')"
+        $p1 = Get-PlayingPositions; Start-Sleep 2; $p2 = Get-PlayingPositions
+        Assert-True ($p1.Count -ge 1 -and ($p1 -join ',') -ne ($p2 -join ',')) "playing position advances ($($p1 -join ',') -> $($p2 -join ','))"
+        Assert-True ((Get-ClockSeconds) -ge 1) "clock runs ($(Get-ClockSeconds) s)"
+        Save-Shot "$Out\S7a-playing.png"
+
+        Invoke-Ui -Tip 'Stop/pause the playback'
+        Wait-Pass { Test-Enabled 'Resume playback (main line only)' } 5 'after pause: "Resume" enabled'
+        $c1 = Get-ClockSeconds; Start-Sleep 2; $c2 = Get-ClockSeconds
+        Assert-True ($c1 -eq $c2) "after pause: clock stands ($c1 -> $c2)"
+        $q = Get-PlayingPositions
+        Assert-True ($q.Count -eq 0) "after pause: no playing position shown (it shows only while playing; found $($q -join ','))"
+        Assert-True ((Get-NowName) -eq 'Flute music') "after pause: Now panel still 'Flute music'"
+        Save-Shot "$Out\S7b-paused.png"
+
+        Invoke-Ui -Tip 'Resume playback (main line only)'
+        Start-Sleep 2
+        Assert-True ((Get-ClockSeconds) -gt $c2) "after resume: clock runs again ($c2 -> $(Get-ClockSeconds))"
+
+        Invoke-Ui -Tip 'Start next action "Love letters"'
+        Wait-Pass { (Get-NowName) -eq 'Love letters' } 5 "after next: Now panel 'Love letters'"
+        Wait-Pass { Get-LogSince $script:ScenarioStart | Where-Object { $_ -match "Started main action 'Love letters'" } } 5 'log: "Started main action ''Love letters''"'
+        Save-Shot "$Out\S7c-next.png"
+
+        Invoke-Ui -Tip 'Reset the list'
+        Wait-Pass { (Get-NowName) -eq 'No action' } 5 "after reset: Now panel 'No action'"
+        Assert-True ((Get-NextName) -eq 'Flute music') "after reset: next action 'Flute music' (found '$(Get-NextName)')"
+        Assert-True ((Get-ClockSeconds) -eq 0) "after reset: clock 00:00:00 ($(Get-ClockSeconds))"
+        Assert-True ((Get-PlayingPositions).Count -eq 0) 'after reset: nothing plays'
+        Save-Shot "$Out\S7d-reset.png"
+    }
+}
+
+$Scenarios.S8 = @{ Title = 'Triggered start: "Big Ben chime" at playlist clock 5 s (plays sound)'; Body = {
+        Invoke-Ui -Tip 'Start the playlist in passive mode'
+        Wait-Pass { Get-LogSince $script:ScenarioStart | Where-Object { $_ -match 'Playlist started in waiting mode' } } 5 'log: "Playlist started in waiting mode."'
+        Wait-Pass { Get-LogSince $script:ScenarioStart | Where-Object { $_ -match "Trigger 'Big Ben chime, 5 sec after start' activated because 'playlist clock' position is between .* must be 5000\." } } 9 'log: trigger of "Big Ben chime" activated at 5000 ms'
+        Wait-Pass { Get-LogSince $script:ScenarioStart | Where-Object { $_ -match "Started parallel action 'Big Ben chime, 5 sec after start'" } } 3 'log: "Started parallel action ''Big Ben chime...''"'
+        Start-Sleep 2
+        $pos = Get-PlayingPositions
+        Assert-True ($pos.Count -ge 1 -and ($pos -join ',') -ne '00:00') "Big Ben plays (position $($pos -join ','))"
+        Save-Shot "$Out\S8-big-ben.png"
+        Invoke-Ui -Tip 'Reset the list'
+        Wait-Pass { (Get-PlayingPositions).Count -eq 0 } 5 'after reset: nothing plays'
+    }
+}
+
+#endregion
+
+
+#region Run
+
+$unknown = @($Scenario | Where-Object { -not $Scenarios.Contains($_) })
+if ($unknown.Count -gt 0) { throw "Unknown scenario(s): $($unknown -join ', '); known: $($Scenarios.Keys -join ', ')." }
+if ($Scenario.Count -eq 0) { throw 'No scenario to run.' }
+
+$results = @()
+$script:Builds = @()
+$runStart = Get-Date
+Initialize-WorkCopy
+
+foreach ($s in $Scenario) {
+    $def = $Scenarios[$s]
+    if (-not $def) { Write-Warning "Unknown scenario $s"; continue }
+
+    $script:Checks = @()
+    $script:Info = @()
+    $t0 = Get-Date
+    $script:ScenarioStart = $t0
+    $err = $null
+
+    try {
+        Use-Player
+        & $def.Body
+    }
+    catch { $err = "$($_.Exception.Message) [$($_.InvocationInfo.ScriptLineNumber)]" }
+
+    Start-Sleep -Milliseconds 500
+    $crash = @(Get-CrashEvents $t0)
+    $logErr = @(Get-LogErrors $t0)
+    if ($crash.Count -gt 0) {
+        Assert-True $false "player crashed: $($crash -join ' || ')"
+        # Windows Error Reporting keeps a crashed process for a while; the next scenario needs a new player.
+        $id = Get-PlayerPid
+        if ($id) { Wait-Process -Id $id -Timeout 90 -ErrorAction Ignore }
+    }
+
+    if ($logErr.Count -gt 0) { Assert-True $false "log errors: $($logErr -join ' || ')" }
+    if ($err) { Assert-True $false "aborted: $err" }
+
+    $failed = @($script:Checks | Where-Object { -not $_.Ok })
+    $r = [pscustomobject]@{
+        Id      = $s
+        Title   = $def.Title
+        Pass    = ($failed.Count -eq 0 -and $script:Checks.Count -gt 0)
+        Seconds = [math]::Round(((Get-Date) - $t0).TotalSeconds, 1)
+        Checks  = $script:Checks
+        Info    = $script:Info
+    }
+    $results += $r
+    '{0} {1}  {2} ({3} s)' -f $(if ($r.Pass) { 'PASS' } else { 'FAIL' }), $s, $def.Title, $r.Seconds
+    $failed | ForEach-Object { "     - $($_.Text)" }
+
+    # A crashed player is gone; close whatever dialog is still open before the next scenario.
+    try {
+        if (Get-PlayerPid) {
+            Get-PlayerWindowElements | Where-Object { $_.Current.Name -notlike '*NexT Player' } | ForEach-Object {
+                try { $_.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() } catch { }
+            }
+        }
+    }
+    catch { Write-Warning "Closing the dialogs after $s failed: $_" }
+}
+
+Stop-SmokePlayer
+$branch = git -C $SourceTree rev-parse --abbrev-ref HEAD
+$head = git -C $SourceTree log -1 --format='%h %s'
+$md = @("# UI smoke tests, $($runStart.ToString('yyyy-MM-dd HH:mm'))", '',
+    "Build: NextPlayer.exe of $(($script:Builds | Select-Object -Unique) -join ', ') (one entry per build the player started from), tree $SourceTree, branch $branch, HEAD $head (plus its working tree).",
+    "Run from the copy C:\Temp\next-player\run\Debug; playlist $PlaylistFile$(if ($DropWasapiEnvironment) { ' without its WASAPI environment' })."
+    "Windows $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion).", '',
+    '| Scenario | Result | Time |', '|---|---|---|')
+$md += $results | ForEach-Object { "| $($_.Id) $($_.Title) | $(if ($_.Pass) { 'PASS' } else { 'FAIL' }) | $($_.Seconds) s |" }
+$md += ''
+foreach ($r in $results) {
+    $md += "## $($r.Id) $($r.Title)", ''
+    $md += $r.Checks | ForEach-Object { "- $(if ($_.Ok) { 'ok  ' } else { 'FAIL' }) $($_.Text)" }
+    $md += $r.Info | ForEach-Object { "- info: $_" }
+    $md += ''
+}
+$md | Set-Content (Join-Path $Out 'results.md') -Encoding utf8
+"Results: $(Join-Path $Out 'results.md')"
+if (@($results | Where-Object { -not $_.Pass }).Count -gt 0) { exit 1 }
+exit 0
+
+#endregion

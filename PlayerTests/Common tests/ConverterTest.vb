@@ -209,4 +209,44 @@ Public Class ConverterTest
         Assert.AreEqual("Start +00:08 end", actual)
     End Sub
 
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub RemainingLengthConverter_Subtracts_Ok()
+        Dim target As IMultiValueConverter = New RemainingLengthConverter()
+
+        Dim actual = target.Convert({500.0, 5.0, 20.0, 300.0}, GetType(Double), "80", CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(175.0, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub RemainingLengthConverter_BelowMinimum_Minimum()
+        Dim target As IMultiValueConverter = New RemainingLengthConverter()
+
+        Dim actual = target.Convert({400.0, 5.0, 20.0, 330.0}, GetType(Double), "80", CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(80.0, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub RemainingLengthConverter_NoParameter_NotNegative()
+        Dim target As IMultiValueConverter = New RemainingLengthConverter()
+
+        Dim actual = target.Convert({100.0, 150.0}, GetType(Double), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(0.0, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub RemainingLengthConverter_UnsetValue_Infinity()
+        Dim target As IMultiValueConverter = New RemainingLengthConverter()
+
+        Dim actual = target.Convert({500.0, DependencyProperty.UnsetValue}, GetType(Double), "80", CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(Double.PositiveInfinity, actual)
+    End Sub
+
 End Class

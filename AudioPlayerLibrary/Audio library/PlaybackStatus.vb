@@ -192,6 +192,24 @@ Public Class PlaybackStatus
         End If
     End Sub
 
+
+    ''' <summary>
+    ''' Drop the active and last main actions and producers that refer to an action no longer in the playlist.
+    ''' </summary>
+    Public Sub ForgetAction(act As IPlayerAction)
+        If ActiveMainProducer Is act Then
+            ActiveMainProducer = Nothing
+        End If
+
+        If ActiveMainAction Is act Then
+            ActiveMainAction = Nothing
+        End If
+
+        If LastMainProducer Is act Then
+            LastMainProducer = Nothing
+        End If
+    End Sub
+
 #End Region
 
 End Class

@@ -1,7 +1,49 @@
 ﻿''' <summary>
 ''' Used for anchoring automatic delays.
 ''' </summary>
+''' <remarks>
+''' For an action the end time comes from a base: a playlist time and the play position the action had then.
+''' The base is the start (time and start position) until <see cref="CalculateEndTime"/> moves it after a seek;
+''' the start time then moves along, so it stays the playlist time at which the start position was (or would have
+''' been) played.
+''' </remarks>
 Public NotInheritable Class TriggerReference
+
+#Region " Fields "
+
+    ''' <summary>
+    ''' The playlist time of the base [ms].
+    ''' </summary>
+    Private mBaseTime As Double
+
+
+    ''' <summary>
+    ''' The play position of the action at <see cref="mBaseTime"/>.
+    ''' </summary>
+    Private mBasePosition As TimeSpan
+
+#End Region
+
+
+#Region " State property "
+
+    Private mState As AnchorStates
+
+
+    ''' <summary>
+    ''' What became of the action; a clock anchor is always <see cref="AnchorStates.Running"/>.
+    ''' </summary>
+    Public Property State As AnchorStates
+        Get
+            Return mState
+        End Get
+        Friend Set(value As AnchorStates)
+            mState = value
+        End Set
+    End Property
+
+#End Region
+
 
 #Region " Properties "
 
@@ -63,12 +105,15 @@ Public NotInheritable Class TriggerReference
     ''' There is a number of checks before this method is called.
     ''' So we assume the given action is correctly identified, and thus is about to start.
     ''' </param>
+    ''' <remarks>The play position is not read: it is set later, on the UI thread.</remarks>
     Public Sub New(act As IPlayerAction)
         IsAbsolute = False
         IsStarted = True
         StartTime = act.StartTime
         Action = act
-        CalculateEndTime(act.StartTime)
+        mBaseTime = act.StartTime
+        mBasePosition = act.StartPosition
+        UpdateEndTime()
     End Sub
 
 #End Region
@@ -87,16 +132,32 @@ Public NotInheritable Class TriggerReference
 
 
     ''' <summary>
-    ''' Calculate anchor's end time.
+    ''' Move the base to the current play position: the end is now plus what is left to play, the start is now
+    ''' minus what has been played since the start position.
     ''' </summary>
     ''' <param name="currentTime">Current, usually playlist, time</param>
     Public Sub CalculateEndTime(currentTime As Double)
+        mBaseTime = currentTime
+
+        If Action IsNot Nothing Then
+            mBasePosition = Action.PlayPosition
+            _StartTime = currentTime - (mBasePosition - Action.StartPosition).TotalMilliseconds
+        End If
+
+        UpdateEndTime()
+    End Sub
+
+
+    ''' <summary>
+    ''' Calculate anchor's end time again from the action's duration and stop position, keeping the base.
+    ''' </summary>
+    Public Sub UpdateEndTime()
         If Action?.HasDuration Then
             Dim leftToPlay = Action.Duration.TotalMilliseconds -
                              Action.StopPosition.TotalMilliseconds -
-                             Action.PlayPosition.TotalMilliseconds
+                             mBasePosition.TotalMilliseconds
 
-            _EndTime = currentTime + leftToPlay
+            _EndTime = mBaseTime + leftToPlay
             _HasDuration = True
         Else
             _HasDuration = False

@@ -13,6 +13,9 @@ Public Class TimeSpanFormatConverter
 #Region " IValueConverter implementation "
 
     Public Function Convert(value As Object, targetType As Type, parameter As Object, culture As Globalization.CultureInfo) As Object Implements IValueConverter.Convert
+        ' An empty TimeSpan? shows as an empty text
+        If value Is Nothing Then Return String.Empty
+
         If Not TypeOf value Is TimeSpan Then
             Throw New ArgumentException("Must be TimeSpan")
         End If

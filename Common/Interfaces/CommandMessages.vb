@@ -58,4 +58,33 @@
     ''' </summary>
     Selected
 
+    ''' <summary>
+    ''' A manual start begins at the "play from here" mark; shown in the message list and spoken.
+    ''' Parameters: action name, mark position (TimeSpan).
+    ''' </summary>
+    StartedFromMark
+
+    ''' <summary>
+    ''' The "play from here" mark was set.
+    ''' Parameter: mark position (TimeSpan).
+    ''' </summary>
+    MarkSet
+
+    ''' <summary>
+    ''' The "play from here" mark of an item was removed.
+    ''' </summary>
+    MarkRemoved
+
+    ''' <summary>
+    ''' The "play from here" marks of several items were removed.
+    ''' Parameter: number of marks.
+    ''' </summary>
+    MarksRemoved
+
+    ''' <summary>
+    ''' A mark was set on an item that a trigger or a cross-fade starts; shown in the message list and spoken.
+    ''' Parameter: action name.
+    ''' </summary>
+    MarkOnAutoStarted
+
 End Enum

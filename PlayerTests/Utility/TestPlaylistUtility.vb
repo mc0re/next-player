@@ -1,4 +1,5 @@
 ﻿Imports AudioPlayerLibrary
+Imports PlayerActions
 
 Public Class TestPlaylistUtility
 
@@ -91,6 +92,76 @@ Public Class TestPlaylistUtility
         Next
 
         Return res
+    End Function
+
+
+    ''' <summary>
+    ''' Create a playlist of <see cref="TestPlayerProducer"/> and <see cref="TestPlayerEffect"/> items.
+    ''' </summary>
+    ''' <param name="def">
+    ''' The syntax of <see cref="CreatePlaylist"/>, with these differences:
+    ''' <list type="bullet">
+    '''   <item>The name may be followed by <c>:</c> and the duration in seconds.</item>
+    '''   <item><c>B</c> / <c>b</c>: before the end of the last producer / action.</item>
+    '''   <item><c>p</c> and <c>w</c> take the number as seconds (since the playlist start / since midnight).</item>
+    '''   <item>A manual item keeps the default reference (the producer above).</item>
+    ''' </list>
+    ''' </param>
+    Public Shared Function CreateCollection(def As String) As PlayerActionCollection
+        Dim res As New PlayerActionCollection()
+        Dim duration = TimeSpan.FromSeconds(10)
+
+        For Each itemDef In def.Split(" "c)
+            res.Items.Add(CreatePlayerAction(itemDef, duration))
+            duration = TimeSpan.FromSeconds(duration.TotalSeconds * 2)
+        Next
+
+        Return res
+    End Function
+
+
+    ''' <summary>
+    ''' Create one item as defined for <see cref="CreateCollection"/>.
+    ''' </summary>
+    ''' <param name="defaultDuration">Duration unless the definition gives one</param>
+    Public Shared Function CreatePlayerAction(itemDef As String, defaultDuration As TimeSpan) As PlayerAction
+        Dim nameEtc = itemDef.Substring(1).Split("-".ToCharArray(), 2)
+        Dim nameDur = nameEtc(0).Split(":"c)
+        Dim ref = If(nameEtc.Length > 1, nameEtc(1), "m")
+        Dim delay = If(ref.Length = 1, TimeSpan.Zero, TimeSpan.FromSeconds(Integer.Parse(ref.Substring(1))))
+
+        Dim act As PlayerAction
+
+        If Char.ToUpperInvariant(itemDef(0)) = "P"c Then
+            act = New TestPlayerProducer()
+        Else
+            act = New TestPlayerEffect()
+        End If
+
+        act.Name = nameDur(0)
+        act.ExecutionType = If(Char.IsUpper(itemDef(0)), ExecutionTypes.MainContinuePrev, ExecutionTypes.Parallel)
+        act.HasDuration = True
+        act.Duration = If(nameDur.Length > 1, TimeSpan.FromSeconds(Integer.Parse(nameDur(1))), defaultDuration)
+        act.DelayBefore = delay
+
+        Select Case ref(0)
+            Case "S"c : act.DelayType = DelayTypes.TimedFromStart : act.DelayReference = DelayReferences.LastProducer
+            Case "E"c : act.DelayType = DelayTypes.TimedAfterEnd : act.DelayReference = DelayReferences.LastProducer
+            Case "B"c : act.DelayType = DelayTypes.TimedBeforeEnd : act.DelayReference = DelayReferences.LastProducer
+            Case "s"c : act.DelayType = DelayTypes.TimedFromStart : act.DelayReference = DelayReferences.LastAction
+            Case "e"c : act.DelayType = DelayTypes.TimedAfterEnd : act.DelayReference = DelayReferences.LastAction
+            Case "b"c : act.DelayType = DelayTypes.TimedBeforeEnd : act.DelayReference = DelayReferences.LastAction
+            Case "p"c
+                act.DelayType = DelayTypes.TimedFromStart
+                act.DelayReference = DelayReferences.MainClock
+                act.DelayBefore = If(ref.Length = 1, TimeSpan.FromHours(1), delay)
+            Case "w"c
+                act.DelayType = DelayTypes.TimedFromStart
+                act.DelayReference = DelayReferences.WallClock
+                act.DelayBefore = If(ref.Length = 1, TimeSpan.FromHours(12), delay)
+        End Select
+
+        Return act
     End Function
 
 End Class

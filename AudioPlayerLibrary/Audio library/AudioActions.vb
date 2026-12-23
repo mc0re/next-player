@@ -12,6 +12,13 @@
 
     Public Property Resuming As New List(Of IPlayerAction)()
 
+
+    ''' <summary>
+    ''' Starting producers that begin elsewhere than at their start position (a manual start from the mark),
+    ''' with that position: prepare them with <see cref="ISoundProducer.PrepareStartAt"/>.
+    ''' </summary>
+    Public Property StartPositions As New Dictionary(Of ISoundProducer, TimeSpan)()
+
 #End Region
 
 
@@ -23,6 +30,10 @@
         Pausing.AddRange(other.Pausing)
         Stopping.AddRange(other.Stopping)
         Resuming.AddRange(other.Resuming)
+
+        For Each pair In other.StartPositions
+            StartPositions(pair.Key) = pair.Value
+        Next
     End Sub
 
 

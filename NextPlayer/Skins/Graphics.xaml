@@ -288,6 +288,20 @@
     </DrawingImage>
 
 
+	<!-- "Play from here" mark (bar and triangle), struck through -->
+	<DrawingImage x:Key="RemoveAllMarksButtonImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<GeometryDrawing Pen="{DynamicResource RoundButtonImageRoundPen}">
+					<GeometryDrawing.Geometry>
+						<PathGeometry Figures="M 0,0 V 100  M 35,5 V 95 L 100,50 Z  M -10,100 L 110,0"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
+
     <DrawingImage x:Key="RelativeVolumeUpButtonImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
@@ -380,6 +394,20 @@
 				<GeometryDrawing Brush="{DynamicResource PlayIndicatorBrush}" Pen="{DynamicResource IconOutlinePen}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 0,0 V 100 L 83,50 Z  M 85,0 V 100 H 110 V 0 H 85"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
+
+	<!-- "Play from here" mark: bar and triangle, the mirror of NextImage -->
+	<DrawingImage x:Key="PlayFromMarkImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<GeometryDrawing Brush="{DynamicResource PlayIndicatorBrush}" Pen="{DynamicResource IconOutlinePen}">
+					<GeometryDrawing.Geometry>
+						<PathGeometry Figures="M 0,0 V 100 H 25 V 0 Z  M 27,0 V 100 L 110,50 Z"/>
 					</GeometryDrawing.Geometry>
 				</GeometryDrawing>
 			</DrawingGroup>

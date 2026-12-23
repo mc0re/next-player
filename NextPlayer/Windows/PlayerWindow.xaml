@@ -15,6 +15,7 @@
 
 	<Window.Resources>
 		<res:PlayerActionPlaceholderConverter x:Key="PlayerActionPlaceholderConverter"/>
+		<res:RemainingLengthConverter x:Key="RemainingLengthConverter"/>
 		<res:EnumToBooleanConverter x:Key="EnumToTrueFalseFollowConverter" NonMatchEnumValue="None"/>
 		<common:StringFormatConverter x:Key="StringFormatConverter"/>
 	</Window.Resources>
@@ -61,6 +62,9 @@
 		<CommandBinding Command="{StaticResource PlayStopParallelCommand}" Executed="PlayStopParallelCommandExecuted"/>
 		<CommandBinding Command="{StaticResource SelectActionCommand}" Executed="SelectActionCommandExecuted"/>
 		<CommandBinding Command="{StaticResource ExecuteActionCommand}" Executed="ExecuteActionCommandExecuted"/>
+		<CommandBinding Command="{StaticResource SetPlayFromMarkCommand}" Executed="SetPlayFromMarkCommandExecuted" CanExecute="SetPlayFromMarkCommandCanExecute"/>
+		<CommandBinding Command="{StaticResource RemovePlayFromMarkCommand}" Executed="RemovePlayFromMarkCommandExecuted" CanExecute="RemovePlayFromMarkCommandCanExecute"/>
+		<CommandBinding Command="{StaticResource RemoveAllPlayFromMarksCommand}" Executed="RemoveAllPlayFromMarksCommandExecuted" CanExecute="RemoveAllPlayFromMarksCommandCanExecute"/>
 		
 		<!-- Audio control commands -->
 		<CommandBinding Command="{StaticResource RelativeVolumeUpCommand}" Executed="RelativeVolumeUpCommandExecuted" CanExecute="VolumeCommandCanExecute"/>
@@ -183,9 +187,7 @@
 				<RowDefinition Height="Auto"/>
 				<RowDefinition Height="Auto"/>
 				<RowDefinition Height="Auto"/>
-				<RowDefinition Height="2*"/>
-				<RowDefinition Height="Auto"/>
-				<RowDefinition Height="{res:ConfigBinding StatusWindowSplit}"/>
+				<RowDefinition/>
 			</Grid.RowDefinitions>
 
 			<Border BorderBrush="{DynamicResource FrameBrush}" BorderThickness="0,0,0,1">
@@ -288,6 +290,11 @@
 								Content="{DynamicResource StartPlaylistButtonImage}"
 								Command="{StaticResource StartPlaylistCommand}"
 								ToolTipService.ShowOnDisabled="True" ToolTip="Start the playlist in passive mode"/>
+
+                        <Button Style="{DynamicResource RemoveAllMarksButtonStyle}"
+								Content="{DynamicResource RemoveAllMarksButtonImage}"
+								Command="{StaticResource RemoveAllPlayFromMarksCommand}"
+								ToolTipService.ShowOnDisabled="True" ToolTip="Remove all &quot;play from here&quot; marks"/>
                     </StackPanel>
 					
 					<StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -306,40 +313,62 @@
 				</DockPanel>
 			</Border>
 			
-			<Grid Grid.Row="3">
+			<!-- The message list gives way to the editor of a file action, down to its minimum height;
+				 below that, the editor scrolls -->
+			<Grid Grid.Row="3" x:Name="EditorAndLogPanel">
 				<Grid.RowDefinitions>
 					<RowDefinition/>
 					<RowDefinition Height="Auto"/>
+					<RowDefinition Height="{res:ConfigBinding StatusWindowSplit}">
+						<RowDefinition.MaxHeight>
+							<MultiBinding Converter="{StaticResource RemainingLengthConverter}" ConverterParameter="80">
+								<Binding Path="ActualHeight" ElementName="EditorAndLogPanel"/>
+								<Binding Path="ActualHeight" ElementName="StatusSplitter"/>
+								<Binding Path="ActualHeight" ElementName="FollowPanel"/>
+								<Binding Path="RequiredHeight" ElementName="ActionControl"/>
+							</MultiBinding>
+						</RowDefinition.MaxHeight>
+					</RowDefinition>
 				</Grid.RowDefinitions>
-				
-				<res:PlayerActionControl x:Name="ActionControl"
-										 Style="{DynamicResource PlayerActionStyle}"/>
 
-				<Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource FrameBrush}">
-					<UniformGrid Rows="1" HorizontalAlignment="Left">
-						<TextBlock Style="{DynamicResource MainTextStyle}" VerticalAlignment="Center"
-								   Text="Follow"/>
-						<CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
-								  IsChecked="{Binding FollowActionType, Converter={StaticResource EnumToTrueFalseFollowConverter}, ConverterParameter=ActiveAction}"
-								  Content="Active"
-								  ToolTip="Always show active action"/>
-						<CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
-								  IsChecked="{Binding FollowActionType, Converter={StaticResource EnumToTrueFalseFollowConverter}, ConverterParameter=ActiveProducer}"
-								  Content="Producer"
-								  ToolTip="Always show active producer"/>
-						<CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
-								  IsChecked="{Binding FollowActionType, Converter={StaticResource EnumToTrueFalseFollowConverter}, ConverterParameter=NextAction}"
-								  Content="Next"
-								  ToolTip="Always show next action"/>
-					</UniformGrid>
-				</Border>
+				<Grid>
+					<Grid.RowDefinitions>
+						<RowDefinition/>
+						<RowDefinition Height="Auto"/>
+					</Grid.RowDefinitions>
+				
+					<ScrollViewer x:Name="ActionScroller" Style="{DynamicResource PlayerActionScrollViewerStyle}">
+						<res:PlayerActionControl x:Name="ActionControl"
+												 Style="{DynamicResource PlayerActionStyle}"
+												 MinHeight="{Binding ViewportHeight, ElementName=ActionScroller}"/>
+					</ScrollViewer>
+
+					<Border x:Name="FollowPanel" Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource FrameBrush}">
+						<UniformGrid Rows="1" HorizontalAlignment="Left">
+							<TextBlock Style="{DynamicResource MainTextStyle}" VerticalAlignment="Center"
+									   Text="Follow"/>
+							<CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
+									  IsChecked="{Binding FollowActionType, Converter={StaticResource EnumToTrueFalseFollowConverter}, ConverterParameter=ActiveAction}"
+									  Content="Active"
+									  ToolTip="Always show active action"/>
+							<CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
+									  IsChecked="{Binding FollowActionType, Converter={StaticResource EnumToTrueFalseFollowConverter}, ConverterParameter=ActiveProducer}"
+									  Content="Producer"
+									  ToolTip="Always show active producer"/>
+							<CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
+									  IsChecked="{Binding FollowActionType, Converter={StaticResource EnumToTrueFalseFollowConverter}, ConverterParameter=NextAction}"
+									  Content="Next"
+									  ToolTip="Always show next action"/>
+						</UniformGrid>
+					</Border>
+				</Grid>
+				
+				<GridSplitter x:Name="StatusSplitter" Grid.Row="1"
+							  Style="{DynamicResource PanelSplitterStyle}"
+							  VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
+
+				<res:MessageLogControl x:Name="MessageLogger" Grid.Row="2" Style="{DynamicResource MessageLogStyle}"/>
 			</Grid>
-				
-			<GridSplitter Grid.Row="4"
-						  Style="{DynamicResource PanelSplitterStyle}"
-						  VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
-
-			<res:MessageLogControl x:Name="MessageLogger" Grid.Row="5" Style="{DynamicResource MessageLogStyle}"/>
 		</Grid>
 	</Grid>
 </Window>

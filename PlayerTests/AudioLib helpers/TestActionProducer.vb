@@ -37,6 +37,9 @@ Friend Class TestActionProducer
 
     Public Property Balance As Double Implements ISoundProducer.Balance
 
+
+    Public ReadOnly Property UsablePlayFromPosition As TimeSpan? Implements ISoundProducer.UsablePlayFromPosition
+
 #End Region
 
 
@@ -70,6 +73,12 @@ Friend Class TestActionProducer
 
     Public Sub SimulateEndReached() Implements ISoundProducer.SimulateEndReached
 
+    End Sub
+
+
+    Public Sub PrepareStartAt(position As TimeSpan) Implements ISoundProducer.PrepareStartAt
+        PrepareStart()
+        PlayPosition = position
     End Sub
 
 #End Region

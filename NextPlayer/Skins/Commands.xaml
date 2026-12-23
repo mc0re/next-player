@@ -28,6 +28,9 @@
 	<RoutedUICommand x:Key="ExecuteActionCommand" Text="Execute 1" />
 	<RoutedUICommand x:Key="SelectActiveCommand" Text="Select active" />
 	<RoutedUICommand x:Key="SelectNextCommand" Text="Select next" />
+	<RoutedUICommand x:Key="SetPlayFromMarkCommand" Text="Set mark" />
+	<RoutedUICommand x:Key="RemovePlayFromMarkCommand" Text="Remove mark" />
+	<RoutedUICommand x:Key="RemoveAllPlayFromMarksCommand" Text="Remove all marks" />
 	
 	<RoutedUICommand x:Key="RelativeVolumeUpCommand" Text="Emphasize up" />
 	<RoutedUICommand x:Key="RelativeVolumeDownCommand" Text="Emphasize down" />

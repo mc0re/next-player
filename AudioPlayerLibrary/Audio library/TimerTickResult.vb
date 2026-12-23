@@ -13,6 +13,13 @@
 
 
     ''' <summary>
+    ''' Whether <see cref="PlaybackStatus.IsActive"/>, <see cref="PlaybackStatus.IsPlaying"/> or
+    ''' <see cref="PlaybackStatus.IsManuallyPaused"/> changed during the tick.
+    ''' </summary>
+    Public Property IsStatusChanged As Boolean
+
+
+    ''' <summary>
     ''' Actions to perform.
     ''' </summary>
     Public Property Actions As AudioActions

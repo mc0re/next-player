@@ -18,6 +18,17 @@ Public Class NotificationCollection
 
     Private ReadOnly mPlaybackStatus As PlaybackStatus
 
+    ''' <summary>
+    ''' Gives the anchor shared by all dependants of a reference action, or Nothing when that action cannot be an
+    ''' anchor. When the field is Nothing, each trigger gets a new anchor of its own.
+    ''' </summary>
+    Private ReadOnly mAnchorResolver As Func(Of IPlayerAction, TriggerReference)
+
+    ''' <summary>
+    ''' Actions started before their pending trigger fired, with the anchor of that trigger: not set again from it.
+    ''' </summary>
+    Private ReadOnly mStartedAhead As New Dictionary(Of IPlayerAction, TriggerReference)()
+
 #End Region
 
 
@@ -60,7 +71,19 @@ Public Class NotificationCollection
 #Region " Init and clean-up "
 
     Public Sub New(status As PlaybackStatus)
+        Me.New(status, Nothing)
+    End Sub
+
+
+    ''' <summary>
+    ''' Create the collection with a resolver of the anchors of the reference actions.
+    ''' </summary>
+    ''' <param name="anchorResolver">
+    ''' Gives the anchor of a reference action, shared by all its dependants; Nothing if it cannot trigger
+    ''' </param>
+    Friend Sub New(status As PlaybackStatus, anchorResolver As Func(Of IPlayerAction, TriggerReference))
         mPlaybackStatus = status
+        mAnchorResolver = anchorResolver
         mTimeService = InterfaceMapper.GetImplementation(Of ITimeService)()
     End Sub
 
@@ -74,7 +97,25 @@ Public Class NotificationCollection
     ''' </summary>
     Public Sub Clear()
         mNotificationList.Clear()
+        mStartedAhead.Clear()
         ReportTriggers()
+    End Sub
+
+
+    ''' <summary>
+    ''' The action starts: remove its own trigger. If that trigger was still pending, remember its anchor, so that
+    ''' neither a reconcile nor another start sets it again while the anchor stays the same.
+    ''' </summary>
+    Public Sub ActionStarted(act As IPlayerAction)
+        Dim pending = mNotificationList.FirstOrDefault(Function(ni) ni.Action Is act AndAlso Not ni.IsTriggered)
+
+        If pending Is Nothing Then
+            mStartedAhead.Remove(act)
+        Else
+            mStartedAhead(act) = pending.Trigger
+        End If
+
+        ClearNotification(act)
     End Sub
 
 
@@ -102,7 +143,7 @@ Public Class NotificationCollection
     ''' <return>True if the trigger was removed, False if was not found</return>
     Public Sub ClearDependentNotification(toRemove As IPlayerAction)
         Dim delList = (
-            From notif In mNotificationList Where notif.Trigger.Action.Equals(toRemove)
+            From notif In mNotificationList Where notif.Trigger.Action Is toRemove
             ).ToList()
 
         For Each delNotif In delList
@@ -154,7 +195,7 @@ Public Class NotificationCollection
                 If notifInfo.Trigger.IsAbsolute Then
                     Logger.Information($"Trigger '{notifInfo.Action.Name}' activated because wall time is between {prevWallTick} and {curWallTick}, must be {notifInfo.Position}.")
                 Else
-                    Logger.Information($"Trigger '{notifInfo.Action.Name}' activated because '{notifInfo.Trigger.Action.Name}' position is between {prevPlayTick} and {curPlayTick}, must be {notifInfo.Position}.")
+                    Logger.Information($"Trigger '{notifInfo.Action.Name}' activated because '{If(notifInfo.Trigger.Action?.Name, "playlist clock")}' position is between {prevPlayTick} and {curPlayTick}, must be {notifInfo.Position}.")
                 End If
                 notifInfo.IsTriggered = True
                 ReportTriggers()
@@ -181,15 +222,47 @@ Public Class NotificationCollection
 
 
     ''' <summary>
-    ''' Recalculate triggers.
+    ''' Recalculate triggers after a seek: the end of every action anchor is now plus what is left to play.
     ''' </summary>
+    ''' <remarks>The clock anchors do not move.</remarks>
     Public Sub RecalculateTriggers(curWallTime As Double, curPlayTime As Double)
         For Each ni In mNotificationList
-            If ni.Trigger.IsAbsolute Then
-                ni.Trigger.CalculateEndTime(If(ni.IsAbsolute, curWallTime, curPlayTime))
+            If ni.Trigger.Action IsNot Nothing Then
+                ni.Trigger.CalculateEndTime(If(ni.Trigger.IsAbsolute, curWallTime, curPlayTime))
             End If
 
             ni.UpdatePosition(GetStartTime(ni.Action, ni.Trigger))
+        Next
+
+        ReportTriggers()
+    End Sub
+
+
+    ''' <summary>
+    ''' Replace all triggers by those the given actions have now.
+    ''' </summary>
+    ''' <remarks>
+    ''' Only triggers strictly after the last tick are set, so one that has just fired is not set again.
+    ''' A pending trigger that is no longer in the future is dropped with a message.
+    ''' </remarks>
+    Friend Sub ReplaceTriggers(
+        lastWallTick As Double,
+        lastPlayTick As Double,
+        actions As IEnumerable(Of IPlayerAction))
+
+        Dim wasPending = (From ni In mNotificationList Where Not ni.IsTriggered Select ni.Action).ToList()
+        mNotificationList.Clear()
+
+        For Each act In actions
+            Dim notif = GetTriggerInfo(act, False)
+            If notif Is Nothing Then Continue For
+
+            If notif.IsActual(lastWallTick, lastPlayTick, True) Then
+                mNotificationList.Add(notif)
+            ElseIf wasPending.Contains(act) Then
+                Logger.Information($"Trigger for '{act.Name}' dropped, its time {notif.Position} has passed.")
+                UiLogger?.LogTriggerMessage("Trigger for '{0}' dropped, its time has passed", act)
+            End If
         Next
 
         ReportTriggers()
@@ -239,7 +312,13 @@ Public Class NotificationCollection
                 refPoint = mPlaybackStatus.WallTimeAnchor
 
             Case Else
-                refPoint = If(refAction Is Nothing, Nothing, New TriggerReference(refAction))
+                If refAction Is Nothing Then
+                    refPoint = Nothing
+                ElseIf mAnchorResolver IsNot Nothing Then
+                    refPoint = mAnchorResolver(refAction)
+                Else
+                    refPoint = New TriggerReference(refAction)
+                End If
         End Select
 
         Return refPoint
@@ -250,10 +329,15 @@ Public Class NotificationCollection
     ''' Calculate if and when the given action must be triggered.
     ''' </summary>
     ''' <param name="triggeredAction">Action to check</param>
+    ''' <param name="reportProblems">Whether to tell the operator about a trigger that cannot be set</param>
     ''' <returns>If the trigger point is found, its info. Nothing if the action shall not be triggered.</returns>
-    Private Function GetTriggerInfo(triggeredAction As IPlayerAction) As NotificationInfo
-        ' No trigger for a manual actions
+    Private Function GetTriggerInfo(
+        triggeredAction As IPlayerAction, Optional reportProblems As Boolean = True
+    ) As NotificationInfo
+
+        ' No trigger for a manual or disabled actions
         If triggeredAction.DelayType = DelayTypes.Manual Then Return Nothing
+        If Not triggeredAction.IsEnabled OrElse Not triggeredAction.CanExecute Then Return Nothing
 
         ' Cannot set a trigger for an already playing actions
         If triggeredAction.IsPlaying Then Return Nothing
@@ -266,16 +350,26 @@ Public Class NotificationCollection
         ' The referenced action must be started
         If Not refPoint.IsStarted Then Return Nothing
 
+        ' Started by hand before this anchor's trigger fired
+        Dim aheadOf As TriggerReference = Nothing
+        If mStartedAhead.TryGetValue(triggeredAction, aheadOf) AndAlso aheadOf Is refPoint Then Return Nothing
+
         ' Check request validity
         If Not refPoint.HasDuration AndAlso triggeredAction.DelayType = DelayTypes.TimedBeforeEnd Then
-            UiLogger?.LogTriggerMessage("Trying to set before-end-trigger with no end time for '{0}'",
-                                      triggeredAction)
+            If reportProblems Then
+                UiLogger?.LogTriggerMessage("Trying to set before-end-trigger with no end time for '{0}'",
+                                          triggeredAction)
+            End If
+
             Return Nothing
         End If
 
         If Not refPoint.HasDuration AndAlso triggeredAction.DelayType = DelayTypes.TimedAfterEnd Then
-            UiLogger?.LogTriggerMessage("Trying to set after-end-trigger with no end time for '{0}'",
-                                      triggeredAction)
+            If reportProblems Then
+                UiLogger?.LogTriggerMessage("Trying to set after-end-trigger with no end time for '{0}'",
+                                          triggeredAction)
+            End If
+
             Return Nothing
         End If
 

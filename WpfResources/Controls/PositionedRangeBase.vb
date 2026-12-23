@@ -263,6 +263,18 @@ Public MustInherit Class PositionedRangeBase
         mIndicator.Width = relPos * mTrack.ActualWidth
     End Sub
 
+
+    Protected Overrides Sub OnMinimumChanged(oldMinimum As Double, newMinimum As Double)
+        MyBase.OnMinimumChanged(oldMinimum, newMinimum)
+        ValueChangedHandler()
+    End Sub
+
+
+    Protected Overrides Sub OnMaximumChanged(oldMaximum As Double, newMaximum As Double)
+        MyBase.OnMaximumChanged(oldMaximum, newMaximum)
+        ValueChangedHandler()
+    End Sub
+
 #End Region
 
 
@@ -338,8 +350,13 @@ Public MustInherit Class PositionedRangeBase
     ''' <summary>
     ''' No more tracking.
     ''' </summary>
-    Private Sub MouseLeaveHandler(sender As Object, args As MouseEventArgs) Handles Me.MouseLeave, Me.MouseUp
+    Private Sub MouseLeaveHandler(sender As Object, args As MouseEventArgs) Handles Me.MouseLeave, Me.MouseUp, Me.LostMouseCapture
         mButtonPressed = False
+
+        If IsMouseCaptured Then
+            ReleaseMouseCapture()
+        End If
+
         ShowElementTooltip(args, False)
         args.Handled = True
     End Sub
@@ -354,12 +371,19 @@ Public MustInherit Class PositionedRangeBase
 
         ' Right-click: set default
         If args.ChangedButton = MouseButton.Right AndAlso args.ButtonState = MouseButtonState.Pressed Then
-            Value = DefaultValue
+            RightButtonPressed()
             Return
         End If
 
-        mButtonPressed = True
         Dim res = TrackMousePosition(sender, args)
+        If Not AcceptsPress(res) Then Return
+
+        mButtonPressed = True
+
+        If CapturesMouseOnDrag Then
+            Mouse.Capture(Me, CaptureMode.SubTree)
+        End If
+
         MouseOverValue = res
         ProgressValueChanged(res)
         ShowElementTooltip(args, True)
@@ -386,6 +410,32 @@ Public MustInherit Class PositionedRangeBase
     ''' Called with progress Minimum..Maximum, when the mouse clicks.
     ''' </summary>
     Protected MustOverride Sub ProgressValueChanged(progress As Double)
+
+
+    ''' <summary>
+    ''' Called when the right button is pressed on a moveable indicator; sets <see cref="DefaultValue"/>.
+    ''' </summary>
+    Protected Overridable Sub RightButtonPressed()
+        Value = DefaultValue
+    End Sub
+
+
+    ''' <summary>
+    ''' Whether a press of the left button at the given progress starts tracking; always by default.
+    ''' </summary>
+    Protected Overridable Function AcceptsPress(progress As Double) As Boolean
+        Return True
+    End Function
+
+
+    ''' <summary>
+    ''' Whether the mouse is captured while the button is held, so that a drag goes on outside the control.
+    ''' </summary>
+    Protected Overridable ReadOnly Property CapturesMouseOnDrag As Boolean
+        Get
+            Return False
+        End Get
+    End Property
 
 #End Region
 

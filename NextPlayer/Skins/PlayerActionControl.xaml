@@ -119,6 +119,7 @@
 						<RowDefinition Height="Auto"/>
 						<RowDefinition Height="Auto"/>
 						<RowDefinition Height="Auto"/>
+						<RowDefinition Height="Auto"/>
 						<RowDefinition/>
 						<RowDefinition Height="Auto"/>
 					</Grid.RowDefinitions>
@@ -238,27 +239,75 @@
 										ConverterParameter='{}{0:mm\\:ss\\.fff}'}"/>
 					</Grid>
 
+					<!-- "Play from here" mark: click or drag in the lane -->
+					<res:PlayFromMarkLane Grid.Row="5" Style="{DynamicResource PlayFromMarkLaneStyle}"
+										  Margin="0,2,0,0"
+										  AutomationProperties.AutomationId="PlayFromMarkLane"
+										  IsEnabled="{Binding CanSetPlayFromPosition, FallbackValue=True}"
+										  Maximum="{Binding Duration.TotalMilliseconds, Mode=OneWay}"
+										  StartPosition="{Binding StartPosition, Mode=OneWay}"
+										  StopPosition="{Binding StopPosition, Mode=OneWay}"
+										  PlayFromPosition="{Binding PlayFromPosition}"
+										  IsAutoStarted="{Binding DelayType, Converter={StaticResource EnumToFalseTrueConverter}, ConverterParameter={x:Static audio:DelayTypes.Manual}}"/>
+
 					<!-- Play position control -->
-					<res:PlayPositionControl Grid.Row="5" Height="Auto"
+					<res:PlayPositionControl Grid.Row="6" Height="Auto" MinHeight="32"
 											 Style="{DynamicResource PlayPositionWaveformStyle}"
 											 Position="{Binding PlayPosition}"
 											 Maximum="{Binding Duration.TotalMilliseconds, Mode=OneWay}"
-											 TrackOverlay="{DynamicResource StartStopOverlayItemTemplate}"/>
+											 TrackOverlay="{DynamicResource StartStopOverlayEditorItemTemplate}"/>
 
-					<!-- Play position as text -->
-					<UniformGrid Grid.Row="6" Rows="1">
-						<TextBlock Style="{DynamicResource MainTextStyle}"
+					<!-- Play position, the mark's buttons and time, remaining time -->
+					<Grid Grid.Row="7">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="*"/>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="*"/>
+						</Grid.ColumnDefinitions>
+
+						<TextBlock Style="{DynamicResource MainTextStyle}" VerticalAlignment="Center"
 								   Text="{Binding PlayPosition, Converter={StaticResource TimeSpanFormatConverter}}"
                                    ToolTip="Playback position"/>
 
-						<TextBlock Style="{DynamicResource MainTextStyle}"
-								   HorizontalAlignment="Right"
-								   Text="{Binding PlayRemaining, Converter={StaticResource TimeSpanFormatConverter}}"
-                                   ToolTip="Duration"/>
-					</UniformGrid>
+						<StackPanel Grid.Column="1" Orientation="Horizontal">
+							<Button Style="{DynamicResource SquareImageButtonStyle}" Height="22"
+									Content="{DynamicResource PlayFromMarkImage}"
+									Command="{StaticResource SetPlayFromMarkCommand}" CommandParameter="{Binding}"
+									ToolTipService.ShowOnDisabled="True"
+									ToolTip="Set &quot;play from here&quot; mark at the playback position"/>
+
+							<Button Style="{DynamicResource SquareImageButtonStyle}" Height="22"
+									Content="{DynamicResource ClearImage}"
+									Command="{StaticResource RemovePlayFromMarkCommand}" CommandParameter="{Binding}"
+									ToolTipService.ShowOnDisabled="True"
+									ToolTip="Remove &quot;play from here&quot; mark"/>
+						</StackPanel>
+
+						<!-- The field appears right of the buttons, which do not move -->
+						<DockPanel Grid.Column="2">
+							<TextBox Name="PlayFromMarkField" DockPanel.Dock="Left"
+									 Style="{DynamicResource TextBoxStyle}" Margin="2,0,4,0"
+									 Visibility="{Binding HasPlayFromPosition, Converter={StaticResource BooleanToVisibleCollapsedConverter}, FallbackValue=Collapsed}"
+									 Text="{Binding PlayFromPosition, Converter={StaticResource TimeSpanFormatConverter},
+											ConverterParameter='{}{0:mm\\:ss\\.fff}'}"
+									 ToolTip="&quot;Play from here&quot; mark (minutes:seconds.milliseconds)"/>
+
+							<TextBlock Style="{DynamicResource MainTextStyle}"
+									   HorizontalAlignment="Right" VerticalAlignment="Center"
+									   Text="{Binding PlayRemaining, Converter={StaticResource TimeSpanFormatConverter}}"
+                                       ToolTip="Duration"/>
+						</DockPanel>
+					</Grid>
 				</Grid>
 			</Expander>
 		</Grid>
+
+		<DataTemplate.Triggers>
+			<!-- A mark outside the played part is not used -->
+			<DataTrigger Binding="{Binding IsPlayFromPositionUsable, FallbackValue=True}" Value="False">
+				<Setter Property="Foreground" TargetName="PlayFromMarkField" Value="{DynamicResource DisabledTextBrush}"/>
+			</DataTrigger>
+		</DataTemplate.Triggers>
 	</DataTemplate>
 	
 	
@@ -504,6 +553,56 @@
 		<Setter Property="Template" Value="{DynamicResource PlayerActionControlTemplate}"/>
 		<Setter Property="Content" Value="{Binding Action, RelativeSource={RelativeSource Self}}"/>
 		<Setter Property="ContentTemplateSelector" Value="{DynamicResource ActionTemplateSelector}"/>
+	</Style>
+
+
+	<!-- Vertical scrolling only: without the corner of the shared template, the viewport is the whole height -->
+	<ControlTemplate x:Key="PlayerActionScrollViewerTemplate" TargetType="{x:Type ScrollViewer}">
+		<Grid Background="{TemplateBinding Background}">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="*"/>
+				<ColumnDefinition Width="Auto"/>
+			</Grid.ColumnDefinitions>
+
+			<ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+									CanContentScroll="{TemplateBinding CanContentScroll}"
+									ContentTemplate="{TemplateBinding ContentTemplate}"
+									Content="{TemplateBinding Content}"/>
+
+			<ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1"
+					   AutomationProperties.AutomationId="VerticalScrollBar"
+					   Style="{DynamicResource ScrollBarStyle}"
+					   BorderBrush="{TemplateBinding BorderBrush}"
+					   Background="{TemplateBinding Background}"
+					   Foreground="{TemplateBinding Foreground}"
+					   BorderThickness="{TemplateBinding BorderThickness}"
+					   Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"
+					   Cursor="Arrow"
+					   ViewportSize="{TemplateBinding ViewportHeight}"
+					   Maximum="{TemplateBinding ScrollableHeight}"
+					   Minimum="0"
+					   Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+		</Grid>
+	</ControlTemplate>
+
+
+	<!-- Around the editor in the window: a file action keeps the height of its editor and scrolls when the
+		 window is too low; other editors fit the room as before -->
+	<Style x:Key="PlayerActionScrollViewerStyle" TargetType="{x:Type ScrollViewer}">
+		<Setter Property="Template" Value="{DynamicResource PlayerActionScrollViewerTemplate}"/>
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource FrameBrush}"/>
+		<Setter Property="Foreground" Value="{DynamicResource MainTextBrush}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="Focusable" Value="False"/>
+		<Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+		<Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+
+		<Style.Triggers>
+			<DataTrigger Binding="{Binding Content.KeepsContentHeight, RelativeSource={RelativeSource Self}}" Value="True">
+				<Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+			</DataTrigger>
+		</Style.Triggers>
 	</Style>
 	
 </ResourceDictionary>

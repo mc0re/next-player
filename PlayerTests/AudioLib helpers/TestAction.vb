@@ -47,17 +47,9 @@ Friend MustInherit Class TestAction
 
     Public Property PlayPosition As TimeSpan Implements IPlayerAction.PlayPosition
 
-    Public ReadOnly Property StartPosition As TimeSpan Implements IPlayerAction.StartPosition
-        Get
-            Return TimeSpan.Zero
-        End Get
-    End Property
+    Public Property StartPosition As TimeSpan Implements IPlayerAction.StartPosition
 
-    Public ReadOnly Property StopPosition As TimeSpan Implements IPlayerAction.StopPosition
-        Get
-            Return TimeSpan.Zero
-        End Get
-    End Property
+    Public Property StopPosition As TimeSpan Implements IPlayerAction.StopPosition
 
     Public Property IsActiveParallel As Boolean Implements IPlayerAction.IsActiveParallel
 

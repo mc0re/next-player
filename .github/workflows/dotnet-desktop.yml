@@ -23,10 +23,19 @@ defaults:
 
 jobs:
   build:
+    name: build (${{ matrix.configuration }})
     strategy:
       fail-fast: false
+      # test-filter: the vstest test case filter of the tests that cannot pass here
+      # - Speak_Mix speaks Cyrillic text: it needs a Russian voice, which the runner does not have
+      # - the panning model tests read the samples through ITestDataWriter, which only a Debug build calls
+      #   (VolumeProvider, #If DEBUG): they run in Debug only
       matrix:
-        configuration: [Debug, Release]
+        include:
+        - configuration: Debug
+          test-filter: FullyQualifiedName!=VoiceControlLibraryTests.SpeechSynthesizerTests.Speak_Mix
+        - configuration: Release
+          test-filter: FullyQualifiedName!=VoiceControlLibraryTests.SpeechSynthesizerTests.Speak_Mix&TestCategory!=ConstantPower panning model&TestCategory!=ConstantVolume panning model&TestCategory!=Fixed panning model
 
     # windows-2025 has Visual Studio 2022 Enterprise with the Installer Projects extension (needed for the .vdproj)
     runs-on: windows-2025
@@ -34,8 +43,7 @@ jobs:
     env:
       CONFIGURATION: ${{ matrix.configuration }}
       SOLUTION: NextPlayer.sln
-      # vstest test case filter; empty runs all tests
-      TEST_FILTER: ''
+      TEST_FILTER: ${{ matrix.test-filter }}
 
     steps:
     - name: Checkout
@@ -64,13 +72,16 @@ jobs:
             '/Platform:x64', '/Logger:trx', '/ResultsDirectory:TestResults')
         if ($env:TEST_FILTER) { $arguments += "/TestCaseFilter:$env:TEST_FILTER" }
 
+        $started = Get-Date
         & $vstest @arguments
         $testExit = $LASTEXITCODE
 
+        "Unit tests ($env:CONFIGURATION), filter: ``$env:TEST_FILTER``" >> $env:GITHUB_STEP_SUMMARY
+        '' >> $env:GITHUB_STEP_SUMMARY
         '| Results | Total | Passed | Failed | Not run |' >> $env:GITHUB_STEP_SUMMARY
         '|---|---|---|---|---|' >> $env:GITHUB_STEP_SUMMARY
 
-        foreach ($trx in Get-ChildItem TestResults -Filter *.trx) {
+        foreach ($trx in Get-ChildItem TestResults -Filter *.trx | Where-Object LastWriteTime -ge $started) {
             [xml]$run = Get-Content $trx.FullName
             $c = $run.TestRun.ResultSummary.Counters
             "| $($trx.Name) | $($c.total) | $($c.passed) | $($c.failed) | $($c.notExecuted) |" >> $env:GITHUB_STEP_SUMMARY

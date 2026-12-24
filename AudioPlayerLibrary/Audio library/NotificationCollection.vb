@@ -68,6 +68,20 @@ Public Class NotificationCollection
 #End Region
 
 
+#Region " Properties "
+
+    ''' <summary>
+    ''' Whether a trigger is set and has not fired yet.
+    ''' </summary>
+    Public ReadOnly Property HasPendingTriggers As Boolean
+        Get
+            Return mNotificationList.Any(Function(ni) Not ni.IsTriggered)
+        End Get
+    End Property
+
+#End Region
+
+
 #Region " Init and clean-up "
 
     Public Sub New(status As PlaybackStatus)

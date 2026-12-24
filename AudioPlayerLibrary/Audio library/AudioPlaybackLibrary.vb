@@ -94,6 +94,20 @@ Public Class AudioPlaybackLibrary
 #End Region
 
 
+#Region " HasPendingTriggers read-only property "
+
+    ''' <summary>
+    ''' Whether an action waits for its trigger: a delay, a clock time or the end of another action.
+    ''' </summary>
+    Public ReadOnly Property HasPendingTriggers As Boolean
+        Get
+            Return mNotifications.HasPendingTriggers
+        End Get
+    End Property
+
+#End Region
+
+
 #Region " Logger property "
 
     Private mLogger As ILogger
@@ -563,12 +577,13 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' The flags the transport buttons depend on, as one value to compare.
+    ''' The flags the window depends on (the transport buttons, the keep-awake request), as one value to compare.
     ''' </summary>
     Private Function GetStatusFlags() As Integer
         Return If(PlaybackStatus.IsActive, 1, 0) Or
                If(PlaybackStatus.IsPlaying, 2, 0) Or
-               If(PlaybackStatus.IsManuallyPaused, 4, 0)
+               If(PlaybackStatus.IsManuallyPaused, 4, 0) Or
+               If(HasPendingTriggers, 8, 0)
     End Function
 
 #End Region

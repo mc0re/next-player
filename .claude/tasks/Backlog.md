@@ -9,7 +9,8 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 
 - A file that does not exist "plays" for ever: `IsPlaying` stays True, no end is reported, the playlist clock
   freezes (at minus the start position), so dependants and playlist-clock items never start.
-  `PlayerActionFile.vb:697-702`, `AudioPlaybackLibrary.vb:603-605`. Harness V5, Rene.
+  `PlayerActionFile.vb:697-702`, `AudioPlaybackLibrary.vb:603-605`. Harness V5, Rene. It also holds the keep-awake
+  request until a pause or reset (`PlaybackKeepAwake` follows `IsPlaying`). Reading, Claus.
 - A trigger that fires during a pause (time of day) clears `IsManuallyPaused`: "Resume" is disabled while the main
   track stays paused, and the playlist clock runs on. `AudioPlaybackLibrary.vb:265`. Harness V4, Rene.
 - A seek of a paused track moves the clock at once (`RecalculateNotifications`), the timer still ticks and clock

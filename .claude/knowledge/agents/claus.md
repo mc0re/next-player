@@ -74,6 +74,13 @@
   not in `Play`. Every manager operation raises `StateChanged`; a tick only with actions or
   `TimerTickResult.IsStatusChanged`. The window re-queries the commands (`CommandManager.InvalidateRequerySuggested`)
   in `StateChangedHandler`; the transport `CanExecute` handlers read the live flags.
+- Between a start and the next tick nothing "plays" (`IsPlaying` False) and a fired trigger is no longer pending:
+  anything that follows the status without flicker needs `IAudioManager.IsStarting` (`mStartsInFlight`, up in
+  `ProcessActions` on the worker, down in its UI lambda). `HasPendingTriggers` = a trigger set and not fired
+  (`NotificationCollection`); `IsActive` stays True after the last sound until a reset.
+- Keep-awake: `PlaybackKeepAwake.IsAwakeNeeded` is the one decision; the window updates it in
+  `StateChangedHandler`. `powercfg /requests` needs an elevated prompt (not available to agents): prove it with the
+  log lines "Keep-awake request taken" / "released".
 
 ## Playback items (`PlayerActions/Data models`)
 
@@ -114,6 +121,8 @@
 - `TestPlaybackDriver.Restart` mirrors "Again"; `TestMessageLog.Commands` records `LogCommandExecuted` as
   "Message arg1 arg2"; `TestFailingList` throws on enumeration on demand.
 - Lars may edit in parallel when told not to build: two agents building the same solution at once collide.
+- `player.ps1 build` takes 2-4 s when the output is up to date (after Lars built): compare the timestamps of the
+  DLLs with the sources rather than rebuild.
 - To learn what the library does in a case, add a throw-away `Assert.Fail($"pending={...}; started={...}")` test,
   build, run it by name, delete it; `driver.Started` lists non-producers before producers of one call.
 - `TestPlayerCue` is a non-audio item (stands for text / PowerPoint); `Assert.AreSame(Of Object)` when comparing a

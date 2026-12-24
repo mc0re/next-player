@@ -64,6 +64,12 @@ Class PlayerWindow
 
 
     ''' <summary>
+    ''' Keeps the computer and the display awake during playback.
+    ''' </summary>
+    Private ReadOnly mKeepAwake As New PlaybackKeepAwake(New PowerRequest())
+
+
+    ''' <summary>
     ''' Logger.
     ''' </summary>
     Private ReadOnly mLogger As ILogger
@@ -501,6 +507,7 @@ Class PlayerWindow
         mVoiceControl.StopListening()
         mVoiceControl.Dispose()
         mAudioMgr.Reset()
+        mKeepAwake.Dispose()
         InterfaceMapper.GetImplementation(Of IDurationPlayer)().Dispose()
         DurationLibrary.Shutdown()
         WaveformStorage.Cleanup()
@@ -1894,7 +1901,8 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' The playback state is changed: the transport buttons may change their enabled state.
+    ''' The playback state is changed: the transport buttons may change their enabled state, the keep-awake request
+    ''' is taken or released.
     ''' </summary>
     ''' <remarks>To be called on UI thread</remarks>
     Private Sub StateChangedHandler(sender As IAudioManager, state As PlaylistState) Handles mAudioMgr.StateChanged
@@ -1906,6 +1914,7 @@ Class PlayerWindow
 
         AssignFollowedAction()
         CommandManager.InvalidateRequerySuggested()
+        mKeepAwake.Update(sender)
     End Sub
 
 

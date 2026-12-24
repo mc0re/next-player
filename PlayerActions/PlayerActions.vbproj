@@ -106,6 +106,7 @@
     <Compile Include="Audio manager\IOperationQueue.vb" />
     <Compile Include="Audio manager\ITickSource.vb" />
     <Compile Include="Audio manager\OperationQueue.vb" />
+    <Compile Include="Audio manager\PlaybackKeepAwake.vb" />
     <Compile Include="Audio manager\PlaylistState.vb" />
     <Compile Include="Audio manager\TimerTickSource.vb" />
     <Compile Include="Collections\ArrangeStructureData.vb" />

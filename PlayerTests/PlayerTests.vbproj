@@ -346,6 +346,7 @@
     <Compile Include="Common tests\BucketListTest.vb" />
     <Compile Include="Common tests\TestStorageItem.vb" />
     <Compile Include="Utility\TestPlaylistUtility.vb" />
+    <Compile Include="Utility\TestPowerRequest.vb" />
     <Compile Include="Utility\TestTimeService.vb" />
     <Compile Include="AudioLib helpers\TestAudioEnvironmentStorage.vb" />
     <Compile Include="AudioLib helpers\TestConfig.vb" />
@@ -405,6 +406,7 @@
     <Compile Include="AudioLib helpers\TestTickSource.vb" />
     <Compile Include="AudioLib helpers\TestSynchronizationContext.vb" />
     <Compile Include="Audio tests\AudioManagerQueueTest.vb" />
+    <Compile Include="Audio tests\PlaybackKeepAwakeTest.vb" />
     <Compile Include="Audio tests\OperationQueueTest.vb" />
     <Compile Include="Audio tests\TimerTickSourceTest.vb" />
     <Compile Include="AudioLib helpers\TestFailingProducer.vb" />

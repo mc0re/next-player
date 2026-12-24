@@ -65,3 +65,9 @@ The driver mirrors `AudioManager`: when `AudioManager` changes how it calls the 
 - A plain effect has no duration: set `HasDuration = False` on its test action, and fill `TestPlayerEffect.TargetList` by hand (the driver does not resolve targets).
 - `TestPlayerCue` stands for an item without a position (text, PowerPoint).
 - An effect or file started part-way (a catch-up after a start from the mark) reports its offset through `PrepareStartAt`; assert on the driver's recorded start positions.
+
+## Seeks
+
+`TestPlaybackDriver.Seek(prod, ms, tickStep)` moves the play position and runs the tick that follows. The default
+`tickStep` 0 catches up every trigger the seek passed; pass the tick interval (100) to test "passed by less than
+a tick starts at the start position".

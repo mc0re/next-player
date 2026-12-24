@@ -2,7 +2,7 @@
 
 Status: 2026-12-24, built on `feature/start-offset-after-seek` (Claus; tests typed by Lars): 676 tests pass, the UI
 smoke passes 8 of 8 (`C:\Temp\next-player\start-offset-after-seek\round1\smoke`). Next: the user confirms the
-decisions marked "assumed"; the manual sentence (Donald). Not heard in a run (see "Not verified").
+decisions marked "assumed". The manual describes it (section 5.2). Not heard in a run (see "Not verified").
 
 
 ## Goal
@@ -78,8 +78,9 @@ triggers ends in the same state as a start from the "play from here" mark at tha
 
 ## Manual
 
-For `NextPlayer/Resources/LocalHelp.rtf`, section 5.2 "Controls during the playback" (text to be placed by Donald):
-"When you move the playback position of a playing file forward past the time at which another action would have
-started automatically, that action starts at once, as far along as it would be had the file played on; actions
-that would already have ended are not started, but what they would have done, such as stopping a file, still
-happens."
+In `NextPlayer/Resources/LocalHelp.rtf`, section 5.2 "Controls during the playback", appended to the paragraph of
+the waveform bar (Donald): "Moving the position forward brings the show to where it would be had the file played
+on: the actions that would have started automatically in the skipped part start at once, as far along as they
+would be by now. The rules are those of a start from the mark (section 5.3 "Play from here" mark)." Section 5.3
+keeps the full rule (actions that would already have ended are not started, their effects still happen); it is
+not repeated in 5.2.

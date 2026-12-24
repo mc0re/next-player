@@ -14,6 +14,13 @@
   `Shift+M`, `Ctrl+Shift+M`; voice "Mark here", "Remove mark", "Remove all marks".
 - Time tool tips name the format in brackets: `Duration (minutes:seconds)`, `"Play from here" mark
   (minutes:seconds.milliseconds)`. A "not used" state reads `<reason>: not used`.
+- The clock at the top of the main window (area 5): user-facing "player clock" (manual, tool tips `Player clock:
+  time since last start`, `Delay refers to the player clock`); the code, its comments, the task files and the log
+  say "playlist clock" (the log line `... because 'playlist clock' position is ...` is matched by the smoke test S8).
+  The enum description `DelayReferences.MainClock` is "Playlist clock": left alone (enum description).
+- Seeks and the mark share one catch-up rule: the manual states it in full in 5.3 ("A start from the mark brings the
+  show to where it would be ..."); 5.2 (waveform bar) gives the short form and refers to 5.3. "Moving the playback
+  position" is the manual's term for a seek.
 - Messages of the message list: `<name>: <what happened>.`; voice texts are short sentences ("Playing <name>.").
   `MessageLogControl.LogCommandExecuted` holds the texts of `CommandMessages`; `AddVoiceMessage` only speaks,
   `AddTextMessage` only writes.
@@ -34,6 +41,8 @@
   (WPF reader): paragraphs, bold/italic, fonts, `\ls` bullet lists and pictures are safe.
 - No key list; keys are written inline as `[Ctrl+M]` at the start of an item. Cross references read
   `(section 4.4 Audio file)`. Quotes are `\'93` / `\'94`, apostrophes `\rquote`, dashes `\endash`.
+- Section 5.1 is a run of picture-plus-key paragraphs; a plain body paragraph after `[Z]` (before the 5.2 heading)
+  reads fine. Sentences can be appended inside an existing run before its `\par }` (as done for the waveform bar).
 - Paragraph patterns to copy: heading 2 = the `\pard\plain \ltrpar\s2 ...` line before "5.2 Controls during the
   playback"; body = `\pard\plain \ltrpar\ql \li0\ri0\sa200\sl276\slmult1 ...`; bullets = list override `\ls7`
   (`\fi-360\li720`, `{\listtext ... \f3 ... \'b7\tab}`); inside an existing bullet list Word repeats

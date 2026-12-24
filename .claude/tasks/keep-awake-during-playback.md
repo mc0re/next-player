@@ -2,7 +2,7 @@
 
 Status: BUILT 2026-12-24 (Claus): request, decision and wiring in place; the rule decided by the user on
 2026-12-24 (held while the playlist clock runs) is built.
-Next: the manual gets one sentence (Donald).
+The manual describes it (section 5.1).
 
 
 ## Goal
@@ -58,9 +58,9 @@ request is released when playback stops or is paused, so an idle player lets the
 - No setting: always on.
 
 
-## Open
+## Manual
 
-- The manual (`NextPlayer/Resources/LocalHelp.rtf`) does not mention the behaviour yet (Donald). Proposed
-  sentence, for section 5.2 "Controls during the playback": "While the playlist clock runs, from the first start
-  until the list is reset, the computer does not go to sleep and the display stays on; a pause lets them sleep as
-  usual."
+- `NextPlayer/Resources/LocalHelp.rtf`, a paragraph of its own at the end of section 5.1 "Start and stop the
+  playback" (after `[Z]`): "While the player clock (area 5) runs, from the first start until the playlist is reset
+  ([R]), the computer does not go to sleep and the display stays on. A pause ([S]) lets them sleep as usual." The
+  manual and the tool tips call the clock "player clock"; "playlist clock" is the code's name for the same clock.

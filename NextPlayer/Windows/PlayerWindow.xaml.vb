@@ -64,7 +64,7 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Keeps the computer and the display awake during playback.
+    ''' Keeps the computer and the display awake while the playlist clock runs.
     ''' </summary>
     Private ReadOnly mKeepAwake As New PlaybackKeepAwake(New PowerRequest())
 

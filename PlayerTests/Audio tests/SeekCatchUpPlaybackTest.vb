@@ -286,7 +286,8 @@ Public Class SeekCatchUpPlaybackTest
     ''' </summary>
     Private Sub Play(name As String)
         Dim act = Item(name)
-        Dim interrupt = If(act.ExecutionType = ExecutionTypes.Parallel, ExecutionTypes.Parallel, ExecutionTypes.MainContinuePrev)
+        Dim interrupt = If(
+            act.ExecutionType = ExecutionTypes.Parallel, ExecutionTypes.Parallel, ExecutionTypes.MainContinuePrev)
 
         mDriver.Play(act, interrupt)
     End Sub

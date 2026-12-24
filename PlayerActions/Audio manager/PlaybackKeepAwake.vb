@@ -99,9 +99,9 @@ Public Class PlaybackKeepAwake
             mRequest.Hold()
 
             If mRequest.IsHeld Then
-                Logger?.Information("Keep-awake request taken: the computer and the display stay on during playback.")
+                Logger?.Information("Keep-awake request taken: the computer and the display stay on while the playlist clock runs.")
             Else
-                Logger?.Warning("Keep-awake request refused by Windows: the computer may sleep during playback.")
+                Logger?.Warning("Keep-awake request refused by Windows: the computer may sleep while the playlist clock runs.")
             End If
         Else
             mRequest.Release()

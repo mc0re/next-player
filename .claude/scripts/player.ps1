@@ -6,7 +6,8 @@
     player.ps1 build [Debug|Release]     MSBuild of NextPlayer.sln (the installer project is skipped)
     player.ps1 test [filter] [-Coverage] both MSTest assemblies; filter is a vstest /TestCaseFilter, for example
                                          "FullyQualifiedName~DelayedBuffer" or "TestCategory=DelayedBuffer";
-                                         -Coverage adds a line coverage table per production assembly
+                                         -Coverage adds a line coverage table per production assembly; the run uses
+                                         Tests.runsettings (CodeCoverage.runsettings with -Coverage)
     player.ps1 start [playlist.tpl] [-Copy] [-Owner <name>] [-Exe <NextPlayer.exe>] [-Replace]
                                          start NextPlayer\bin\<Configuration>\NextPlayer.exe (or -Exe, for example the
                                          build of another worktree) and record it in C:\Temp\next-player\player.json;
@@ -213,7 +214,9 @@ switch ($Action) {
             (Join-Path $Repo "VoiceControlLibraryTests\bin\$Configuration\VoiceControlLibraryTests.dll"),
             '/Platform:x64', "/ResultsDirectory:$StateDir\TestResults")
         if ($Argument) { $arguments += "/TestCaseFilter:$Argument" }
+        # Both settings files keep the AppDomain of the test assemblies (MSTest 4 drops it by default: no binding redirects)
         if ($Coverage) { $arguments += '/EnableCodeCoverage', "/Settings:$(Join-Path $Repo 'CodeCoverage.runsettings')" }
+        else { $arguments += "/Settings:$(Join-Path $Repo 'Tests.runsettings')" }
 
         & $vstest @arguments
         $testExit = $LASTEXITCODE

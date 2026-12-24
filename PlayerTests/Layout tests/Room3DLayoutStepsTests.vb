@@ -10,7 +10,6 @@ Public Class Room3DLayoutStepsTests
 #Region " MIConvexHull sanity tests "
 
     <TestMethod>
-    <ExpectedException(GetType(ConvexHullGenerationException))>
     Public Sub MiConvexHull_Triang_Four2dPoints_WasTooFew_Ok()
         Dim points = {
             New TestVertex2D("A", 0, 0),
@@ -21,14 +20,15 @@ Public Class Room3DLayoutStepsTests
 
         ' Currently this generates an exception due to a bug in MIConvexHull
         ' See https://github.com/DesignEngrLab/MIConvexHull/issues/30
-        Dim div = Triangulation.CreateDelaunay(points)
-
-        Assert.AreEqual(2, div.Cells.Count)
+        Assert.ThrowsExactly(Of ConvexHullGenerationException)(
+            Sub()
+                Dim div = Triangulation.CreateDelaunay(points)
+                Assert.AreEqual(2, div.Cells.Count)
+            End Sub)
     End Sub
 
 
     <TestMethod>
-    <ExpectedException(GetType(NullReferenceException))>
     Public Sub MiConvexHull_Triang_Four2dPoints_AroundZero_Ok()
         Dim points = {
             New TestVertex2D("A", -1, -1),
@@ -37,16 +37,17 @@ Public Class Room3DLayoutStepsTests
             New TestVertex2D("D", 1, 1)
         }
 
-        ' Currently this generates an exception due to a bug in MIConvexHull
-        ' See https://github.com/DesignEngrLab/MIConvexHull/issues/30
-        Dim div = Triangulation.CreateDelaunay(points)
-
-        Assert.AreEqual(2, div.Cells.Count)
+        ' Currently this generates an exception due to a bug in MIConvexHull (since 1.2.0 its own exception, before a
+        ' NullReferenceException). See https://github.com/DesignEngrLab/MIConvexHull/issues/30
+        Assert.ThrowsExactly(Of ConvexHullGenerationException)(
+            Sub()
+                Dim div = Triangulation.CreateDelaunay(points)
+                Assert.AreEqual(2, div.Cells.Count)
+            End Sub)
     End Sub
 
 
     <TestMethod>
-    <ExpectedException(GetType(ConvexHullGenerationException))>
     Public Sub MiConvexHull_Triang_Four2dPoints_TwoCells_Ok()
         Dim points = {
             New TestVertex2D("A", 0, 0),
@@ -57,9 +58,11 @@ Public Class Room3DLayoutStepsTests
 
         ' Currently this generates an exception due to a bug in MIConvexHull
         ' See https://github.com/DesignEngrLab/MIConvexHull/issues/30
-        Dim div = Triangulation.CreateDelaunay(points)
-
-        Assert.AreEqual(2, div.Cells.Count)
+        Assert.ThrowsExactly(Of ConvexHullGenerationException)(
+            Sub()
+                Dim div = Triangulation.CreateDelaunay(points)
+                Assert.AreEqual(2, div.Cells.Count)
+            End Sub)
     End Sub
 
 
@@ -72,7 +75,7 @@ Public Class Room3DLayoutStepsTests
             New TestVertex3D("D", 0, 0.9, 0.7)
         }
 
-        Dim ex = Assert.ThrowsException(Of ConvexHullGenerationException)(
+        Dim ex = Assert.ThrowsExactly(Of ConvexHullGenerationException)(
             Sub() Triangulation.CreateDelaunay(points))
         Assert.AreEqual("Exception of type 'MIConvexHull.ConvexHullGenerationException' was thrown.", ex.Message)
     End Sub

@@ -248,7 +248,6 @@ Public Class LineSegment3DTests
 
 
     <TestMethod>
-    <ExpectedException(GetType(ArgumentException))>
     Public Sub LineSegment3D_CutIncorrectInfo_Throws()
         Dim a = Point3DHelper.Create(-1, 0, 0)
         Dim b = Point3DHelper.Create(1, 0, 0)
@@ -257,7 +256,7 @@ Public Class LineSegment3DTests
         Dim info As New SegmentIntersectInfo With {
 			.Action = CType(-1, SegmentIntersectResults)
 		}
-        segm.ConvertToCutInfo(Nothing, 1, info)
+        Assert.ThrowsExactly(Of ArgumentException)(Sub() segm.ConvertToCutInfo(Nothing, 1, info))
     End Sub
 
 #End Region

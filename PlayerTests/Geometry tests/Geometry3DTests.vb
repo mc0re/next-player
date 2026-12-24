@@ -114,7 +114,7 @@ Public Class Geometry3DTests
         Dim a = Point3DHelper.Create(0, 0, 1)
         Dim c = Point3DHelper.Create(1, 0, 0)
 
-        Dim ex = Assert.ThrowsException(Of ArgumentException)(
+        Dim ex = Assert.ThrowsExactly(Of ArgumentException)(
             Sub() Vector3D.AverageVector(a, Nothing, c))
 
         Assert.AreEqual("B cannot be absent to find an average", ex.Message)
@@ -125,7 +125,7 @@ Public Class Geometry3DTests
     Public Sub Vector3D_Average_ACNotGiven_Throws()
         Dim b = Point3DHelper.Create(0, 1, 0)
 
-        Dim ex = Assert.ThrowsException(Of ArgumentException)(
+        Dim ex = Assert.ThrowsExactly(Of ArgumentException)(
             Sub() Vector3D.AverageVector(Nothing, b, Nothing))
 
         Assert.AreEqual("Both A and C cannot be absent to find an average", ex.Message)
@@ -150,7 +150,7 @@ Public Class Geometry3DTests
     Public Sub Line3D_Colliding_Throws()
         Dim a = Point3DHelper.Create(1, 1, 1)
 
-        Dim ex = Assert.ThrowsException(Of ArgumentException)(
+        Dim ex = Assert.ThrowsExactly(Of ArgumentException)(
             Sub() Line3DHelper.Create(a, a))
 
         Assert.AreEqual("Cannot build a line from colliding points", ex.Message)
@@ -161,7 +161,7 @@ Public Class Geometry3DTests
     Public Sub Line3D_NullVector_Throws()
         Dim a = Point3DHelper.Create(1, 1, 1)
 
-        Dim ex = Assert.ThrowsException(Of ArgumentException)(
+        Dim ex = Assert.ThrowsExactly(Of ArgumentException)(
             Sub() Line3DHelper.Create(a, New Vector3D(0, 0, 0)))
 
         Assert.AreEqual("Cannot build a line from null vector", ex.Message)
@@ -387,40 +387,36 @@ Public Class Geometry3DTests
 #Region " Plane3D tests "
 
     <TestMethod>
-    <ExpectedException(GetType(ArgumentException))>
     Public Sub Plane3D_ABC_ABColliding_Throws()
         Dim a = Point3DHelper.Create(1, 1, 1)
         Dim b = Point3DHelper.Create(2, 2, 2)
 
-        Dim p = Plane3DHelper.Create3Points(a, a, b, {"Pa"})
+        Assert.ThrowsExactly(Of ArgumentException)(Sub() Plane3DHelper.Create3Points(a, a, b, {"Pa"}))
     End Sub
 
 
     <TestMethod>
-    <ExpectedException(GetType(ArgumentException))>
     Public Sub Plane3D_ABC_ACColliding_Throws()
         Dim a = Point3DHelper.Create(1, 1, 1)
         Dim b = Point3DHelper.Create(2, 2, 2)
-        Dim p = Plane3DHelper.Create3Points(a, b, a, {"Pa"})
+        Assert.ThrowsExactly(Of ArgumentException)(Sub() Plane3DHelper.Create3Points(a, b, a, {"Pa"}))
     End Sub
 
 
     <TestMethod>
-    <ExpectedException(GetType(ArgumentException))>
     Public Sub Plane3D_ABC_BCColliding_Throws()
         Dim a = Point3DHelper.Create(1, 1, 1)
         Dim b = Point3DHelper.Create(2, 2, 2)
-        Dim p = Plane3DHelper.Create3Points(a, b, b, {"Pa"})
+        Assert.ThrowsExactly(Of ArgumentException)(Sub() Plane3DHelper.Create3Points(a, b, b, {"Pa"}))
     End Sub
 
 
     <TestMethod>
-    <ExpectedException(GetType(ArgumentException))>
     Public Sub Plane3D_ABC_Colinear_Throws()
         Dim a = Point3DHelper.Create(1, 1, 1)
         Dim b = Point3DHelper.Create(2, 2, 2)
         Dim c = Point3DHelper.Create(3, 3, 3)
-        Dim p = Plane3DHelper.Create3Points(a, b, c, {"Pa"})
+        Assert.ThrowsExactly(Of ArgumentException)(Sub() Plane3DHelper.Create3Points(a, b, c, {"Pa"}))
     End Sub
 
 
@@ -446,11 +442,10 @@ Public Class Geometry3DTests
 
 
     <TestMethod>
-    <ExpectedException(GetType(ArgumentException))>
     Public Sub Plane3D_ANormal_NormZero_Throws()
         Dim a = Point3DHelper.Create(1, 1, 1)
         Dim v As New Vector3D(0, 0, 0)
-        Dim p = Plane3DHelper.CreatePointNormal(a, v, {"Pa"})
+        Assert.ThrowsExactly(Of ArgumentException)(Sub() Plane3DHelper.CreatePointNormal(a, v, {"Pa"}))
     End Sub
 
 
@@ -468,13 +463,12 @@ Public Class Geometry3DTests
 
 
     <TestMethod>
-    <ExpectedException(GetType(ArgumentException))>
     Public Sub Plane3D_ALineNormal_NormZero_Throws()
         Dim a = Point3DHelper.Create(1, 1, 1)
         Dim b = Point3DHelper.Create(3, 0, 0)
         Dim l = Vector3D.CreateA2B(a, b)
         Dim v As New Vector3D(0, 0, 0)
-        Dim p = Plane3DHelper.CreateAlongLine(a, l, v, {"Pa"})
+        Assert.ThrowsExactly(Of ArgumentException)(Sub() Plane3DHelper.CreateAlongLine(a, l, v, {"Pa"}))
     End Sub
 
 

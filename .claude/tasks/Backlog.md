@@ -205,3 +205,10 @@ built.
 - `DrawingLibrary` is the one project with a `PackageReference` (HelixToolkit.Wpf); the others use
   `packages.config`. A fresh clone builds only after `msbuild -restore` or `nuget restore`; MSBuild alone fails with
   "Type 'HelixViewport3D' is not defined". Build of a master worktree 2026-12-23, Steve.
+- About 45 packages in `RoomDivisionLibrary/packages.config` and `PlayerTests/packages.config` are orphans:
+  `NETStandard.Library`, `Microsoft.NETCore.Platforms`, `Microsoft.Win32.Primitives` and the `System.*` 4.3.x
+  facades (System.Runtime, System.Net.Http, ...). They came with an older MIConvexHull (1.1.19.1018 needs
+  NETStandard.Library); since 1.1.19.1019 nothing depends on them, yet they are referenced by `HintPath` and copied
+  to the output. `NuGet.Frameworks` in both test projects is an orphan too (Microsoft.TestPlatform.ObjectModel
+  stopped depending on it). Removing them needs a build and test run of their own. Dependency resolution of the
+  package upgrade 2026-12-24, Steve.

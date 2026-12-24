@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Settings for every run of the MSTest assemblies (vstest.console, Visual Studio, CI).
+  MSTest 4 runs .NET Framework tests without an AppDomain of their own by default: the binding redirects of
+  PlayerTests.dll.config and the test folder as base directory then do not apply. DisableAppDomain=false brings
+  them back. CodeCoverage.runsettings carries the same RunConfiguration.
+-->
+<RunSettings>
+  <RunConfiguration>
+    <DisableAppDomain>false</DisableAppDomain>
+  </RunConfiguration>
+</RunSettings>

@@ -72,9 +72,7 @@ Public Class LayoutTester
 
         For fndIdx = 0 To UBound(isFound)
             If Not isFound(fndIdx) Then
-                Assert.Fail("Reference '{0}' not found in layout result '{1}'.",
-                            expectedOutIdx(fndIdx),
-                            String.Join("', '", outputs))
+                Assert.Fail($"Reference '{expectedOutIdx(fndIdx)}' not found in layout result '{String.Join("', '", outputs)}'.")
             End If
         Next
     End Sub

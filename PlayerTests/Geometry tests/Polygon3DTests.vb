@@ -25,7 +25,7 @@ Public Class Polygon3DTests
         Dim b = Point3DHelper.Create(0, 1, 0)
         Dim pl = Plane3DHelper.CreatePointNormal(Point3DHelper.Origin, Vector3D.AlongZ, {"Pa"})
 
-        Dim ex = Assert.ThrowsException(Of ArgumentException)(Sub() Polygon3DHelper.Create(pl, a, b))
+        Dim ex = Assert.ThrowsExactly(Of ArgumentException)(Sub() Polygon3DHelper.Create(pl, a, b))
         Assert.AreEqual("Polygon must have 3 or more vertices.", ex.Message)
     End Sub
 

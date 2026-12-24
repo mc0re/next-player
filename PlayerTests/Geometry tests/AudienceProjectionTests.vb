@@ -246,7 +246,7 @@ Public Class AudienceProjectionTests
             .XLeft = 2, .XRight = 2, .YBack = 2, .YFront = 2, .ZBelow = 2, .ZAbove = 2
         }
 
-        Dim ex = Assert.ThrowsException(Of ArgumentException)(
+        Dim ex = Assert.ThrowsExactly(Of ArgumentException)(
             Sub() room.ProjectPoint(Point3DHelper.Origin, CType(999, ProjectionModes)))
         Assert.AreEqual("Unsupported projection mode 999", ex.Message)
     End Sub

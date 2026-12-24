@@ -99,7 +99,7 @@ Public Class Geometry2DTests
     Public Sub Line2D_Colliding_Throws()
         Dim a = Point2DHelper.Create(1, 1)
 
-        Dim ex = Assert.ThrowsException(Of ArgumentException)(
+        Dim ex = Assert.ThrowsExactly(Of ArgumentException)(
             Sub() Line2DHelper.Create(a, a))
 
         Assert.AreEqual("Cannot create a line from colliding points", ex.Message)
@@ -197,7 +197,7 @@ Public Class Geometry2DTests
     Public Sub LineSegment2D_Colliding_Throws()
         Dim a = Point2DHelper.Create(1, 1, {"A"})
 
-        Dim ex = Assert.ThrowsException(Of ArgumentException)(
+        Dim ex = Assert.ThrowsExactly(Of ArgumentException)(
             Sub() LineSegment2DHelper.Create(a, a))
 
         Assert.AreEqual("Cannot create a line from colliding points", ex.Message)
@@ -223,7 +223,7 @@ Public Class Geometry2DTests
     <TestMethod>
     Public Sub Polygon2D_OnePoints_Throws()
         Dim a = Point2DHelper.Create(1, 0, "A")
-        Dim ex = Assert.ThrowsException(Of ArgumentException)(Sub() Polygon2DHelper.Create({a}))
+        Dim ex = Assert.ThrowsExactly(Of ArgumentException)(Sub() Polygon2DHelper.Create({a}))
         Assert.AreEqual("Polygon must have 3 or more vertices.", ex.Message)
     End Sub
 
@@ -232,7 +232,7 @@ Public Class Geometry2DTests
     Public Sub Polygon2D_TwoPoints_Throws()
         Dim a = Point2DHelper.Create(-1, 0, "A")
         Dim b = Point2DHelper.Create(1, 0, "A")
-        Dim ex = Assert.ThrowsException(Of ArgumentException)(Sub() Polygon2DHelper.Create({a, b}))
+        Dim ex = Assert.ThrowsExactly(Of ArgumentException)(Sub() Polygon2DHelper.Create({a, b}))
         Assert.AreEqual("Polygon must have 3 or more vertices.", ex.Message)
     End Sub
 

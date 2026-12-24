@@ -14,6 +14,35 @@
 - Another agent may rebuild the main tree at any moment: note the build time of the exe you ran
   (`player.ps1 status` shows it).
 
+## NuGet packages (packages.config)
+
+- No `nuget.exe` on the machine: restore with MSBuild,
+  `MSBuild.exe NextPlayer.sln -t:restore -p:RestorePackagesConfig=true` (VS 18 MSBuild under
+  `C:\Program Files\Microsoft Visual Studio\18\Enterprise\MSBuild\Current\Bin\amd64`). DrawingLibrary
+  (PackageReference) needs `-restore` on a build after its version changes.
+- Newest versions and their frameworks: `https://api.nuget.org/v3/registration5-gz-semver2/<id>/index.json`
+  (has `listed`; the flat container `v3-flatcontainer/<id>/index.json` also lists unlisted versions, e.g.
+  NAudio.Wasapi 22.0.0, Serilog.Sinks.InMemory 1.0.0, all HelixToolkit 2015.x), nuspec at
+  `v3-flatcontainer/<id>/<ver>/<id>.nuspec`. Semver order is not time order: HelixToolkit 2015.1.715 < 2.27.3 < 3.1.2.
+- A new transitive dependency gets the lowest version its dependants require (NuGet's default), one version per
+  package across the solution. A package nothing depends on any more (VSTestBridge under MSTest 4, the old
+  HelixToolkit core) is removed with its reference.
+- Renames to expect: MSTest 4 `MSTest.TestFramework(.Extensions).dll` (was Microsoft.VisualStudio.TestPlatform.*),
+  MTP.MSBuild `Microsoft.Testing.Extensions.MSBuild.dll` and `build\` without a tfm folder; MSTest 4 adds build
+  imports for `Microsoft.Testing.Platform.targets` and `MSTest.TestFramework.targets`. MIConvexHull 1.2.0 is no
+  longer strong-named (reference without PublicKeyToken). Assembly versions differ from package versions
+  (System.Memory 4.6.3 = 4.0.5.0, Serilog 4.4.2 = 4.4.0.0, stdole 18.13 = 18.0.0.0): read them from the DLL.
+- NextPlayer.exe gets binding redirects generated at build (its exe.config has more than app.config); the test
+  DLLs and libraries do not. `.claude/scripts/check-redirects.ps1` compares references with the output folder.
+- MSTest 4 on .NET Framework runs without an AppDomain by default: the test `.dll.config` (binding redirects) and
+  the test folder as base directory are lost; 222 tests failed. `Tests.runsettings` (DisableAppDomain=false) fixes
+  it; `player.ps1 test` passes it, the test projects name it in `RunSettingsFilePath` for Visual Studio, CI must
+  pass `/Settings:Tests.runsettings`.
+- The installer's file list in `SetupNextPlayer.vdproj` is detected dependencies (`"IsDependency" = "11:TRUE"`),
+  which devenv recomputes from the project outputs when it builds the setup (not yet proven by a devenv run here);
+  the stored list is years old (NAudio 1.9, Xceed 3.7), so it was never the source of truth. A package change
+  needs no edit there; `devenv.com NextPlayer.sln /Build Release` is the check.
+
 ## Running the player (`.claude/scripts/player.ps1`)
 
 - One recorded player per machine in `C:\Temp\next-player\player.json` (pid, process start ticks against pid reuse,

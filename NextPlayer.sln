@@ -24,6 +24,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution 
 		.gitignore = .gitignore
 		CodeClone.codeclonesettings = CodeClone.codeclonesettings
 		CodeCoverage.runsettings = CodeCoverage.runsettings
+		Tests.runsettings = Tests.runsettings
 		.github\workflows\dotnet-desktop.yml = .github\workflows\dotnet-desktop.yml
 		NextPlayer.vsmdi = NextPlayer.vsmdi
 		Docs\Storage.dgml = Docs\Storage.dgml

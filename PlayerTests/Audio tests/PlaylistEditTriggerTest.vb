@@ -623,7 +623,7 @@ Public Class PlaylistEditTriggerTest
 
         mList.Items.Remove(Item("R"))
         parallels.IsFailing = True
-        Assert.ThrowsException(Of InvalidOperationException)(Sub() mDriver.EditsDone())
+        Assert.ThrowsExactly(Of InvalidOperationException)(Sub() mDriver.EditsDone())
         parallels.IsFailing = False
         Insert(2, "EZ")
 

@@ -61,6 +61,6 @@ request is released when playback stops or is paused, so an idle player lets the
 ## Manual
 
 - `NextPlayer/Resources/LocalHelp.rtf`, a paragraph of its own at the end of section 5.1 "Start and stop the
-  playback" (after `[Z]`): "While the player clock (area 5) runs, from the first start until the playlist is reset
-  ([R]), the computer does not go to sleep and the display stays on. A pause ([S]) lets them sleep as usual." The
-  manual and the tool tips call the clock "player clock"; "playlist clock" is the code's name for the same clock.
+  playback" (after `[Z]`): "While the playlist clock (area 5) runs, from the first start until the playlist is
+  reset ([R]), the computer does not go to sleep and the display stays on. A pause ([S]) lets them sleep as usual."
+  The clock is called "playlist clock" everywhere: manual, tool tips, code and log.

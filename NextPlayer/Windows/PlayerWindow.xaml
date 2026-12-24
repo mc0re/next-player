@@ -194,7 +194,7 @@
 				<Grid>
 					<Border Height="{Binding ActualHeight, ElementName=ClockText}" HorizontalAlignment="Left" Padding="4">
 						<Image Source="{DynamicResource DelayReferencePlayClockImage}"
-							   ToolTip="Player clock: time since last start"/>
+							   ToolTip="Playlist clock: time since the playlist started, without pauses"/>
 					</Border>
 					
 					<TextBlock Name="ClockText"

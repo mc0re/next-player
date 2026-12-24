@@ -28,7 +28,7 @@
 						 GroupName="DelayReference"
 						 IsChecked="{Binding DelayReference, ConverterParameter={x:Static audio:DelayReferences.MainClock}, Converter={StaticResource EnumToTrueFalseConverter}}"
 						 Content="{DynamicResource DelayReferencePlayClockImage}"
-						 ToolTip="Delay refers to the player clock"/>
+						 ToolTip="Delay refers to the playlist clock"/>
 
 			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
 						 GroupName="DelayReference"

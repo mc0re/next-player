@@ -14,9 +14,12 @@
   `Shift+M`, `Ctrl+Shift+M`; voice "Mark here", "Remove mark", "Remove all marks".
 - Time tool tips name the format in brackets: `Duration (minutes:seconds)`, `"Play from here" mark
   (minutes:seconds.milliseconds)`. A "not used" state reads `<reason>: not used`.
-- The clock at the top of the main window (area 5): user-facing "player clock" (manual, tool tips `Player clock:
-  time since last start`, `Delay refers to the player clock`); the code, its comments, the task files and the log
-  say "playlist clock" (the log line `... because 'playlist clock' position is ...` is matched by the smoke test S8).
+- The clock at the top of the main window (area 5) is the "playlist clock" everywhere (user's decision): manual
+  (area 5 paragraph, 4.3 delay references, keep-awake in 5.1), tool tips `Playlist clock: time since the playlist
+  started, without pauses` and `Delay refers to the playlist clock`, code, task files and log (the log line
+  `... because 'playlist clock' position is ...` is matched by the smoke test S8). The enum member stays
+  `MainClock`; "player clock" survives only in the `About.rtf` release history (2.1.2), which is left as written.
+  The other clock: "wall clock" (tool tip, manual 4.3) vs "Time of day" (enum description) is still undecided.
   The enum descriptions of `DelayReferences` ("Playlist clock", "Time of day", ...) are user-visible: via
   `PlayerAction.DelayReferenceName` they appear in the start-delay tool tips of the action editor
   (`StartDelayControl.xaml`: `"Playlist clock" start + 00:05`) and in the printed reports ("Start ... into

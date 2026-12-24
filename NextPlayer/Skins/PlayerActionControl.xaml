@@ -247,8 +247,7 @@
 										  Maximum="{Binding Duration.TotalMilliseconds, Mode=OneWay}"
 										  StartPosition="{Binding StartPosition, Mode=OneWay}"
 										  StopPosition="{Binding StopPosition, Mode=OneWay}"
-										  PlayFromPosition="{Binding PlayFromPosition}"
-										  IsAutoStarted="{Binding DelayType, Converter={StaticResource EnumToFalseTrueConverter}, ConverterParameter={x:Static audio:DelayTypes.Manual}}"/>
+										  PlayFromPosition="{Binding PlayFromPosition}"/>
 
 					<!-- Play position control -->
 					<res:PlayPositionControl Grid.Row="6" Height="Auto" MinHeight="32"
@@ -277,7 +276,7 @@
 									ToolTip="Set &quot;play from here&quot; mark at the playback position"/>
 
 							<Button Style="{DynamicResource SquareImageButtonStyle}" Height="22"
-									Content="{DynamicResource ClearImage}"
+									Content="{DynamicResource PlayFromMarkRemoveImage}"
 									Command="{StaticResource RemovePlayFromMarkCommand}" CommandParameter="{Binding}"
 									ToolTipService.ShowOnDisabled="True"
 									ToolTip="Remove &quot;play from here&quot; mark"/>

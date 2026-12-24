@@ -99,11 +99,11 @@
 	</Style>
 
 
-	<!-- "Remove all marks": in the "playing" colour while it is enabled, that is, while any mark exists. -->
+	<!-- "Remove all marks": in the mark's colour while it is enabled, that is, while any mark exists. -->
 	<Style x:Key="RemoveAllMarksButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource RoundImageButtonStyle}">
 		<Style.Triggers>
 			<Trigger Property="IsEnabled" Value="True">
-				<Setter Property="Background" Value="{DynamicResource ButtonPlayingBackgroundBrush}"/>
+				<Setter Property="Background" Value="{DynamicResource PlayFromMarkButtonBackgroundBrush}"/>
 			</Trigger>
 			<Trigger Property="IsPressed" Value="True">
 				<Setter Property="Background" Value="{DynamicResource ActionButtonPressedBackgroundBrush}"/>

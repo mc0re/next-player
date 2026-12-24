@@ -1273,8 +1273,8 @@ Class PlayerWindow
 
     Private Sub SetActiveCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim item = CType(Playlist.SelectedItem, PlayerAction)
-        SetItemActiveAndPlay(item, ExecutionTypes.MainStopPrev)
-        LogStarted(item)
+        SetItemActiveAndPlay(item, ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+        LogStarted(item, ManualStarts.PlaySelected)
     End Sub
 
 
@@ -1448,7 +1448,7 @@ Class PlayerWindow
     Private Sub ActionList_MouseDoubleClick(sender As Object, args As MouseButtonEventArgs)
         Dim item = GetActionFromEventSource(args.OriginalSource)
 
-        SetItemActiveAndPlay(item, ExecutionTypes.MainStopPrev, item.Equals(ReplayAction))
+        SetItemActiveAndPlay(item, ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected, item.Equals(ReplayAction))
     End Sub
 
 #End Region
@@ -1476,27 +1476,29 @@ Class PlayerWindow
     ''' Whether the action is coming from UI and shall interrupt previous actions.
     ''' It is not, when it comes from Next button or a trigger.
     ''' </param>
+    ''' <param name="command">The operator's command; it decides whether the mark is used</param>
     Private Sub SetItemActiveAndPlay(
         item As IPlayerAction,
         interrupt As ExecutionTypes,
+        command As ManualStarts,
         Optional restart As Boolean = False
         )
         If item Is Nothing Then Return
 
         If restart Then
-            mAudioMgr.Restart(item, ExecutionTypes.MainStopPrev)
+            mAudioMgr.Restart(item, ExecutionTypes.MainStopPrev, command)
         Else
-            mAudioMgr.Play(item, interrupt)
+            mAudioMgr.Play(item, interrupt, command)
         End If
     End Sub
 
 
     ''' <summary>
-    ''' Confirm a manual start by voice; the playback library confirms a start from a usable mark itself.
+    ''' Confirm a manual start by voice, unless it begins at the mark: the playback library confirms that one itself.
     ''' </summary>
-    Private Sub LogStarted(item As IPlayerAction)
+    Private Sub LogStarted(item As IPlayerAction, command As ManualStarts)
         Dim file = TryCast(item, PlayerActionFile)
-        If file IsNot Nothing AndAlso file.IsPlayFromPositionUsable Then Return
+        If file IsNot Nothing AndAlso AudioPlaybackLibrary.IsMarkUsedBy(command) AndAlso file.IsPlayFromPositionUsable Then Return
 
         MessageLog.LogCommandExecuted(CommandMessages.Started, item.Name)
     End Sub
@@ -1508,8 +1510,8 @@ Class PlayerWindow
     ''' </summary>
     Private Sub PlayNextCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         If NextAction IsNot Nothing Then
-            SetItemActiveAndPlay(NextAction, ExecutionTypes.MainContinuePrev)
-            LogStarted(NextAction)
+            SetItemActiveAndPlay(NextAction, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+            LogStarted(NextAction, ManualStarts.PlayNext)
             SetPlaylistInFocus()
         ElseIf ActionList.GlobalParallelList.Any() Then
             mAudioMgr.StartWaiting()
@@ -1525,8 +1527,8 @@ Class PlayerWindow
     Private Sub PlayAgainCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         If ReplayAction Is Nothing Then Return
 
-        SetItemActiveAndPlay(ReplayAction, ExecutionTypes.MainStopAll, True)
-        LogStarted(ReplayAction)
+        SetItemActiveAndPlay(ReplayAction, ExecutionTypes.MainStopAll, ManualStarts.PlayAgain, True)
+        LogStarted(ReplayAction, ManualStarts.PlayAgain)
         SetPlaylistInFocus()
     End Sub
 
@@ -1587,8 +1589,8 @@ Class PlayerWindow
                 mAudioMgr.StopSingle(act)
                 MessageLog.LogCommandExecuted(CommandMessages.Stopped, act.Name)
             Else
-                mAudioMgr.Play(act, ExecutionTypes.Parallel)
-                LogStarted(act)
+                mAudioMgr.Play(act, ExecutionTypes.Parallel, ManualStarts.PlayParallel)
+                LogStarted(act, ManualStarts.PlayParallel)
             End If
         End If
     End Sub

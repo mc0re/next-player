@@ -405,9 +405,27 @@
 	<DrawingImage x:Key="PlayFromMarkImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Brush="{DynamicResource PlayIndicatorBrush}" Pen="{DynamicResource IconOutlinePen}">
+				<GeometryDrawing Brush="{DynamicResource PlayFromMarkBrush}" Pen="{DynamicResource IconOutlinePen}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 0,0 V 100 H 25 V 0 Z  M 27,0 V 100 L 110,50 Z"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
+
+	<!-- Remove the "play from here" mark: the cross of ClearImage in the colour of the mark -->
+	<DrawingImage x:Key="PlayFromMarkRemoveImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<GeometryDrawing>
+					<GeometryDrawing.Pen>
+						<Pen Brush="{DynamicResource PlayFromMarkBrush}" Thickness="20" LineJoin="Round"/>
+					</GeometryDrawing.Pen>
+
+					<GeometryDrawing.Geometry>
+						<PathGeometry Figures="M -50,-50 L 50,50 M 50,-50 L -50,50"/>
 					</GeometryDrawing.Geometry>
 				</GeometryDrawing>
 			</DrawingGroup>

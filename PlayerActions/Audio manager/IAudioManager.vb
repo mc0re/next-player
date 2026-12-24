@@ -69,13 +69,15 @@ Public Interface IAudioManager
     ''' <summary>
     ''' Request playing the given action on the timeline defined by the item.
     ''' </summary>
-    Sub Play(item As IPlayerAction, interrupt As ExecutionTypes)
+    ''' <param name="command">The operator's command; it decides whether the "play from here" mark is used</param>
+    Sub Play(item As IPlayerAction, interrupt As ExecutionTypes, command As ManualStarts)
 
 
     ''' <summary>
     ''' Request stopping and replaying the given action on the timeline defined by the item.
     ''' </summary>
-    Sub Restart(item As IPlayerAction, interrupt As ExecutionTypes)
+    ''' <param name="command">The operator's command; it decides whether the "play from here" mark is used</param>
+    Sub Restart(item As IPlayerAction, interrupt As ExecutionTypes, command As ManualStarts)
 
 
     ''' <summary>

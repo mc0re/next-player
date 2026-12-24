@@ -32,13 +32,23 @@
   "from start" cross-fade (the example's "Undiscovered creature"). A fade-out is generated only when the producer's
   `NextAction` is the cross-fade item: an effect between them means no fade-out. Any cross-fade start stops the
   playing main items at once (`StopMainSounds`).
-- A start from the mark sets no trigger whose time lies before the start (`SetNotification` needs `>=` the last
-  tick): "from start" cues the mark skipped, and also a "before end" cue when the mark lies inside its window.
+- `SetNotification` sets no trigger before the last tick; a start from the mark catches those up itself
+  (`CatchUpWithMark`: the chain of anchors started from the mark, skipped triggers in time order via the Friend
+  `NotificationCollection.GetTriggerInfo`, each started by its own start path anchored at its trigger time).
+- `AudioActions.Merge` cancels a start when a later merged result stops the same item (`CancelStart`): a
+  cross-fade fired in the same call no longer leaves its predecessor playing.
+- Effects: an effect with `HasDuration` ("Stop after") calls `SimulateEndReached` on all its targets at its end;
+  without it, it holds its last value while its targets play. Effects never get `NotifyEndReached`. The test
+  helpers make every item `HasDuration = True`, effects too: set it False for a plain effect.
+  `TestPlayerEffect.TargetList` stays empty (its `EffectTargetMain` is None): add targets by hand.
 - Non-audio main items (text, PowerPoint) are never in `mPlayingList` and never get `NotifyEndReached`.
-- `Play(act, interruptType)` is the manual path (window, `Restart`), `Play(act)` the trigger path
-  (`GetTriggeredActions`); both go to a private `Play(act, interruptType, isManual)`. Only the manual path uses the
-  "play from here" mark (`ISoundProducer.UsablePlayFromPosition`); the position travels to the UI thread in
-  `AudioActions.StartPositions` and is applied by `PrepareStartAt`.
+- `Play(act, interruptType, command As ManualStarts)` is the manual path (window, `Restart`), `Play(act,
+  interruptType)` the same as "Next", `Play(act)` the trigger path; all go to a private `Play(act, interruptType,
+  useMark)`. `AudioPlaybackLibrary.IsMarkUsedBy(command)` is the one switch point for the mark; positions travel
+  to the UI thread in `AudioActions.StartPositions` and are applied by `PrepareStartAt` (producers and effects).
+  Whether the marked action really starts is known only after `CatchUpWithMark` (a caught-up cross-fade or stopping
+  effect cancels it; `CancelStart` also drops its `StartPositions` entry): `Play` keeps the mark from `StartFromMark`
+  and `ReportStartFromMark` sends `StartedFromMark` or `EndedBeforeMark` afterwards.
 - `IPlayerAction.StartTime` is "when the start position was (or would have been) played": a start from a mark sets
   it back by the skipped part, a seek moves the anchor's start along (`TriggerReference.CalculateEndTime`). With
   that one rule the clock, the ends and the "from start" dependants stay right.
@@ -88,6 +98,8 @@
 - Lars may edit in parallel when told not to build: two agents building the same solution at once collide.
 - To learn what the library does in a case, add a throw-away `Assert.Fail($"pending={...}; started={...}")` test,
   build, run it by name, delete it; `driver.Started` lists non-producers before producers of one call.
+- `TestPlayerCue` is a non-audio item (stands for text / PowerPoint); `Assert.AreSame(Of Object)` when comparing a
+  `PlayerAction` with an interface-typed status property (type inference fails otherwise).
 - `TestPlaylistUtility.CreateCollection` names cannot hold spaces; set `ExecutionType = MainCrossFade` before the
   delay type, which it overwrites. Build the list, change it, then create the driver.
 

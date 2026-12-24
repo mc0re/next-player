@@ -11,4 +11,8 @@ Friend Class TestActionEffect
 
     Public Property TargetList As IList(Of ISoundProducer) = New List(Of ISoundProducer)() Implements ISoundAutomation.TargetList
 
+    Public Sub PrepareStartAt(position As TimeSpan) Implements ISoundAutomation.PrepareStartAt
+        PrepareStart()
+    End Sub
+
 End Class

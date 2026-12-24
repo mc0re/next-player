@@ -331,7 +331,8 @@ Public Class NotificationCollection
     ''' <param name="triggeredAction">Action to check</param>
     ''' <param name="reportProblems">Whether to tell the operator about a trigger that cannot be set</param>
     ''' <returns>If the trigger point is found, its info. Nothing if the action shall not be triggered.</returns>
-    Private Function GetTriggerInfo(
+    ''' <remarks>Also used to find the triggers a start from the mark skipped, whose time has passed.</remarks>
+    Friend Function GetTriggerInfo(
         triggeredAction As IPlayerAction, Optional reportProblems As Boolean = True
     ) As NotificationInfo
 

@@ -41,6 +41,9 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   track may be cut instead of faded. Harness S13b, Rene; not heard. Confirmed with `TestPlaybackDriver` ("PA:20
   PB:30-B5", B cross-fades): at 15 s B, its fade-in and A's fade-out start, and A is stopped in the same tick
   (`AudioPlaybackLibrary.PlayMain`, `MainCrossFade` is in `StopMainKeepParTypes`). Claus.
+- An effect paused with its track ("Stop", then "Resume") starts its curve again from the beginning: `Start` on
+  resume sets `TimelineStart` to the target's current position (`PlayerActionAutomation.vb:252`), so a fade that was
+  half done is applied from its first point once more. Reading, Claus.
 - When the later of two overlapping main tracks ends first, `NextAction` goes back to that track
   (`PlaybackStatus.SetMainAction`). Harness S20, Rene.
 - When the main producer changes after another main producer was seeked, the playlist clock

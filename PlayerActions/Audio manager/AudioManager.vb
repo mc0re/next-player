@@ -223,21 +223,23 @@ Public Class AudioManager
 
 
     ''' <inheritdoc/>
-    Public Sub Play(item As IPlayerAction, interrupt As ExecutionTypes) Implements IAudioManager.Play
+    Public Sub Play(
+        item As IPlayerAction, interrupt As ExecutionTypes, command As ManualStarts) Implements IAudioManager.Play
         StartOperation(Sub()
-                           ProcessActions(mAudioLib.Play(item, interrupt))
+                           ProcessActions(mAudioLib.Play(item, interrupt, command))
                            RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
                        End Sub)
     End Sub
 
 
     ''' <inheritdoc/>
-    Public Sub Restart(item As IPlayerAction, interrupt As ExecutionTypes) Implements IAudioManager.Restart
+    Public Sub Restart(
+        item As IPlayerAction, interrupt As ExecutionTypes, command As ManualStarts) Implements IAudioManager.Restart
         StartOperation(Sub()
                            ' Must stop the playback to calculate the correct time
                            ProcessActions(mAudioLib.StopSingle(item), postAction:=
                            Sub()
-                               ProcessActions(mAudioLib.Play(item, interrupt))
+                               ProcessActions(mAudioLib.Play(item, interrupt, command))
                                RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
                            End Sub)
                        End Sub)
@@ -421,7 +423,7 @@ Public Class AudioManager
 
                              ' Start the non-producers, so their effect is applied at once
                              For Each act In playActions.StartingNonProducers
-                                 act.PrepareStart()
+                                 PrepareNonProducer(act, playActions)
                                  act.Start()
                                  RaisePlaybackStarted(act)
                              Next
@@ -458,6 +460,22 @@ Public Class AudioManager
 
         If playActions.StartPositions.TryGetValue(act, position) Then
             act.PrepareStartAt(position)
+        Else
+            act.PrepareStart()
+        End If
+    End Sub
+
+
+    ''' <summary>
+    ''' Prepare a starting non-producer: an effect caught up with a mark starts part-way, anything else as usual.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread.</remarks>
+    Private Shared Sub PrepareNonProducer(act As IPlayerAction, playActions As AudioActions)
+        Dim position As TimeSpan
+        Dim effect = TryCast(act, ISoundAutomation)
+
+        If effect IsNot Nothing AndAlso playActions.StartPositions.TryGetValue(act, position) Then
+            effect.PrepareStartAt(position)
         Else
             act.PrepareStart()
         End If

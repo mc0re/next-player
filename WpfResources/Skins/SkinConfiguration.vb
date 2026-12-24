@@ -899,6 +899,24 @@ Public Class SkinConfiguration
 #End Region
 
 
+#Region " PlayFromMarkColor notifying property "
+
+	Private mPlayFromMarkColor As Color = Color.FromRgb(&HFF, &H7A, &HE0)
+
+
+	<Category("Brushes"), Description("Colour of the ""play from here"" mark and of the ""Remove all marks"" button while marks exist")>
+	Public Property PlayFromMarkColor As Color
+		Get
+			Return mPlayFromMarkColor
+		End Get
+		Set(value As Color)
+			SetField(mPlayFromMarkColor, value, Function() PlayFromMarkColor)
+		End Set
+	End Property
+
+#End Region
+
+
 #Region " PlayingFontWeight notifying property "
 
 	Private mPlayingFontWeight As FontWeight = FontWeights.Normal

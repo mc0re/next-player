@@ -168,6 +168,11 @@
 					<res:FontEditorControl Description="Playing indicator"
 										   BackColorEditMode="Hide"
 										   ForeColor="{Binding PlayIndicatorColor}"/>
+
+					<res:FontEditorControl Description="&quot;Play from here&quot; mark"
+										   BackColorEditMode="Hide"
+										   ForeColor="{Binding PlayFromMarkColor}"
+										   ToolTip="Line, flag and time of the mark; the &quot;Remove all marks&quot; button while marks exist"/>
 				</StackPanel>
 			</GroupBox>
 

@@ -17,4 +17,22 @@ Friend Class TestPlayerEffect
 
     Public Property TargetList As IList(Of ISoundProducer) = New List(Of ISoundProducer)() Implements ISoundAutomation.TargetList
 
+
+    ''' <summary>
+    ''' Where the last start began on the effect's curve: zero for a start at the beginning.
+    ''' </summary>
+    Public Property StartedAt As TimeSpan
+
+
+    Public Overrides Sub PrepareStart()
+        MyBase.PrepareStart()
+        StartedAt = TimeSpan.Zero
+    End Sub
+
+
+    Public Sub PrepareStartAt(position As TimeSpan) Implements ISoundAutomation.PrepareStartAt
+        MyBase.PrepareStart()
+        StartedAt = position
+    End Sub
+
 End Class

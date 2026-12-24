@@ -406,6 +406,8 @@
     <Compile Include="AudioLib helpers\TestSynchronizationContext.vb" />
     <Compile Include="Audio tests\AudioManagerQueueTest.vb" />
     <Compile Include="Audio tests\OperationQueueTest.vb" />
+    <Compile Include="Audio tests\TimerTickSourceTest.vb" />
+    <Compile Include="AudioLib helpers\TestFailingProducer.vb" />
     <Compile Include="AudioLib helpers\TestPlaybackDriver.vb" />
     <Compile Include="AudioLib helpers\TestPlayerCue.vb" />
     <Compile Include="AudioLib helpers\TestPlayerEffect.vb" />

@@ -1,7 +1,7 @@
 # Playback threading
 
 Status: STEP 1 BUILT 2026-12-24 on `feature/playback-threading` (the ordered worker, the coalesced tick, failures
-logged and shown, the cached status, `Restart` and `CreateState` off the UI thread; 15 tests, Rene's M1 to M8 run
+logged and shown, the cached status, `Restart` and `CreateState` off the UI thread; 21 tests, Rene's M1 to M8 run
 again). Next: steps 2 and 3 and the questions under Open wait for the user. Step 0 is built within
 `triggers-survive-edits`.
 
@@ -141,7 +141,9 @@ thread owns; failures are caught, logged and shown as a message.
   `New(actionList, queue, tickSource)`; the old one creates the production pair. No change to `IAudioManager`, the
   library, the window or the `.tpl` format.
 - Every library call is an operation; `RunOperation` catches, logs ("Playback operation failed", Serilog with the
-  stack) and shows `LogAudioError("Playback operation failed: {0}")`; the next operation runs. `PlayerActions` now
+  stack) and shows `LogAudioError("Playback operation failed: {0}")`, then stores and reports (`StateChanged`) the
+  status the failed operation left, in a guarded second step; the next operation runs. A tick after a reset starts
+  nothing, a tick after `Dispose` is ignored by the disposed queue, which drops posts only then. `PlayerActions` now
   references Serilog (same package as `AudioPlayerLibrary`).
 - Status: after every operation, and in `ProcessActions` before the UI lambda is posted, the worker stores the
   three flags (one `Integer`) and a fresh `PlaylistState`; `IsActive`, `IsPlaying`, `IsManuallyPaused` read the
@@ -162,7 +164,7 @@ thread owns; failures are caught, logged and shown as a message.
 - Not changed (conservative): recalculations after seeks are not coalesced; the UI lambda (`ProcessActions` on the
   creator's thread) and its exceptions are as before (case 5 stays); the handlers of a producer are still removed
   on the player's thread.
-- Tests: `AudioManagerQueueTest` (12, the real manager and library on the test thread with `TestOperationQueue`,
+- Tests: `TimerTickSourceTest` (3, the real timer); `AudioManagerQueueTest` (15, the real manager and library on the test thread with `TestOperationQueue`,
   `TestTickSource`, `TestSynchronizationContext`) and `OperationQueueTest` (3, the real thread), category
   "Audio manager". Rene's harness, adapted to the current API: `C:\Temp\next-player\playback-threading\round1\harness`
   (M1 to M4 as before; M5 0 failures in 3 runs; M6 0 lost; M7 `IsPlaying` 0 ms instead of 5 to 7 s; M8 no

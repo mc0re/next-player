@@ -90,7 +90,6 @@ Public NotInheritable Class OperationQueue
     Private Sub Run()
         Do
             Dim operation As Action
-
             SyncLock mOperations
                 While mOperations.Count = 0
                     If mIsClosed Then Return

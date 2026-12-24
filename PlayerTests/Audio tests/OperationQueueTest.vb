@@ -30,7 +30,6 @@ Public Class OperationQueueTest
         Dim threadIds As New HashSet(Of Integer)()
         Dim isBackground = False
         Dim done As New ManualResetEventSlim(False)
-
         Using queue As New OperationQueue("Test operations")
             For i = 0 To 99
                 Dim value = i
@@ -61,7 +60,6 @@ Public Class OperationQueueTest
     <TestMethod>
     Public Sub OperationQueue_OperationThrows_NextRuns()
         Dim done As New ManualResetEventSlim(False)
-
         Using queue As New OperationQueue("Test operations")
             queue.Post(Sub() Throw New InvalidOperationException("Test"))
             queue.Post(Sub() done.Set())
@@ -76,7 +74,6 @@ Public Class OperationQueueTest
         Dim lockObject As New Object()
         Dim ran As New List(Of String)()
         Dim gate As New ManualResetEventSlim(False)
-
         Using queue As New OperationQueue("Test operations")
             queue.Post(Sub() gate.Wait(TimeSpan.FromSeconds(5)))
             queue.Post(Sub()
@@ -86,7 +83,6 @@ Public Class OperationQueueTest
                        End Sub)
 
             Dim watch = Stopwatch.StartNew()
-
             queue.Dispose()
 
             Assert.IsTrue(watch.ElapsedMilliseconds < 1000)

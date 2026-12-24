@@ -163,6 +163,30 @@ Public Class AudioManagerQueueTest
         CollectionAssert.Contains(Transport(), "Started S")
     End Sub
 
+
+    <TestMethod>
+    Public Sub Operation_ThrowsAfterStatusChange_StatusStoredAndReported()
+        CreateManager("PA")
+        Dim failing As New TestFailingProducer With {
+            .Name = "F",
+            .ExecutionType = ExecutionTypes.MainContinuePrev,
+            .HasDuration = True,
+            .Duration = TimeSpan.FromSeconds(10)}
+        mList.Items.Add(failing)
+        RunInTurn()
+        Assert.IsFalse(mManager.IsActive)
+
+        failing.IsFailing = True
+        mEvents.Clear()
+        mManager.Play(failing, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        RunInTurn()
+        failing.IsFailing = False
+
+        Assert.AreEqual(1, mLog.AudioErrors.Count)
+        Assert.IsTrue(mManager.IsActive)
+        CollectionAssert.Contains(mEvents, "State")
+    End Sub
+
 #End Region
 
 
@@ -187,6 +211,44 @@ Public Class AudioManagerQueueTest
         Dim times = mEvents.Where(Function(e) e.StartsWith("Time ")).ToList()
         Assert.AreEqual(1, times.Count)
         Assert.AreEqual($"Time {start + 500}", times(0))
+    End Sub
+
+#End Region
+
+
+#Region " Late ticks "
+
+    <TestMethod>
+    Public Sub Tick_AfterReset_StartsNothing()
+        CreateManager("PA PB-S2")
+        Play("A")
+        RunInTurn()
+        mManager.Reset()
+        RunInTurn()
+        Assert.IsFalse(mTicks.IsRunning)
+
+        mEvents.Clear()
+        mTicks.Fire()
+        RunInTurn()
+
+        Assert.IsFalse(mTicks.IsRunning)
+        Assert.IsFalse(mManager.IsActive)
+        Assert.AreEqual(0, Transport().Count)
+        Assert.AreEqual(0, mLog.AudioErrors.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Tick_AfterDispose_Ignored()
+        CreateManager("PA")
+        Play("A")
+        RunInTurn()
+
+        mManager.Dispose()
+        mTicks.Fire()
+
+        Assert.AreEqual(0, mQueue.Count)
+        Assert.AreEqual(0, mContext.Count)
     End Sub
 
 #End Region

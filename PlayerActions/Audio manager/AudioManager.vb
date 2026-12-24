@@ -152,7 +152,10 @@ Public Class AudioManager
     Private mState As PlaylistState
 
 
-    Private mIsDisposed As Boolean
+    ''' <summary>
+    ''' 1 once <see cref="Dispose"/> has run.
+    ''' </summary>
+    Private mIsDisposed As Integer
 
 #End Region
 
@@ -240,9 +243,8 @@ Public Class AudioManager
     ''' </summary>
     ''' <remarks>Does not wait for the worker.</remarks>
     Public Sub Dispose() Implements IDisposable.Dispose
-        If mIsDisposed Then Return
+        If Interlocked.Exchange(mIsDisposed, 1) = 1 Then Return
 
-        mIsDisposed = True
         mTickSource.Dispose()
         mQueue.Dispose()
     End Sub
@@ -429,7 +431,10 @@ Public Class AudioManager
     ''' <summary>
     ''' Queue a tick operation, unless one is waiting: ticks that come meanwhile are added to that one.
     ''' </summary>
-    ''' <remarks>Any thread.</remarks>
+    ''' <remarks>
+    ''' Any thread. The queue drops a post only once the manager has disposed it, so the counter never stays up while
+    ''' the manager lives.
+    ''' </remarks>
     Private Sub RequestTick()
         If Interlocked.Increment(mPendingTicks) > 1 Then Return
 
@@ -438,12 +443,12 @@ Public Class AudioManager
 
 
     ''' <summary>
-    ''' Synchronize playback progress.
-    ''' Check notifications.
+    ''' Let the library move the play positions and the playlist clock, then apply the triggers that fired.
     ''' </summary>
     ''' <remarks>
     ''' Runs on the worker. Without a playing main producer the playlist clock moves one interval for every tick
-    ''' that came since the last tick operation.
+    ''' that came since the last tick operation. A tick that comes after a reset or after the manager is disposed is
+    ''' harmless: the library is inactive and starts nothing, a disposed queue ignores the post.
     ''' The state is reported when the tick started or stopped something, or changed whether the playback is active,
     ''' playing or paused (a started item plays only after the UI thread has started it); not on every tick.
     ''' </remarks>
@@ -477,15 +482,40 @@ Public Class AudioManager
     ''' <summary>
     ''' Run one library operation and store the status it leaves; a failure is logged and shown.
     ''' </summary>
-    ''' <remarks>Runs on the worker; the next operation runs as usual after a failure.</remarks>
+    ''' <remarks>
+    ''' Runs on the worker; the next operation runs as usual after a failure. A failed operation may have changed
+    ''' the library before it threw: its status is stored and reported, so the window shows what the library holds.
+    ''' </remarks>
     Private Sub RunOperation(operation As Action)
+        Dim isFailed = False
+
         Try
             operation()
-            StoreStatus()
         Catch ex As Exception
-            Logger?.Error(ex, "Playback operation failed")
-            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError("Playback operation failed: {0}", ex.Message)
+            isFailed = True
+            ReportFailure(ex)
         End Try
+
+        Try
+            If isFailed Then
+                ReportState()
+            Else
+                StoreStatus()
+            End If
+        Catch ex As Exception
+            ReportFailure(ex)
+        End Try
+    End Sub
+
+
+    ''' <summary>
+    ''' Log a failed operation with its stack and show it in the message list.
+    ''' </summary>
+    ''' <remarks>Runs on the worker.</remarks>
+    Private Sub ReportFailure(ex As Exception)
+        Logger?.Error(ex, "Playback operation failed")
+        InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
+            "Playback operation failed: {0}", ex.Message)
     End Sub
 
 

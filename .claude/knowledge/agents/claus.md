@@ -10,7 +10,9 @@
 - The manager's `IsActive` / `IsPlaying` / `IsManuallyPaused` are flags the worker stores (`StoreStatus`) after every
   operation and in `ProcessActions` before posting the UI lambda; store before posting, or the lambda's
   `StateChanged` can carry an older state than the operation's own. Ticks: a counter, one tick operation per
-  0-to-1 step, the clock moves `count * Interval`.
+  0-to-1 step, the clock moves `count * Interval`. A failed operation still stores and reports the status: the
+  library may have changed before the throw (`Play` sets `IsActive` before it reads the item's start position;
+  `TestFailingProducer` throws there on demand).
 - Test the manager with `TestOperationQueue`, `TestTickSource`, `TestSynchronizationContext` and
   `AudioManagerQueueTest.RunInTurn` (one operation, then the UI callbacks): running all operations before any UI
   callback lets the library see items not yet started (`IsPlaying` is read live).

@@ -83,12 +83,13 @@
   `TimerTickResult.IsStatusChanged`. The window re-queries the commands (`CommandManager.InvalidateRequerySuggested`)
   in `StateChangedHandler`; the transport `CanExecute` handlers read the live flags.
 - Between a start and the next tick nothing "plays" (`IsPlaying` False) and a fired trigger is no longer pending:
-  anything that follows the status without flicker needs `IAudioManager.IsStarting` (`mStartsInFlight`, up in
-  `ProcessActions` on the worker, down in its UI lambda). `HasPendingTriggers` = a trigger set and not fired
-  (`NotificationCollection`); `IsActive` stays True after the last sound until a reset.
-- Keep-awake: `PlaybackKeepAwake.IsAwakeNeeded` is the one decision; the window updates it in
-  `StateChangedHandler`. `powercfg /requests` needs an elevated prompt (not available to agents): prove it with the
-  log lines "Keep-awake request taken" / "released".
+  a state built on `IsPlaying` and the pending triggers flickers there (an `IsStarting` counter bridged it; removed
+  with the keep-awake rule). `IsActive` stays True after the last sound until a reset.
+- The playlist clock runs while `IsActive AndAlso Not IsManuallyPaused` (`AdjustPlaybackTime`; a manual pause
+  pauses the main file too). Keep-awake: `PlaybackKeepAwake.IsAwakeNeeded(isActive, isManuallyPaused)` is the one
+  decision (user: held while the clock runs); the window updates it in `StateChangedHandler`. `powercfg /requests`
+  needs an elevated prompt (not available to agents): prove it with the log lines "Keep-awake request taken" /
+  "released".
 
 ## Playback items (`PlayerActions/Data models`)
 

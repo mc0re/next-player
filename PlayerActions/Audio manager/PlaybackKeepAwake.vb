@@ -3,7 +3,7 @@ Imports Serilog
 
 
 ''' <summary>
-''' Keeps the computer and the display awake while the playlist plays or waits for a trigger.
+''' Keeps the computer and the display awake while the playlist clock runs.
 ''' </summary>
 ''' <remarks>
 ''' Call it on the thread that raises the manager's events (the UI thread): the request belongs to the thread that
@@ -71,22 +71,17 @@ Public Class PlaybackKeepAwake
     Public Sub Update(manager As IAudioManager)
         If mIsDisposed Then Return
 
-        SetHeld(IsAwakeNeeded(
-            manager.IsActive, manager.IsPlaying, manager.IsStarting, manager.HasPendingTriggers,
-            manager.IsManuallyPaused))
+        SetHeld(IsAwakeNeeded(manager.IsActive, manager.IsManuallyPaused))
     End Sub
 
 
     ''' <summary>
-    ''' Whether the computer must stay awake: a sound or an effect plays or is being started, or an action waits for
-    ''' its trigger, and the operator has not paused.
+    ''' Whether the computer must stay awake: the playlist clock runs, that is the list is active (from its start to a
+    ''' reset, also while it waits for "Next") and the operator has not paused.
     ''' </summary>
     ''' <remarks>The one place that decides which playback states keep the computer awake.</remarks>
-    Public Shared Function IsAwakeNeeded(
-        isActive As Boolean, isPlaying As Boolean, isStarting As Boolean, hasPendingTriggers As Boolean,
-        isManuallyPaused As Boolean
-        ) As Boolean
-        Return isActive AndAlso Not isManuallyPaused AndAlso (isPlaying OrElse isStarting OrElse hasPendingTriggers)
+    Public Shared Function IsAwakeNeeded(isActive As Boolean, isManuallyPaused As Boolean) As Boolean
+        Return isActive AndAlso Not isManuallyPaused
     End Function
 
 #End Region

@@ -42,18 +42,6 @@ Public Interface IAudioManager
 
     ReadOnly Property IsManuallyPaused As Boolean
 
-
-    ''' <summary>
-    ''' Whether an action waits for its trigger: a delay, a clock time or the end of another action.
-    ''' </summary>
-    ReadOnly Property HasPendingTriggers As Boolean
-
-
-    ''' <summary>
-    ''' Whether a sound or an effect is being started: <see cref="IsPlaying"/> follows on the next tick.
-    ''' </summary>
-    ReadOnly Property IsStarting As Boolean
-
 #End Region
 
 

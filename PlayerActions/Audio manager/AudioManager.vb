@@ -95,12 +95,6 @@ Public Class AudioManager
 
     Private Const PausedFlag = 4
 
-
-    Private Const PendingTriggersFlag = 8
-
-
-    Private Const StartingFlag = 16
-
 #End Region
 
 
@@ -150,12 +144,6 @@ Public Class AudioManager
     ''' The status flags (<see cref="ActiveFlag"/>, ...) the worker stored after its last operation.
     ''' </summary>
     Private mStatusFlags As Integer
-
-
-    ''' <summary>
-    ''' The operations whose starts of sounds or effects are posted to the creator's thread and not yet applied there.
-    ''' </summary>
-    Private mStartsInFlight As Integer
 
 
     ''' <summary>
@@ -221,28 +209,6 @@ Public Class AudioManager
     Public ReadOnly Property IsManuallyPaused As Boolean Implements IAudioManager.IsManuallyPaused
         Get
             Return (Volatile.Read(mStatusFlags) And PausedFlag) <> 0
-        End Get
-    End Property
-
-
-    ''' <summary>
-    ''' Whether an action waits for its trigger: a delay, a clock time or the end of another action.
-    ''' </summary>
-    ''' <remarks>Any thread: the status after the last operation that has run.</remarks>
-    Public ReadOnly Property HasPendingTriggers As Boolean Implements IAudioManager.HasPendingTriggers
-        Get
-            Return (Volatile.Read(mStatusFlags) And PendingTriggersFlag) <> 0
-        End Get
-    End Property
-
-
-    ''' <summary>
-    ''' Whether a sound or an effect is being started: <see cref="IsPlaying"/> follows on the next tick.
-    ''' </summary>
-    ''' <remarks>Any thread: the status after the last operation that has run.</remarks>
-    Public ReadOnly Property IsStarting As Boolean Implements IAudioManager.IsStarting
-        Get
-            Return (Volatile.Read(mStatusFlags) And StartingFlag) <> 0
         End Get
     End Property
 
@@ -571,9 +537,7 @@ Public Class AudioManager
         Dim state = CreateState(status)
         Dim flags = If(status.IsActive, ActiveFlag, 0) Or
                     If(status.IsPlaying, PlayingFlag, 0) Or
-                    If(status.IsManuallyPaused, PausedFlag, 0) Or
-                    If(mAudioLib.HasPendingTriggers, PendingTriggersFlag, 0) Or
-                    If(Volatile.Read(mStartsInFlight) > 0, StartingFlag, 0)
+                    If(status.IsManuallyPaused, PausedFlag, 0)
 
         Volatile.Write(mState, state)
         Volatile.Write(mStatusFlags, flags)
@@ -604,23 +568,12 @@ Public Class AudioManager
     ''' Apply what the library decided on the creator's thread, then run <paramref name="postAction"/> there; tick
     ''' once at once and keep ticking when <paramref name="startTimer"/>.
     ''' </summary>
-    ''' <remarks>
-    ''' Runs on the worker. A start of a sound or an effect counts in <see cref="mStartsInFlight"/> until the creator's
-    ''' thread has applied it, so <see cref="IsStarting"/> bridges the time until the library sees it playing.
-    ''' </remarks>
+    ''' <remarks>Runs on the worker.</remarks>
     Private Sub ProcessActions(
         playActions As AudioActions,
         Optional startTimer As Boolean = True,
         Optional postAction As Action = Nothing
         )
-        Dim isStartingSound = playActions.StartingProducers.Any() OrElse
-                              playActions.Resuming.Any() OrElse
-                              playActions.StartingNonProducers.OfType(Of ISoundAutomation)().Any()
-
-        If isStartingSound Then
-            Interlocked.Increment(mStartsInFlight)
-        End If
-
         StoreStatus()
 
         mCallbackSc.Post(Sub()
@@ -659,10 +612,6 @@ Public Class AudioManager
                                  act.Start()
                                  RaisePlaybackStarted(act)
                              Next
-
-                             If isStartingSound Then
-                                 Interlocked.Decrement(mStartsInFlight)
-                             End If
 
                              RaiseStateChanged(Volatile.Read(mState))
                              postAction?.Invoke()

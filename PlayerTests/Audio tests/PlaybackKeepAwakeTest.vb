@@ -76,21 +76,12 @@ Public Class PlaybackKeepAwakeTest
 #Region " Decision "
 
     <TestMethod>
-    <DataRow(False, False, False, False, False, False)>
-    <DataRow(True, True, False, False, False, True)>
-    <DataRow(True, False, False, True, False, True)>
-    <DataRow(True, True, False, True, False, True)>
-    <DataRow(True, False, False, False, False, False)>
-    <DataRow(True, True, False, False, True, False)>
-    <DataRow(True, False, False, True, True, False)>
-    <DataRow(True, False, True, False, False, True)>
-    <DataRow(True, False, True, False, True, False)>
-    Public Sub IsAwakeNeeded_States_Expected(
-        isActive As Boolean, isPlaying As Boolean, isStarting As Boolean, hasPendingTriggers As Boolean,
-        isManuallyPaused As Boolean, expected As Boolean)
-        Assert.AreEqual(
-            expected,
-            PlaybackKeepAwake.IsAwakeNeeded(isActive, isPlaying, isStarting, hasPendingTriggers, isManuallyPaused))
+    <DataRow(False, False, False)>
+    <DataRow(True, False, True)>
+    <DataRow(True, True, False)>
+    <DataRow(False, True, False)>
+    Public Sub IsAwakeNeeded_States_Expected(isActive As Boolean, isManuallyPaused As Boolean, expected As Boolean)
+        Assert.AreEqual(expected, PlaybackKeepAwake.IsAwakeNeeded(isActive, isManuallyPaused))
     End Sub
 
 #End Region
@@ -123,7 +114,6 @@ Public Class PlaybackKeepAwakeTest
         mContext.RunAll()
 
         Assert.IsFalse(mManager.IsPlaying)
-        Assert.IsTrue(mManager.IsStarting)
         Assert.IsTrue(mRequest.IsHeld)
     End Sub
 
@@ -157,7 +147,7 @@ Public Class PlaybackKeepAwakeTest
 
 
     <TestMethod>
-    Public Sub Play_DelayAfterEnd_HeldUntilLastEnds()
+    Public Sub Play_DelayAfterEnd_HeldThroughout()
         CreateManager("PA:1 PB:1-E1")
         Play("A")
         RunInTurn()
@@ -167,7 +157,6 @@ Public Class PlaybackKeepAwakeTest
         Producer("A").ReachEnd()
         RunInTurn()
 
-        Assert.IsTrue(mManager.HasPendingTriggers)
         Assert.IsFalse(mManager.IsPlaying)
         Assert.IsTrue(mRequest.IsHeld)
 
@@ -183,9 +172,11 @@ Public Class PlaybackKeepAwakeTest
 
         Producer("B").ReachEnd()
         RunInTurn()
+        FireTicks(3)
 
-        Assert.IsFalse(mRequest.IsHeld)
-        Assert.AreEqual(1, mRequest.ReleaseCalls)
+        Assert.IsTrue(mRequest.IsHeld)
+        Assert.AreEqual(1, mRequest.HoldCalls)
+        Assert.AreEqual(0, mRequest.ReleaseCalls)
     End Sub
 
 
@@ -222,7 +213,7 @@ Public Class PlaybackKeepAwakeTest
 
 
     <TestMethod>
-    Public Sub Play_CueOnly_NotHeld()
+    Public Sub Play_CueOnly_Held()
         CreateManager("PA")
         mList.Items.Add(New TestPlayerCue With {.Name = "T", .ExecutionType = ExecutionTypes.MainContinuePrev})
         RunInTurn()
@@ -231,8 +222,55 @@ Public Class PlaybackKeepAwakeTest
         RunInTurn()
         FireTicks(3)
 
+        Assert.IsTrue(mRequest.IsHeld)
+        Assert.AreEqual(1, mRequest.HoldCalls)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Play_LastSoundEnded_HeldUntilReset()
+        CreateManager("PA PB")
+        Play("A")
+        RunInTurn()
+
+        Producer("A").ReachEnd()
+        RunInTurn()
+        FireTicks(3)
+
+        Assert.IsFalse(mManager.IsPlaying)
+        Assert.IsTrue(mRequest.IsHeld)
+
+        mManager.Reset()
+        RunInTurn()
+
         Assert.IsFalse(mRequest.IsHeld)
-        Assert.AreEqual(0, mRequest.HoldCalls)
+        Assert.AreEqual(1, mRequest.ReleaseCalls)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartWaiting_Held()
+        CreateManager("PA")
+        mManager.StartWaiting()
+        RunInTurn()
+
+        Assert.IsTrue(mRequest.IsHeld)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pause_ClockStands_Released()
+        CreateManager("PA:100")
+        Play("A")
+        RunInTurn()
+        FireTicks(2)
+
+        mManager.PauseAll()
+        RunInTurn()
+        FireTicks(3)
+
+        Assert.IsFalse(mRequest.IsHeld)
+        Assert.AreEqual(1, mRequest.ReleaseCalls)
     End Sub
 
 #End Region

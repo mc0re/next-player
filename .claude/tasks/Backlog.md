@@ -205,3 +205,12 @@ built.
 - `DrawingLibrary` is the one project with a `PackageReference` (HelixToolkit.Wpf); the others use
   `packages.config`. A fresh clone builds only after `msbuild -restore` or `nuget restore`; MSBuild alone fails with
   "Type 'HelixViewport3D' is not defined". Build of a master worktree 2026-12-23, Steve.
+- The panning model tests (`ConstantPowerModelTests`, `ConstantVolumeModelTests`, `FixedModelTests`, 49 tests) read
+  the samples through `ITestDataWriter`, which `VolumeProvider` calls only in a Debug build
+  (`AudioChannelLibrary/Sample providers/VolumeProvider.vb:225`, `#If DEBUG`): against a Release build all 49 fail
+  with "Missing channel 1 - exist channels .". CI leaves them out of its Release run. CI run and local Release run
+  2026-12-24, Steve.
+- `Speak_David` and `Speak_Mix` compare the exact length of the synthesized audio, which depends on the voices
+  installed; `Speak_Mix` needs a Russian voice for its Cyrillic words (a hosted runner has none: 199718 bytes
+  instead of 415274). They could report inconclusive when a voice is missing. CI leaves `Speak_Mix` out.
+  `VoiceControlLibraryTests/SpeechSynthesizerTests.cs:52, 77`. CI run 2026-12-24, Steve.

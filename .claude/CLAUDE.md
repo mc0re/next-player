@@ -68,8 +68,10 @@ all the actions):
 - Screenshots and other run output go to `C:\Temp\next-player\<task>\round<N>\`, never into the repository.
 - Visual Studio is usually open on this solution. A build from the command line works beside it; never stop
   `devenv` or a player the user started, and report a locked `bin` file instead of working around it.
-- CI is `.github/workflows/dotnet-desktop.yml` (GitHub Actions, Windows runner: NuGet restore, MSBuild, vstest,
-  the installer on Release).
+- CI is `.github/workflows/dotnet-desktop.yml` (GitHub Actions, `windows-2025`, Debug and Release: NuGet restore,
+  MSBuild, both test assemblies with vstest, the installer through `devenv.com` on Release; artifacts: test results,
+  the Release build output, the `.msi`). The tests it cannot run are left out by the matrix's `test-filter` (see
+  `.claude/tasks/ci-pipeline.md`); a run can also be started by hand (`workflow_dispatch`).
 
 ## Visual Basic formatting conventions
 

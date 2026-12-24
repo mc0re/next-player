@@ -1,15 +1,21 @@
 ﻿Imports System.Collections.Specialized
 Imports System.Threading
-Imports System.Timers
 Imports AudioPlayerLibrary
+Imports Common
+Imports Serilog
 
 
 ''' <summary>
 ''' Offload the UI with audio playback management.
-''' The library calls run on pool threads, one at a time; events come back on the creator's thread.
+''' The library calls run on one worker, one at a time and in the order they were given; events come back on the
+''' creator's thread.
 ''' </summary>
+''' <remarks>
+''' The UI thread never calls the library: the status properties return what the worker stored after its last
+''' operation. A failed operation is logged and shown in the message list; the next one runs as usual.
+''' </remarks>
 Public Class AudioManager
-    Implements IAudioManager
+    Implements IAudioManager, IDisposable
 
 #Region " Events "
 
@@ -79,6 +85,19 @@ Public Class AudioManager
 #End Region
 
 
+#Region " Constants "
+
+    Private Const ActiveFlag = 1
+
+
+    Private Const PlayingFlag = 2
+
+
+    Private Const PausedFlag = 4
+
+#End Region
+
+
 #Region " Fields "
 
     ''' <summary>
@@ -87,10 +106,10 @@ Public Class AudioManager
     Private ReadOnly mCallbackSc As SynchronizationContext
 
 
-    '''' <summary>
-    '''' The working thread of the audio manager.
-    '''' </summary>
-    'Private ReadOnly mWorkerSc As SynchronizationContext
+    ''' <summary>
+    ''' The worker: runs the library operations in the order they were given.
+    ''' </summary>
+    Private ReadOnly mQueue As IOperationQueue
 
 
     ''' <summary>
@@ -116,15 +135,42 @@ Public Class AudioManager
 
 
     ''' <summary>
-    ''' The newest snapshot of the list not yet given to the library.
+    ''' The number of the newest snapshot of the list; an older one still queued is skipped.
     ''' </summary>
-    Private mPendingSnapshot As IReadOnlyList(Of IPlayerAction)
+    Private mSnapshotNumber As Integer
 
 
     ''' <summary>
-    ''' Keeps the snapshots given to the library in order: never an older one after a newer one.
+    ''' The status flags (<see cref="ActiveFlag"/>, ...) the worker stored after its last operation.
     ''' </summary>
-    Private ReadOnly mSnapshotLock As New Object()
+    Private mStatusFlags As Integer
+
+
+    ''' <summary>
+    ''' The playlist state the worker stored after its last operation; never changed once stored.
+    ''' </summary>
+    Private mState As PlaylistState
+
+
+    Private mIsDisposed As Boolean
+
+#End Region
+
+
+#Region " Logger read-only property "
+
+    Private mLogger As ILogger
+
+
+    Private ReadOnly Property Logger As ILogger
+        Get
+            If mLogger Is Nothing Then
+                mLogger = InterfaceMapper.GetImplementation(Of ILogger)(True)
+            End If
+
+            Return mLogger
+        End Get
+    End Property
 
 #End Region
 
@@ -134,20 +180,21 @@ Public Class AudioManager
     ''' <summary>
     ''' Whether any sound is being played or expected to be played (on pause).
     ''' </summary>
+    ''' <remarks>Any thread: the status after the last operation that has run.</remarks>
     Public ReadOnly Property IsActive As Boolean Implements IAudioManager.IsActive
         Get
-            Return mAudioLib.PlaybackStatus.IsActive
+            Return (Volatile.Read(mStatusFlags) And ActiveFlag) <> 0
         End Get
     End Property
-
 
 
     ''' <summary>
     ''' Whether any action is being played.
     ''' </summary>
+    ''' <remarks>Any thread: the status after the last operation that has run.</remarks>
     Public ReadOnly Property IsPlaying As Boolean Implements IAudioManager.IsPlaying
         Get
-            Return mAudioLib.PlaybackStatus.IsPlaying
+            Return (Volatile.Read(mStatusFlags) And PlayingFlag) <> 0
         End Get
     End Property
 
@@ -155,9 +202,10 @@ Public Class AudioManager
     ''' <summary>
     ''' Whether the playback is temporarily stalled.
     ''' </summary>
+    ''' <remarks>Any thread: the status after the last operation that has run.</remarks>
     Public ReadOnly Property IsManuallyPaused As Boolean Implements IAudioManager.IsManuallyPaused
         Get
-            Return mAudioLib.PlaybackStatus.IsManuallyPaused
+            Return (Volatile.Read(mStatusFlags) And PausedFlag) <> 0
         End Get
     End Property
 
@@ -166,13 +214,37 @@ Public Class AudioManager
 
 #Region " Init and clean-up "
 
+    ''' <param name="playbackTick">The time between two progress updates [ms]</param>
     Public Sub New(playbackTick As Integer, actionList As PlayerActionCollection)
+        Me.New(actionList, New OperationQueue("Playback operations"), New TimerTickSource(playbackTick))
+    End Sub
+
+
+    ''' <summary>
+    ''' Run the library operations on <paramref name="queue"/>, update the progress on every tick of
+    ''' <paramref name="tickSource"/>.
+    ''' </summary>
+    ''' <remarks>The events are raised on the synchronization context current here.</remarks>
+    Public Sub New(actionList As PlayerActionCollection, queue As IOperationQueue, tickSource As ITickSource)
         mCallbackSc = SynchronizationContext.Current
         mAudioLib = New AudioPlaybackLibrary()
-        'mWorkerSc = Task.Run(Function() SynchronizationContext.Current).GetAwaiter().GetResult()
-
+        mQueue = queue
+        mTickSource = tickSource
         mActionList = actionList
-        mTickTimer = New Timers.Timer(playbackTick)
+        StoreStatus()
+    End Sub
+
+
+    ''' <summary>
+    ''' Stop the progress ticks and the worker: operations already given still run, later ones are ignored.
+    ''' </summary>
+    ''' <remarks>Does not wait for the worker.</remarks>
+    Public Sub Dispose() Implements IDisposable.Dispose
+        If mIsDisposed Then Return
+
+        mIsDisposed = True
+        mTickSource.Dispose()
+        mQueue.Dispose()
     End Sub
 
 #End Region
@@ -189,12 +261,8 @@ Public Class AudioManager
         Dim snapshot = actionList.Items.Cast(Of IPlayerAction)().ToList()
 
         StartOperation(Sub()
-                           SyncLock mSnapshotLock
-                               ' A snapshot of the previous list is stale now
-                               Interlocked.Exchange(mPendingSnapshot, Nothing)
-                               ProcessActions(mAudioLib.SetPlaylist(snapshot), False)
-                               RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
-                           End SyncLock
+                           ProcessActions(mAudioLib.SetPlaylist(snapshot), False)
+                           ReportState()
                        End Sub)
     End Sub
 
@@ -206,8 +274,10 @@ Public Class AudioManager
         StopProgressTimer()
 
         StartOperation(Sub()
+                           ' An operation given before may have started the timer again
+                           StopProgressTimer()
                            ProcessActions(mAudioLib.Reset(), False)
-                           RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
+                           ReportState()
                            RaisePlaybackTimeChanged(TimeSpan.Zero)
                        End Sub)
     End Sub
@@ -217,7 +287,7 @@ Public Class AudioManager
     Public Sub StartWaiting() Implements IAudioManager.StartWaiting
         StartOperation(Sub()
                            ProcessActions(mAudioLib.Play(Nothing, ExecutionTypes.MainStopAll))
-                           RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
+                           ReportState()
                        End Sub)
     End Sub
 
@@ -227,21 +297,21 @@ Public Class AudioManager
         item As IPlayerAction, interrupt As ExecutionTypes, command As ManualStarts) Implements IAudioManager.Play
         StartOperation(Sub()
                            ProcessActions(mAudioLib.Play(item, interrupt, command))
-                           RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
+                           ReportState()
                        End Sub)
     End Sub
 
 
     ''' <inheritdoc/>
+    ''' <remarks>
+    ''' The start is given as a new operation once the creator's thread has stopped the item: operations given in
+    ''' between run before it.
+    ''' </remarks>
     Public Sub Restart(
         item As IPlayerAction, interrupt As ExecutionTypes, command As ManualStarts) Implements IAudioManager.Restart
         StartOperation(Sub()
                            ' Must stop the playback to calculate the correct time
-                           ProcessActions(mAudioLib.StopSingle(item), postAction:=
-                           Sub()
-                               ProcessActions(mAudioLib.Play(item, interrupt, command))
-                               RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
-                           End Sub)
+                           ProcessActions(mAudioLib.StopSingle(item), postAction:=Sub() Play(item, interrupt, command))
                        End Sub)
     End Sub
 
@@ -249,7 +319,7 @@ Public Class AudioManager
     Public Sub StopSingle(item As IPlayerAction) Implements IAudioManager.StopSingle
         StartOperation(Sub()
                            ProcessActions(mAudioLib.StopSingle(item))
-                           RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
+                           ReportState()
                        End Sub)
     End Sub
 
@@ -257,7 +327,7 @@ Public Class AudioManager
     Public Sub PauseAll() Implements IAudioManager.PauseAll
         StartOperation(Sub()
                            ProcessActions(mAudioLib.PauseAll())
-                           RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
+                           ReportState()
                        End Sub)
     End Sub
 
@@ -265,7 +335,7 @@ Public Class AudioManager
     Public Sub ResumeMain() Implements IAudioManager.ResumeMain
         StartOperation(Sub()
                            ProcessActions(mAudioLib.ResumeMain())
-                           RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
+                           ReportState()
                        End Sub)
     End Sub
 
@@ -300,24 +370,22 @@ Public Class AudioManager
     ''' </remarks>
     Private Sub TakePlaylistSnapshot()
         Interlocked.Exchange(mIsSnapshotPosted, 0)
-        Interlocked.Exchange(Of IReadOnlyList(Of IPlayerAction))(
-            mPendingSnapshot, mActionList.Items.Cast(Of IPlayerAction)().ToList())
-        StartOperation(AddressOf ApplyPlaylistSnapshot)
+        Dim snapshot = mActionList.Items.Cast(Of IPlayerAction)().ToList()
+        Dim number = Interlocked.Increment(mSnapshotNumber)
+
+        StartOperation(Sub() ApplyPlaylistSnapshot(snapshot, number))
     End Sub
 
 
     ''' <summary>
-    ''' Reconcile the library with the newest snapshot, if no other call has taken it.
+    ''' Reconcile the library with a snapshot, unless a newer one is queued behind it.
     ''' </summary>
-    ''' <remarks>Runs on a pool thread.</remarks>
-    Private Sub ApplyPlaylistSnapshot()
-        SyncLock mSnapshotLock
-            Dim snapshot = Interlocked.Exchange(mPendingSnapshot, Nothing)
-            If snapshot Is Nothing Then Return
+    ''' <remarks>Runs on the worker.</remarks>
+    Private Sub ApplyPlaylistSnapshot(snapshot As IReadOnlyList(Of IPlayerAction), number As Integer)
+        If number <> Volatile.Read(mSnapshotNumber) Then Return
 
-            ProcessActions(mAudioLib.PlaylistChanged(snapshot), False)
-            RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
-        End SyncLock
+        ProcessActions(mAudioLib.PlaylistChanged(snapshot), False)
+        ReportState()
     End Sub
 
 #End Region
@@ -328,16 +396,20 @@ Public Class AudioManager
     ''' <summary>
     ''' How often the progress is updated during playback.
     ''' </summary>
-    Private WithEvents mTickTimer As Timers.Timer
+    Private WithEvents mTickSource As ITickSource
+
+
+    ''' <summary>
+    ''' The ticks not yet given to the library; a tick operation is queued when the first one comes.
+    ''' </summary>
+    Private mPendingTicks As Integer
 
 
     ''' <summary>
     ''' Start the progress timer.
     ''' </summary>
     Private Sub StartProgressTimer()
-        If mTickTimer.Enabled Then Return
-
-        mTickTimer.Start()
+        mTickSource.Start()
     End Sub
 
 
@@ -345,9 +417,23 @@ Public Class AudioManager
     ''' Stop the progress timer.
     ''' </summary>
     Private Sub StopProgressTimer()
-        If Not mTickTimer.Enabled Then Return
+        mTickSource.Stop()
+    End Sub
 
-        mTickTimer.Stop()
+
+    Private Sub TickHandler() Handles mTickSource.Tick
+        RequestTick()
+    End Sub
+
+
+    ''' <summary>
+    ''' Queue a tick operation, unless one is waiting: ticks that come meanwhile are added to that one.
+    ''' </summary>
+    ''' <remarks>Any thread.</remarks>
+    Private Sub RequestTick()
+        If Interlocked.Increment(mPendingTicks) > 1 Then Return
+
+        StartOperation(AddressOf AdvancePlaylistTime)
     End Sub
 
 
@@ -356,21 +442,22 @@ Public Class AudioManager
     ''' Check notifications.
     ''' </summary>
     ''' <remarks>
+    ''' Runs on the worker. Without a playing main producer the playlist clock moves one interval for every tick
+    ''' that came since the last tick operation.
     ''' The state is reported when the tick started or stopped something, or changed whether the playback is active,
     ''' playing or paused (a started item plays only after the UI thread has started it); not on every tick.
     ''' </remarks>
-    Private Sub OnProgressTickEvent(sender As Object, args As ElapsedEventArgs) Handles mTickTimer.Elapsed
-        StartOperation(Sub()
-                           Dim upd = mAudioLib.AdvancePlaylistTime(mTickTimer.Interval)
-                           RaisePlaybackTimeChanged(TimeSpan.FromMilliseconds(upd.PlaybackTime))
+    Private Sub AdvancePlaylistTime()
+        Dim ticks = Interlocked.Exchange(mPendingTicks, 0)
+        Dim upd = mAudioLib.AdvancePlaylistTime(ticks * mTickSource.Interval)
+        RaisePlaybackTimeChanged(TimeSpan.FromMilliseconds(upd.PlaybackTime))
 
-                           If upd.HasActions Then
-                               ProcessActions(upd.Actions)
-                               RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
-                           ElseIf upd.IsStatusChanged Then
-                               RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
-                           End If
-                       End Sub)
+        If upd.HasActions Then
+            ProcessActions(upd.Actions)
+            ReportState()
+        ElseIf upd.IsStatusChanged Then
+            ReportState()
+        End If
     End Sub
 
 #End Region
@@ -379,30 +466,86 @@ Public Class AudioManager
 #Region " Utility "
 
     ''' <summary>
-    ''' Start a library operation.
+    ''' Queue a library operation behind those given before.
     ''' </summary>
-    Private Sub StartOperation(oper As Action)
-        'mWorkerSc.Post(p, Nothing)
-        ThreadPool.QueueUserWorkItem(Sub(s) oper.Invoke())
+    ''' <remarks>Any thread.</remarks>
+    Private Sub StartOperation(operation As Action)
+        mQueue.Post(Sub() RunOperation(operation))
     End Sub
 
 
+    ''' <summary>
+    ''' Run one library operation and store the status it leaves; a failure is logged and shown.
+    ''' </summary>
+    ''' <remarks>Runs on the worker; the next operation runs as usual after a failure.</remarks>
+    Private Sub RunOperation(operation As Action)
+        Try
+            operation()
+            StoreStatus()
+        Catch ex As Exception
+            Logger?.Error(ex, "Playback operation failed")
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError("Playback operation failed: {0}", ex.Message)
+        End Try
+    End Sub
+
+
+    ''' <summary>
+    ''' Store the status for the status properties and tell the creator's thread about the state.
+    ''' </summary>
+    ''' <remarks>Runs on the worker.</remarks>
+    Private Sub ReportState()
+        RaiseStateChanged(StoreStatus())
+    End Sub
+
+
+    ''' <summary>
+    ''' Copy the library's status for the status properties and the creator's thread.
+    ''' </summary>
+    ''' <remarks>Runs on the worker (and in the constructor).</remarks>
+    Private Function StoreStatus() As PlaylistState
+        Dim status = mAudioLib.PlaybackStatus
+        Dim state = CreateState(status)
+        Dim flags = If(status.IsActive, ActiveFlag, 0) Or
+                    If(status.IsPlaying, PlayingFlag, 0) Or
+                    If(status.IsManuallyPaused, PausedFlag, 0)
+
+        Volatile.Write(mState, state)
+        Volatile.Write(mStatusFlags, flags)
+        Return state
+    End Function
+
+
+    ''' <summary>
+    ''' Copy what the window shows of the library's status.
+    ''' </summary>
+    ''' <remarks>
+    ''' Runs on the worker. The active parallels may hold Nothing: the library copies the parallel lists while the UI
+    ''' thread rebuilds them.
+    ''' </remarks>
     Private Function CreateState(playbackStatus As PlaybackStatus) As PlaylistState
         Return New PlaylistState With {
             .ActiveMainAction = playbackStatus.ActiveMainAction,
             .ActiveMainProducer = playbackStatus.ActiveMainProducer,
             .LastMainProducer = playbackStatus.LastMainProducer,
-            .ManualParallels = (From a In playbackStatus.ActiveParallels Where a.DelayType = DelayTypes.Manual).ToList(),
+            .ManualParallels = (From a In playbackStatus.ActiveParallels
+                                Where a IsNot Nothing AndAlso a.DelayType = DelayTypes.Manual).ToList(),
             .NextAction = playbackStatus.NextAction
             }
     End Function
 
 
+    ''' <summary>
+    ''' Apply what the library decided on the creator's thread, then run <paramref name="postAction"/> there; tick
+    ''' once at once and keep ticking when <paramref name="startTimer"/>.
+    ''' </summary>
+    ''' <remarks>Runs on the worker.</remarks>
     Private Sub ProcessActions(
         playActions As AudioActions,
         Optional startTimer As Boolean = True,
         Optional postAction As Action = Nothing
         )
+        StoreStatus()
+
         mCallbackSc.Post(Sub()
                              For Each act In playActions.Pausing
                                  act.Stop(True)
@@ -440,12 +583,12 @@ Public Class AudioManager
                                  RaisePlaybackStarted(act)
                              Next
 
-                             RaiseStateChanged(CreateState(mAudioLib.PlaybackStatus))
+                             RaiseStateChanged(Volatile.Read(mState))
                              postAction?.Invoke()
                          End Sub, Nothing)
 
         If startTimer Then
-            OnProgressTickEvent(Nothing, Nothing)
+            RequestTick()
             StartProgressTimer()
         End If
     End Sub
@@ -508,6 +651,7 @@ Public Class AudioManager
     ''' <summary>
     ''' Event handler for sudden position change.
     ''' </summary>
+    ''' <remarks>Runs on the thread that moved the position.</remarks>
     Private Sub PositionChangedHandler(sender As ISoundProducer)
         StartOperation(Sub() mAudioLib.RecalculateNotifications())
     End Sub
@@ -516,6 +660,7 @@ Public Class AudioManager
     ''' <summary>
     ''' Event handler for natural end of the media.
     ''' </summary>
+    ''' <remarks>Runs on the player's thread.</remarks>
     Private Sub EndReachedHandler(act As ISoundProducer)
         UnwatchProducer(act)
 

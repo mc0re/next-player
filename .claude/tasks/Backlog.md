@@ -89,33 +89,23 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 The proposed cure for most of these is `.claude/tasks/playback-threading.md`; each entry leaves when its step is
 built.
 
-- Queued playback operations other than the playlist snapshots can run out of order ("Reset" then "Next", "Stop"
-  then "Resume"): `AudioManager.StartOperation` posts each one to the thread pool; the library serializes but does
-  not order them. Reading, Rene.
-- Ticks are not coalesced, and the UI thread enters the library (`IsPlaying`, `IsActive`, `IsManuallyPaused`,
-  `CreateState` in the `ProcessActions` lambda, `Restart`): a slow tick freezes the UI. `AudioManager.vb:137-162,
-  240, 356-366, 435`. Harness M7 (400 ms per tick: 5 to 7 s per call), real files not measured, Rene.
-- With the environment option `UseNAudio` off, playback can freeze for good: the tick calls
-  `MediaPlayerWrapper.Execute` (`Dispatcher.Invoke` into the UI thread) inside the library while the UI thread
-  waits for the library in `IAudioManager.IsPlaying`. `MediaPlayerWrapper.vb:104-106`, `AudioManager.vb:148-152`.
-  Harness M8 with a stand-in for the blocking call, Rene.
+- With the environment option `UseNAudio` off, every tick blocks the playback worker on the UI thread
+  (`MediaPlayerWrapper.Execute`, a `Dispatcher.Invoke`, `MediaPlayerWrapper.vb:104-106`). The deadlock with
+  `IAudioManager.IsPlaying` is gone with step 1 (harness M8), the blocking call is not. Reading, Rene; open question
+  of `playback-threading.md`.
 - Item properties (`ReferenceAction`, `NextAction`, `Parallels`, the delay properties, `IsEnabled`) are read on
-  pool threads while the UI thread rearranges them; `PlaylistStructureLibrary.GetGlobalParallels` (`:52-64`) writes
-  `HasParallelIndex`, `ParallelIndex` and `IsGlobalParallel` from a pool thread on every call. Harness M5, V3,
-  reading; Rene and Claus.
-- An exception on a pool thread is swallowed (`NextPlayer/app.config`, `legacyUnhandledExceptionPolicy`): the
-  operation (a "Next", a triggered start) is lost halfway, the log gets "UnhandledAppDomainException", the message
-  list nothing. Reading, harness M5, Rene.
+  the playback worker while the UI thread rearranges them; `PlaylistStructureLibrary.GetGlobalParallels`
+  (`:52-64`) writes `HasParallelIndex`, `ParallelIndex` and `IsGlobalParallel` from the worker on every call.
+  Harness M5, V3, reading; Rene and Claus. Step 2.
+- The parallel lists copied by the library while `ArrangeStructure` rebuilds them on the UI thread can hold
+  `Nothing` (`AudioPlaybackLibrary.SetParallelActions` / `SetActiveActions`, `act.Parallels.ToList()`):
+  `PlaybackStatus.ActiveParallels` then has empty entries. `AudioManager.CreateState` skips them; the library
+  itself does not. Harness M5 (2026-12-24, 4 to 14 per 4 s run before the skip), Claus. Step 2.
 - An exception on the UI thread ends the application: `DispatcherUnhandledException` is not marked handled
   (`Application.xaml.vb:24-27`). Reading, Rene.
-- `SetPlaylist` clears `mPendingSnapshot` inside its queued operation: a structural edit of the new list right
-  after the switch can be thrown away until the next edit (7 of 1000 runs). No window flow does that today.
-  `AudioManager.vb:187-199`. Harness M6, Rene.
 - A late end of the previous run can remove the handlers of a restarted item (removed on the player's thread,
-  `AudioManager.vb:480-481`; added on the UI thread, `:450-454`): its end is never reported and it stays active.
-  Only when restarted in the instant it ends by itself. Reading, Rene.
-- `PlaybackStatus.Reset` clears the `ActiveParallels` list in place while `AudioManager.CreateState` may enumerate
-  it. `PlaybackStatus.vb:149`, `AudioManager.vb:387`. Reading, Rene.
+  `AudioManager.EndReachedHandler`; added on the UI thread, `WatchProducer`): its end is never reported and it
+  stays active. Only when restarted in the instant it ends by itself. Reading, Rene.
 - `DurationLibrary`: `sCurrentInfo` and `ProcessNext` are used by the UI thread and the duration player's thread
   without protection; two requests can run at once and a duration lands on the wrong item and is saved.
   `DurationLibrary.vb:90-100, 116-130`. Reading, Rene.
@@ -187,15 +177,12 @@ built.
 
 ## Tests and code hygiene
 
-- `AudioManager` cannot be tested deterministically: no replaceable scheduler or tick source. Telma, Rene; step 1
-  of `playback-threading.md`.
 - No test loads a `.tpl`: the file format has no guard in the suite. Rene.
 - `PlayerTests/Audio tests/AudioLibraryTest.vb` and `AudioManagerTest.vb` are `<None Include>`: not compiled and
   stale against the API. Delete or revive. Telma, Rene.
 - Doc comments that contradict the code, typos ("THe", region " Uiogger property "), block guard clauses, one
-  `And` on Booleans (`AudioPlaybackLibrary.AdjustPlaybackTime`), commented-out code in
-  `AudioManager.StartOperation`: Karen's pass of 2026-12-23 over the trigger files; only the members touched by
-  the trigger fix were corrected.
+  `And` on Booleans (`AudioPlaybackLibrary.AdjustPlaybackTime`): Karen's pass of 2026-12-23 over the trigger
+  files; only the members touched by the trigger fix were corrected.
 - `PlayerActionCollection.ArrangeStructure` ignores `data.GlobalParallelCount` and `data.MaxActions`. Karen.
 - Mixed tabs and spaces within files (19 of 547 `.vb` files). Measured.
 - Every build of `GeometryVisualizers` copies its DLL into `%USERPROFILE%\Documents\Visual Studio 2019\Visualizers`

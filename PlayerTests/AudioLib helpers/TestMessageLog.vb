@@ -58,6 +58,12 @@ Friend Class TestMessageLog
 
 
     ''' <summary>
+    ''' The audio errors shown to the operator.
+    ''' </summary>
+    Public ReadOnly Property AudioErrors As New List(Of String)()
+
+
+    ''' <summary>
     ''' The command confirmations: the message and its arguments, "StartedFromMark B 00:00:05".
     ''' </summary>
     Public ReadOnly Property Commands As New List(Of String)()
@@ -80,7 +86,9 @@ Friend Class TestMessageLog
     End Sub
 
     Public Sub LogAudioError(format As String, ParamArray args() As Object) Implements IMessageLog.LogAudioError
-
+        SyncLock mLock
+            AudioErrors.Add(String.Format(format, args))
+        End SyncLock
     End Sub
 
     Public Sub LogPowerPointError(format As String, ParamArray args() As Object) Implements IMessageLog.LogPowerPointError

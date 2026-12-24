@@ -1,0 +1,431 @@
+﻿Imports System.Threading
+Imports AudioPlayerLibrary
+Imports Common
+Imports PlayerActions
+Imports Serilog
+
+
+''' <summary>
+''' The real <see cref="AudioManager"/> with the real library, run on the test thread: <see cref="TestOperationQueue"/>
+''' as its worker, <see cref="TestTickSource"/> as its timer, <see cref="TestSynchronizationContext"/> as the UI thread.
+''' </summary>
+<TestClass>
+<TestCategory("Audio manager")>
+Public Class AudioManagerQueueTest
+
+#Region " Fields "
+
+    Private mLog As TestMessageLog
+
+
+    Private mContext As TestSynchronizationContext
+
+
+    Private mPreviousContext As SynchronizationContext
+
+
+    Private mQueue As TestOperationQueue
+
+
+    Private mTicks As TestTickSource
+
+
+    Private mList As PlayerActionCollection
+
+
+    Private mManager As AudioManager
+
+
+    Private ReadOnly mEvents As New List(Of String)()
+
+
+    Private mOffContextCount As Integer
+
+
+    Private mLastState As PlaylistState
+
+#End Region
+
+
+#Region " Init and clean-up "
+
+    <TestInitialize>
+    Public Sub Initialize()
+        InterfaceMapper.SetInstance(Of IEffectDurationConfiguration)(New TestEffectDurationConfiguration())
+        InterfaceMapper.SetInstance(Of IEffectGenerator)(New EffectGenerator())
+        InterfaceMapper.SetInstance(Of ILogger)(New LoggerConfiguration().CreateLogger())
+        mLog = New TestMessageLog()
+        InterfaceMapper.SetInstance(Of IMessageLog)(mLog)
+
+        Dim timeService As New TestTimeService()
+        InterfaceMapper.SetInstance(Of ITimeService)(timeService)
+        TestTimeService.CurrentTime = timeService.GetTime(2019, 10, 5, 12, 0, 0)
+
+        mPreviousContext = SynchronizationContext.Current
+        mContext = New TestSynchronizationContext()
+        SynchronizationContext.SetSynchronizationContext(mContext)
+        mQueue = New TestOperationQueue()
+        mTicks = New TestTickSource(100)
+    End Sub
+
+
+    <TestCleanup>
+    Public Sub CleanUp()
+        mManager?.Dispose()
+        SynchronizationContext.SetSynchronizationContext(mPreviousContext)
+    End Sub
+
+#End Region
+
+
+#Region " Operations "
+
+    <TestMethod>
+    Public Sub Operations_PlayThenReset_Stopped()
+        CreateManager("PA PB")
+        Play("A")
+        RunInTurn()
+
+        mManager.Play(Item("B"), ExecutionTypes.MainStopPrev, ManualStarts.PlayNext)
+        mManager.Reset()
+        RunInTurn()
+
+        Assert.IsFalse(Item("A").IsPlaying)
+        Assert.IsFalse(Item("B").IsPlaying)
+        Assert.IsFalse(mManager.IsActive)
+        Assert.IsFalse(mTicks.IsRunning)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Operations_ResetThenPlay_Playing()
+        CreateManager("PA PB")
+        Play("A")
+        RunInTurn()
+
+        mManager.Reset()
+        mManager.Play(Item("B"), ExecutionTypes.MainStopPrev, ManualStarts.PlayNext)
+        RunInTurn()
+
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.IsFalse(Item("A").IsPlaying)
+        Assert.IsTrue(mManager.IsActive)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Operations_Burst_RunInOrder()
+        CreateManager("PA:100 PB:100")
+        Play("A")
+        RunInTurn()
+        mEvents.Clear()
+
+        mTicks.Fire()
+        mTicks.Fire()
+        mTicks.Fire()
+        mManager.Play(Item("B"), ExecutionTypes.MainStopPrev, ManualStarts.PlayNext)
+        Producer("A").PlayPosition = TimeSpan.FromSeconds(5)
+        mManager.PauseAll()
+        mManager.ResumeMain()
+        mManager.Reset()
+        mManager.Play(Item("A"), ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+
+        Assert.AreEqual(7, mQueue.Count)
+        RunInTurn()
+
+        CollectionAssert.AreEqual(
+            {"Ended A", "Started B", "Ended B", "Started B", "Ended B", "Started A"}, Transport())
+        Assert.IsTrue(Item("A").IsPlaying)
+        Assert.IsFalse(Item("B").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Operation_Throws_NextRunsAndErrorShown()
+        CreateManager("PC:1000 pR:10 pS PX")
+        Play("C")
+        RunInTurn()
+        Dim parallels As New TestFailingList(Item("C").Parallels)
+        Item("C").Parallels = parallels
+        mList.Items.Remove(Item("X"))
+        parallels.IsFailing = True
+
+        RunInTurn()
+
+        parallels.IsFailing = False
+        Assert.AreEqual(1, mLog.AudioErrors.Count)
+        Assert.IsTrue(mLog.AudioErrors(0).StartsWith("Playback operation failed: "))
+
+        Play("S")
+        RunInTurn()
+
+        Assert.IsTrue(Item("S").IsPlaying)
+        CollectionAssert.Contains(Transport(), "Started S")
+    End Sub
+
+#End Region
+
+
+#Region " Ticks "
+
+    <TestMethod>
+    Public Sub Ticks_FiredWhileOneWaits_OneOperation()
+        CreateManager("PA")
+        mManager.StartWaiting()
+        RunInTurn()
+        Dim before = mEvents.Last(Function(e) e.StartsWith("Time "))
+        Dim start = CLng(before.Substring(5))
+        mEvents.Clear()
+
+        For i = 1 To 5
+            mTicks.Fire()
+        Next
+
+        Assert.AreEqual(1, mQueue.Count)
+        RunInTurn()
+
+        Dim times = mEvents.Where(Function(e) e.StartsWith("Time ")).ToList()
+        Assert.AreEqual(1, times.Count)
+        Assert.AreEqual($"Time {start + 500}", times(0))
+    End Sub
+
+#End Region
+
+
+#Region " Events and status "
+
+    <TestMethod>
+    Public Sub Events_AfterOperations_OnCreatorsContext()
+        CreateManager("PA")
+        Play("A")
+        mTicks.Fire()
+        mManager.PauseAll()
+
+        mQueue.RunAll()
+
+        Assert.AreEqual(0, mEvents.Count)
+
+        RunInTurn()
+
+        Assert.AreEqual(0, mOffContextCount)
+        CollectionAssert.Contains(mEvents, "Started A")
+        CollectionAssert.Contains(mEvents, "Ended A")
+        Assert.IsTrue(mEvents.Any(Function(e) e = "State"))
+        Assert.IsTrue(mEvents.Any(Function(e) e.StartsWith("Time ")))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Status_OperationsQueued_LastStoredStatus()
+        CreateManager("PA")
+        Play("A")
+        RunInTurn()
+        Assert.IsTrue(mManager.IsPlaying)
+
+        mManager.PauseAll()
+
+        Assert.IsTrue(mManager.IsPlaying)
+        Assert.IsFalse(mManager.IsManuallyPaused)
+
+        RunInTurn()
+
+        Assert.IsTrue(mManager.IsManuallyPaused)
+        Assert.IsTrue(mManager.IsActive)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub State_ActiveParallelsHoldNothing_NoErrorAndSkipped()
+        CreateManager("PC:1000 pR:10 PX")
+        Play("C")
+        RunInTurn()
+
+        Item("C").Parallels.Add(Nothing)
+        Item("R").DelayBefore = TimeSpan.FromSeconds(1)
+        RunInTurn()
+
+        Assert.AreEqual(0, mLog.AudioErrors.Count, String.Join("; ", mLog.AudioErrors))
+        CollectionAssert.DoesNotContain(mLastState.ManualParallels.ToList(), Nothing)
+        CollectionAssert.Contains(mLastState.ManualParallels.ToList(), Item("R"))
+    End Sub
+
+#End Region
+
+
+#Region " Playlist edits "
+
+    <TestMethod>
+    Public Sub SetPlaylist_EditRightAfter_LibraryHasEdit()
+        CreateManager("PA")
+        Dim fresh As New PlayerActionCollection()
+        mManager.SetPlaylist(fresh)
+        Dim x = TestPlaylistUtility.CreatePlayerAction("PX", TimeSpan.FromSeconds(10))
+        fresh.Items.Add(x)
+
+        RunInTurn()
+
+        Assert.AreSame(Of Object)(x, mLastState.NextAction)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Edit_MovePlaying_KeepsPlaying()
+        CreateManager("PA PB PC")
+        Play("A")
+        RunInTurn()
+        mEvents.Clear()
+
+        Dim a = Item("A")
+
+        mList.Items.RemoveAt(0)
+        mList.Items.Insert(1, a)
+
+        Assert.AreEqual(1, mContext.Count)
+        RunInTurn()
+
+        Assert.IsTrue(Item("A").IsPlaying)
+        Assert.AreEqual(0, Transport().Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Edit_DeletePlaying_StoppedOnce()
+        CreateManager("PA PB PC")
+        Play("A")
+        RunInTurn()
+        mEvents.Clear()
+        Dim a = Item("A")
+
+        mList.Items.Remove(a)
+        RunInTurn()
+
+        Assert.IsFalse(a.IsPlaying)
+        CollectionAssert.AreEqual({"Ended A"}, Transport())
+        Assert.AreEqual(0, mOffContextCount)
+    End Sub
+
+#End Region
+
+
+#Region " Dispose "
+
+    <TestMethod>
+    Public Sub Dispose_OperationsQueued_QueuedRunLaterIgnored()
+        CreateManager("PA PB")
+        Play("A")
+
+        mManager.Dispose()
+
+        Assert.IsTrue(mTicks.IsDisposed)
+        Assert.IsTrue(mQueue.IsDisposed)
+        Assert.AreEqual(1, mQueue.Count)
+
+        Play("B")
+
+        Assert.AreEqual(1, mQueue.Count)
+        RunInTurn()
+
+        CollectionAssert.Contains(Transport(), "Started A")
+        CollectionAssert.DoesNotContain(Transport(), "Started B")
+    End Sub
+
+#End Region
+
+
+#Region " Utility "
+
+    ''' <summary>
+    ''' Create the playlist and the manager, connect the events as the window does and run the first operations.
+    ''' </summary>
+    Private Sub CreateManager(def As String)
+        mList = TestPlaylistUtility.CreateCollection(def)
+        mManager = New AudioManager(mList, mQueue, mTicks)
+        AddHandler mManager.PlaybackStarted, AddressOf PlaybackStartedHandler
+        AddHandler mManager.PlaybackEnded, AddressOf PlaybackEndedHandler
+        AddHandler mManager.StateChanged, AddressOf StateChangedHandler
+        AddHandler mManager.PlaybackTimeChanged, AddressOf PlaybackTimeChangedHandler
+        mManager.SetPlaylist(mList)
+        RunInTurn()
+        mEvents.Clear()
+    End Sub
+
+
+    Private Sub PlaybackStartedHandler(sender As IAudioManager, action As IPlayerAction)
+        action.IsActive = True
+        Record($"Started {action.Name}")
+    End Sub
+
+
+    Private Sub PlaybackEndedHandler(sender As IAudioManager, action As IPlayerAction)
+        action.IsActive = False
+        Record($"Ended {action.Name}")
+    End Sub
+
+
+    Private Sub StateChangedHandler(sender As IAudioManager, state As PlaylistState)
+        mLastState = state
+        Record("State")
+    End Sub
+
+
+    Private Sub PlaybackTimeChangedHandler(sender As IAudioManager, time As TimeSpan)
+        Record($"Time {CLng(time.TotalMilliseconds)}")
+    End Sub
+
+
+    ''' <summary>
+    ''' Note an event; count it when it is not raised on the test's UI context while it runs callbacks.
+    ''' </summary>
+    Private Sub Record(text As String)
+        If SynchronizationContext.Current IsNot mContext OrElse Not mContext.IsRunning Then
+            mOffContextCount += 1
+        End If
+
+        mEvents.Add(text)
+    End Sub
+
+
+    ''' <summary>
+    ''' Run the operations one at a time, each followed by what it posted to the UI thread.
+    ''' </summary>
+    Private Sub RunInTurn()
+        mContext.RunAll()
+
+        While mQueue.RunNext()
+            mContext.RunAll()
+        End While
+    End Sub
+
+
+    ''' <summary>
+    ''' The starts and ends of actions in the order they were raised.
+    ''' </summary>
+    Private Function Transport() As List(Of String)
+        Return mEvents.Where(Function(e) e.StartsWith("Started ") OrElse e.StartsWith("Ended ")).ToList()
+    End Function
+
+
+    Private Function Item(name As String) As PlayerAction
+        Return mList.Items.Single(Function(a) a.Name = name)
+    End Function
+
+
+    Private Function Producer(name As String) As TestPlayerProducer
+        Return CType(Item(name), TestPlayerProducer)
+    End Function
+
+
+    ''' <summary>
+    ''' Start the item by hand, as <see cref="PlaylistEditTriggerTest"/> does; the operation is only posted.
+    ''' </summary>
+    Private Sub Play(name As String)
+        Dim act = Item(name)
+        Dim parallel = act.ExecutionType = ExecutionTypes.Parallel
+        Dim interrupt = If(parallel, ExecutionTypes.Parallel, ExecutionTypes.MainContinuePrev)
+
+        mManager.Play(act, interrupt, If(parallel, ManualStarts.PlayParallel, ManualStarts.PlayNext))
+    End Sub
+
+#End Region
+
+End Class

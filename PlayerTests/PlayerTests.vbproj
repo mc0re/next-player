@@ -401,6 +401,11 @@
     <Compile Include="Audio tests\PlayFromMarkPlaybackTest.vb" />
     <Compile Include="Audio tests\PlaybackStatusReportTest.vb" />
     <Compile Include="AudioLib helpers\TestFailingList.vb" />
+    <Compile Include="AudioLib helpers\TestOperationQueue.vb" />
+    <Compile Include="AudioLib helpers\TestTickSource.vb" />
+    <Compile Include="AudioLib helpers\TestSynchronizationContext.vb" />
+    <Compile Include="Audio tests\AudioManagerQueueTest.vb" />
+    <Compile Include="Audio tests\OperationQueueTest.vb" />
     <Compile Include="AudioLib helpers\TestPlaybackDriver.vb" />
     <Compile Include="AudioLib helpers\TestPlayerCue.vb" />
     <Compile Include="AudioLib helpers\TestPlayerEffect.vb" />

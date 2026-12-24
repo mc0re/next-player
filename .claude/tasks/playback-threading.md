@@ -1,8 +1,9 @@
 # Playback threading
 
-Status: APPROVED 2026-12-23: investigated by Rene, design proposed; the user said yes to step 1 (the ordered
-worker queue) as a task of its own, on its own branch. Steps 2 and 3 and the two questions under Open wait for
-the user. Step 0 is built within `triggers-survive-edits`.
+Status: STEP 1 BUILT 2026-12-24 on `feature/playback-threading` (the ordered worker, the coalesced tick, failures
+logged and shown, the cached status, `Restart` and `CreateState` off the UI thread; 15 tests, Rene's M1 to M8 run
+again). Next: steps 2 and 3 and the questions under Open wait for the user. Step 0 is built within
+`triggers-survive-edits`.
 
 
 ## Goal
@@ -12,6 +13,8 @@ failure is logged and shown in the message list and does not lose the show.
 
 
 ## What is known (Rene, 2026-12-23)
+
+This describes the code before step 1; for what step 1 changed see "Step 1 as built".
 
 Source: `C:\Temp\next-player\triggers-survive-edits\round2\rene-review.md`, part 2. M1 to M8 ran the real
 `AudioManager` in a harness (`round2\Verify2Mgr.cs`: thread pool and timer as in production, a pumped
@@ -119,16 +122,53 @@ thread owns; failures are caught, logged and shown as a message.
   `If Debugger.IsAttached` in `Application.xaml.vb` (case 4); `StopPlayer` takes the player with
   `Interlocked.Exchange`, so only one thread stops it, and `UpdatePlayPosition` reads it once (the candidate of
   case 5). Case 5 itself (the unhandled UI exception ends the application) stays.
-- **Step 1, one to two days with tests:** the ordered worker, the coalesced tick, Try/Catch with a message, the
-  cached status, `Restart` and `CreateState` off the UI thread. Touches `AudioManager.vb`, two small new files in
-  `PlayerActions`, the test doubles; not the library. Removes `mSnapshotLock`, the lost snapshot after
-  `SetPlaylist` (M6), cases 1 (the UI part and the pile-up), 2, 3 and 7.
+- **Step 1, built:** see "Step 1 as built" below. Removed `mSnapshotLock`, the lost snapshot after `SetPlaylist`
+  (M6), cases 1 (the UI part and the pile-up), 2, 3 (for the manager's operations) and 7 (the deadlock; every tick
+  still blocks on the UI thread with `UseNAudio` off).
 - **Step 2, one to two days:** the snapshot with values. Touches `AudioPlaybackLibrary`, `NotificationCollection`
   (`GetTriggerInfo`, `GetStartTime`), `PlaybackStatus` (the two setters), `TestPlaybackDriver`; Telma's 110 tests are
   the net. Removes the M5 failure and the writes to the items from the worker.
 - **Step 3, a day:** the library's own running set and the "started" operation.
 - **Later:** remove `<Synchronization>` and `ContextBoundObject` (dead weight with one caller thread); let
   `ArrangeStructure` replace its lists instead of clearing them; one thread for `DurationLibrary`.
+
+### Step 1 as built
+
+- `PlayerActions/Audio manager`: `IOperationQueue` (`Post`, `IDisposable`) and `OperationQueue` (one background
+  thread "Playback operations", strictly in order; `Dispose` takes no more posts, runs what is queued, then the
+  thread ends, without waiting; a last-resort Try/Catch logs); `ITickSource` and `TimerTickSource` (a
+  `Timers.Timer`; `Start` after `Dispose` is ignored). `AudioManager` takes both in a second constructor
+  `New(actionList, queue, tickSource)`; the old one creates the production pair. No change to `IAudioManager`, the
+  library, the window or the `.tpl` format.
+- Every library call is an operation; `RunOperation` catches, logs ("Playback operation failed", Serilog with the
+  stack) and shows `LogAudioError("Playback operation failed: {0}")`; the next operation runs. `PlayerActions` now
+  references Serilog (same package as `AudioPlayerLibrary`).
+- Status: after every operation, and in `ProcessActions` before the UI lambda is posted, the worker stores the
+  three flags (one `Integer`) and a fresh `PlaylistState`; `IsActive`, `IsPlaying`, `IsManuallyPaused` read the
+  flags, the UI lambda raises `StateChanged` with the stored state. The UI thread no longer enters the library.
+  `CreateState` skips `Nothing` in `ActiveParallels` (the library copies a parallel list the UI thread is
+  rebuilding: M5 gave such entries, which made the status copy throw).
+- Ticks: every `Tick` adds one to a counter; a tick operation is queued only when the counter goes from 0 to 1, and
+  it takes the counter: the clock moves `count * Interval` when no main producer plays, as the separate ticks did.
+  The tick right after an operation (`ProcessActions`) goes through the same counter.
+- Snapshots carry their list in the operation and a number; one that a newer snapshot follows is skipped.
+  `SetPlaylist` no longer clears anything, so an edit right after it is applied (M6: 0 of 1000 lost).
+- `Restart`: the stop is an operation; after the UI thread has stopped the item, the start is posted as a new
+  operation (the old code ran `Play` on the UI thread). Operations given in between run before the start.
+- `Reset` stops the tick source on the calling thread (as before) and once more inside its operation, because an
+  operation queued before it may have started it again.
+- `AudioManager` implements `IDisposable`; the window does not call it (the worker is a background thread, the
+  close calls `Reset` as before).
+- Not changed (conservative): recalculations after seeks are not coalesced; the UI lambda (`ProcessActions` on the
+  creator's thread) and its exceptions are as before (case 5 stays); the handlers of a producer are still removed
+  on the player's thread.
+- Tests: `AudioManagerQueueTest` (12, the real manager and library on the test thread with `TestOperationQueue`,
+  `TestTickSource`, `TestSynchronizationContext`) and `OperationQueueTest` (3, the real thread), category
+  "Audio manager". Rene's harness, adapted to the current API: `C:\Temp\next-player\playback-threading\round1\harness`
+  (M1 to M4 as before; M5 0 failures in 3 runs; M6 0 lost; M7 `IsPlaying` 0 ms instead of 5 to 7 s; M8 no
+  deadlock in 40258 calls). UI smoke (`round1\smoke`): all eight pass, S7 and S8 three more times, no crash
+  event; S7 alone takes 43 to 44 s, the build before step 1 45 to 46 s on the same machine.
+
 
 ### Tests for step 1 (Telma)
 

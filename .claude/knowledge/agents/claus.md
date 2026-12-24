@@ -2,10 +2,22 @@
 
 ## Playback and triggers (`AudioPlayerLibrary/Audio library`, `PlayerActions/Audio manager`)
 
-- `AudioPlaybackLibrary` is a `ContextBoundObject` with `<Synchronization>`: public calls are serialized, not ordered.
-  `AudioManager.StartOperation` queues every call to the thread pool; results are posted to the creator's
-  `SynchronizationContext` (`ProcessActions`), so `IsPlaying`, `PlayPosition` (`PrepareStart`) and `IsActive` of a
-  started action change later, on the UI thread.
+- `AudioPlaybackLibrary` is a `ContextBoundObject` with `<Synchronization>` (dead weight now: one caller thread).
+  `AudioManager.StartOperation` posts every call to its `IOperationQueue` (production `OperationQueue`: one
+  background thread, in order); `RunOperation` catches, logs and shows "Playback operation failed". Results are
+  posted to the creator's `SynchronizationContext` (`ProcessActions`), so `IsPlaying`, `PlayPosition`
+  (`PrepareStart`) and `IsActive` of a started action change later, on the UI thread.
+- The manager's `IsActive` / `IsPlaying` / `IsManuallyPaused` are flags the worker stores (`StoreStatus`) after every
+  operation and in `ProcessActions` before posting the UI lambda; store before posting, or the lambda's
+  `StateChanged` can carry an older state than the operation's own. Ticks: a counter, one tick operation per
+  0-to-1 step, the clock moves `count * Interval`.
+- Test the manager with `TestOperationQueue`, `TestTickSource`, `TestSynchronizationContext` and
+  `AudioManagerQueueTest.RunInTurn` (one operation, then the UI callbacks): running all operations before any UI
+  callback lets the library see items not yet started (`IsPlaying` is read live).
+- Rene's harness for the real manager (`Verify2Mgr.cs`) builds against the current API in
+  `C:\Temp\next-player\playback-threading\round1\harness` (csc of VS 18, `-platform:x86`); its exe config needs the
+  runtime section of `NextPlayer.exe.config` (the old one has pre-upgrade redirects). `Verify2.exe mgr M5` runs one
+  scenario.
 - The library works on a copy of the list (`SetPlaylist`, `PlaylistChanged(snapshot)`); item properties are still
   read live from the items.
 - Anchors: `mAnchors` holds one `TriggerReference` per action started since the reset, with `State`
@@ -84,7 +96,11 @@
   name (`StartPositionReadOnly`, `StopPositionReadOnly` from `PlayerActionFile`), whose attributes
   (`<AffectsTriggers>`, `<AffectsStructure>`) then count.
 - `AudioManager.ActionListChangedHandler` only posts `TakePlaylistSnapshot` once per burst; the snapshot is taken on
-  the UI thread when the post runs, `ApplyPlaylistSnapshot` (under `mSnapshotLock`) gives the newest to the library.
+  the UI thread when the post runs and travels in its operation with a number; an older one is skipped when a newer
+  one is queued. `SetPlaylist` must not clear anything of a later snapshot (Rene's M6).
+- The library's copies of `Parallels` (`act.Parallels.ToList()`) taken on the worker while `ArrangeStructure`
+  rebuilds the list can hold `Nothing`: anything enumerating `ActiveParallels` must skip it until step 2.
+- `PlayerActions` references Serilog (since playback-threading step 1).
 - `PlaylistStructureLibrary.ArrangeStructure` clears `ReferenceAction` and `NextAction` of skipped (disabled) items
   and the `NextAction` of the last main item.
 

@@ -23,14 +23,22 @@ tool.
 
 ## Threads
 
-- There is no playback thread: `AudioManager.StartOperation` queues every operation to the thread pool, one work
-  item each. The library (`AudioPlaybackLibrary`, a `ContextBoundObject` with `<Synchronization>`) serializes the
-  calls but does not order them; only the playlist snapshots are kept in order (`mSnapshotLock`).
-- The timer (`Timers.Timer.Elapsed`) queues a tick every interval, also while the previous one still runs: ticks
-  are not coalesced. A tick runs `UpdatePlayPosition` of every playing action, so automations apply their effect
-  on the pool thread.
-- The UI thread enters the library context through `IAudioManager.IsPlaying` / `IsActive` / `IsManuallyPaused`
-  (every `CanExecute`), `CreateState` in the `ProcessActions` lambda and the second half of `Restart`.
+- One worker thread ("Playback operations", `OperationQueue`) runs every library call as an operation, in order.
+  Ticks are coalesced (`mPendingTicks`); a tick runs `UpdatePlayPosition` of every playing action, so automations
+  apply their effect on the worker. The UI thread never enters the library: `IsPlaying` / `IsActive` /
+  `IsManuallyPaused` of `IAudioManager` are stored flags.
+- Without a playing main file the playlist clock is `ticks * Interval` and runs 7 to 9 % slow at 100 ms (63 % at
+  20 ms); `C:\Temp\NextPlayer*.log` shows it ("waiting mode" to the 5000 ms clock trigger takes about 5.4 s).
+- The parallel command has no `CanExecute`, so it works during a pause (and its `Play` clears `IsManuallyPaused`).
+- A pause zeroes a running effect's position and `Start` re-bases `TimelineStart`: a resume replays every main-line
+  effect still in `mPlayingList`, finished ones included.
+- `PlayMain` applies `interruptType` to non-producers; Enter, double click and "execute N" pass `MainStopPrev` for
+  any executable row.
+- Catch-up: seek-passed triggers come from `GetPassedTriggers` with a one-tick clamp; chain dependants come from
+  `GetTriggerInfo` without the clamp. A jump of the clock seen inside a tick counts as a tick: only
+  `RecalculateNotifications` marks a seek.
+- After-end triggers fire by the clock reaching the predicted end, not by the end event.
+- `PlayerActionPanningAutomation` is not created anywhere in the UI.
 - Each playing file has its own `NAudioPlayer` thread with a dispatcher. `MediaOpened` / `MediaEnded`, and so
   `HasDuration`, `Duration`, `IsPlaying`, `PlayPosition`, `EndReached` and their list events, come from it.
   `IAudioPlayer.Execute` is a blocking `Invoke` that swallows exceptions; every tick uses it. With `UseNAudio` off
@@ -40,6 +48,38 @@ tool.
   operation) is swallowed; the log gets "UnhandledAppDomainException", the message list nothing.
   `DispatcherUnhandledException` is not marked handled, and the handlers in `Application.xaml.vb` call
   `Debugger.Break()` without checking for a debugger.
+
+## Audio output
+
+- One `NAudioPlayer` (thread + dispatcher) per file start; one `IWavePlayer` + reader + `VolumeProvider` per link.
+  `mInfoList` is built at the first open and cleared only on dispose. The duration player
+  (`PlayerWindow.xaml.vb:454`) and the voice player are long-lived and open the real outputs of logical channel 1.
+- `PlayerActionFile` changes `PlaybackInfo` only inside `Execute`, so `CreateGenerator` runs on the player thread.
+  Link and channel changes reach `VolumeProvider.UpdateCoefficients` on the UI thread; `Read` runs on NAudio's
+  thread.
+- `Dispatcher.Invoke(Action)` is Send priority and overtakes queued `BeginInvoke` items: `Dispose` can run before a
+  queued `Stop`. An exception in a `BeginExecute` lambda kills the player thread silently; a blocking `Execute`
+  queued while it dies never returns.
+- `PropertyChangedHelper` events are strong: a `WithEvents` field on a settings object keeps the subscriber alive
+  until the field is cleared. `AudioPlaybackInfo.CoefficientGenerator` is an auto-property and raises nothing.
+- Every property change of the audio storage runs
+  `PlaylistEnvironmentConfiguration.AudioOutputPropertyChangedHandler` (`AfterLoad` + `SetRoom`).
+- Units: link and channel `Delay` and `ChannelModifier.Delay` are milliseconds; `DelayedBuffer` counts interleaved
+  source samples; `PositionCoefficientGenerator.CalculateDelays` returns seconds.
+- UI limits: link delay 0..1000 ms, `DeviceChannel` 1..`Channels`, coordinates -1..1. Only Wave Out and ASIO set
+  `Channels`; WASAPI and DirectSound stay at 2.
+- NAudio's players call `Read` through `SampleToWaveProvider`: the `Single()` buffer is a byte array, `Length` is
+  the byte count.
+- NAudio 2.4.0: a second `Init` works on `WaveOutEvent` only when stopped and on `DirectSoundOut`; `WasapiOut` and
+  `AsioOut` throw. All four post `PlaybackStopped` to the `SynchronizationContext` captured in the constructor.
+- Verifying: the harness recipe below extends to audio (`TestUtilities.SetupTestIo()`,
+  `TestAudioEnvironmentStorage("1;1")`, `TestInputStreamProvider`, `IVolumeConfiguration` = `TestConfig`; a custom
+  `AudioOutputInterfaceBase` on `storage.Physical(i).AudioInterface` injects a player that throws or returns
+  Nothing); example `C:\Temp\next-player\audio-part-review\round1\Verify.cs`. NAudio behaviour is read with
+  `ildasm.exe` (NETFX 4.8 Tools, `-utf8 -nobar -out=`, `MSYS2_ARG_CONV_EXCL='*'` from Git Bash); a diff of two
+  versions' IL of one method shows whether an upgrade changed it. `Init` without `Play` is a silent check of the
+  open behaviour on the default device. Run anything that may block with a join timeout.
+
 
 ## Playlist change events
 
@@ -65,6 +105,11 @@ tool.
   `PlayerActionCollection` and `PlayerActionFile` on one thread); `round2\Verify2Mgr.cs` (the real `AudioManager`
   with a pumped `SynchronizationContext` as the UI thread, producers that follow a stopwatch, and
   `AppDomain.FirstChanceException` to see what pool threads swallow).
+- `C:\Temp\next-player\playback-controls-review\round1\`: `Rene3.cs` (a C# copy of `TestPlaybackDriver` with
+  producer and effect stand-ins and the real `PlayerActionEffect`), `Rene3Mgr.cs` (random transport stress against
+  the production queue and timer), `Tpl.cs` (loads playlist items). A harness needs `[assembly: AssemblyProduct]`
+  (else `PlaylistMetadata` throws) and references to `WindowsBase.dll` and `Facades/netstandard.dll` of the 4.8
+  reference assemblies; the helpers in `PlayerTests.dll` are `Friend` and cannot be used from C#.
 - The items of a `.tpl` deserialize with a plain `XmlSerializer(GetType(PlayerActionCollection), namespace)` once
   `IVolumeConfiguration` and `IEffectDurationConfiguration` are registered; `<EnvironmentList>` needs the
   application's set-up.

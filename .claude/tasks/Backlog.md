@@ -11,8 +11,14 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   freezes (at minus the start position), so dependants and playlist-clock items never start.
   `PlayerActionFile.vb:697-702`, `AudioPlaybackLibrary.vb:603-605`. Harness V5, Rene. It also holds the keep-awake
   request until a pause or reset (`PlaybackKeepAwake` follows `IsPlaying`). Reading, Claus.
-- A trigger that fires during a pause (time of day) clears `IsManuallyPaused`: "Resume" is disabled while the main
-  track stays paused, and the playlist clock runs on. `AudioPlaybackLibrary.vb:265`. Harness V4, Rene.
+- Any start during a pause clears `IsManuallyPaused` (`AudioPlaybackLibrary.Play`, `:340`): a time-of-day trigger,
+  and also a parallel key, which has no `CanExecute` (`PlayerWindow.xaml:62`). "Resume" is disabled while the main
+  track stays paused and the playlist clock runs on; once the parallel has ended "Stop" is disabled too, so the track
+  can only be restarted. The way back (parallel key, Stop, Resume while the parallel plays) reconciles against the
+  stale last tick: a dependant whose trigger lies between the pause position and that tick never starts, without a
+  message. Fix: keep the flag for parallel and triggered starts, and set `mLastPlayTick` to the clock in
+  `ResumeMain` before reconciling. No test starts anything during a pause. Harness V4 and S1
+  (`C:\Temp\next-player\playback-controls-review\round1`), Rene.
 - A seek of a paused track moves the clock at once (`RecalculateNotifications`). Playlist-clock items no longer
   start during the pause (a tick while paused checks only the wall clock, since `start-offset-after-seek`), but a
   time-of-day item still does, and its `Play` clears `IsManuallyPaused` (the entry above). Not reachable today
@@ -20,7 +26,11 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   start, never to a paused item). Harness V8, V8b, Rene.
 - Starting an item again while one of its dependants still plays ("Play again", going back one track): the
   dependant is stopped and gets no new trigger, because `IsPlaying` is still True when the triggers are set.
-  `NotificationCollection.vb:320`, `AudioPlaybackLibrary.vb:859`. Harness V10, V16c, Rene.
+  `NotificationCollection.vb:320`, `AudioPlaybackLibrary.vb:859`. Harness V10, V16c, Rene. The catch-up of a mark
+  start has the same gap (`IsRunning`, `AudioPlaybackLibrary.vb:1195`, used at `:759` and `:1124`): "Play again" of
+  a marked file whose dependant still plays from the previous pass stops the dependant (main line) or lets it play
+  on at its old position (parallel) instead of starting it at the caught-up position; this is the usual rehearsal
+  loop. Fix: treat the items in the call's own `Stopping` as not running. Harness S3, S3b, Rene.
 - A main action that stays `IsPlaying` after its start (PowerPoint: only the next slide action or "stop this item"
   stops it; `Reset` stops only `mPlayingList`) is not triggered again, also after a reset: the last slide action
   does not fire in a second run. `PlayerActionPowerPoint.vb:166-167`, `AudioPlaybackLibrary.vb:223-237`. Harness
@@ -45,7 +55,33 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   (`AudioPlaybackLibrary.PlayMain`, `MainCrossFade` is in `StopMainKeepParTypes`). Claus.
 - An effect paused with its track ("Stop", then "Resume") starts its curve again from the beginning: `Start` on
   resume sets `TimelineStart` to the target's current position (`PlayerActionAutomation.vb:252`), so a fade that was
-  half done is applied from its first point once more. Reading, Claus.
+  half done is applied from its first point once more. Reading, Claus. It also holds for effects that finished long
+  ago: a tick during the pause zeroes the effect's position (`:199-202`), and `ResumeMain` resumes everything in
+  `mPlayingList`, where a main-line effect stays until the next stop of the main line. Measured with the real
+  `PlayerActionEffect`: a 2 s fade to 30 % done at 7 s; Stop and Resume at 60 s put the volume at 1.00, then 0.65,
+  then 0.30. Fix: compute `TimelineStart` only after `PrepareStart` / `PrepareStartAt`. Harness S11, S12, Rene.
+- A start from the list (Enter, double click, "execute N": all pass `MainStopPrev`, `PlayerWindow.xaml.vb:1283,
+  1458, 1320`) of an effect row stops the main-line sound: `PlayMain` applies the stop rule of `interruptType` to
+  non-producers too (`AudioPlaybackLibrary.vb:629-639`, against its own comment at `:610-613`). The effect then has
+  no playing target, yet is reported started. Text and PowerPoint rows take the same branch (not run). Fix: apply
+  `interruptType` only to producers. Harness S5, Rene.
+- Without a playing main file the playlist clock runs 7 to 9 % slow: it counts `ticks * Interval`
+  (`AudioManager.vb:457`), and a 100 ms `Timers.Timer` fires about every 109 ms (worse at smaller `PlaybackTick`:
+  63 % at 20 ms). The player's log shows a 5000 ms clock trigger 5.4 s after "Start the playlist"; 15 minutes become
+  about 16:15. Affects "after end + delay", playlist-clock items in waiting mode, delays after a parallel. Fix:
+  advance by the time measured with a `Stopwatch`. Log and harness M9, Rene.
+- A seek over a trigger loses the offset when a tick reads the new position before the seek's own operation runs:
+  the jump then counts as one tick (`AudioPlaybackLibrary.vb:478`), and the dependant starts at 0 instead of at the
+  overshoot. Rare (the window is one blocking `Execute` per tick), not measured. Fix: let the seek carry its target
+  into the library. Harness S2b by ordering, Rene.
+- Smaller, by harness or reading, Rene: a second start of an item that already plays adds a second entry to
+  `mPlayingList` (`AudioPlaybackLibrary.vb:683`, `:643`), so after its end it counts as playing until the next
+  pause or stop-all and gets no trigger (S6); a second Resume queued before the status is stored restarts playing
+  items and so their effects (S10); a chain dependant of a marked file gets an offset below one tick (the clamp at
+  `:781` covers only seek-passed triggers, S7); a late `NotifyEndReached` of a previous run stops the restarted run
+  (`:507-511`); `PlayerActionPanningAutomation.ApplyEffect` (`:143-162`) sets the target's volume, not its balance,
+  and compounds every tick (reachable only from a hand-edited `.tpl`); `NotificationCollection.RecalculateTriggers`
+  has no production caller; `TimerTickSource_Stop_NoMoreTicks` relies on a 50 ms sleep.
 - When the later of two overlapping main tracks ends first, `NextAction` goes back to that track
   (`PlaybackStatus.SetMainAction`). Harness S20, Rene.
 - When the main producer changes after another main producer was seeked, the playlist clock
@@ -84,6 +120,69 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 - `BindingList(Of PlayerAction)` reports a change of a derived-class property without the property
   (`ChangedProperty = Nothing`), so `CanAffectXml` treats it as "may be saved" and attributes on derived
   properties are not seen. Harness, Rene.
+
+
+## Audio output, channels and 3D
+
+All from Rene's review of the audio part (2026-12-24; harness `C:\Temp\next-player\audio-part-review\round1\Verify.cs`,
+no sound, no hardware). None is caused by NAudio 2.4.0. No test touches `VolumeProvider`, the output interfaces,
+`NAudioPlayer.CloseUnsafe` or a second `Open`.
+
+- Wave Out device list: when three or more devices disappear at once the update throws
+  `ArgumentOutOfRangeException` on the UI thread and the application ends; one or two leave a wrong list. The loop
+  removes ascending from a shrinking list. `WaveOutAudioInterface.vb:162-164`. Fix: remove from the end. Harness V6
+  (the arithmetic; the device event needs hardware).
+- An exception from an output's Play / Pause / Stop (NAudio throws `MmException` on a waveOut error) kills the
+  player thread silently (`NAudioPlayer.BeginExecute` `:209-212` unprotected); `CloseUnsafe` (`:319-353`) then
+  aborts at the first failing output: the others keep playing with no handle left, and a blocking `Dispose` queued
+  while the thread dies may never return (1 of 30 runs), which freezes the window. Fix: Try/Catch in the delegate
+  (log, `MediaFailed`), one Try per player in `CloseUnsafe`, `InvokeShutdown` in a Finally. Harness V10-V12.
+- Every started file leaks its `VolumeProvider`s (each keeps 1 s of samples, about 0.35 MB per link at 44.1 kHz
+  stereo) and its `NAudioPlayer`: `WithEvents` fields on the long-lived link, physical channel, info and audio
+  configuration are never cleared (`VolumeProvider.vb:30, 42, 85`, `NAudioPlayer.vb:33`). The x86 process grows
+  with every start, and every settings change runs the handlers of all dead providers. Fix: detach on close.
+  Harness V1 (21 handlers after 21 cycles and a GC).
+- The file reader is disposed before the player reading from it is stopped (`NAudioPlayer.vb:323` before `:332`;
+  the comment "Sometimes a NullReferenceException occurs. Ignore." is this race). The audio thread then prints a
+  false "Error playing '<name>'" (`VolumeProvider.vb:200-204`); for MP3 the ACM stream closes during a decode.
+  Fix: stop the players first. Reading.
+- The test tone runs unprotected on the UI thread: an `Init` / `Play` failure (unsupported rate, more than two
+  WASAPI channels) ends the application. `AudioPhysicalChannel.vb:304-330`. Reading.
+- With no Wave Out device at all no physical channel can be created (`WaveOutAudioInterface.vb:31-37`:
+  `GetCapabilities(-1)` throws), so settings and playlists cannot load. Reading and IL, not run.
+- The duration probe and the voice feedback use long-lived players that call `Init` a second time on the same
+  output (`NAudioPlayer.vb:388`, `:408`; `PlayerWindow.xaml.vb:454`). `WasapiOut` (run: `COMException` 0x88890002)
+  and `AsioOut` (IL) refuse: with such an output on logical channel 1 every probed file after the first gets
+  "Cannot open as audio file" and no duration, and the second spoken phrase fails. These players also hold the
+  devices for the session and keep the routing of their first open. Fix: fresh players per open, or a duration
+  path without `CollectLinks`. Harness V8.
+- A logical channel with no usable output (see the WASAPI entry under "Playback and triggers"): the file opens with
+  duration 0, which overwrites the saved duration, and never ends, so the clock freezes and dependants never start.
+  `NAudioPlayer.vb:72-77, 388-401`. Fix: `MediaFailed` when no output was created. Harness V13.
+- 3D: a source exactly on a room wall (relative coordinate -1 or 1, where the spinners stop) or behind the audience
+  is silent. `Room2DLayouter.vb:96-102`, `PositionCoefficientGenerator.vb:171`. Harness V2.
+- 3D: the level is multiplied by (speaker distance / source distance) squared without a limit: factor 8.84 at the
+  default position of the default environment, 22.5 for a source 1 m above the audience centre; the output clips.
+  `PositionCoefficientGenerator.vb:221-233`; `SoundPositionUtility.NominalDistance` is unused. `PositionModelTests`
+  pins the values, so this needs a decision. Harness V9, V2.
+- 3D: delays are computed in seconds and used as milliseconds, so they are never applied (2.3 m path difference:
+  0 frames instead of 298). `PositionCoefficientGenerator.vb:253`. Decide with the entry above. Harness V2.
+- A total delay above 1000 ms, or a `DeviceChannel` above the interface's channel count, gives a silent output
+  without a message. `VolumeProvider.vb:17, 155, 161, 264`. Harness V3.
+- A file with more channels than the link's `MaxInputs` adds a mapping to the settings model from the player thread
+  (`SoundPositionUtility.vb:298`, `AudioChannelLink.GetOrCreateMapping`). Reading.
+- Mute, unmute and disabling a link are hard steps: `VolumeProvider.Read` skips processing when muted, so the ramp
+  never runs (`:221`). Reading.
+- Wave Out devices are stored by number: a saved number above the current count is clamped to the last device and
+  saved so (`WaveOutAudioInterface.vb:34-35`). Reading.
+- Each link is its own device stream and reader: links are not sample-aligned after a start or a seek (up to one
+  buffer period). `NAudioPlayer.vb:115-119, 417-424`. Reasoning, not measured.
+- Smaller: stereo to one output at centre sums to 1.414 (`SoundPositionUtility.vb:114`, pinned by tests); a
+  coefficient change at the end of a buffer loses its ramp; a delayed output loses its last `delay` of audio at the
+  end of the file; every audio-output property change rebuilds the room layout on the UI thread while player
+  threads read it (`PlaylistEnvironmentConfiguration.vb:69-76`), and only the changed link's provider is refreshed;
+  ASIO opens every installed driver on each endpoint change (`AsioAudioInterface.vb:165-174`, not verifiable here)
+  and leaves the control-panel `AsioOut` (`:33`) to the finalizer; `AudioRouteManager.vb` has no consumer.
 
 
 ## Threading

@@ -17,7 +17,11 @@
 - The clock at the top of the main window (area 5): user-facing "player clock" (manual, tool tips `Player clock:
   time since last start`, `Delay refers to the player clock`); the code, its comments, the task files and the log
   say "playlist clock" (the log line `... because 'playlist clock' position is ...` is matched by the smoke test S8).
-  The enum description `DelayReferences.MainClock` is "Playlist clock": left alone (enum description).
+  The enum descriptions of `DelayReferences` ("Playlist clock", "Time of day", ...) are user-visible: via
+  `PlayerAction.DelayReferenceName` they appear in the start-delay tool tips of the action editor
+  (`StartDelayControl.xaml`: `"Playlist clock" start + 00:05`) and in the printed reports ("Start ... into
+  'Playlist clock'"). They are not serialized (the `.tpl` holds the member name `MainClock`), so their wording may
+  change.
 - Seeks and the mark share one catch-up rule: the manual states it in full in 5.3 ("A start from the mark brings the
   show to where it would be ..."); 5.2 (waveform bar) gives the short form and refers to 5.3. "Moving the playback
   position" is the manual's term for a seek.

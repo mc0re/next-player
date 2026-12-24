@@ -16,6 +16,16 @@ Public MustInherit Class PlayerActionAutomation
     Inherits PlayerAction
     Implements ISoundAutomation
 
+#Region " Fields "
+
+    ''' <summary>
+    ''' Where the next start begins on the effect's curve; zero unless prepared by <see cref="PrepareStartAt"/>.
+    ''' </summary>
+    Private mStartAt As TimeSpan
+
+#End Region
+
+
 #Region " OperationType notifying property "
 
     Private mOperationType As EffectOperationTypes = EffectOperationTypes.ChainMultiply
@@ -226,14 +236,30 @@ Public MustInherit Class PlayerActionAutomation
 
 
     ''' <summary>
-    ''' Find main timeline, assign reference point.
+    ''' Prepare a start at the beginning of the effect.
+    ''' </summary>
+    Public Overrides Sub PrepareStart()
+        MyBase.PrepareStart()
+        mStartAt = TimeSpan.Zero
+    End Sub
+
+
+    ''' <summary>
+    ''' Find main timeline, assign reference point: the effect begins where it was prepared to.
     ''' </summary>
     Public Overrides Sub Start()
         If AssignTimeline() Then
-            TimelineStart = TimelineTarget.PlayPosition
+            TimelineStart = TimelineTarget.PlayPosition - mStartAt
+
+            If mStartAt > TimeSpan.Zero Then
+                SetPlayPosition(mStartAt)
+            End If
+
             ApplyEffect(OperationType)
             MyBase.Start()
         End If
+
+        mStartAt = TimeSpan.Zero
     End Sub
 
 
@@ -246,6 +272,17 @@ Public MustInherit Class PlayerActionAutomation
         If Not intendedResume Then
             ApplyEffect(EffectOperationTypes.Bypass)
         End If
+    End Sub
+
+#End Region
+
+
+#Region " ISoundAutomation implementation "
+
+    ''' <inheritdoc/>
+    Public Sub PrepareStartAt(position As TimeSpan) Implements ISoundAutomation.PrepareStartAt
+        MyBase.PrepareStart()
+        mStartAt = position
     End Sub
 
 #End Region

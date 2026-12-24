@@ -287,24 +287,50 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' Start playback of the given item in the given way, by the operator.
+    ''' Start playback of the given item in the given way, by the operator, as "Next" does: at its start position.
     ''' </summary>
     ''' <param name="act">
     ''' Play action to start, or Nothing, if there is nothing to play, but we need to wait for a trigger
     ''' </param>
     ''' <param name="interruptType">How the start of this item influences the already playing items</param>
     ''' <returns>A list of individual start/stop actions to perform</returns>
-    ''' <remarks>A sound producer with a usable "play from here" mark starts at the mark.</remarks>
     Public Function Play(act As IPlayerAction, interruptType As ExecutionTypes) As AudioActions
-        Return Play(act, interruptType, True)
+        Return Play(act, interruptType, ManualStarts.PlayNext)
+    End Function
+
+
+    ''' <summary>
+    ''' Start playback of the given item in the given way, by the operator's command.
+    ''' </summary>
+    ''' <param name="act">
+    ''' Play action to start, or Nothing, if there is nothing to play, but we need to wait for a trigger
+    ''' </param>
+    ''' <param name="interruptType">How the start of this item influences the already playing items</param>
+    ''' <param name="command">The operator's command; it decides whether the mark is used</param>
+    ''' <returns>A list of individual start/stop actions to perform</returns>
+    ''' <remarks>
+    ''' When the command uses the mark (<see cref="IsMarkUsedBy"/>), a sound producer with a usable "play from here"
+    ''' mark starts at the mark, and what its triggers would have started by then is caught up.
+    ''' </remarks>
+    Public Function Play(act As IPlayerAction, interruptType As ExecutionTypes, command As ManualStarts) As AudioActions
+        Return Play(act, interruptType, IsMarkUsedBy(command))
+    End Function
+
+
+    ''' <summary>
+    ''' Whether a start by the given command begins at the "play from here" mark.
+    ''' </summary>
+    ''' <remarks>The one place that decides it; a start by a trigger, a cross-fade or a clock never does.</remarks>
+    Public Shared Function IsMarkUsedBy(command As ManualStarts) As Boolean
+        Return command = ManualStarts.PlaySelected OrElse command = ManualStarts.PlayAgain
     End Function
 
 
     ''' <summary>
     ''' Start playback of the given item in the given way.
     ''' </summary>
-    ''' <param name="isManual">Whether the operator starts it (the mark is used) or a trigger</param>
-    Private Function Play(act As IPlayerAction, interruptType As ExecutionTypes, isManual As Boolean) As AudioActions
+    ''' <param name="useMark">Whether a usable mark of the item is where it starts</param>
+    Private Function Play(act As IPlayerAction, interruptType As ExecutionTypes, useMark As Boolean) As AudioActions
         PlaybackStatus.IsManuallyPaused = False
 
         Dim playActions As AudioActions
@@ -330,16 +356,21 @@ Public Class AudioPlaybackLibrary
             act.StartTime = PlaybackStatus.PlaylistTime
         End If
 
-        If act IsNot Nothing AndAlso playActions.GetStartingActions().Contains(act) Then
-            If isManual Then
-                StartFromMark(act, playActions)
-            End If
+        Dim mark As TimeSpan? = Nothing
 
+        If act IsNot Nothing AndAlso playActions.GetStartingActions().Contains(act) Then
+            mark = If(useMark, StartFromMark(act, playActions), Nothing)
             mAnchors(act) = New TriggerReference(act)
             mNotifications.ActionStarted(act)
         End If
 
         AddTriggers(playActions.GetStartingActions())
+
+        If mark.HasValue Then
+            CatchUpWithMark(act, playActions)
+            ReportStartFromMark(act, mark.Value, playActions)
+        End If
+
         playActions.Merge(GetTriggeredActions())
 
         VerifyPlayingStatus()
@@ -654,27 +685,218 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' A manual start of a producer with a usable "play from here" mark begins at the mark.
+    ''' A producer with a usable "play from here" mark begins at the mark, when the command uses it.
     ''' </summary>
+    ''' <returns>The mark it starts from, Nothing if it starts as usual</returns>
     ''' <remarks>
     ''' The start time moves back by the skipped part: the action is anchored as if it had started at its start
     ''' position and then been moved to the mark. So the playlist clock goes on from now, the end is now plus what
-    ''' is left after the mark, and a "from start" trigger whose time the mark skipped is not set (its time has
-    ''' passed when the action starts).
+    ''' is left after the mark; the triggers whose time the mark skipped are caught up by
+    ''' <see cref="CatchUpWithMark"/>.
     ''' </remarks>
-    Private Sub StartFromMark(act As IPlayerAction, playActions As AudioActions)
+    Private Function StartFromMark(act As IPlayerAction, playActions As AudioActions) As TimeSpan?
         Dim producer = TryCast(act, ISoundProducer)
-        If producer Is Nothing Then Return
+        If producer Is Nothing Then Return Nothing
 
         Dim mark = producer.UsablePlayFromPosition
-        If Not mark.HasValue Then Return
+        If Not mark.HasValue Then Return Nothing
 
         playActions.StartPositions(producer) = mark.Value
         act.StartTime -= (mark.Value - act.StartPosition).TotalMilliseconds
         Logger.Information($"Action '{act.Name}' starts from its mark at {mark.Value}.")
-        InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogCommandExecuted(
-            CommandMessages.StartedFromMark, act.Name, mark.Value)
+
+        Return mark
+    End Function
+
+
+    ''' <summary>
+    ''' Tell the operator how a start from the mark went: the action plays from the mark, or the catch-up has cut it
+    ''' at once (a cross-fade or a stopping effect whose time the mark skipped), so it does not play at all.
+    ''' </summary>
+    Private Sub ReportStartFromMark(act As IPlayerAction, mark As TimeSpan, playActions As AudioActions)
+        Dim isPlaying = playActions.GetStartingActions().Contains(act)
+        Dim message = If(isPlaying, CommandMessages.StartedFromMark, CommandMessages.EndedBeforeMark)
+
+        If Not isPlaying Then
+            Logger.Information($"Action '{act.Name}' has already ended by its mark at {mark}: not started.")
+        End If
+
+        InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogCommandExecuted(message, act.Name, mark)
     End Sub
+
+
+    ''' <summary>
+    ''' Bring the show to where it would be now, had the marked action played from its start position: every
+    ''' trigger of its chain whose time the mark skipped starts at once, as far along as it would be by now.
+    ''' </summary>
+    ''' <param name="marked">The action started from its mark, anchored already</param>
+    ''' <param name="playActions">What the start does so far; the catch-up is added to it</param>
+    ''' <remarks>
+    ''' The chain is the marked action and every action caught up from it, with their dependants from start, before
+    ''' end and after end. The skipped triggers are taken in their time order, so a later one sees what an earlier
+    ''' one did: a cross-fade stops the marked action, which then does not start at all. A trigger still in the
+    ''' future is set as usual; the clock triggers are not part of the chain (the clocks do not jump).
+    ''' </remarks>
+    Private Sub CatchUpWithMark(marked As IPlayerAction, playActions As AudioActions)
+        Dim chain As New HashSet(Of IPlayerAction) From {marked}
+
+        Do
+            Dim skipped = mActionList.
+                          Concat(mGeneratedList).
+                          Where(Function(a) a.ReferenceAction IsNot Nothing AndAlso
+                                            chain.Contains(a.ReferenceAction) AndAlso
+                                            Not chain.Contains(a) AndAlso
+                                            Not IsRunning(a)).
+                          Select(Function(a) mNotifications.GetTriggerInfo(a, False)).
+                          Where(Function(ni) ni IsNot Nothing AndAlso
+                                             Not ni.IsAbsolute AndAlso
+                                             ni.Trigger.Action IsNot Nothing AndAlso
+                                             chain.Contains(ni.Trigger.Action) AndAlso
+                                             ni.Position < PlaybackStatus.PlaylistTime).
+                          OrderBy(Function(ni) ni.Position).
+                          FirstOrDefault()
+            If skipped Is Nothing Then Exit Do
+
+            chain.Add(skipped.Action)
+            chain.UnionWith(CatchUp(skipped.Action, skipped.Position, playActions))
+        Loop
+    End Sub
+
+
+    ''' <summary>
+    ''' Start an action whose trigger time a start from the mark skipped, as far along as it would be by now.
+    ''' </summary>
+    ''' <param name="act">The skipped dependant</param>
+    ''' <param name="startTime">Its trigger time, in the past [playlist ms]</param>
+    ''' <param name="playActions">What the start from the mark does so far; this start is added to it</param>
+    ''' <returns>The actions an ended effect stopped, besides <paramref name="act"/>: they belong to the chain</returns>
+    ''' <remarks>
+    ''' It starts as its trigger would have started it (a cross-fade stops the main line), anchored at its trigger
+    ''' time. A file or an effect with a duration that would have ended by now is not started, it ends at once: its
+    ''' dependants count from that end, and an effect that stops its targets has stopped them. An effect without a
+    ''' duration holds its last value, so it starts however far along. Anything else (text, PowerPoint) starts
+    ''' as usual: it has no position.
+    ''' </remarks>
+    Private Function CatchUp(
+        act As IPlayerAction, startTime As Double, playActions As AudioActions) As IEnumerable(Of IPlayerAction)
+        Dim ended As New List(Of IPlayerAction)()
+        Dim res = If(act.ExecutionType = ExecutionTypes.Parallel, PlayParallel(act), PlayMain(act, act.ExecutionType))
+        playActions.Merge(res)
+
+        If Not res.GetStartingActions().Contains(act) Then Return ended
+
+        Dim offset = PlaybackStatus.PlaylistTime - startTime
+        act.StartTime = startTime
+        mAnchors(act) = New TriggerReference(act)
+        mNotifications.ActionStarted(act)
+
+        Dim length = GetPlayedLength(act)
+
+        If length.HasValue AndAlso offset >= length.Value Then
+            Logger.Information($"Action '{act.Name}' would have ended {offset - length.Value} ms ago: not started.")
+            EndCaughtUp(act, playActions)
+            ended.AddRange(StopTargetsOfEnded(act, startTime + length.Value, playActions))
+        Else
+            Logger.Information($"Action '{act.Name}' starts {offset} ms along, caught up with the mark.")
+            SetCatchUpPosition(act, offset, playActions)
+        End If
+
+        AddTriggers({act})
+
+        Return ended
+    End Function
+
+
+    ''' <summary>
+    ''' How long an action plays after its start, if it ends by itself: a file with a known duration, its trimmed
+    ''' part; an effect that stops its targets, its duration.
+    ''' </summary>
+    ''' <returns>Nothing if it does not end by itself (or is not audio)</returns>
+    Private Shared Function GetPlayedLength(act As IPlayerAction) As Double?
+        If Not act.HasDuration Then Return Nothing
+
+        If TryCast(act, ISoundProducer) IsNot Nothing Then
+            Return (act.Duration - act.StopPosition - act.StartPosition).TotalMilliseconds
+        End If
+
+        If TryCast(act, ISoundAutomation) IsNot Nothing Then
+            Return act.Duration.TotalMilliseconds
+        End If
+
+        Return Nothing
+    End Function
+
+
+    ''' <summary>
+    ''' Where a caught-up action begins: a file that far after its start position, an effect that far along.
+    ''' </summary>
+    Private Shared Sub SetCatchUpPosition(act As IPlayerAction, offset As Double, playActions As AudioActions)
+        Dim along = TimeSpan.FromMilliseconds(offset)
+
+        If TryCast(act, ISoundProducer) IsNot Nothing Then
+            playActions.StartPositions(act) = act.StartPosition + along
+        ElseIf TryCast(act, ISoundAutomation) IsNot Nothing Then
+            playActions.StartPositions(act) = along
+        End If
+    End Sub
+
+
+    ''' <summary>
+    ''' A caught-up action that would have ended by now ends at once, as <see cref="NotifyEndReached"/> ends it,
+    ''' before it is started or while it plays.
+    ''' </summary>
+    ''' <remarks>
+    ''' The actions started by this command are not playing yet: the main line falls back to those in
+    ''' <see cref="mPlayingList"/>, whether playing yet or not.
+    ''' </remarks>
+    Private Sub EndCaughtUp(act As IPlayerAction, playActions As AudioActions)
+        mPlayingList.Remove(act)
+
+        If Not playActions.CancelStart(act) AndAlso Not mGeneratedList.Contains(act) Then
+            playActions.Stopping.Add(act)
+        End If
+
+        mGeneratedList.Remove(act)
+
+        If act Is PlaybackStatus.ActiveMainProducer Then
+            PlaybackStatus.SetMainProducer(
+                mPlayingList.OfType(Of ISoundProducer)().LastOrDefault(Function(a) a.ExecutionType <> ExecutionTypes.Parallel))
+        ElseIf act Is PlaybackStatus.ActiveMainAction Then
+            PlaybackStatus.SetMainAction(
+                mPlayingList.LastOrDefault(Function(a) a.ExecutionType <> ExecutionTypes.Parallel), True)
+        End If
+
+        Dim anchor As TriggerReference = Nothing
+        If mAnchors.TryGetValue(act, anchor) AndAlso anchor.State <> AnchorStates.Stopped Then
+            anchor.UpdateEndTime()
+            anchor.State = AnchorStates.Ended
+        End If
+    End Sub
+
+
+    ''' <summary>
+    ''' An effect that stops its targets and would have ended by now has stopped them: those that were playing
+    ''' when it ended end now.
+    ''' </summary>
+    ''' <param name="endTime">When the effect would have ended [playlist ms]</param>
+    ''' <returns>The targets ended</returns>
+    Private Function StopTargetsOfEnded(
+        act As IPlayerAction, endTime As Double, playActions As AudioActions) As IEnumerable(Of IPlayerAction)
+        Dim effect = TryCast(act, ISoundAutomation)
+        If effect Is Nothing Then Return Enumerable.Empty(Of IPlayerAction)()
+
+        Dim targets = effect.TargetList.
+                      ToList().
+                      Where(Function(t) mPlayingList.Contains(t) AndAlso t.StartTime <= endTime).
+                      ToList()
+
+        For Each target In targets
+            Logger.Information($"Action '{target.Name}' would have been stopped by '{act.Name}' before the mark.")
+            EndCaughtUp(target, playActions)
+        Next
+
+        Return targets
+    End Function
 
 
     ''' <summary>

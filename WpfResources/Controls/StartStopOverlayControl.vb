@@ -103,7 +103,7 @@
 
 
 	''' <summary>
-	''' Where a manual start begins (the "play from here" mark); Nothing when there is no mark.
+	''' The "play from here" mark: where a start from the list or a restart begins; Nothing when there is no mark.
 	''' </summary>
 	Public Property PlayFromPosition As TimeSpan?
 		Get
@@ -118,28 +118,6 @@
 	Private Shared Sub PlayFromPositionChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
 		CType(obj, StartStopOverlayControl).UpdatePlayFromMark()
 	End Sub
-
-#End Region
-
-
-#Region " IsAutoStarted dependency property "
-
-	Public Shared ReadOnly IsAutoStartedProperty As DependencyProperty = DependencyProperty.Register(
-		NameOf(IsAutoStarted), GetType(Boolean), GetType(StartStopOverlayControl))
-
-
-	''' <summary>
-	''' Whether a trigger or a cross-fade starts the action; the mark then applies to a manual start only
-	''' and is drawn hollow.
-	''' </summary>
-	Public Property IsAutoStarted As Boolean
-		Get
-			Return CBool(GetValue(IsAutoStartedProperty))
-		End Get
-		Set(value As Boolean)
-			SetValue(IsAutoStartedProperty, value)
-		End Set
-	End Property
 
 #End Region
 
@@ -191,25 +169,25 @@
 #End Region
 
 
-#Region " PlayFromGridLength read-only dependency property "
+#Region " PlayFromOffset read-only dependency property "
 
-	Private Shared ReadOnly PlayFromGridLengthPropertyKey As DependencyPropertyKey = DependencyProperty.RegisterReadOnly(
-		NameOf(PlayFromGridLength), GetType(GridLength), GetType(StartStopOverlayControl),
-		New PropertyMetadata(New GridLength(0)))
+	Private Shared ReadOnly PlayFromOffsetPropertyKey As DependencyPropertyKey = DependencyProperty.RegisterReadOnly(
+		NameOf(PlayFromOffset), GetType(Double), GetType(StartStopOverlayControl),
+		New PropertyMetadata(0.0))
 
 
-	Public Shared ReadOnly PlayFromGridLengthProperty As DependencyProperty = PlayFromGridLengthPropertyKey.DependencyProperty
+	Public Shared ReadOnly PlayFromOffsetProperty As DependencyProperty = PlayFromOffsetPropertyKey.DependencyProperty
 
 
 	''' <summary>
 	''' Distance of the mark from the left edge, for the template.
 	''' </summary>
-	Public Property PlayFromGridLength As GridLength
+	Public Property PlayFromOffset As Double
 		Get
-			Return CType(GetValue(PlayFromGridLengthProperty), GridLength)
+			Return CDbl(GetValue(PlayFromOffsetProperty))
 		End Get
-		Private Set(value As GridLength)
-			SetValue(PlayFromGridLengthPropertyKey, value)
+		Private Set(value As Double)
+			SetValue(PlayFromOffsetPropertyKey, value)
 		End Set
 	End Property
 
@@ -385,8 +363,8 @@
 		Dim pos = PlayFromPosition
 		IsPlayFromShown = pos.HasValue AndAlso Duration > TimeSpan.Zero AndAlso
 			pos.Value >= TimeSpan.Zero AndAlso pos.Value <= Duration
-		PlayFromGridLength = If(IsPlayFromShown, ConvertPositionToLength(pos.Value, Duration, ActualWidth), New GridLength(0))
-		IsPlayFromNearEnd = IsPlayFromShown AndAlso ActualWidth > 0 AndAlso ActualWidth - PlayFromGridLength.Value < PennantRoom
+		PlayFromOffset = If(IsPlayFromShown, ConvertPositionToLength(pos.Value, Duration, ActualWidth).Value, 0)
+		IsPlayFromNearEnd = IsPlayFromShown AndAlso ActualWidth > 0 AndAlso ActualWidth - PlayFromOffset < PennantRoom
 	End Sub
 
 

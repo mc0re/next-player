@@ -59,3 +59,9 @@ The driver mirrors `AudioManager`: when `AudioManager` changes how it calls the 
 - A new file written with the Write tool is LF without BOM: convert it to UTF-8 with BOM and CRLF, and add it to
   `PlayerTests.vbproj`.
 - Proving that a test catches a fault: disable the one production call, build, run the named tests, restore.
+
+## Effects and cues
+
+- A plain effect has no duration: set `HasDuration = False` on its test action, and fill `TestPlayerEffect.TargetList` by hand (the driver does not resolve targets).
+- `TestPlayerCue` stands for an item without a position (text, PowerPoint).
+- An effect or file started part-way (a catch-up after a start from the mark) reports its offset through `PrepareStartAt`; assert on the driver's recorded start positions.

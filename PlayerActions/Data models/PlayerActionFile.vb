@@ -614,7 +614,6 @@ Public Class PlayerActionFile
     ''' </summary>
     ''' <remarks>
     ''' A rehearsal aid: not saved, not copied, does not make the playlist modified.
-    ''' A new mark on an action that a trigger starts tells the operator that only a manual start uses it.
     ''' </remarks>
     <XmlIgnore()>
     <IgnoreForReport()>
@@ -625,16 +624,10 @@ Public Class PlayerActionFile
         Set(value As TimeSpan?)
             If Nullable.Equals(mPlayFromPosition, value) Then Return
 
-            Dim isNewMark = Not mPlayFromPosition.HasValue AndAlso value.HasValue
             mPlayFromPosition = value
             RaisePropertyChanged(Function() PlayFromPosition)
             RaisePropertyChanged(Function() HasPlayFromPosition)
             RaisePropertyChanged(Function() IsPlayFromPositionUsable)
-
-            If isNewMark AndAlso DelayType <> DelayTypes.Manual Then
-                InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogCommandExecuted(
-                    CommandMessages.MarkOnAutoStarted, Name)
-            End If
         End Set
     End Property
 

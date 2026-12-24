@@ -366,6 +366,7 @@
     <Compile Include="Layout tests\Room3DLayoutStepsTests.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />
     <Compile Include="Common tests\ConverterTest.vb" />
+    <Compile Include="Common tests\SkinConfigurationTest.vb" />
     <None Include="Audio tests\AudioLibraryTest.vb" />
     <Compile Include="Audio tests\DurationLibraryTest.vb" />
     <Compile Include="AudioLib helpers\TestAction.vb" />
@@ -391,6 +392,7 @@
     <Compile Include="Audio tests\PlaybackStatusReportTest.vb" />
     <Compile Include="AudioLib helpers\TestFailingList.vb" />
     <Compile Include="AudioLib helpers\TestPlaybackDriver.vb" />
+    <Compile Include="AudioLib helpers\TestPlayerCue.vb" />
     <Compile Include="AudioLib helpers\TestPlayerEffect.vb" />
     <Compile Include="AudioLib helpers\TestPlayerProducer.vb" />
   </ItemGroup>

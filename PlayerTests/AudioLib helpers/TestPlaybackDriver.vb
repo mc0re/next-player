@@ -92,8 +92,11 @@ Friend Class TestPlaybackDriver
 
 #Region " Playback API "
 
-    Public Sub Play(act As IPlayerAction, interrupt As ExecutionTypes)
-        Process(Library.Play(act, interrupt))
+    ''' <summary>
+    ''' A start by the operator's command, "Next" unless given.
+    ''' </summary>
+    Public Sub Play(act As IPlayerAction, interrupt As ExecutionTypes, Optional command As ManualStarts = ManualStarts.PlayNext)
+        Process(Library.Play(act, interrupt, command))
     End Sub
 
 
@@ -102,7 +105,7 @@ Friend Class TestPlaybackDriver
     ''' </summary>
     Public Sub Restart(act As IPlayerAction, interrupt As ExecutionTypes)
         Process(Library.StopSingle(act))
-        Process(Library.Play(act, interrupt))
+        Process(Library.Play(act, interrupt, ManualStarts.PlayAgain))
     End Sub
 
 
@@ -254,7 +257,15 @@ Friend Class TestPlaybackDriver
         Next
 
         For Each act In actions.StartingNonProducers
-            act.PrepareStart()
+            Dim position As TimeSpan
+            Dim effect = TryCast(act, ISoundAutomation)
+
+            If effect IsNot Nothing AndAlso actions.StartPositions.TryGetValue(act, position) Then
+                effect.PrepareStartAt(position)
+            Else
+                act.PrepareStart()
+            End If
+
             act.Start()
             Started.Add(act.Name)
         Next

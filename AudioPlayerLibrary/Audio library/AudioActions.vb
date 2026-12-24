@@ -14,21 +14,35 @@
 
 
     ''' <summary>
-    ''' Starting producers that begin elsewhere than at their start position (a manual start from the mark),
-    ''' with that position: prepare them with <see cref="ISoundProducer.PrepareStartAt"/>.
+    ''' Starting items that begin elsewhere than at their start (from the mark, or caught up with it), with that
+    ''' position: prepare a producer with <see cref="ISoundProducer.PrepareStartAt"/> (a position in the file), an
+    ''' effect with <see cref="ISoundAutomation.PrepareStartAt"/> (a position in the effect).
     ''' </summary>
-    Public Property StartPositions As New Dictionary(Of ISoundProducer, TimeSpan)()
+    Public Property StartPositions As New Dictionary(Of IPlayerAction, TimeSpan)()
 
 #End Region
 
 
 #Region " API "
 
+    ''' <summary>
+    ''' Add the actions that follow these ones.
+    ''' </summary>
+    ''' <remarks>
+    ''' An item that <paramref name="other"/> stops while these actions start it is not started at all: the stop came
+    ''' later (a cross-fade fired in the same call).
+    ''' </remarks>
     Public Sub Merge(other As AudioActions)
+        For Each act In other.Stopping
+            ' Not started, or stopped already before this start
+            If CancelStart(act) Then Continue For
+
+            Stopping.Add(act)
+        Next
+
         StartingProducers.AddRange(other.StartingProducers)
         StartingNonProducers.AddRange(other.StartingNonProducers)
         Pausing.AddRange(other.Pausing)
-        Stopping.AddRange(other.Stopping)
         Resuming.AddRange(other.Resuming)
 
         For Each pair In other.StartPositions
@@ -52,6 +66,20 @@
         Return StartingNonProducers.Concat(
                StartingProducers).Concat(
                Resuming).ToList()
+    End Function
+
+
+    ''' <summary>
+    ''' Take an item out of the starting ones, as if it had not been started.
+    ''' </summary>
+    ''' <returns>Whether it was starting</returns>
+    Public Function CancelStart(act As IPlayerAction) As Boolean
+        StartPositions.Remove(act)
+
+        Dim count = StartingNonProducers.RemoveAll(Function(a) a Is act) +
+                    StartingProducers.RemoveAll(Function(a) a Is act)
+
+        Return count > 0
     End Function
 
 #End Region

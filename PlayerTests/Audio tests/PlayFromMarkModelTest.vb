@@ -177,35 +177,13 @@ Public Class PlayFromMarkModelTest
 
 
     <TestMethod>
-    Public Sub PlayFromPosition_SetOnTriggeredFile_Warning()
+    Public Sub PlayFromPosition_SetOnTriggeredFile_NoMessage()
         Dim file = CreateFile()
         file.DelayType = DelayTypes.TimedAfterEnd
-
-        file.PlayFromPosition = TimeSpan.FromSeconds(10)
-
-        CollectionAssert.Contains(mLog.Commands, "MarkOnAutoStarted Storm")
-    End Sub
-
-
-    <TestMethod>
-    Public Sub PlayFromPosition_SetOnManualFile_NoWarning()
-        Dim file = CreateFile()
 
         file.PlayFromPosition = TimeSpan.FromSeconds(10)
 
         Assert.AreEqual(0, mLog.Commands.Count)
-    End Sub
-
-
-    <TestMethod>
-    Public Sub PlayFromPosition_Moved_NoSecondWarning()
-        Dim file = CreateFile()
-        file.DelayType = DelayTypes.TimedAfterEnd
-
-        file.PlayFromPosition = TimeSpan.FromSeconds(10)
-        file.PlayFromPosition = TimeSpan.FromSeconds(20)
-
-        Assert.AreEqual(1, mLog.Commands.Where(Function(cmd) cmd = "MarkOnAutoStarted Storm").Count())
     End Sub
 
 
@@ -307,10 +285,80 @@ Public Class PlayFromMarkModelTest
         CollectionAssert.Contains(names, "HasPlayFromPosition")
     End Sub
 
+
+    <TestMethod>
+    Public Sub Effect_PrepareStartAt_StartsAlongItsCurve()
+        Dim effect = CreateRamp(CreatePlayingTarget(20))
+
+        effect.PrepareStartAt(TimeSpan.FromSeconds(5))
+        effect.Start()
+
+        Assert.AreEqual(TimeSpan.FromSeconds(5), effect.PlayPosition)
+        Assert.AreEqual(0.5, effect.EffectiveVolume, 0.001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Effect_StartedAlongItsCurve_FollowsItsTarget()
+        Dim target = CreatePlayingTarget(20)
+        Dim effect = CreateRamp(target)
+        effect.PrepareStartAt(TimeSpan.FromSeconds(5))
+        effect.Start()
+
+        target.Progress(TimeSpan.FromSeconds(21))
+        effect.UpdatePlayPosition()
+
+        Assert.AreEqual(TimeSpan.FromSeconds(6), effect.PlayPosition)
+        Assert.AreEqual(0.6, effect.EffectiveVolume, 0.001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Effect_StartAfterStartAlongItsCurve_StartsAtBeginning()
+        Dim effect = CreateRamp(CreatePlayingTarget(20))
+        effect.PrepareStartAt(TimeSpan.FromSeconds(5))
+        effect.Start()
+        effect.Stop(False)
+
+        effect.PrepareStart()
+        effect.Start()
+
+        Assert.AreEqual(TimeSpan.Zero, effect.PlayPosition)
+        Assert.AreEqual(0, effect.EffectiveVolume, 0.001)
+    End Sub
+
 #End Region
 
 
 #Region " Utility "
+
+    ''' <summary>
+    ''' A playing producer at the given play position [s].
+    ''' </summary>
+    Private Shared Function CreatePlayingTarget(positionSec As Double) As TestPlayerProducer
+        Dim target As New TestPlayerProducer() With {
+            .Name = "Rain",
+            .HasDuration = True,
+            .Duration = TimeSpan.FromSeconds(60)
+        }
+
+        target.PrepareStartAt(TimeSpan.FromSeconds(positionSec))
+        Return target
+    End Function
+
+
+    ''' <summary>
+    ''' A volume effect on the target that rises from 0 to 1 in 10 s and holds.
+    ''' </summary>
+    Private Shared Function CreateRamp(target As ISoundProducer) As PlayerActionEffect
+        Dim effect As New PlayerActionEffect() With {.Name = "Swell"}
+        effect.AutomationPointList.Add(New AutomationPoint(0, 0))
+        effect.AutomationPointList.Add(New AutomationPoint(10000, 1))
+        effect.TargetList.Add(target)
+
+        Return effect
+    End Function
+
 
     Private Shared Function CreateFile() As PlayerActionFile
         Return New PlayerActionFile() With {

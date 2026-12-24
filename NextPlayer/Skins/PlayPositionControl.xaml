@@ -11,7 +11,6 @@
 	<local:WaveformConverter x:Key="WaveformConverter"/>
 	<res:BooleanToVisibilityConverter x:Key="BooleanToVisibleCollapsedConverter"/>
 	<common:StringFormatConverter x:Key="StringFormatConverter"/>
-	<res:EnumToBooleanConverter x:Key="EnumToFalseTrueConverter" MatchValue="False" NonMatchValue="True"/>
 
 
 	<!-- "Play from here" mark: a 2 px line outlined on both sides... -->
@@ -20,12 +19,23 @@
 		<Setter Property="HorizontalAlignment" Value="Left"/>
 		<Setter Property="BorderThickness" Value="1,0"/>
 		<Setter Property="BorderBrush" Value="{DynamicResource ButtonTextBrush}"/>
-		<Setter Property="Background" Value="{DynamicResource PlayIndicatorBrush}"/>
+		<Setter Property="Background" Value="{DynamicResource PlayFromMarkBrush}"/>
 		<Setter Property="SnapsToDevicePixels" Value="True"/>
 	</Style>
 
 
-	<!-- ...with a pennant pointing right at its top. Hollow: Fill Transparent, Stroke PlayIndicatorBrush. -->
+	<!-- The mark's grid, centred on the mark: right-aligned at the mark with half its width beyond it, so that near the
+		 right end it can turn to point left. The waveform overlay and the editor lane share it, so that the line lands
+		 on the same pixels in both; 28 = 7 times the line's width keeps the line in the middle at 100 to 200 %. -->
+	<Style x:Key="PlayFromMarkStyle" TargetType="{x:Type Grid}">
+		<Setter Property="Width" Value="28"/>
+		<Setter Property="Margin" Value="0,0,-14,0"/>
+		<Setter Property="HorizontalAlignment" Value="Right"/>
+		<Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+	</Style>
+
+
+	<!-- ...with a pennant pointing right at its top -->
 	<Style x:Key="PlayFromMarkPennantStyle" TargetType="{x:Type Path}">
 		<Setter Property="Width" Value="8"/>
 		<Setter Property="Height" Value="8"/>
@@ -37,16 +47,7 @@
 		<Setter Property="StrokeThickness" Value="1"/>
 		<Setter Property="StrokeLineJoin" Value="Round"/>
 		<Setter Property="Stroke" Value="{DynamicResource ButtonTextBrush}"/>
-		<Setter Property="Fill" Value="{DynamicResource PlayIndicatorBrush}"/>
-	</Style>
-
-
-	<!-- Dark edge under a hollow pennant, so that it shows on the played (light) part of a waveform:
-		 the pennant's triangle, 1 px larger on each side, stroked 3 px wide -->
-	<Style x:Key="PlayFromMarkPennantOutlineStyle" TargetType="{x:Type Path}" BasedOn="{StaticResource PlayFromMarkPennantStyle}">
-		<Setter Property="StrokeThickness" Value="3"/>
-		<Setter Property="Fill" Value="Transparent"/>
-		<Setter Property="Visibility" Value="Collapsed"/>
+		<Setter Property="Fill" Value="{DynamicResource PlayFromMarkBrush}"/>
 	</Style>
 
 
@@ -67,21 +68,16 @@
 				<ColumnDefinition Width="{Binding StopGridLength, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
 			</Grid.ColumnDefinitions>
 
-			<!-- "Play from here" mark: over the waveform, under the dimmers. Symmetric around the mark, so that near the right end it can turn to point left. -->
-			<Grid Grid.ColumnSpan="5" IsHitTestVisible="False"
+			<!-- "Play from here" mark: over the waveform, under the dimmers. Its width is the distance of the mark from
+				 the left edge, as the lane's indicator, so that both round to the same pixels. -->
+			<Grid Grid.ColumnSpan="5" HorizontalAlignment="Left" IsHitTestVisible="False"
+				  Width="{Binding PlayFromOffset, RelativeSource={RelativeSource TemplatedParent}}"
 				  Visibility="{Binding IsPlayFromShown, RelativeSource={RelativeSource TemplatedParent},
 							   Converter={StaticResource BooleanToVisibleCollapsedConverter}}">
-				<Grid.ColumnDefinitions>
-					<ColumnDefinition Width="{Binding PlayFromGridLength, RelativeSource={RelativeSource TemplatedParent}}"/>
-					<ColumnDefinition Width="*"/>
-				</Grid.ColumnDefinitions>
 
-				<Grid Name="PlayFromMark" Width="20" HorizontalAlignment="Right" Margin="0,0,-10,0"
-					  RenderTransformOrigin="0.5,0.5">
+				<Grid Name="PlayFromMark" Style="{DynamicResource PlayFromMarkStyle}">
 					<Border Style="{DynamicResource PlayFromMarkLineStyle}" HorizontalAlignment="Center"/>
-					<Path Name="PlayFromPennantOutline" Style="{DynamicResource PlayFromMarkPennantOutlineStyle}"
-						  Width="10" Height="10" Margin="10,0,0,0"/>
-					<Path Name="PlayFromPennant" Style="{DynamicResource PlayFromMarkPennantStyle}" Margin="11,1,0,0"/>
+					<Path Name="PlayFromPennant" Style="{DynamicResource PlayFromMarkPennantStyle}" Margin="15,1,0,0"/>
 				</Grid>
 			</Grid>
 
@@ -112,14 +108,8 @@
 				<Setter Property="Background" TargetName="LeftDimmer" Value="{DynamicResource BackgroundBrush}"/>
 				<Setter Property="Background" TargetName="RightDimmer" Value="{DynamicResource BackgroundBrush}"/>
 			</DataTrigger>
-			<Trigger Property="IsAutoStarted" Value="True">
-				<Setter Property="Fill" TargetName="PlayFromPennant" Value="Transparent"/>
-				<Setter Property="Stroke" TargetName="PlayFromPennant" Value="{DynamicResource PlayIndicatorBrush}"/>
-				<Setter Property="Visibility" TargetName="PlayFromPennantOutline" Value="Visible"/>
-			</Trigger>
 			<Trigger Property="ShowPlayFromPennant" Value="False">
 				<Setter Property="Visibility" TargetName="PlayFromPennant" Value="Collapsed"/>
-				<Setter Property="Visibility" TargetName="PlayFromPennantOutline" Value="Collapsed"/>
 			</Trigger>
 			<Trigger Property="IsPlayFromNearEnd" Value="True">
 				<Setter Property="RenderTransform" TargetName="PlayFromMark">
@@ -138,7 +128,6 @@
 									 StopPosition="{Binding StopPosition}"
 									 Duration="{Binding Duration}"
 									 PlayFromPosition="{Binding PlayFromPosition, Mode=OneWay}"
-									 IsAutoStarted="{Binding DelayType, Converter={StaticResource EnumToFalseTrueConverter}, ConverterParameter=Manual}"
 									 Template="{DynamicResource StartStopOverlayTemplate}"/>
 	</DataTemplate>
 

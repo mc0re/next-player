@@ -7,26 +7,26 @@
     VolumeSet
 
     ''' <summary>
-    ''' Panniong was changed.
+    ''' Panning was changed.
     ''' Parameter: new panning.
     ''' </summary>
     PanningSet
 
     ''' <summary>
-    ''' X coordinate was changed,
-    ''' Parameter: new X coordinate,
+    ''' X coordinate was changed.
+    ''' Parameter: new X coordinate.
     ''' </summary>
     CoordinateXSet
 
     ''' <summary>
-    ''' Y coordinate was changed,
-    ''' Parameter: new Y coordinate,
+    ''' Y coordinate was changed.
+    ''' Parameter: new Y coordinate.
     ''' </summary>
     CoordinateYSet
 
     ''' <summary>
-    ''' Z coordinate was changed,
-    ''' Parameter: new Z coordinate,
+    ''' Z coordinate was changed.
+    ''' Parameter: new Z coordinate.
     ''' </summary>
     CoordinateZSet
 
@@ -48,7 +48,7 @@
     StartPassive
 
     ''' <summary>
-    ''' Playback has stopped for all items..
+    ''' Playback has stopped for all items.
     ''' </summary>
     StoppedAll
 
@@ -59,10 +59,17 @@
     Selected
 
     ''' <summary>
-    ''' A manual start begins at the "play from here" mark; shown in the message list and spoken.
+    ''' A start from the list or a restart begins at the "play from here" mark; shown in the message list and spoken.
     ''' Parameters: action name, mark position (TimeSpan).
     ''' </summary>
     StartedFromMark
+
+    ''' <summary>
+    ''' A start from the mark did not play the item: by the mark it had already ended (a cross-fade or a stopping
+    ''' effect caught up with the mark cut it); shown in the message list and spoken.
+    ''' Parameters: action name, mark position (TimeSpan).
+    ''' </summary>
+    EndedBeforeMark
 
     ''' <summary>
     ''' The "play from here" mark was set.
@@ -80,11 +87,5 @@
     ''' Parameter: number of marks.
     ''' </summary>
     MarksRemoved
-
-    ''' <summary>
-    ''' A mark was set on an item that a trigger or a cross-fade starts; shown in the message list and spoken.
-    ''' Parameter: action name.
-    ''' </summary>
-    MarkOnAutoStarted
 
 End Enum

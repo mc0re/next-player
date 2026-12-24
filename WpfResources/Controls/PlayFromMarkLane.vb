@@ -32,7 +32,7 @@ Public Class PlayFromMarkLane
                                       New PropertyChangedCallback(AddressOf MarkPropertyChanged)))
 
 
-    <Category("Common Properties"), Description("Where a manual start begins; Nothing when there is no mark")>
+    <Category("Common Properties"), Description("Where a start from the list or a restart begins; Nothing when there is no mark")>
     Public Property PlayFromPosition As TimeSpan?
         Get
             Return CType(GetValue(PlayFromPositionProperty), TimeSpan?)
@@ -79,25 +79,6 @@ Public Class PlayFromMarkLane
         End Get
         Set(value As TimeSpan)
             SetValue(StopPositionProperty, value)
-        End Set
-    End Property
-
-#End Region
-
-
-#Region " IsAutoStarted dependency property "
-
-    Public Shared ReadOnly IsAutoStartedProperty As DependencyProperty = DependencyProperty.Register(
-        NameOf(IsAutoStarted), GetType(Boolean), GetType(PlayFromMarkLane))
-
-
-    <Category("Appearance"), Description("Whether a trigger or a cross-fade starts the action; the mark is then drawn hollow")>
-    Public Property IsAutoStarted As Boolean
-        Get
-            Return CBool(GetValue(IsAutoStartedProperty))
-        End Get
-        Set(value As Boolean)
-            SetValue(IsAutoStartedProperty, value)
         End Set
     End Property
 

@@ -9,7 +9,8 @@ Imports Serilog
 ''' <see cref="AudioPlaybackLibrary"/> through <see cref="TestPlaybackDriver"/>.
 ''' </summary>
 ''' <remarks>
-''' Only a manual start uses the mark. The pending triggers are read as the operator sees them: "name@playlist ms".
+''' Only a manual start by a command other than "Next" uses the mark; what the mark skipped is caught up. The pending
+''' triggers are read as the operator sees them: "name@playlist ms".
 ''' </remarks>
 <TestClass>
 <TestCategory("Play from mark")>
@@ -49,18 +50,42 @@ Public Class PlayFromMarkPlaybackTest
 #Region " Manual start "
 
     <TestMethod>
-    Public Sub PlayNext_Mark_StartsAtMark()
-        CreatePlaylist("PA:60 PB")
-        SetMark("A", 20)
-
-        Play("A")
-
-        Assert.AreEqual(TimeSpan.FromSeconds(20), Producer("A").PlayPosition)
+    <DataRow(ManualStarts.PlayNext, False)>
+    <DataRow(ManualStarts.PlaySelected, True)>
+    <DataRow(ManualStarts.PlayAgain, True)>
+    <DataRow(ManualStarts.PlayParallel, False)>
+    Public Sub IsMarkUsedBy_Command_AsDecided(command As ManualStarts, expected As Boolean)
+        Assert.AreEqual(expected, AudioPlaybackLibrary.IsMarkUsedBy(command))
     End Sub
 
 
     <TestMethod>
-    Public Sub PlayNext_Mark_PlaylistClockGoesOnFromNow()
+    Public Sub PlayNext_Mark_StartsAtStartPosition()
+        CreatePlaylist("PA:60 PB")
+        Producer("A").StartPosition = TimeSpan.FromSeconds(5)
+        SetMark("A", 20)
+
+        mDriver.Play(Item("A"), ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+
+        Assert.AreEqual(TimeSpan.FromSeconds(5), Producer("A").PlayPosition)
+        Assert.AreEqual(0, mLog.Commands.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayNext_MarkWithSkippedDependant_DependantInStep()
+        CreatePlaylist("PA:60 PB:20-S5")
+        SetMark("A", 20)
+
+        mDriver.Play(Item("A"), ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+
+        Assert.AreEqual("B@5000", Pending())
+        Assert.IsFalse(Item("B").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_Mark_PlaylistClockGoesOnFromNow()
         CreatePlaylist("PC:1000 PA:60")
         Play("C")
         AdvanceTo(5000)
@@ -75,18 +100,18 @@ Public Class PlayFromMarkPlaybackTest
 
 
     <TestMethod>
-    Public Sub PlayNext_Mark_Reported()
+    Public Sub StartFromMark_Mark_Reported()
         CreatePlaylist("PA:60")
         SetMark("A", 20)
 
         Play("A")
 
-        CollectionAssert.Contains(mLog.Commands, "StartedFromMark A 00:00:20")
+        CollectionAssert.AreEqual({"StartedFromMark A 00:00:20"}, mLog.Commands)
     End Sub
 
 
     <TestMethod>
-    Public Sub PlayParallel_Mark_StartsAtMark()
+    Public Sub PlaySelected_MarkedParallel_StartsAtMark()
         CreatePlaylist("PC:1000 pP:60")
         Play("C")
         AdvanceTo(1500)
@@ -99,13 +124,27 @@ Public Class PlayFromMarkPlaybackTest
 
 
     <TestMethod>
+    Public Sub PlayParallel_Mark_StartsAtStartPosition()
+        CreatePlaylist("PC:1000 pP:60")
+        Play("C")
+        AdvanceTo(1500)
+        SetMark("P", 20)
+
+        mDriver.Play(Item("P"), ExecutionTypes.Parallel, ManualStarts.PlayParallel)
+
+        Assert.IsTrue(Item("P").IsPlaying)
+        Assert.AreEqual(TimeSpan.Zero, Producer("P").PlayPosition)
+    End Sub
+
+
+    <TestMethod>
     Public Sub PlaySelected_Mark_StartsAtMark()
         CreatePlaylist("PC:1000 PA:60")
         Play("C")
         AdvanceTo(1500)
         SetMark("A", 20)
 
-        mDriver.Play(Item("A"), ExecutionTypes.MainStopPrev)
+        mDriver.Play(Item("A"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
 
         Assert.AreEqual(TimeSpan.FromSeconds(20), Producer("A").PlayPosition)
         CollectionAssert.Contains(mDriver.Stopped, "C")
@@ -127,7 +166,7 @@ Public Class PlayFromMarkPlaybackTest
 
 
     <TestMethod>
-    Public Sub PlayNext_MarkRemoved_StartsAtStartPosition()
+    Public Sub StartFromMark_MarkRemoved_StartsAtStartPosition()
         CreatePlaylist("PA:60")
         Producer("A").StartPosition = TimeSpan.FromSeconds(5)
         SetMark("A", 20)
@@ -144,7 +183,7 @@ Public Class PlayFromMarkPlaybackTest
     <DataRow(10, 30, 0)>
     <DataRow(50, 0, 20)>
     <DataRow(70, 0, 0)>
-    Public Sub PlayNext_MarkOutsidePlayedPart_StartsAtStartPosition(markSec As Integer, startSec As Integer, stopSec As Integer)
+    Public Sub StartFromMark_MarkOutsidePlayedPart_StartsAtStartPosition(markSec As Integer, startSec As Integer, stopSec As Integer)
         CreatePlaylist("PA:60")
         Producer("A").StartPosition = TimeSpan.FromSeconds(startSec)
         Producer("A").StopPosition = TimeSpan.FromSeconds(stopSec)
@@ -158,7 +197,7 @@ Public Class PlayFromMarkPlaybackTest
 
 
     <TestMethod>
-    Public Sub PlayNext_MarkAtStartPosition_StartsThereAndReported()
+    Public Sub StartFromMark_MarkAtStartPosition_StartsThereAndReported()
         CreatePlaylist("PA:60")
         Producer("A").StartPosition = TimeSpan.FromSeconds(5)
         SetMark("A", 5)
@@ -171,7 +210,7 @@ Public Class PlayFromMarkPlaybackTest
 
 
     <TestMethod>
-    Public Sub PlayNext_MarkAfterStartPosition_ClockGoesOnFromNow()
+    Public Sub StartFromMark_MarkAfterStartPosition_ClockGoesOnFromNow()
         CreatePlaylist("PA:60")
         Producer("A").StartPosition = TimeSpan.FromSeconds(5)
         SetMark("A", 20)
@@ -185,7 +224,7 @@ Public Class PlayFromMarkPlaybackTest
 
 
     <TestMethod>
-    Public Sub PlayNext_MarkOnMissingFile_NotReported()
+    Public Sub PlaySelected_MarkOnMissingFile_NotReported()
         Dim file As New PlayerActionFile() With {
             .Name = "Laughter", .ExecutionType = ExecutionTypes.MainContinuePrev,
             .HasDuration = True, .Duration = TimeSpan.FromSeconds(60), .IsLoadingFailed = True
@@ -195,7 +234,7 @@ Public Class PlayFromMarkPlaybackTest
         mDriver = New TestPlaybackDriver(mList)
         file.PlayFromPosition = TimeSpan.Zero
 
-        mDriver.Play(file, ExecutionTypes.MainContinuePrev)
+        mDriver.Play(file, ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
 
         Assert.IsFalse(mLog.Commands.Any(Function(c) c.StartsWith("StartedFromMark", StringComparison.Ordinal)), String.Join("; ", mLog.Commands))
     End Sub
@@ -319,21 +358,47 @@ Public Class PlayFromMarkPlaybackTest
 
 
     <TestMethod>
-    Public Sub StartFromMark_FromStartDependantSkipped_NotStarted()
-        CreatePlaylist("PA:60 PB-S5")
+    Public Sub StartFromMark_FromStartDependantSkipped_StartsCaughtUp()
+        CreatePlaylist("PA:60 PB:20-S5")
         SetMark("A", 20)
 
         Play("A")
-        AdvanceTo(10000)
 
         Assert.AreEqual("", Pending())
-        Assert.IsFalse(Item("B").IsPlaying)
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.AreEqual(TimeSpan.FromSeconds(15), Producer("B").PlayPosition)
+        Assert.AreEqual(TimeSpan.FromSeconds(20), Producer("A").PlayPosition)
     End Sub
 
 
     <TestMethod>
-    Public Sub StartFromMark_FromStartDependantSkipped_NotArmedByEdit()
-        CreatePlaylist("PA:60 PB-S5 PC")
+    Public Sub StartFromMark_FromStartDependantCaughtUp_ReportedOnce()
+        CreatePlaylist("PA:60 PB:20-S5")
+        SetMark("A", 20)
+
+        Play("A")
+
+        CollectionAssert.AreEqual({"StartedFromMark A 00:00:20"}, mLog.Commands)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_FromStartDependantCaughtUp_PlaylistClockGoesOnFromNow()
+        CreatePlaylist("PA:60 PB:20-S5")
+        SetMark("A", 20)
+        Play("A")
+
+        AdvanceTo(1000)
+
+        Assert.AreSame(Of Object)(Item("B"), mDriver.Library.PlaybackStatus.ActiveMainProducer)
+        Assert.AreEqual(1000, mDriver.Library.PlaybackStatus.PlaylistTime, 0.001)
+        Assert.AreEqual(TimeSpan.FromSeconds(16), Producer("B").PlayPosition)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_FromStartDependantCaughtUp_NotArmedByEdit()
+        CreatePlaylist("PA:60 PB:20-S5 PC")
         SetMark("A", 20)
         Play("A")
         AdvanceTo(1000)
@@ -342,6 +407,189 @@ Public Class PlayFromMarkPlaybackTest
         mDriver.EditsDone()
 
         Assert.AreEqual("", Pending())
+        Assert.AreEqual(1, mDriver.Started.Where(Function(n) n = "B").Count())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_FromStartDependantEnded_NotStarted()
+        CreatePlaylist("PA:60 PB:5-S5")
+        SetMark("A", 20)
+
+        Play("A")
+
+        CollectionAssert.AreEqual({"A"}, mDriver.Started)
+        Assert.IsFalse(Item("B").IsPlaying)
+        Assert.AreSame(Of Object)(Item("A"), mDriver.Library.PlaybackStatus.ActiveMainProducer)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_EndedDependant_AfterEndDependantCaughtUp()
+        CreatePlaylist("PA:60 PB:5-S5 PC:10-E2")
+        SetMark("A", 20)
+
+        Play("A")
+
+        CollectionAssert.AreEqual({"A", "C"}, mDriver.Started)
+        Assert.AreEqual(TimeSpan.FromSeconds(8), Producer("C").PlayPosition)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_EndedDependant_AfterEndDependantPending()
+        CreatePlaylist("PA:60 PB:5-S5 PC-E30")
+        SetMark("A", 20)
+
+        Play("A")
+
+        Assert.AreEqual("C@20000", Pending())
+        Assert.IsFalse(Item("C").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_ChainFromStart_CaughtUp()
+        CreatePlaylist("PA:60 PB:40-S5 PC:30-s5")
+        SetMark("A", 20)
+
+        Play("A")
+
+        Assert.AreEqual(TimeSpan.FromSeconds(15), Producer("B").PlayPosition)
+        Assert.AreEqual(TimeSpan.FromSeconds(10), Producer("C").PlayPosition)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_ChainBeforeEnd_CaughtUp()
+        CreatePlaylist("PA:60 PB:20-S5 PC:30-B10")
+        SetMark("A", 20)
+
+        Play("A")
+
+        Assert.AreEqual(TimeSpan.FromSeconds(5), Producer("C").PlayPosition)
+        Assert.AreEqual("", Pending())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_ChainFutureTrigger_InStep()
+        CreatePlaylist("PA:60 PB:40-S5 PC:30-s25")
+        SetMark("A", 20)
+
+        Play("A")
+
+        Assert.AreEqual(TimeSpan.FromSeconds(15), Producer("B").PlayPosition)
+        Assert.AreEqual("C@10000", Pending())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_SkippedEffect_StartsAlongItsCurve()
+        CreatePlaylist("PA:60 EF:10-S5")
+        Item("F").HasDuration = False
+        SetMark("A", 20)
+
+        Play("A")
+
+        CollectionAssert.AreEquivalent({"A", "F"}, mDriver.Started)
+        Assert.AreEqual(TimeSpan.FromSeconds(15), Effect("F").StartedAt)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_SkippedStopEffectRunning_StartsAlongItsCurve()
+        CreatePlaylist("PA:60 EF:30-S5")
+        Effect("F").TargetList.Add(Producer("A"))
+        SetMark("A", 20)
+
+        Play("A")
+
+        Assert.AreEqual(TimeSpan.FromSeconds(15), Effect("F").StartedAt)
+        Assert.IsTrue(Item("A").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_SkippedStopEffectEnded_TargetStopped()
+        CreatePlaylist("PA:60 EF:10-S5")
+        Effect("F").TargetList.Add(Producer("A"))
+        SetMark("A", 20)
+
+        Play("A")
+
+        Assert.AreEqual(0, mDriver.Started.Count, String.Join(" ", mDriver.Started))
+        Assert.AreEqual(0, mDriver.Stopped.Count, String.Join(" ", mDriver.Stopped))
+        Assert.IsFalse(Item("A").IsPlaying)
+        Assert.IsNull(mDriver.Library.PlaybackStatus.ActiveMainProducer)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_SkippedStopEffectEnded_ReportedAsEnded()
+        CreatePlaylist("PA:60 EF:10-S5")
+        Effect("F").TargetList.Add(Producer("A"))
+        SetMark("A", 20)
+
+        Play("A")
+
+        CollectionAssert.AreEqual({"EndedBeforeMark A 00:00:20"}, mLog.Commands)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_SkippedStopEffectEnded_PlayingTargetStopped()
+        CreatePlaylist("pG:100 PA:60 EF:10-S5")
+        Effect("F").TargetList.Add(Producer("G"))
+        Play("G")
+        AdvanceTo(10000)
+        SetMark("A", 20)
+
+        Play("A")
+
+        CollectionAssert.Contains(mDriver.Stopped, "G")
+        Assert.IsFalse(Item("G").IsPlaying)
+        Assert.IsTrue(Item("A").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_SkippedNonAudioDependant_Started()
+        CreatePlaylist("PA:60")
+        mList.Items.Add(New TestPlayerCue With {
+            .Name = "T", .ExecutionType = ExecutionTypes.MainContinuePrev, .DelayType = DelayTypes.TimedFromStart,
+            .DelayReference = DelayReferences.LastProducer, .DelayBefore = TimeSpan.FromSeconds(5)
+        })
+        mDriver = New TestPlaybackDriver(mList)
+        SetMark("A", 20)
+
+        Play("A")
+
+        CollectionAssert.AreEquivalent({"A", "T"}, mDriver.Started)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_PlaylistClockDependant_NotCaughtUp()
+        CreatePlaylist("pG:30-p5 PA:60")
+        SetMark("A", 20)
+
+        Play("A")
+
+        Assert.AreEqual("G@5000", Pending())
+        Assert.IsFalse(Item("G").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_WallClockDependant_NotCaughtUp()
+        CreatePlaylist("pG:30-w43205 PA:60")
+        SetMark("A", 20)
+
+        Play("A")
+
+        Assert.AreEqual("G@12:00:05", Pending())
+        Assert.IsFalse(Item("G").IsPlaying)
     End Sub
 
 
@@ -392,18 +640,68 @@ Public Class PlayFromMarkPlaybackTest
 
 
     <TestMethod>
-    Public Sub CrossFadeExample_MarkAfterCrossFadeTime_CrossFadeAndEffectSkipped()
+    Public Sub CrossFadeExample_MarkAfterCrossFadeTime_SuccessorCaughtUp()
         CreateCrossFadeExample()
         SetMark("Love", 30)
 
         Play("Love")
-        Assert.AreEqual("", Pending())
-        AdvanceTo(13228)
-        mDriver.ReachEnd(Producer("Love"))
-        AdvanceTo(20000)
 
-        CollectionAssert.AreEqual({"Love"}, mDriver.Started)
-        Assert.IsFalse(Item("Creature").IsPlaying)
+        Assert.IsTrue(Item("Creature").IsPlaying)
+        Assert.AreEqual(TimeSpan.FromMilliseconds(36775 + 23000), Producer("Creature").PlayPosition)
+        CollectionAssert.AreEquivalent({"Creature", "Auto fade in"}, mDriver.Started)
+        Assert.IsFalse(Item("Love").IsPlaying)
+        Assert.AreEqual(0, mDriver.Stopped.Count, String.Join(" ", mDriver.Stopped))
+        Assert.AreEqual("", Pending())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFadeExample_MarkAfterCrossFadeTime_StateOfTheShow()
+        CreateCrossFadeExample()
+        SetMark("Love", 30)
+
+        Play("Love")
+        AdvanceTo(1000)
+
+        Dim status = mDriver.Library.PlaybackStatus
+        Assert.AreSame(Of Object)(Item("Creature"), status.ActiveMainProducer)
+        Assert.AreSame(Of Object)(Item("Creature").NextAction, status.NextAction)
+        Assert.AreEqual(1000, status.PlaylistTime, 0.001)
+        Assert.AreEqual(TimeSpan.FromMilliseconds(36775 + 24000), Producer("Creature").PlayPosition)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFadeExample_MarkAfterCrossFadeTime_ReportedAsEnded()
+        CreateCrossFadeExample()
+        SetMark("Love", 30)
+
+        Play("Love")
+
+        CollectionAssert.AreEqual({"EndedBeforeMark Love 00:00:30"}, mLog.Commands)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFadeExample_MarkBeforeCrossFadeTime_ReportedOnce()
+        CreateCrossFadeExample()
+        SetMark("Love", 5)
+
+        Play("Love")
+
+        CollectionAssert.AreEqual({"StartedFromMark Love 00:00:05"}, mLog.Commands)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFadeExample_MarkBeforeCrossFadeTime_EffectCaughtUp()
+        CreateCrossFadeExample()
+        SetMark("Love", 5)
+
+        Play("Love")
+
+        CollectionAssert.AreEquivalent({"Love", "Fade"}, mDriver.Started)
+        Assert.AreEqual(TimeSpan.FromSeconds(5), Effect("Fade").StartedAt)
     End Sub
 
 
@@ -437,6 +735,22 @@ Public Class PlayFromMarkPlaybackTest
         Assert.IsTrue(Item("B").IsPlaying)
     End Sub
 
+
+    <TestMethod>
+    Public Sub StartFromMark_MarkInBeforeEndCrossFadeWindow_SuccessorCaughtUp()
+        CreatePlaylist("PA:60 PB:30-B5")
+        Item("B").ExecutionType = ExecutionTypes.MainCrossFade
+        SetMark("A", 58)
+
+        Play("A")
+
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.AreEqual(TimeSpan.FromSeconds(3), Producer("B").PlayPosition)
+        Assert.IsFalse(Item("A").IsPlaying)
+        CollectionAssert.AreEquivalent({"B", "Auto fade in"}, mDriver.Started)
+        Assert.AreEqual("", Pending())
+    End Sub
+
 #End Region
 
 
@@ -454,6 +768,7 @@ Public Class PlayFromMarkPlaybackTest
     ''' </summary>
     Private Sub CreateCrossFadeExample()
         mList = TestPlaylistUtility.CreateCollection("PLove:208 EFade:1-S0 pChime:4 PCreature:182")
+        Item("Fade").HasDuration = False
 
         With Producer("Love")
             .ExecutionType = ExecutionTypes.MainStopPrev
@@ -494,14 +809,22 @@ Public Class PlayFromMarkPlaybackTest
     End Sub
 
 
+    Private Function Effect(name As String) As TestPlayerEffect
+        Return CType(Item(name), TestPlayerEffect)
+    End Function
+
+
     ''' <summary>
-    ''' Start the item by hand: a main item as the Next button does, a parallel one as its button does.
+    ''' Start the item by hand as the selected one, the command that uses the mark.
     ''' </summary>
     Private Sub Play(name As String)
         Dim act = Item(name)
-        Dim interrupt = If(act.ExecutionType = ExecutionTypes.Parallel, ExecutionTypes.Parallel, ExecutionTypes.MainContinuePrev)
 
-        mDriver.Play(act, interrupt)
+        If act.ExecutionType = ExecutionTypes.Parallel Then
+            mDriver.Play(act, ExecutionTypes.Parallel, ManualStarts.PlaySelected)
+        Else
+            mDriver.Play(act, ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+        End If
     End Sub
 
 

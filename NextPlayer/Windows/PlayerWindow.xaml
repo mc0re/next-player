@@ -252,7 +252,7 @@
 							ToolTipService.ShowOnDisabled="True"
 							ToolTip="Select the next action in the playlist"/>
 				</Grid>
-				<ContentControl Grid.Row="2" Grid.Column="2"
+				<ContentControl Grid.Row="2" Grid.Column="2" x:Name="NextActionPresenter"
 								Content="{Binding NextAction, Converter={StaticResource PlayerActionPlaceholderConverter}}"
 								ContentTemplateSelector="{DynamicResource PlaylistTemplateSelector}"/>
 			</Grid>

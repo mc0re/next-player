@@ -45,6 +45,7 @@
 	<SolidColorBrush x:Key="CommentTextBrush" Color="{res:SkinColorBinding CommentTextColor}"/>
 	<SolidColorBrush x:Key="ButtonTextBrush" Color="{res:SkinColorBinding ActionButtonTextColor}"/>
 	<SolidColorBrush x:Key="PlayIndicatorBrush" Color="{res:SkinColorBinding PlayIndicatorColor}"/>
+	<SolidColorBrush x:Key="PlayFromMarkBrush" Color="{res:SkinColorBinding PlayFromMarkColor}"/>
 	
 	<SolidColorBrush x:Key="DisabledTextBrush" Color="{res:SkinColorBinding DisabledTextColor}"/>
 	
@@ -104,6 +105,18 @@
 		<GradientStop Color="{res:SkinColorBinding AttentionColor, ConverterParameter=0.24}" Offset="0.7"/>
 		<GradientStop Color="{res:SkinColorBinding AttentionColor, ConverterParameter=0.7}" Offset="0.85"/>
 		<GradientStop Color="{res:SkinColorBinding AttentionColor, ConverterParameter=0}" Offset="1"/>
+	</RadialGradientBrush>
+
+
+	<RadialGradientBrush x:Key="PlayFromMarkButtonBackgroundBrush" RadiusY="1" RadiusX="1" Center="0.5,1" >
+		<RadialGradientBrush.RelativeTransform>
+			<RotateTransform Angle="-18" CenterY="0.5" CenterX="0.5"/>
+		</RadialGradientBrush.RelativeTransform>
+
+		<GradientStop Color="{res:SkinColorBinding PlayFromMarkColor, ConverterParameter=0}" Offset="0"/>
+		<GradientStop Color="{res:SkinColorBinding PlayFromMarkColor, ConverterParameter=0.24}" Offset="0.7"/>
+		<GradientStop Color="{res:SkinColorBinding PlayFromMarkColor, ConverterParameter=0.7}" Offset="0.85"/>
+		<GradientStop Color="{res:SkinColorBinding PlayFromMarkColor, ConverterParameter=0}" Offset="1"/>
 	</RadialGradientBrush>
 
 

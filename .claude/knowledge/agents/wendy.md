@@ -15,17 +15,52 @@
   replace the binding. A `TwoWay` binding to a property the model does not have yet fails silently (binding
   error in the output only) and the control keeps the value locally.
 - `StartStopOverlayControl` lies over the waveform as `TrackOverlay` (a `DataTemplate` creating it). Positions
-  become pixel `GridLength`s of a grid (`StartGridLength`, `PlayFromGridLength`). Draw order in its template: mark,
+  become pixel `GridLength`s of a grid (`StartGridLength`, `StopGridLength`); the mark is a left-aligned grid
+  `Width="{Binding PlayFromOffset}"`, the same structure as the lane's `PART_Indicator`. Draw order in its template: mark,
   then dimmers and splitters, so a mark in the skipped part is dimmed with it. Two item templates:
   `StartStopOverlayItemTemplate` (rows, "Now", "Next": mark with pennant) and `StartStopOverlayEditorItemTemplate`
   (editor: line only; the pennant is in the lane).
-- "Play from here" mark: line, pennant and outline styles `PlayFromMarkLineStyle` / `PlayFromMarkPennantStyle` /
-  `PlayFromMarkPennantOutlineStyle` (`Skins/PlayPositionControl.xaml`). In both templates (lane, overlay) they sit
-  in a grid `PlayFromMark` symmetric around the mark (right-aligned in a part as wide as the mark's distance, with a
-  negative right margin of half its width); near the right end (`IsPlayFromNearEnd`, less than `PennantRoom` = 14
-  px left) a `ScaleX=-1` render transform turns the pennant to point left. Hollow (`IsAutoStarted`, from
-  `DelayType` not `Manual`) is a template trigger on `Fill` / `Stroke` plus the dark outline path (3 px stroke
-  under the 1 px one, the path 2 px larger and 1 px further out so the triangles coincide).
+- "Play from here" mark: line and pennant styles `PlayFromMarkLineStyle` / `PlayFromMarkPennantStyle`
+  (`Skins/PlayPositionControl.xaml`), one filled look for every mark, colour `PlayFromMarkBrush` (skin colour
+  `PlayFromMarkColor`; the "Remove all marks" button takes `PlayFromMarkButtonBackgroundBrush`). In both templates (lane, overlay) they sit
+  in a grid `PlayFromMark` with the shared `PlayFromMarkStyle` (28 wide, right-aligned at the mark, margin -14);
+  near the right end (`IsPlayFromNearEnd`, less than `PennantRoom` = 14 px left) a `ScaleX=-1` render transform
+  turns the pennant to point left. The lane's staff and the waveform's line join only if both pieces are laid out
+  identically: same grid width and margin, both `UseLayoutRounding` (the waveform style sets it, so does the lane
+  style), the same container kind (an element `Width`, not a grid column: a column's rounding is redistributed).
+  At 125 % half-DIP values are half pixels that banker's rounding sends either way (26/-13 vs 20/-10 put the lane
+  1 px right). Width 28 = 7 x the 4 DIP line keeps the line centred, so the flip does not move it. The lane's
+  `PART_Indicator` reaches 1 DIP below the lane (`Margin="0,0,0,-1"`): the editor's ancestors are not rounded, so a
+  half-covered pixel row could sit between lane and waveform. Not on the line itself: near the left end (mark < 14
+  DIP) the mark grid is larger than its slot and layout-clipped to it, which cut a margin on the line.
+- Measuring the join in the player: `C:\Temp\next-player\play-from-here-mark\round9\measure-mark.ps1` (`-Quick`: a
+  few positions, about 10 minutes; probing the played part by failing `SetValue` calls is slow) sets the lane by
+  UI Automation, shoots, and lists per pixel row the mark's columns (`k` dark edge, `Y` mark colour) in the lane
+  and on the waveform, plus the seam colours; `analyse.ps1` beside it condenses the file. The round10 copy
+  (`round10\scripts\`) classifies the DarkSkin pink; `Get-Class` must follow the mark colour. Image x = screen x -
+  window x. At the start and stop positions the waveform's 1 DIP start/stop line is drawn over the mark (by
+  design): do not read it as an offset. On a locked desktop (`LockApp` running) the shots go stale or blank after
+  the window is widened to 1400 px (a 1 px height nudge makes it worse): trust only the 875 px cases then, or
+  measure on an unlocked desktop.
+- Screens of all skins in one run: `C:\Temp\next-player\play-from-here-mark\round10\scripts\run-skins.ps1` (loads
+  a skin through "Load skin from file" with the common dialog filled by `WM_SETTEXT`, sets marks, shoots rows,
+  editor, transport bar, skin editor, a mark made unused by moving "Start at"). The copy keeps the last skin in
+  its own settings: end a run on the default skin. "Set default skin" is disabled while the default is loaded.
+- An edit of a saved field in a run (start, delay) is saved into the opened `.tpl` at once (automatic save, no log
+  line), with new file time stamps and LF line ends: the repository's example changes. Run such steps on a copy of
+  the playlist outside the repository, or restore the file after the run (`git checkout -- <file>` if it was
+  clean before).
+- Skin editor rows (`FontEditorControl`) have no automation peer: neither the row nor its tool tip is in the UI
+  Automation tree; judge them from a screenshot. Editor time fields: the start and stop fields have no tool tip,
+  the delay field ("Cross fade duration") has the same `mm:ss.fff` text, so pick a field by an empty `HelpText`.
+- To leave a template part out of the "Now" or "Next" panel: the panels are `ContentControl`s with the row
+  templates and no `PlaylistItem` ancestor (`DataTrigger` on the ancestor being `{x:Null}` hits both panels); the
+  "Next" one is named `NextActionPresenter`, so a `DataTrigger` on `Name` of the nearest `ContentControl` ancestor
+  hits it alone (in a row that ancestor is the `PlaylistItem`, with no name).
+- A new skin colour: give the `SkinConfiguration` field an initializer (old `.tps` files keep it, the others stay
+  transparent), and test with `XamlReader.Parse` rather than `SkinConfiguration.Load`, whose failure path shows a
+  message box (would hang a test run). The tests find the shipped `.tps` by walking up to `NextPlayer.sln`
+  (`PlayerTests/Common tests/SkinConfigurationTest.vb`); DarkSkin is a resource, not copied to the output.
 - Start and stop lines of the waveform: `GridSplitter`s 1 DIP wide in `Auto` columns of the overlay grid
   (`WaveSplitterStyle` / `WaveSplitterTemplate`, `Skins/GridSplitter.xaml`). The grab area is a transparent border
   inside the splitter template with `Margin="{TemplateBinding Padding}"`; the overlay sets a negative `Padding`

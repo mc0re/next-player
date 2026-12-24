@@ -81,6 +81,12 @@ Public Class AudioPlaybackLibrary
     ''' </remarks>
     Private mLastPlayTick As Double
 
+
+    ''' <summary>
+    ''' The time step of the last tick [ms]: a start between two ticks catches up a trigger passed by more than this.
+    ''' </summary>
+    Private mTickStep As Double
+
 #End Region
 
 
@@ -381,11 +387,11 @@ Public Class AudioPlaybackLibrary
         AddTriggers(playActions.GetStartingActions())
 
         If mark.HasValue Then
-            CatchUpWithMark(act, playActions)
+            CatchUpSkipped(New HashSet(Of IPlayerAction) From {act}, playActions, mTickStep)
             ReportStartFromMark(act, mark.Value, playActions)
         End If
 
-        playActions.Merge(GetTriggeredActions())
+        playActions.Merge(GetTriggeredActions(mTickStep))
 
         VerifyPlayingStatus()
 
@@ -478,10 +484,12 @@ Public Class AudioPlaybackLibrary
         Next
 
         ' Update current time of the main line producer
+        Dim timeBefore = PlaybackStatus.PlaylistTime
         PlaybackStatus.PlaylistTime = AdjustPlaybackTime(PlaybackStatus, timeStep)
+        mTickStep = timeStep
 
-        ' Check what actions shall be performed now
-        Dim actions = GetTriggeredActions()
+        ' Check what actions shall be performed now; a trigger passed by more than this tick was passed by a seek
+        Dim actions = GetTriggeredActions(Math.Max(timeStep, PlaybackStatus.PlaylistTime - timeBefore))
         VerifyPlayingStatus()
 
         Return New TimerTickResult With {
@@ -542,8 +550,9 @@ Public Class AudioPlaybackLibrary
     ''' </summary>
     ''' <remarks>
     ''' Runs on a pool thread.
-    ''' A trigger passed by a seek forward stays pending and fires on the next tick; one moved after the playlist
-    ''' clock by a seek back is pending again.
+    ''' A trigger passed by a seek forward stays pending, also one the seek of its reference moved before the last
+    ''' tick; the next tick catches it up (<see cref="CatchUpSkipped"/>). One moved after the playlist clock by a seek
+    ''' back is pending again.
     ''' </remarks>
     Public Sub RecalculateNotifications()
         If Not PlaybackStatus.IsActive Then Return
@@ -560,7 +569,7 @@ Public Class AudioPlaybackLibrary
         Next
 
         mLastPlayTick = Math.Min(mLastPlayTick, PlaybackStatus.PlaylistTime)
-        ReconcileTriggers()
+        ReconcileTriggers(True)
     End Sub
 
 #End Region
@@ -707,7 +716,7 @@ Public Class AudioPlaybackLibrary
     ''' The start time moves back by the skipped part: the action is anchored as if it had started at its start
     ''' position and then been moved to the mark. So the playlist clock goes on from now, the end is now plus what
     ''' is left after the mark; the triggers whose time the mark skipped are caught up by
-    ''' <see cref="CatchUpWithMark"/>.
+    ''' <see cref="CatchUpSkipped"/>.
     ''' </remarks>
     Private Function StartFromMark(act As IPlayerAction, playActions As AudioActions) As TimeSpan?
         Dim producer = TryCast(act, ISoundProducer)
@@ -741,22 +750,23 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' Bring the show to where it would be now, had the marked action played from its start position: every
-    ''' trigger of its chain whose time the mark skipped starts at once, as far along as it would be by now.
+    ''' Bring the show to where it would be now: every trigger whose time a start from the mark or a seek skipped
+    ''' starts at once, as far along as it would be by now.
     ''' </summary>
-    ''' <param name="marked">The action started from its mark, anchored already</param>
-    ''' <param name="playActions">What the start does so far; the catch-up is added to it</param>
+    ''' <param name="chain">The action started from its mark, anchored already, or none; what is caught up joins it</param>
+    ''' <param name="playActions">What the command or tick does so far; the catch-up is added to it</param>
+    ''' <param name="tickStep">How far one tick moves the playlist clock past a trigger [ms]</param>
     ''' <remarks>
-    ''' The chain is the marked action and every action caught up from it, with their dependants from start, before
-    ''' end and after end. The skipped triggers are taken in their time order, so a later one sees what an earlier
-    ''' one did: a cross-fade stops the marked action, which then does not start at all. A trigger still in the
-    ''' future is set as usual; the clock triggers are not part of the chain (the clocks do not jump).
+    ''' Skipped are the triggers of the chain whose time has passed (its dependants from start, before end and after
+    ''' end) and the pending triggers on the playlist time that a seek has passed: by more than
+    ''' <paramref name="tickStep"/>, or moved before the last tick. They are taken in their time order, so a later one
+    ''' sees what an earlier one did: a cross-fade stops the marked action, which then does not start at all. A
+    ''' trigger still in the future is set as usual. The clock triggers are not part of the chain: they are caught up
+    ''' only when a seek has passed them.
     ''' </remarks>
-    Private Sub CatchUpWithMark(marked As IPlayerAction, playActions As AudioActions)
-        Dim chain As New HashSet(Of IPlayerAction) From {marked}
-
+    Private Sub CatchUpSkipped(chain As HashSet(Of IPlayerAction), playActions As AudioActions, tickStep As Double)
         Do
-            Dim skipped = mActionList.
+            Dim ofChain = mActionList.
                           Concat(mGeneratedList).
                           Where(Function(a) a.ReferenceAction IsNot Nothing AndAlso
                                             chain.Contains(a.ReferenceAction) AndAlso
@@ -770,20 +780,36 @@ Public Class AudioPlaybackLibrary
                                              ni.Position < PlaybackStatus.PlaylistTime).
                           OrderBy(Function(ni) ni.Position).
                           FirstOrDefault()
+            Dim passed = mNotifications.GetPassedTriggers(
+                Math.Max(PlaybackStatus.PlaylistTime - tickStep, mLastPlayTick)).FirstOrDefault()
+            Dim isPassed = passed IsNot Nothing AndAlso (ofChain Is Nothing OrElse passed.Position <= ofChain.Position)
+            Dim skipped = If(isPassed, passed, ofChain)
             If skipped Is Nothing Then Exit Do
 
+            Dim startTime = skipped.Position
+
+            If isPassed Then
+                mNotifications.ClearNotification(skipped.Action)
+                If Not IsTriggerUsable(skipped.Action) Then Continue Do
+
+                ' Moved before the last tick, but passed by no more than a tick: it starts as a tick starts it
+                If PlaybackStatus.PlaylistTime - startTime <= tickStep Then
+                    startTime = PlaybackStatus.PlaylistTime
+                End If
+            End If
+
             chain.Add(skipped.Action)
-            chain.UnionWith(CatchUp(skipped.Action, skipped.Position, playActions))
+            chain.UnionWith(CatchUp(skipped.Action, startTime, playActions))
         Loop
     End Sub
 
 
     ''' <summary>
-    ''' Start an action whose trigger time a start from the mark skipped, as far along as it would be by now.
+    ''' Start an action whose trigger time a start from the mark or a seek skipped, as far along as it would be by now.
     ''' </summary>
-    ''' <param name="act">The skipped dependant</param>
-    ''' <param name="startTime">Its trigger time, in the past [playlist ms]</param>
-    ''' <param name="playActions">What the start from the mark does so far; this start is added to it</param>
+    ''' <param name="act">The skipped action</param>
+    ''' <param name="startTime">Its trigger time, in the past or now [playlist ms]</param>
+    ''' <param name="playActions">What the command or tick does so far; this start is added to it</param>
     ''' <returns>The actions an ended effect stopped, besides <paramref name="act"/>: they belong to the chain</returns>
     ''' <remarks>
     ''' It starts as its trigger would have started it (a cross-fade stops the main line), anchored at its trigger
@@ -812,7 +838,7 @@ Public Class AudioPlaybackLibrary
             EndCaughtUp(act, playActions)
             ended.AddRange(StopTargetsOfEnded(act, startTime + length.Value, playActions))
         Else
-            Logger.Information($"Action '{act.Name}' starts {offset} ms along, caught up with the mark.")
+            Logger.Information($"Action '{act.Name}' starts {offset} ms along, caught up.")
             SetCatchUpPosition(act, offset, playActions)
         End If
 
@@ -843,9 +869,12 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' Where a caught-up action begins: a file that far after its start position, an effect that far along.
+    ''' Where a caught-up action begins: a file that far after its start position, an effect that far along; at no
+    ''' offset, where it always begins.
     ''' </summary>
     Private Shared Sub SetCatchUpPosition(act As IPlayerAction, offset As Double, playActions As AudioActions)
+        If offset <= 0 Then Return
+
         Dim along = TimeSpan.FromMilliseconds(offset)
 
         If TryCast(act, ISoundProducer) IsNot Nothing Then
@@ -1117,12 +1146,13 @@ Public Class AudioPlaybackLibrary
     ''' <summary>
     ''' Set all triggers again from the anchors and the current playlist, as a fresh start in this state would.
     ''' </summary>
+    ''' <param name="keepPassed">Whether a pending trigger now at or before the last tick stays pending (a seek)</param>
     ''' <remarks>
     ''' Runs on a pool thread, inside the library operation that called it.
     ''' A trigger at or before the last tick is not set: it has fired or its time has passed.
     ''' Does nothing while the playlist is not active: the last ticks are stale then.
     ''' </remarks>
-    Private Sub ReconcileTriggers()
+    Private Sub ReconcileTriggers(Optional keepPassed As Boolean = False)
         If Not PlaybackStatus.IsActive Then Return
 
         For Each anchor In mAnchors.Values.Where(Function(a) a.State = AnchorStates.Running OrElse
@@ -1135,7 +1165,7 @@ Public Class AudioPlaybackLibrary
                          Where(Function(a) Not IsRunning(a)).
                          ToList()
 
-        mNotifications.ReplaceTriggers(mLastWallTick, mLastPlayTick, candidates)
+        mNotifications.ReplaceTriggers(mLastWallTick, mLastPlayTick, candidates, keepPassed)
     End Sub
 
 
@@ -1185,36 +1215,58 @@ Public Class AudioPlaybackLibrary
     ''' <summary>
     ''' Check which actions had to be started since the last check due to triggers.
     ''' </summary>
-    Private Function GetTriggeredActions() As AudioActions
+    ''' <param name="tickStep">How far one tick moves the playlist clock [ms]: a trigger passed by more is caught up</param>
+    ''' <remarks>
+    ''' While the operator pauses, the playlist clock stands: only the wall clock is checked, and a trigger that a seek
+    ''' passes meanwhile is caught up after the resume.
+    ''' </remarks>
+    Private Function GetTriggeredActions(tickStep As Double) As AudioActions
         Dim actions = New AudioActions()
         Dim curTime = mTimeService.GetCurrentTime()
+        Dim isPaused = PlaybackStatus.IsManuallyPaused
+        Dim playTime = If(isPaused, mLastPlayTick, PlaybackStatus.PlaylistTime)
+
+        If Not isPaused Then
+            CatchUpSkipped(New HashSet(Of IPlayerAction)(), actions, tickStep)
+        End If
 
         Do
             ' Iterative check:
             ' - Check the trigger list
             ' - Start what's needed
             ' - Starting may add to trigger list
-            Dim notif = mNotifications.CheckNotifications(mLastWallTick, curTime, mLastPlayTick, PlaybackStatus.PlaylistTime)
+            Dim notif = mNotifications.CheckNotifications(mLastWallTick, curTime, mLastPlayTick, playTime)
             If Not notif.Any() Then Exit Do
 
-            For Each newAction In notif
-                If Not newAction.IsEnabled Then
-                    ' Disabled after the trigger was set
-                    Logger.Information($"Trigger of '{newAction.Name}' ignored, the action is disabled.")
-                ElseIf newAction.IsActive Then
-                    ' Ignore already started actions
-                    InterfaceMapper.GetImplementation(Of IMessageLog)().LogTriggerMessage(
-                        "'{0}' is already playing, its trigger is ignored", newAction)
-                Else
-                    actions.Merge(Play(newAction))
-                End If
+            For Each newAction In notif.Where(AddressOf IsTriggerUsable)
+                actions.Merge(Play(newAction))
             Next
         Loop
 
         mLastWallTick = curTime
-        mLastPlayTick = PlaybackStatus.PlaylistTime
+        mLastPlayTick = playTime
 
         Return actions
+    End Function
+
+
+    ''' <summary>
+    ''' Whether an action whose trigger has fired starts: not when it was disabled after the trigger was set or when it
+    ''' is already playing (the operator is told).
+    ''' </summary>
+    Private Function IsTriggerUsable(act As IPlayerAction) As Boolean
+        If Not act.IsEnabled Then
+            Logger.Information($"Trigger of '{act.Name}' ignored, the action is disabled.")
+            Return False
+        End If
+
+        If act.IsActive Then
+            InterfaceMapper.GetImplementation(Of IMessageLog)().LogTriggerMessage(
+                "'{0}' is already playing, its trigger is ignored", act)
+            Return False
+        End If
+
+        Return True
     End Function
 
 #End Region

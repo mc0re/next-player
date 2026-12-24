@@ -151,14 +151,15 @@ Friend Class TestPlaybackDriver
     ''' <summary>
     ''' The operator moves the play position of a playing producer [ms]; the next tick follows.
     ''' </summary>
-    ''' <remarks>A main producer drives the playlist clock, which jumps along.</remarks>
-    Public Sub Seek(prod As TestPlayerProducer, position As Double)
+    ''' <param name="tickStep">The time step of that tick [ms]: a trigger passed by no more is not caught up</param>
+    ''' <remarks>A main producer drives the playlist clock, which jumps along; the tick does not move it.</remarks>
+    Public Sub Seek(prod As TestPlayerProducer, position As Double, Optional tickStep As Double = 0)
         If prod.ExecutionType <> ExecutionTypes.Parallel Then
             mPlaylistTime += position - prod.PlayPosition.TotalMilliseconds
         End If
 
         prod.PlayPosition = TimeSpan.FromMilliseconds(position)
-        Tick(0)
+        Tick(tickStep)
     End Sub
 
 

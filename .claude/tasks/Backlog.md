@@ -13,8 +13,9 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   request until a pause or reset (`PlaybackKeepAwake` follows `IsPlaying`). Reading, Claus.
 - A trigger that fires during a pause (time of day) clears `IsManuallyPaused`: "Resume" is disabled while the main
   track stays paused, and the playlist clock runs on. `AudioPlaybackLibrary.vb:265`. Harness V4, Rene.
-- A seek of a paused track moves the clock at once (`RecalculateNotifications`), the timer still ticks and clock
-  items start during the pause; their `Play` clears `IsManuallyPaused`, so "Resume" is disabled. Not reachable today
+- A seek of a paused track moves the clock at once (`RecalculateNotifications`). Playlist-clock items no longer
+  start during the pause (a tick while paused checks only the wall clock, since `start-offset-after-seek`), but a
+  time-of-day item still does, and its `Play` clears `IsManuallyPaused` (the entry above). Not reachable today
   (`PlayPositionControl.xaml:140` seeks only while `IsPlaying`; the "play from here" mark is applied only at a
   start, never to a paused item). Harness V8, V8b, Rene.
 - Starting an item again while one of its dependants still plays ("Play again", going back one track): the

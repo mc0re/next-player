@@ -186,12 +186,13 @@ Model (Claus):
   whether a command uses the mark (`ManualStarts.PlaySelected` and `PlayAgain` only). A start from the mark sets
   the action's `StartTime` back by the skipped part (as a start followed by a seek): the playlist clock goes on
   from now, "after end" and "before end" dependants count from what is left after the mark, a dependant whose time
-  lies after now fires in step. `CatchUpWithMark` then takes the skipped triggers of the chain in time order and
+  lies after now fires in step. `CatchUpSkipped` (shared with the seek catch-up, `start-offset-after-seek.md`)
+  then takes the skipped triggers of the chain in time order and
   starts each through `CatchUp` (the trigger's own start path, anchored at its trigger time, with its catch-up
   position) or ends it at once (`EndCaughtUp`, `StopTargetsOfEnded`). `AudioActions.Merge`: a stop that comes
   after a start of the same item in one call cancels that start (`CancelStart`), so a cross-fade fired in the same
   call does not leave its predecessor playing.
-- The library reports a start from the mark after `CatchUpWithMark` (`ReportStartFromMark`, called from `Play`):
+- The library reports a start from the mark after `CatchUpSkipped` (`ReportStartFromMark`, called from `Play`):
   `CommandMessages.StartedFromMark` when `playActions.GetStartingActions()` still holds the marked action,
   `CommandMessages.EndedBeforeMark` when the catch-up cancelled its start; both through
   `IMessageLog.LogCommandExecuted(message, name, mark)`, texts in `MessageLogControl`. The window then does not

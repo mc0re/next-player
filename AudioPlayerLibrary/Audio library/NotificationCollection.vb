@@ -255,14 +255,18 @@ Public Class NotificationCollection
     ''' <summary>
     ''' Replace all triggers by those the given actions have now.
     ''' </summary>
+    ''' <param name="keepPassed">
+    ''' Whether a pending trigger on the playlist time that is no longer in the future stays pending (after a seek)
+    ''' </param>
     ''' <remarks>
     ''' Only triggers strictly after the last tick are set, so one that has just fired is not set again.
-    ''' A pending trigger that is no longer in the future is dropped with a message.
+    ''' A pending trigger that is no longer in the future is dropped with a message, unless kept.
     ''' </remarks>
     Friend Sub ReplaceTriggers(
         lastWallTick As Double,
         lastPlayTick As Double,
-        actions As IEnumerable(Of IPlayerAction))
+        actions As IEnumerable(Of IPlayerAction),
+        Optional keepPassed As Boolean = False)
 
         Dim wasPending = (From ni In mNotificationList Where Not ni.IsTriggered Select ni.Action).ToList()
         mNotificationList.Clear()
@@ -271,7 +275,9 @@ Public Class NotificationCollection
             Dim notif = GetTriggerInfo(act, False)
             If notif Is Nothing Then Continue For
 
-            If notif.IsActual(lastWallTick, lastPlayTick, True) Then
+            Dim isKept = keepPassed AndAlso Not notif.IsAbsolute AndAlso wasPending.Contains(act)
+
+            If isKept OrElse notif.IsActual(lastWallTick, lastPlayTick, True) Then
                 mNotificationList.Add(notif)
             ElseIf wasPending.Contains(act) Then
                 Logger.Information($"Trigger for '{act.Name}' dropped, its time {notif.Position} has passed.")
@@ -281,6 +287,17 @@ Public Class NotificationCollection
 
         ReportTriggers()
     End Sub
+
+
+    ''' <summary>
+    ''' The pending triggers on the playlist time before the given time, the earliest first.
+    ''' </summary>
+    ''' <param name="before">Playlist time [ms]</param>
+    Friend Function GetPassedTriggers(before As Double) As List(Of NotificationInfo)
+        Return (From ni In mNotificationList
+                Where Not ni.IsTriggered AndAlso Not ni.IsAbsolute AndAlso ni.Position < before
+                Order By ni.Position).ToList()
+    End Function
 
 #End Region
 

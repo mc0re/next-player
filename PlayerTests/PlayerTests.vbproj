@@ -400,6 +400,7 @@
     <Compile Include="Audio tests\PlaylistEditTriggerTest.vb" />
     <Compile Include="Audio tests\PlayFromMarkModelTest.vb" />
     <Compile Include="Audio tests\PlayFromMarkPlaybackTest.vb" />
+    <Compile Include="Audio tests\SeekCatchUpPlaybackTest.vb" />
     <Compile Include="Audio tests\PlaybackStatusReportTest.vb" />
     <Compile Include="AudioLib helpers\TestFailingList.vb" />
     <Compile Include="AudioLib helpers\TestOperationQueue.vb" />

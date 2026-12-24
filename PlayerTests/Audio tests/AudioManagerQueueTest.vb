@@ -254,6 +254,26 @@ Public Class AudioManagerQueueTest
 #End Region
 
 
+#Region " Seek "
+
+    <TestMethod>
+    Public Sub Seek_OverTrigger_DependantPreparedAtOvershoot()
+        CreateManager("PA:100 PB:20-S2")
+        Play("A")
+        RunInTurn()
+
+        Producer("A").PlayPosition = TimeSpan.FromSeconds(10)
+        RunInTurn()
+        mTicks.Fire()
+        RunInTurn()
+
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.AreEqual(TimeSpan.FromSeconds(8), Producer("B").PlayPosition)
+    End Sub
+
+#End Region
+
+
 #Region " Events and status "
 
     <TestMethod>

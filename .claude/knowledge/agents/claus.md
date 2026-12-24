@@ -47,8 +47,16 @@
   `NextAction` is the cross-fade item: an effect between them means no fade-out. Any cross-fade start stops the
   playing main items at once (`StopMainSounds`).
 - `SetNotification` sets no trigger before the last tick; a start from the mark catches those up itself
-  (`CatchUpWithMark`: the chain of anchors started from the mark, skipped triggers in time order via the Friend
+  (`CatchUpSkipped` with the marked action as the chain: skipped triggers in time order via the Friend
   `NotificationCollection.GetTriggerInfo`, each started by its own start path anchored at its trigger time).
+- The same `CatchUpSkipped` (empty chain) runs at the start of every `GetTriggeredActions`: pending playlist-time
+  triggers before `Max(PlaylistTime - tickStep, mLastPlayTick)` (`GetPassedTriggers`) were passed by a seek (only a
+  seek moves the clock between ticks) and are caught up. `tickStep` = `Max(timeStep, clock advance of this tick)`
+  in `AdvancePlaylistTime`, so a normal tick (also a jittery one) never catches up; between ticks `mTickStep`.
+  `RecalculateNotifications` reconciles with `keepPassed` (a parallel seek moves its dependants before the last
+  tick: kept, not dropped). While `IsManuallyPaused` a tick keeps `mLastPlayTick` and checks only the wall clock.
+- `TestPlaybackDriver.Seek(prod, ms, tickStep)`: the default step 0 catches up every overshoot; pass a step (100)
+  to test "within a tick".
 - `AudioActions.Merge` cancels a start when a later merged result stops the same item (`CancelStart`): a
   cross-fade fired in the same call no longer leaves its predecessor playing.
 - Effects: an effect with `HasDuration` ("Stop after") calls `SimulateEndReached` on all its targets at its end;
@@ -60,7 +68,7 @@
   interruptType)` the same as "Next", `Play(act)` the trigger path; all go to a private `Play(act, interruptType,
   useMark)`. `AudioPlaybackLibrary.IsMarkUsedBy(command)` is the one switch point for the mark; positions travel
   to the UI thread in `AudioActions.StartPositions` and are applied by `PrepareStartAt` (producers and effects).
-  Whether the marked action really starts is known only after `CatchUpWithMark` (a caught-up cross-fade or stopping
+  Whether the marked action really starts is known only after `CatchUpSkipped` (a caught-up cross-fade or stopping
   effect cancels it; `CancelStart` also drops its `StartPositions` entry): `Play` keeps the mark from `StartFromMark`
   and `ReportStartFromMark` sends `StartedFromMark` or `EndedBeforeMark` afterwards.
 - `IPlayerAction.StartTime` is "when the start position was (or would have been) played": a start from a mark sets

@@ -1,89 +1,151 @@
 name: Build and test NexT player
 
+# Restore, build Debug and Release, run the unit tests, and on Release build the installer.
+# Artifacts: the test results of both configurations, the Release build output, the installer.
+
 on:
   push:
     branches: [ "master", "feature/*" ]
   pull_request:
     branches: [ "master" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
 
 jobs:
   build:
+    name: build (${{ matrix.configuration }})
     strategy:
+      fail-fast: false
+      # test-filter: the vstest test case filter of the tests that cannot pass here
+      # - Speak_Mix speaks Cyrillic text: it needs a Russian voice, which the runner does not have
+      # - the panning model tests read the samples through ITestDataWriter, which only a Debug build calls
+      #   (VolumeProvider, #If DEBUG): they run in Debug only
       matrix:
-        configuration: [Debug, Release]
+        include:
+        - configuration: Debug
+          test-filter: FullyQualifiedName!=VoiceControlLibraryTests.SpeechSynthesizerTests.Speak_Mix
+        - configuration: Release
+          test-filter: FullyQualifiedName!=VoiceControlLibraryTests.SpeechSynthesizerTests.Speak_Mix&TestCategory!=ConstantPower panning model&TestCategory!=ConstantVolume panning model&TestCategory!=Fixed panning model
 
-    runs-on: windows-latest  # For a list of available runner types, refer to
-                             # https://help.github.com/en/actions/reference/workflow-syntax-for-github-actions#jobsjob_idruns-on
+    # windows-2025 has Visual Studio 2022 Enterprise with the Installer Projects extension (needed for the .vdproj)
+    runs-on: windows-2025
 
     env:
-      Solution_Name: NextPlayer.sln
-      Test_Project_Path: '**\*Tests.*proj'
-      Installer_Project_Path: SetupNextPlayer\SetupNextPlayer.vdproj
-      Setup_Path: ${{ github.workspace }}\setup
+      CONFIGURATION: ${{ matrix.configuration }}
+      SOLUTION: NextPlayer.sln
+      TEST_FILTER: ${{ matrix.test-filter }}
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
+      uses: actions/checkout@v7
 
-    # Install the .NET Core workload
-    - name: Install .NET Core
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: 8.0.x
+    # MSBuild on the PATH, and its errors and warnings as annotations
+    - name: Set up MSBuild
+      uses: microsoft/setup-msbuild@v3
 
-    # Add  MSBuild to the PATH: https://github.com/microsoft/setup-msbuild
-    - name: Setup MSBuild.exe
-      uses: microsoft/setup-msbuild@v2
+    # packages.config projects and the one PackageReference project (DrawingLibrary)
+    - name: Restore NuGet packages
+      run: msbuild $env:SOLUTION -t:Restore -p:RestorePackagesConfig=true "-p:Configuration=$env:CONFIGURATION" "-p:Platform=Any CPU" -nologo -v:m
 
-    - name: Setup NuGet
-      uses: NuGet/setup-nuget@v2.0.0
+    - name: Build
+      run: msbuild $env:SOLUTION "-p:Configuration=$env:CONFIGURATION" "-p:Platform=Any CPU" -m -nologo -v:m
 
-    - name: Setup VSTest Path
-      uses: darenm/Setup-VSTest@v1.3
-
-    - name: Restore NuGet Packages
-      run: nuget restore "${{env.Solution_Name}}"
-
-    - name: Create output directory
-      run: mkdir -p "${{env.Setup_Path}}"
-
-    - name: Build the code
-      run: msbuild "${{env.Solution_Name}}" /p:Configuration=${{matrix.configuration}} /p:Platform="Any CPU"
-
-    # Execute all unit tests in the solution
-    - name: Execute unit tests
-      run: vstest.console.exe /Platform:x64 "${{env.Solution_Name}}"
-
-    - name: Setup VS Dev Environment
-      uses: seanmiddleditch/gha-setup-vsdevenv@v4
-
-    - name: Update output path in the project
-      if: ${{ matrix.configuration == 'Release' }}
+    - name: Run unit tests
       run: |
-        $OUTPATH = $("${{env.Setup_Path}}" -replace '\\', '\\')
-        ls -Recurse -Include '*.vdproj' | %{ $p = Get-Content $_ ; $r = $p -replace '"OutputFilename" = "([0-9]+):.+(\\\\SetupNextPlayer.msi)"', ('"OutputFilename" = "$1:' + $OUTPATH + '$2"') ; $r | Set-Content $_ }
-        echo "Output path set to '$OUTPATH'."
+        function Format-Annotation([string]$text) { $text -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A' }
 
-    - name: Fix error 8000000A (DisableOutOfProc)
+        $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+        $vstest = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\TestWindow\vstest.console.exe'
+        $arguments = @(
+            "PlayerTests\bin\$env:CONFIGURATION\PlayerTests.dll",
+            "VoiceControlLibraryTests\bin\$env:CONFIGURATION\VoiceControlLibraryTests.dll",
+            '/Platform:x64', '/Settings:Tests.runsettings', '/Logger:trx', '/ResultsDirectory:TestResults')
+        if ($env:TEST_FILTER) { $arguments += "/TestCaseFilter:$env:TEST_FILTER" }
+
+        $started = Get-Date
+        & $vstest @arguments
+        $testExit = $LASTEXITCODE
+
+        "Unit tests ($env:CONFIGURATION), filter: ``$env:TEST_FILTER``" >> $env:GITHUB_STEP_SUMMARY
+        '' >> $env:GITHUB_STEP_SUMMARY
+        '| Results | Total | Passed | Failed | Not run |' >> $env:GITHUB_STEP_SUMMARY
+        '|---|---|---|---|---|' >> $env:GITHUB_STEP_SUMMARY
+
+        foreach ($trx in Get-ChildItem TestResults -Filter *.trx | Where-Object LastWriteTime -ge $started) {
+            [xml]$run = Get-Content $trx.FullName
+            $c = $run.TestRun.ResultSummary.Counters
+            "| $($trx.Name) | $($c.total) | $($c.passed) | $($c.failed) | $($c.notExecuted) |" >> $env:GITHUB_STEP_SUMMARY
+
+            foreach ($result in @($run.TestRun.Results.UnitTestResult | Where-Object outcome -eq 'Failed')) {
+                "::error::$(Format-Annotation "$($result.testName): $($result.Output.ErrorInfo.Message)")"
+            }
+        }
+
+        exit $testExit
+
+    - name: Upload test results
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: test-results-${{ matrix.configuration }}
+        path: TestResults
+        if-no-files-found: warn
+
+    - name: Upload Release build output
       if: ${{ matrix.configuration == 'Release' }}
-      run: |
-        $visualStudioWherePath = ('{0}/Microsoft Visual Studio/Installer/vswhere.exe' -f ${Env:ProgramFiles(x86)});
-        $visualStudioInstallationPath = & $visualStudioWherePath -latest -products 'Microsoft.VisualStudio.Product.Enterprise' -property 'installationPath';
-        $currentWorkingDirectory = ('{0}/Common7/IDE/CommonExtensions/Microsoft/VSI/DisableOutOfProcBuild' -f $visualStudioInstallationPath);
-        Set-Location -Path $currentWorkingDirectory;
-        $disableOutOfProcBuildPath = ('{0}/DisableOutOfProcBuild.exe' -f $currentWorkingDirectory);
-        & $disableOutOfProcBuildPath;
-        
+      uses: actions/upload-artifact@v7
+      with:
+        name: NextPlayer-Release
+        path: |
+          NextPlayer\bin\Release
+          !NextPlayer\bin\Release\app.publish
+
+    # devenv.com builds the Visual Studio Installer project; MSBuild skips it
     - name: Build installer
       if: ${{ matrix.configuration == 'Release' }}
-      run: devenv.com "${{env.Installer_Project_Path}}" /build "${{matrix.configuration}}|Any CPU"
+      run: |
+        $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
 
-    # Upload the package: https://github.com/marketplace/actions/upload-a-build-artifact
-    - name: Upload build artifacts
+        # Out-of-process builds of installer projects fail with HRESULT 8000000A on build machines
+        $fixDir = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\VSI\DisableOutOfProcBuild'
+        if (-not (Test-Path "$fixDir\DisableOutOfProcBuild.exe")) { "::error::The Installer Projects extension is not installed in $vs."; exit 1 }
+
+        Push-Location $fixDir
+        & .\DisableOutOfProcBuild.exe
+        Pop-Location
+
+        $log = Join-Path $env:RUNNER_TEMP 'devenv.log'
+        & (Join-Path $vs 'Common7\IDE\devenv.com') $env:SOLUTION /Build "$env:CONFIGURATION|Any CPU" /Project SetupNextPlayer\SetupNextPlayer.vdproj /Out $log
+        $buildExit = $LASTEXITCODE
+
+        if ($buildExit -ne 0) {
+            Get-Content $log | Where-Object { $_ -match '\berror\b' } | Select-Object -First 20 | ForEach-Object { "::error title=devenv::$_" }
+            exit $buildExit
+        }
+
+        # the project writes to ..\..\Setup relative to itself: a sibling of the repository
+        $setup = Join-Path (Split-Path -Parent $env:GITHUB_WORKSPACE) 'Setup'
+        $msi = Join-Path $setup 'SetupNextPlayer.msi'
+        if (-not (Test-Path $msi)) { "::error::$msi was not built."; exit 1 }
+
+        $target = Join-Path $env:RUNNER_TEMP 'setup'
+        New-Item -ItemType Directory -Force $target | Out-Null
+        Copy-Item (Join-Path $setup '*') $target -Recurse
+        Get-ChildItem $target | ForEach-Object { "$($_.Name) $($_.Length)" }
+
+    - name: Upload installer
       if: ${{ matrix.configuration == 'Release' }}
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v7
       with:
         name: setup
-        path: ${{env.Setup_Path}}
+        path: ${{ runner.temp }}\setup

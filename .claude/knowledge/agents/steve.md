@@ -42,6 +42,28 @@
   which devenv recomputes from the project outputs when it builds the setup (not yet proven by a devenv run here);
   the stored list is years old (NAudio 1.9, Xceed 3.7), so it was never the source of truth. A package change
   needs no edit there; `devenv.com NextPlayer.sln /Build Release` is the check.
+## CI (`.github/workflows/dotnet-desktop.yml`)
+
+- No `gh` here. The public API without a login (60 requests an hour, `User-Agent` header needed) gives runs
+  (`actions/runs?branch=...`), jobs and step conclusions (`runs/<id>/jobs`), artifacts with sizes
+  (`runs/<id>/artifacts`) and annotations (`commits/<sha>/check-runs`, then `check-runs/<id>/annotations`); job logs,
+  step summaries and artifact downloads need a login. So a step that fails must say why in `::error::` lines.
+- Runner image readmes (VS edition, extensions, SDKs) are at
+  `raw.githubusercontent.com/actions/runner-images/main/images/windows/Windows2025-Readme.md` (no API quota).
+  `windows-2025` and `windows-2022` have VS 2022 Enterprise 17.14 and `VisualStudioClient.MicrosoftVisualStudio2022InstallerProjects`
+  3.0.0: the `.vdproj` builds there with `devenv.com` (after `DisableOutOfProcBuild.exe`) in about 75 s.
+- A local mirror of the workflow: a scratch script that cuts the `run: |` blocks of named steps out of the YAML and
+  runs them with `CONFIGURATION`, `TEST_FILTER`, `GITHUB_STEP_SUMMARY`, `RUNNER_TEMP`, `GITHUB_WORKSPACE` set, and a
+  `msbuild.cmd` shim that adds `-p:PostBuildEvent=` (keeps the user's visualizer). Restore, build and tests ran in
+  about 70 s locally and caught the Release-only failures before the second push.
+- `msbuild -t:Restore -p:RestorePackagesConfig=true` restores the `packages.config` projects and the
+  `PackageReference` one in one go, on the runner and locally (no `nuget.exe` on this machine's PATH).
+- Tests that cannot pass in CI: the panning model tests need a Debug build (`VolumeProvider`, `#If DEBUG` around
+  the `ITestDataWriter` call); `Speak_Mix` needs a Russian voice. The runner has "Microsoft David Desktop", and
+  `Speak_David`'s exact length matches there.
+- vstest `/TestCaseFilter:` takes category names with spaces in one PowerShell argument
+  (`"/TestCaseFilter:$env:TEST_FILTER"`), `&` joins the conditions.
+- In PowerShell, `git commit -F -` with a here-string does not pipe; write the message to a file and pass its path.
 
 ## Running the player (`.claude/scripts/player.ps1`)
 

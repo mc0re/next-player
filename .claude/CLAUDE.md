@@ -40,7 +40,10 @@ Everything goes through `.claude/scripts/player.ps1` (run it without arguments f
 all the actions):
 
 - `player.ps1 build [Debug|Release]` - MSBuild of the solution, about a minute. `dotnet build` does not work for
-  these projects. Packages are restored already; after a package change run `nuget restore NextPlayer.sln`.
+  these projects. Packages are restored already; after a package change run
+  `MSBuild NextPlayer.sln -t:restore -p:RestorePackagesConfig=true` (there is no `nuget.exe` here) and
+  `.claude/scripts/check-redirects.ps1`. The tests need `Tests.runsettings` (MSTest 4 ignores the binding
+  redirects without it); `player.ps1 test` passes it.
 - `player.ps1 test [filter] [-Coverage]` - both MSTest assemblies with `vstest.console.exe`, about a minute for
   all the tests (more than 500); `filter` is a vstest test case filter (`"FullyQualifiedName~DelayedBuffer"`). `-Coverage` prints the
   line coverage per production assembly and writes `C:\Temp\next-player\TestResults\coverage.cobertura.xml`.
@@ -68,8 +71,10 @@ all the actions):
 - Screenshots and other run output go to `C:\Temp\next-player\<task>\round<N>\`, never into the repository.
 - Visual Studio is usually open on this solution. A build from the command line works beside it; never stop
   `devenv` or a player the user started, and report a locked `bin` file instead of working around it.
-- CI is `.github/workflows/dotnet-desktop.yml` (GitHub Actions, Windows runner: NuGet restore, MSBuild, vstest,
-  the installer on Release).
+- CI is `.github/workflows/dotnet-desktop.yml` (GitHub Actions, `windows-2025`, Debug and Release: NuGet restore,
+  MSBuild, both test assemblies with vstest, the installer through `devenv.com` on Release; artifacts: test results,
+  the Release build output, the `.msi`). The tests it cannot run are left out by the matrix's `test-filter` (see
+  `.claude/tasks/ci-pipeline.md`); a run can also be started by hand (`workflow_dispatch`).
 
 ## Visual Basic formatting conventions
 

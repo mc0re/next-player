@@ -32,3 +32,6 @@ devenv.com .\NextPlayer.sln /Build Release
 ```
 
 3. Copy `..\Setup\*.msi` to the cloud using e.g. _Filezilla_.
+
+The CI workflow (`.github/workflows/dotnet-desktop.yml`) builds the installer on every push as well: the artifact
+`setup` of a run holds `SetupNextPlayer.msi` and whatever else the installer project writes to `..\Setup`.

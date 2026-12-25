@@ -119,6 +119,8 @@
     <Compile Include="Data models\PlayerActionAutomation.vb" />
     <Compile Include="Data models\PlayerActionPanningAutomation.vb" />
     <Compile Include="Data models\SoundPositionModes.vb" />
+    <Compile Include="Helper classes\ActionPropertyInfo.vb" />
+    <Compile Include="Helper classes\AffectsCommandsAttribute.vb" />
     <Compile Include="Helper classes\AffectsStructureAttribute.vb" />
     <Compile Include="Data models\AutomationPoint.vb" />
     <Compile Include="Data models\EffectOperationTypes.vb" />

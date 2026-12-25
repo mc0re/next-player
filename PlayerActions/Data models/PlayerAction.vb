@@ -35,22 +35,29 @@ Public MustInherit Class PlayerAction
 
 
     ''' <summary>
-    ''' Helper function to raise the event.
-    ''' NB. BindingList does not propagate properties of derived objects.
+    ''' Helper function to raise the event; a change of a saved property marks the action as modified.
     ''' </summary>
+    ''' <remarks>
+    ''' The binding list relays the change on this thread but names only the base class's properties: the playlist
+    ''' takes the property from <see cref="RaisedProperty"/>.
+    ''' </remarks>
     Protected Sub RaisePropertyChanged(propName As String)
-        Dim pi = Me.GetType().GetProperty(propName)
-        Dim ign = pi.GetCustomAttribute(Of XmlIgnoreAttribute)()
-        Dim ser = pi.GetCustomAttribute(Of SerializedAsAttribute)()
-        If ign Is Nothing OrElse ser IsNot Nothing Then IsSaveNeeded = True
+        Dim info = ActionPropertyInfo.Get(Me.GetType(), propName)
+        If info.IsSaved Then IsSaveNeeded = True
 
-        RaiseEvent PropertyChanged(Me, New PropertyChangedEventArgs(propName))
+        Dim outer = sRaisedProperty
+        sRaisedProperty = info
+
+        Try
+            RaiseEvent PropertyChanged(Me, New PropertyChangedEventArgs(propName))
+        Finally
+            sRaisedProperty = outer
+        End Try
     End Sub
 
 
     ''' <summary>
     ''' Helper function to raise the event.
-    ''' NB. BindingList does not propagate properties of derived objects.
     ''' </summary>
     Protected Sub RaisePropertyChanged(Of T)(prop As Expressions.Expression(Of Func(Of T)))
         RaisePropertyChanged(PropertyChangedHelper.GetPropertyName(prop))
@@ -62,6 +69,24 @@ Public MustInherit Class PlayerAction
 #Region " Constants "
 
     Public Shared ReadOnly PlaceHolder As PlayerAction = New PlayerActionPlaceholder()
+
+#End Region
+
+
+#Region " RaisedProperty read-only property "
+
+    <ThreadStatic>
+    Private Shared sRaisedProperty As ActionPropertyInfo
+
+
+    ''' <summary>
+    ''' The property whose change the current thread is raising; Nothing outside a raise.
+    ''' </summary>
+    Friend Shared ReadOnly Property RaisedProperty As ActionPropertyInfo
+        Get
+            Return sRaisedProperty
+        End Get
+    End Property
 
 #End Region
 
@@ -641,7 +666,7 @@ Public MustInherit Class PlayerAction
     ''' From which position the playback starts.
     ''' </summary>
     ''' <remarks>
-    ''' A derived class raises the change of this name, so the list sees it (it does not see derived properties).
+    ''' A derived class raises the change of this name: the playlist sees the attributes of this one.
     ''' </remarks>
     <XmlIgnore()>
     <IgnoreForReport()>
@@ -661,7 +686,7 @@ Public MustInherit Class PlayerAction
     ''' Where the playback stops, counted from the end.
     ''' </summary>
     ''' <remarks>
-    ''' A derived class raises the change of this name, so the list sees it (it does not see derived properties).
+    ''' A derived class raises the change of this name: the playlist sees the attributes of this one.
     ''' </remarks>
     <XmlIgnore()>
     <IgnoreForReport()>
@@ -681,10 +706,11 @@ Public MustInherit Class PlayerAction
     ''' Whether the action has a "play from here" mark.
     ''' </summary>
     ''' <remarks>
-    ''' A derived class raises the change of this name, so the list sees it (it does not see derived properties).
+    ''' A derived class raises the change of this name: the playlist reports it (<see cref="AffectsCommandsAttribute"/>).
     ''' </remarks>
     <XmlIgnore()>
     <IgnoreForReport()>
+    <AffectsCommands>
     Public Overridable ReadOnly Property HasPlayFromPosition As Boolean
         Get
             Return False

@@ -599,7 +599,7 @@ Public Class AppConfiguration
     Private WithEvents mCurrentPlaylist As IPlaylist
 
 
-    Private Sub CurrentPlaylistPropertyChanged() Handles mCurrentPlaylist.PropertyChanged, mCurrentPlaylist.CollectionChanged
+    Private Sub CurrentPlaylistPropertyChanged() Handles mCurrentPlaylist.PropertyChanged
         Dispatcher.BeginInvoke(Sub() InvalidateProperty(CurrentActionCollectionProperty))
     End Sub
 

@@ -421,8 +421,8 @@ Public Class AudioManager
     ''' </summary>
     ''' <remarks>
     ''' Runs on the thread that changed the list, usually the UI thread. A move is a removal and an insertion,
-    ''' a removal does not say what was removed, and every change is raised twice; so the library is never called
-    ''' from here, but once per burst of changes (<see cref="TakePlaylistSnapshot"/> is posted).
+    ''' a removal does not say what was removed, and one edit can change several properties; so the library is never
+    ''' called from here, but once per burst of changes (<see cref="TakePlaylistSnapshot"/> is posted).
     ''' </remarks>
     Private Sub ActionListChangedHandler(sender As Object, args As NotifyCollectionChangedEventArgs) Handles mActionList.CollectionChanged
         Dim pargs = CType(args, PlayerNotifyCollectionChangedEventArgs)

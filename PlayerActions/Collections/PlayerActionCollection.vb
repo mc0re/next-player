@@ -87,8 +87,9 @@ Public Class PlayerActionCollection
     ''' <summary>
     ''' Raise PropertyChanged event with Replace event and changed property information.
     ''' </summary>
+    ''' <remarks>Only the changed item can have been marked as modified since the last change.</remarks>
     Private Sub RaiseCollectionChangedProperty(changedItem As IPlayerAction, prop As PropertyDescriptor)
-        IsSaveNeeded = IsSaveNeeded OrElse IsItemSaveNeeded()
+        IsSaveNeeded = IsSaveNeeded OrElse changedItem.IsSaveNeeded
         Dim args = New PlayerNotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, changedItem, prop)
         RaiseEvent CollectionChanged(Me, args)
     End Sub
@@ -114,6 +115,14 @@ Public Class PlayerActionCollection
     End Sub
 
 
+    ''' <summary>
+    ''' Pass a change of the list on; a change of an item's property only when it is saved or affects the structure,
+    ''' the triggers or the commands (<see cref="ActionPropertyInfo.IsReported"/>).
+    ''' </summary>
+    ''' <remarks>
+    ''' Runs on the thread that changed the list or the item: a playing item reports its position on the player's
+    ''' thread, which is why the play state (position, effective volume, ...) is not passed on.
+    ''' </remarks>
     Private Sub RaiseCollectionChanged(sender As Object, args As ListChangedEventArgs) Handles mItems.ListChanged
         If Not sIsUpdateEventEnabled Then Return
 
@@ -125,7 +134,13 @@ Public Class PlayerActionCollection
             Case ListChangedType.ItemMoved
                 RaiseCollectionChangedMove(Nothing, args.OldIndex, args.NewIndex)
             Case ListChangedType.ItemChanged
-                RaiseCollectionChangedProperty(Items(args.NewIndex), args.PropertyDescriptor)
+                Dim item = Items(args.NewIndex)
+                Dim info = If(args.PropertyDescriptor Is Nothing,
+                              PlayerAction.RaisedProperty,
+                              ActionPropertyInfo.Get(item.GetType(), args.PropertyDescriptor.Name))
+                If info IsNot Nothing AndAlso Not info.IsReported Then Return
+
+                RaiseCollectionChangedProperty(item, info?.Descriptor)
             Case Else
                 RaiseCollectionChangedReset()
         End Select
@@ -202,11 +217,6 @@ Public Class PlayerActionCollection
             RaisePropertyChanged(Function() Items)
         End Set
     End Property
-
-
-    Private Sub ItemsCollectionChanged(sender As Object, args As ListChangedEventArgs) Handles mItems.ListChanged
-        RaiseCollectionChanged(sender, args)
-    End Sub
 
 
     Private ReadOnly Property ActiveItems As IEnumerable(Of IPlayerAction)
@@ -1003,14 +1013,14 @@ Public Class PlayerActionCollection
     ''' Checks XmlIgnore attribute.
     ''' </remarks>
     Public Shared Function CanAffectXml(args As PlayerNotifyCollectionChangedEventArgs) As Boolean
-        ' BindingList does not propagate new derived properties.
-        ' We don't know, which property has been changed, it could be a persistant one.
+        ' A change without a property (an item replaced) could be a persistent one.
         If args.ChangedProperty Is Nothing Then
             Return True
         End If
 
-        ' Marked properties are not saved.
-        Return args.ChangedProperty.Attributes.OfType(Of XmlIgnoreAttribute)().IsEmpty()
+        ' Marked properties are not saved, unless they are saved by other means.
+        Return args.ChangedProperty.Attributes.OfType(Of XmlIgnoreAttribute)().IsEmpty() OrElse
+               args.ChangedProperty.Attributes.OfType(Of SerializedAsAttribute)().Any()
     End Function
 
 
@@ -1028,9 +1038,7 @@ Public Class PlayerActionCollection
             Return True
         End If
 
-        ' BindingList does not propagate new derived properties.
-        ' We don't know, which property has been changed, but we know, that no
-        ' derived properties should affect the parallel system.
+        ' A change without a property (an item replaced) is not taken as one.
         If args.ChangedProperty Is Nothing Then
             Return False
         End If
@@ -1045,9 +1053,7 @@ Public Class PlayerActionCollection
     ''' </summary>
     ''' <returns>True if it can</returns>
     Public Shared Function CanAffectTriggers(args As PlayerNotifyCollectionChangedEventArgs) As Boolean
-        ' BindingList does not propagate new derived properties.
-        ' We don't know, which property has been changed, but we know, that
-        ' no derived properties affect triggers.
+        ' A change without a property (an item replaced) is not taken as one.
         If args.ChangedProperty Is Nothing Then
             Return False
         End If

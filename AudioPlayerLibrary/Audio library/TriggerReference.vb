@@ -22,6 +22,12 @@ Public NotInheritable Class TriggerReference
     ''' </summary>
     Private mBasePosition As TimeSpan
 
+
+    ''' <summary>
+    ''' The values of the action the end is worked out from: its duration, start and stop position.
+    ''' </summary>
+    Private mValues As ActionValues
+
 #End Region
 
 
@@ -105,14 +111,30 @@ Public NotInheritable Class TriggerReference
     ''' There is a number of checks before this method is called.
     ''' So we assume the given action is correctly identified, and thus is about to start.
     ''' </param>
-    ''' <remarks>The play position is not read: it is set later, on the UI thread.</remarks>
+    ''' <remarks>
+    ''' Reads the action's values and <see cref="IPlayerAction.StartTime"/> now: for a caller on the thread that owns
+    ''' the action. The play position is not read: it is set later, on the UI thread.
+    ''' </remarks>
     Public Sub New(act As IPlayerAction)
+        Me.New(ActionValues.Take(act), act.StartTime)
+    End Sub
+
+
+    ''' <summary>
+    ''' The anchor of an action started at the given time.
+    ''' </summary>
+    ''' <param name="startTime">
+    ''' The playlist time at which its start position was (or would have been) played [ms]
+    ''' </param>
+    ''' <remarks>The play position is not read: it is set later, on the UI thread.</remarks>
+    Friend Sub New(values As ActionValues, startTime As Double)
         IsAbsolute = False
         IsStarted = True
-        StartTime = act.StartTime
-        Action = act
-        mBaseTime = act.StartTime
-        mBasePosition = act.StartPosition
+        Me.StartTime = startTime
+        Action = values.Action
+        mValues = values
+        mBaseTime = startTime
+        mBasePosition = values.StartPosition
         UpdateEndTime()
     End Sub
 
@@ -136,12 +158,13 @@ Public NotInheritable Class TriggerReference
     ''' minus what has been played since the start position.
     ''' </summary>
     ''' <param name="currentTime">Current, usually playlist, time</param>
+    ''' <remarks>Reads the action's play position: the player and the operator move it.</remarks>
     Public Sub CalculateEndTime(currentTime As Double)
         mBaseTime = currentTime
 
         If Action IsNot Nothing Then
             mBasePosition = Action.PlayPosition
-            _StartTime = currentTime - (mBasePosition - Action.StartPosition).TotalMilliseconds
+            _StartTime = currentTime - (mBasePosition - mValues.StartPosition).TotalMilliseconds
         End If
 
         UpdateEndTime()
@@ -152,9 +175,9 @@ Public NotInheritable Class TriggerReference
     ''' Calculate anchor's end time again from the action's duration and stop position, keeping the base.
     ''' </summary>
     Public Sub UpdateEndTime()
-        If Action?.HasDuration Then
-            Dim leftToPlay = Action.Duration.TotalMilliseconds -
-                             Action.StopPosition.TotalMilliseconds -
+        If mValues IsNot Nothing AndAlso mValues.HasDuration Then
+            Dim leftToPlay = mValues.Duration.TotalMilliseconds -
+                             mValues.StopPosition.TotalMilliseconds -
                              mBasePosition.TotalMilliseconds
 
             _EndTime = mBaseTime + leftToPlay
@@ -162,6 +185,15 @@ Public NotInheritable Class TriggerReference
         Else
             _HasDuration = False
         End If
+    End Sub
+
+
+    ''' <summary>
+    ''' The action's values have changed (an edit, a duration known after the load): the end is worked out from these
+    ''' at the next <see cref="UpdateEndTime"/>.
+    ''' </summary>
+    Friend Sub SetValues(values As ActionValues)
+        mValues = values
     End Sub
 
 

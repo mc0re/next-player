@@ -142,17 +142,17 @@ Public Class AudioManagerQueueTest
 
     <TestMethod>
     Public Sub Operation_Throws_NextRunsAndErrorShown()
+        Dim generator As New TestFailingEffectGenerator()
+        InterfaceMapper.SetInstance(Of IEffectGenerator)(generator)
         CreateManager("PC:1000 pR:10 pS PX")
         Play("C")
         RunInTurn()
-        Dim parallels As New TestFailingList(Item("C").Parallels)
-        Item("C").Parallels = parallels
-        mList.Items.Remove(Item("X"))
-        parallels.IsFailing = True
+        generator.IsFailing = True
+        Item("X").ExecutionType = ExecutionTypes.MainCrossFade
 
         RunInTurn()
 
-        parallels.IsFailing = False
+        generator.IsFailing = False
         Assert.AreEqual(1, mLog.AudioErrors.Count)
         Assert.IsTrue(mLog.AudioErrors(0).StartsWith("Playback operation failed: "))
 
@@ -642,6 +642,23 @@ Public Class AudioManagerQueueTest
         Assert.AreEqual(0, mOffContextCount)
     End Sub
 
+
+    <TestMethod>
+    Public Sub Edit_DuringTick_SeenAfterIt()
+        CreateManager("PA:60 PB-S5")
+        Play("A")
+        RunInTurn()
+        Assert.AreEqual("B@5000", mLog.PendingTriggers)
+        mTicks.Fire()
+        Item("B").DelayBefore = TimeSpan.FromSeconds(8)
+
+        mQueue.RunNext()
+        Assert.AreEqual("B@5000", mLog.PendingTriggers)
+        RunInTurn()
+
+        Assert.AreEqual("B@8000", mLog.PendingTriggers)
+    End Sub
+
 #End Region
 
 
@@ -754,7 +771,8 @@ Public Class AudioManagerQueueTest
 
 
     ''' <summary>
-    ''' A main producer F whose start position throws on demand, added to the list and given to the library.
+    ''' A main producer F whose start check and position update throw on demand, added to the list and given to the
+    ''' library.
     ''' </summary>
     Private Function AddFailingProducer() As TestFailingProducer
         Dim failing As New TestFailingProducer With {

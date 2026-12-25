@@ -12,6 +12,12 @@ Public Class PlaybackStatus
     ''' </summary>
     Private ReadOnly mTimesOfDay As New Dictionary(Of IPlayerAction, Tuple(Of TimeSpan, Double))()
 
+
+    ''' <summary>
+    ''' Gives the values of an action the library works with.
+    ''' </summary>
+    Private ReadOnly mValuesOf As Func(Of IPlayerAction, ActionValues)
+
 #End Region
 
 
@@ -137,8 +143,20 @@ Public Class PlaybackStatus
 
 #Region " Init and clean-up "
 
+    ''' <summary>
+    ''' A status that reads the values of the actions from the actions themselves, on the calling thread.
+    ''' </summary>
     Public Sub New()
+        Me.New(AddressOf ActionValues.Take)
+    End Sub
+
+
+    ''' <summary>
+    ''' A status that reads the values of the actions through the given resolver.
+    ''' </summary>
+    Friend Sub New(valuesOf As Func(Of IPlayerAction, ActionValues))
         mTimeService = InterfaceMapper.GetImplementation(Of ITimeService)()
+        mValuesOf = valuesOf
     End Sub
 
 #End Region
@@ -185,7 +203,7 @@ Public Class PlaybackStatus
         ActiveMainProducer = producer
 
         If producer IsNot Nothing Then
-            NextAction = producer.NextAction
+            NextAction = mValuesOf(producer).NextAction
         End If
 
         SetMainAction(producer, False)
@@ -201,7 +219,7 @@ Public Class PlaybackStatus
             ActiveMainAction = act
 
             If act IsNot Nothing Then
-                NextAction = act.NextAction
+                NextAction = mValuesOf(act).NextAction
             End If
         End If
     End Sub
@@ -218,18 +236,19 @@ Public Class PlaybackStatus
     ''' the local clock, so a daylight-saving change moves the clock, not the target.
     ''' </remarks>
     Public Function GetTimeOfDay(act As IPlayerAction) As Double
+        Dim delay = mValuesOf(act).DelayBefore
         Dim known As Tuple(Of TimeSpan, Double) = Nothing
-        If mTimesOfDay.TryGetValue(act, known) AndAlso known.Item1 = act.DelayBefore Then Return known.Item2
+        If mTimesOfDay.TryGetValue(act, known) AndAlso known.Item1 = delay Then Return known.Item2
 
         Dim now = mTimeService.GetCurrentTime()
         Dim today = mTimeService.ToDateTime(now).Date
-        Dim target = mTimeService.GetTime(today + act.DelayBefore)
+        Dim target = mTimeService.GetTime(today + delay)
 
         If target < now Then
-            target = mTimeService.GetTime(today.AddDays(1) + act.DelayBefore)
+            target = mTimeService.GetTime(today.AddDays(1) + delay)
         End If
 
-        mTimesOfDay(act) = Tuple.Create(act.DelayBefore, target)
+        mTimesOfDay(act) = Tuple.Create(delay, target)
 
         Return target
     End Function

@@ -171,6 +171,7 @@ Public Class SeekCatchUpPlaybackTest
     Public Sub Seek_OverEndedStopEffect_TargetStopped()
         CreatePlaylist("PA:60 EF:10-S5")
         Effect("F").TargetList.Add(Producer("A"))
+        mDriver.TargetsChanged()
         Play("A")
         AdvanceTo(1000)
 

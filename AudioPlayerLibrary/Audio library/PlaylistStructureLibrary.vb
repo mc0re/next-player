@@ -57,6 +57,32 @@
 
 
     ''' <summary>
+    ''' The global parallels by the same rule, from values taken before (<see cref="PlaylistSnapshot"/>).
+    ''' </summary>
+    Public Shared Function GetGlobalParallels(list As IEnumerable(Of ActionValues)) As List(Of IPlayerAction)
+        Return list.
+               TakeWhile(Function(v) v.ExecutionType = ExecutionTypes.Parallel OrElse Not v.CanExecute OrElse Not v.IsEnabled).
+               Where(Function(v) v.CanExecute AndAlso v.IsEnabled).
+               Select(Function(v) v.Action).
+               ToList()
+    End Function
+
+
+    ''' <summary>
+    ''' The first playable main producer by the rule of <see cref="GetFirstAction(IEnumerable(Of IPlayerAction))"/>,
+    ''' from values taken before.
+    ''' </summary>
+    Public Shared Function GetFirstAction(list As IEnumerable(Of ActionValues)) As IPlayerAction
+        Return list.
+               FirstOrDefault(Function(v) v.ExecutionType <> ExecutionTypes.Parallel AndAlso
+                                          v.CanExecute AndAlso
+                                          v.IsEnabled AndAlso
+                                          TypeOf v.Action Is ISoundProducer)?.
+               Action
+    End Function
+
+
+    ''' <summary>
     ''' Go through list items and adjust their structure-related properties.
     ''' </summary>
     Public Shared Function ArrangeStructure(list As ICollection(Of IPlayerAction)) As PlaylistStructureData

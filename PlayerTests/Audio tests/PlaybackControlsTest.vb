@@ -403,6 +403,7 @@ Public Class PlaybackControlsTest
     Public Sub PlayFromMark_StopEffectSkipped_AfterEndDependantFromStopTime()
         CreatePlaylist("PA:60 EF:5-S10 PB:60-E")
         Effect("F").TargetList.Add(Producer("A"))
+        mDriver.TargetsChanged()
         Producer("A").PlayFromPosition = TimeSpan.FromSeconds(30)
 
         mDriver.Play(Item("A"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)

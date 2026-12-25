@@ -40,7 +40,14 @@ Friend Class TestActionProducer
     Public Property Balance As Double Implements ISoundProducer.Balance
 
 
+    Private mUsablePlayFromPosition As TimeSpan?
+
     Public ReadOnly Property UsablePlayFromPosition As TimeSpan? Implements ISoundProducer.UsablePlayFromPosition
+        Get
+            CheckThread(NameOf(UsablePlayFromPosition))
+            Return mUsablePlayFromPosition
+        End Get
+    End Property
 
 
     Public ReadOnly Property PositionMode As PositionAutomationModes? Implements ISoundProducer.PositionMode

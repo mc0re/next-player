@@ -110,7 +110,9 @@
     <Compile Include="Audio library\ManualStarts.vb" />
     <Compile Include="Audio library\MediaEndedEventArgs.vb" />
     <Compile Include="Audio library\NotificationInfo.vb" />
+    <Compile Include="Audio library\ActionValues.vb" />
     <Compile Include="Audio library\PlaybackStatus.vb" />
+    <Compile Include="Audio library\PlaylistSnapshot.vb" />
     <Compile Include="Audio library\PlaylistStructureData.vb" />
     <Compile Include="Audio library\TimerTickResult.vb" />
     <Compile Include="Audio library\TriggerReference.vb" />

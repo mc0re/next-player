@@ -109,8 +109,10 @@ Friend Class TestPlaybackDriver
     ''' <summary>
     ''' A start by the operator's command, "Next" unless given.
     ''' </summary>
+    ''' <remarks>As <see cref="AudioManager.Play"/>: an edit not yet given to the library is given first.</remarks>
     Public Sub Play(act As IPlayerAction, interrupt As ExecutionTypes, Optional command As ManualStarts = ManualStarts.PlayNext)
-        Process(Library.Play(act, interrupt, command))
+        EditsDone()
+        Process(Library.Play(act, interrupt, command, GetMark(act)))
     End Sub
 
 
@@ -118,8 +120,9 @@ Friend Class TestPlaybackDriver
     ''' As <see cref="AudioManager.Restart"/> ("Again"): stop the item, then start it by hand.
     ''' </summary>
     Public Sub Restart(act As IPlayerAction, interrupt As ExecutionTypes)
+        EditsDone()
         Process(Library.StopSingle(act))
-        Process(Library.Play(act, interrupt, ManualStarts.PlayAgain))
+        Process(Library.Play(act, interrupt, ManualStarts.PlayAgain, GetMark(act)))
     End Sub
 
 
@@ -222,6 +225,16 @@ Friend Class TestPlaybackDriver
 
         mIsChangePending = False
         Process(Library.PlaylistChanged(Snapshot()), False)
+    End Sub
+
+
+    ''' <summary>
+    ''' The test has set the targets of an effect by hand: give the library a snapshot, as the edit that arranges the
+    ''' structure would (a change of the targets raises no list event).
+    ''' </summary>
+    Public Sub TargetsChanged()
+        mIsChangePending = True
+        EditsDone()
     End Sub
 
 #End Region
@@ -341,10 +354,18 @@ Friend Class TestPlaybackDriver
 
 
     ''' <summary>
-    ''' The list as <see cref="AudioManager"/> passes it: a copy taken after the edit.
+    ''' The list as <see cref="AudioManager"/> passes it: a copy with the values of the items, taken after the edit.
     ''' </summary>
-    Private Function Snapshot() As IReadOnlyList(Of IPlayerAction)
-        Return mList.Items.Cast(Of IPlayerAction)().ToList()
+    Private Function Snapshot() As PlaylistSnapshot
+        Return PlaylistSnapshot.Take(mList.Items.Cast(Of IPlayerAction)())
+    End Function
+
+
+    ''' <summary>
+    ''' The "play from here" mark of an item as <see cref="AudioManager.Play"/> reads it with the command.
+    ''' </summary>
+    Private Shared Function GetMark(act As IPlayerAction) As TimeSpan?
+        Return TryCast(act, ISoundProducer)?.UsablePlayFromPosition
     End Function
 
 

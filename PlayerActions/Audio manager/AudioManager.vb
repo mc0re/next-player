@@ -309,10 +309,10 @@ Public Class AudioManager
     ''' <summary>
     ''' Set a new playlist to operate on. Resets the status.
     ''' </summary>
-    ''' <remarks>Call it on the UI thread: the list is copied here.</remarks>
+    ''' <remarks>Call it on the UI thread: the list and the values of its items are copied here.</remarks>
     Public Sub SetPlaylist(actionList As PlayerActionCollection) Implements IAudioManager.SetPlaylist
         mActionList = actionList
-        Dim snapshot = actionList.Items.Cast(Of IPlayerAction)().ToList()
+        Dim snapshot = PlaylistSnapshot.Take(actionList.Items.Cast(Of IPlayerAction)())
 
         StartOperation(Sub()
                            ProcessActions(mAudioLib.SetPlaylist(snapshot), False)
@@ -349,13 +349,15 @@ Public Class AudioManager
     ''' <inheritdoc/>
     ''' <remarks>
     ''' Call it on the UI thread: an edit not yet given to the library is given first, so the start sees the list as
-    ''' the operator does (a deleted item is not started).
+    ''' the operator does (a deleted item is not started); the "play from here" mark is read here.
     ''' </remarks>
     Public Sub Play(
         item As IPlayerAction, interrupt As ExecutionTypes, command As ManualStarts) Implements IAudioManager.Play
         FlushPlaylistSnapshot()
+        Dim mark = TryCast(item, ISoundProducer)?.UsablePlayFromPosition
+
         StartOperation(Sub()
-                           ProcessActions(mAudioLib.Play(item, interrupt, command))
+                           ProcessActions(mAudioLib.Play(item, interrupt, command, mark))
                            ReportState()
                        End Sub)
     End Sub
@@ -377,7 +379,9 @@ Public Class AudioManager
 
 
     ''' <inheritdoc/>
+    ''' <remarks>Call it on the UI thread: an edit not yet given to the library is given first.</remarks>
     Public Sub SetNextAction(item As IPlayerAction) Implements IAudioManager.SetNextAction
+        FlushPlaylistSnapshot()
         StartOperation(Sub()
                            mAudioLib.SetNextAction(item)
                            ReportState()
@@ -437,16 +441,17 @@ Public Class AudioManager
 
 
     ''' <summary>
-    ''' Copy the edited list and give it to the library.
+    ''' Copy the edited list with the values of its items and give it to the library.
     ''' </summary>
     ''' <remarks>
-    ''' Runs on the UI thread after the command that edited the list has finished; the newest snapshot wins. Does
-    ''' nothing when a start has taken the snapshot already (<see cref="FlushPlaylistSnapshot"/>).
+    ''' Runs on the UI thread after the command that edited the list has finished, so after the structure was
+    ''' arranged; the newest snapshot wins. Does nothing when a start has taken the snapshot already
+    ''' (<see cref="FlushPlaylistSnapshot"/>).
     ''' </remarks>
     Private Sub TakePlaylistSnapshot()
         If Interlocked.Exchange(mIsSnapshotPosted, 0) = 0 Then Return
 
-        Dim snapshot = mActionList.Items.Cast(Of IPlayerAction)().ToList()
+        Dim snapshot = PlaylistSnapshot.Take(mActionList.Items.Cast(Of IPlayerAction)())
         Dim number = Interlocked.Increment(mSnapshotNumber)
 
         StartOperation(Sub() ApplyPlaylistSnapshot(snapshot, number))
@@ -468,7 +473,7 @@ Public Class AudioManager
     ''' Reconcile the library with a snapshot, unless a newer one is queued behind it.
     ''' </summary>
     ''' <remarks>Runs on the worker.</remarks>
-    Private Sub ApplyPlaylistSnapshot(snapshot As IReadOnlyList(Of IPlayerAction), number As Integer)
+    Private Sub ApplyPlaylistSnapshot(snapshot As PlaylistSnapshot, number As Integer)
         If number <> Volatile.Read(mSnapshotNumber) Then Return
 
         ProcessActions(mAudioLib.PlaylistChanged(snapshot), False)
@@ -639,9 +644,8 @@ Public Class AudioManager
     ''' Copy what the window shows of the library's status.
     ''' </summary>
     ''' <remarks>
-    ''' Runs on the worker. The active parallels may hold Nothing: the library copies the parallel lists while the UI
-    ''' thread rebuilds them. The manual parallels are those the structure numbers, in the order of their numbers:
-    ''' the parallel key N starts the one at position N.
+    ''' Runs on the worker; reads the values the library holds, not the items. The manual parallels are those the
+    ''' structure numbers, in the order of their numbers: the parallel key N starts the one at position N.
     ''' </remarks>
     Private Function CreateState(playbackStatus As PlaybackStatus) As PlaylistState
         Return New PlaylistState With {
@@ -649,10 +653,12 @@ Public Class AudioManager
             .ActiveMainProducer = playbackStatus.ActiveMainProducer,
             .LastMainProducer = playbackStatus.LastMainProducer,
             .ManualParallels = (From a In playbackStatus.ActiveParallels
-                                Where a IsNot Nothing AndAlso
-                                      a.DelayType = DelayTypes.Manual AndAlso
-                                      a.IsEnabled AndAlso
-                                      a.CanExecute).ToList(),
+                                Where a IsNot Nothing
+                                Let values = mAudioLib.GetValues(a)
+                                Where values.DelayType = DelayTypes.Manual AndAlso
+                                      values.IsEnabled AndAlso
+                                      values.CanExecute
+                                Select a).ToList(),
             .NextAction = playbackStatus.NextAction
             }
     End Function
@@ -809,7 +815,7 @@ Public Class AudioManager
     ''' <remarks>Runs on the worker.</remarks>
     Private Sub ProcessEnd(act As ISoundProducer, run As Integer)
         If GetRun(mIssuedRuns, act) <> run Then
-            Logger?.Information($"End of an earlier run of '{act.Name}' ignored: it was started again.")
+            Logger?.Information($"End of an earlier run of '{mAudioLib.GetValues(act).Name}' ignored: it was started again.")
             Return
         End If
 
@@ -835,7 +841,7 @@ Public Class AudioManager
     ''' <remarks>Runs on the worker.</remarks>
     Private Sub ProcessStartFailed(act As ISoundProducer, run As Integer)
         If GetRun(mIssuedRuns, act) <> run Then
-            Logger?.Information($"Failed start of an earlier run of '{act.Name}' ignored: it was started again.")
+            Logger?.Information($"Failed start of an earlier run of '{mAudioLib.GetValues(act).Name}' ignored: it was started again.")
             Return
         End If
 

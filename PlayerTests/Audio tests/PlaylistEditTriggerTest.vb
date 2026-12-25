@@ -1001,6 +1001,34 @@ Public Class PlaylistEditTriggerTest
         Assert.AreEqual("D@5000", Pending())
     End Sub
 
+
+    <TestMethod>
+    Public Sub ChangeDelayBefore_NotYetGiven_TickUsesSnapshot()
+        CreatePlaylist("PA:60 PB-S5")
+        Play("A")
+        Item("B").DelayBefore = TimeSpan.FromSeconds(8)
+
+        AdvanceTo(6000)
+
+        Assert.IsTrue(Item("B").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub ChangeDelayBefore_GivenBetweenTicks_NextTickUsesIt()
+        CreatePlaylist("PA:60 PB-S5")
+        Play("A")
+        AdvanceTo(1000)
+        Item("B").DelayBefore = TimeSpan.FromSeconds(8)
+        mDriver.EditsDone()
+
+        AdvanceTo(6000)
+        Assert.IsFalse(Item("B").IsPlaying)
+        AdvanceTo(9000)
+
+        Assert.IsTrue(Item("B").IsPlaying)
+    End Sub
+
 #End Region
 
 

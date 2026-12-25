@@ -407,6 +407,7 @@
     <Compile Include="Geometry tests\Geometry3DTests.vb" />
     <Compile Include="Utility\TestAssert.vb" />
     <Compile Include="Audio tests\AudioPlaybackLibraryTriggerTest.vb" />
+    <Compile Include="Audio tests\PlaybackSnapshotThreadTest.vb" />
     <Compile Include="Audio tests\PlaylistEditTriggerTest.vb" />
     <Compile Include="Audio tests\PlayFromMarkModelTest.vb" />
     <Compile Include="Audio tests\PlayFromMarkPlaybackTest.vb" />
@@ -422,6 +423,7 @@
     <Compile Include="Audio tests\PlaybackKeepAwakeTest.vb" />
     <Compile Include="Audio tests\OperationQueueTest.vb" />
     <Compile Include="Audio tests\TimerTickSourceTest.vb" />
+    <Compile Include="AudioLib helpers\TestFailingEffectGenerator.vb" />
     <Compile Include="AudioLib helpers\TestFailingProducer.vb" />
     <Compile Include="AudioLib helpers\TestPlaybackDriver.vb" />
     <Compile Include="AudioLib helpers\TestPlayerCue.vb" />

@@ -223,7 +223,7 @@ Friend Class TestPlayerProducer
 
 #Region " ISoundProducer implementation "
 
-    Public Function CheckCanStart() As Boolean Implements ISoundProducer.CheckCanStart
+    Public Overridable Function CheckCanStart() As Boolean Implements ISoundProducer.CheckCanStart
         Return Not IsSourceMissing
     End Function
 

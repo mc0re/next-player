@@ -501,6 +501,7 @@ Public Class PlayFromMarkPlaybackTest
     Public Sub StartFromMark_SkippedStopEffectRunning_StartsAlongItsCurve()
         CreatePlaylist("PA:60 EF:30-S5")
         Effect("F").TargetList.Add(Producer("A"))
+        mDriver.TargetsChanged()
         SetMark("A", 20)
 
         Play("A")
@@ -514,6 +515,7 @@ Public Class PlayFromMarkPlaybackTest
     Public Sub StartFromMark_SkippedStopEffectEnded_TargetStopped()
         CreatePlaylist("PA:60 EF:10-S5")
         Effect("F").TargetList.Add(Producer("A"))
+        mDriver.TargetsChanged()
         SetMark("A", 20)
 
         Play("A")
@@ -529,6 +531,7 @@ Public Class PlayFromMarkPlaybackTest
     Public Sub StartFromMark_SkippedStopEffectEnded_ReportedAsEnded()
         CreatePlaylist("PA:60 EF:10-S5")
         Effect("F").TargetList.Add(Producer("A"))
+        mDriver.TargetsChanged()
         SetMark("A", 20)
 
         Play("A")
@@ -541,6 +544,7 @@ Public Class PlayFromMarkPlaybackTest
     Public Sub StartFromMark_SkippedStopEffectEnded_PlayingTargetStopped()
         CreatePlaylist("pG:100 PA:60 EF:10-S5")
         Effect("F").TargetList.Add(Producer("G"))
+        mDriver.TargetsChanged()
         Play("G")
         AdvanceTo(10000)
         SetMark("A", 20)

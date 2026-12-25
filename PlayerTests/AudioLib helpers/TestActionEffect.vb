@@ -9,7 +9,17 @@ Friend Class TestActionEffect
 
     Public Property EffectTargetParallel As EffectTargets Implements ISoundAutomation.EffectTargetParallel
 
-    Public Property TargetList As IList(Of ISoundProducer) = New List(Of ISoundProducer)() Implements ISoundAutomation.TargetList
+    Private mTargetList As IList(Of ISoundProducer) = New List(Of ISoundProducer)()
+
+    Public Property TargetList As IList(Of ISoundProducer) Implements ISoundAutomation.TargetList
+        Get
+            CheckThread(NameOf(TargetList))
+            Return mTargetList
+        End Get
+        Set(value As IList(Of ISoundProducer))
+            mTargetList = value
+        End Set
+    End Property
 
     Public Sub PrepareStartAt(position As TimeSpan) Implements ISoundAutomation.PrepareStartAt
         PrepareStart()

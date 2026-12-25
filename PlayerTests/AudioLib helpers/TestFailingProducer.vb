@@ -1,6 +1,6 @@
 ﻿''' <summary>
 ''' A producer whose code run by the playback worker throws on demand (the start check, the position update), so a
-''' library operation fails after it has changed the playback status.
+''' library operation fails after it has changed the playback status; its stop throws on demand too.
 ''' </summary>
 Friend Class TestFailingProducer
     Inherits TestPlayerProducer
@@ -11,6 +11,12 @@ Friend Class TestFailingProducer
     ''' Whether the start check and the position update throw.
     ''' </summary>
     Public Property IsFailing As Boolean
+
+
+    ''' <summary>
+    ''' Whether a stop throws (on the UI thread, while the manager applies a batch).
+    ''' </summary>
+    Public Property IsStopFailing As Boolean
 
 #End Region
 
@@ -28,6 +34,13 @@ Friend Class TestFailingProducer
         If IsFailing Then Throw New InvalidOperationException("Position not readable.")
 
         MyBase.UpdatePlayPosition()
+    End Sub
+
+
+    Public Overrides Sub [Stop](intendedResume As Boolean)
+        If IsStopFailing Then Throw New InvalidOperationException("Stop failed.")
+
+        MyBase.Stop(intendedResume)
     End Sub
 
 #End Region

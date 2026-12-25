@@ -605,7 +605,10 @@ Public Class AudioManager
     ''' it (same type, same throw site) only as a short debug line, so a tick that fails every time floods nothing.
     ''' </summary>
     ''' <param name="isTick">Whether a tick failed; the failure of any other operation is always shown</param>
-    ''' <remarks>Runs on the worker. A tick that runs through forgets the failure.</remarks>
+    ''' <remarks>
+    ''' Runs on the worker, or on the creator's thread for a failure while applying a batch. A tick that runs through
+    ''' forgets the failure.
+    ''' </remarks>
     Private Sub ReportFailure(ex As Exception, isTick As Boolean)
         If isTick AndAlso Not mErrorFilter.IsNew(ex) Then
             Logger?.Debug("Playback operation failed again: {Message}", ex.Message)
@@ -687,57 +690,91 @@ Public Class AudioManager
             runs(act) = mIssuedRuns.AddOrUpdate(act, 1, Function(a, run) run + 1)
         Next
 
-        mCallbackSc.Post(Sub()
-                             For Each act In playActions.Pausing
-                                 act.Stop(True)
-                                 RaisePlaybackEnded(act)
-                             Next
-
-                             For Each act In playActions.Stopping
-                                 act.Stop(False)
-                                 UnwatchProducer(act)
-                                 RaisePlaybackEnded(act)
-                             Next
-
-                             ' First prepare to start the producers, so non-producers have references
-                             For Each act In playActions.StartingProducers
-                                 mAppliedRuns(act) = runs(act)
-                                 WatchProducer(act)
-                                 PrepareProducer(act, playActions)
-                             Next
-
-                             ' Start the non-producers, so their effect is applied at once
-                             For Each act In playActions.StartingNonProducers
-                                 PrepareNonProducer(act, playActions)
-                                 act.Start()
-                                 RaisePlaybackStarted(act)
-                             Next
-
-                             ' Finally start the producers
-                             For Each act In playActions.StartingProducers
-                                 act.Start()
-                                 RaisePlaybackStarted(act)
-                             Next
-
-                             ' Start the producers with applied automations
-                             For Each act In playActions.Resuming
-                                 act.Start()
-                                 RaisePlaybackStarted(act)
-                             Next
-
-                             ' The play positions now belong to these starts
-                             If playActions.StartNumbers.Any() Then
-                                 StartOperation(Sub() mAudioLib.ActionsStarted(playActions.StartNumbers))
-                             End If
-
-                             RaiseStateChanged(Volatile.Read(mState))
-                             postAction?.Invoke()
-                         End Sub, Nothing)
+        mCallbackSc.Post(Sub() ApplyActions(playActions, runs, postAction), Nothing)
 
         If startTimer Then
             RequestTick()
             StartProgressTimer()
         End If
+    End Sub
+
+
+    ''' <summary>
+    ''' Apply what the library decided: pause, stop, prepare and start the items, then report the starts back and run
+    ''' <paramref name="postAction"/>.
+    ''' </summary>
+    ''' <param name="runs">The run number of every starting producer</param>
+    ''' <remarks>
+    ''' Runs on the creator's thread. Each item is applied on its own: one that throws is reported
+    ''' (<see cref="ReportFailure"/>) and the rest of the batch goes on.
+    ''' </remarks>
+    Private Sub ApplyActions(
+        playActions As AudioActions, runs As Dictionary(Of IPlayerAction, Integer), postAction As Action)
+
+        For Each act In playActions.Pausing
+            ApplySafely(Sub()
+                            act.Stop(True)
+                            RaisePlaybackEnded(act)
+                        End Sub)
+        Next
+
+        For Each act In playActions.Stopping
+            ApplySafely(Sub()
+                            act.Stop(False)
+                            UnwatchProducer(act)
+                            RaisePlaybackEnded(act)
+                        End Sub)
+        Next
+
+        ' First prepare to start the producers, so non-producers have references
+        For Each act In playActions.StartingProducers
+            ApplySafely(Sub()
+                            mAppliedRuns(act) = runs(act)
+                            WatchProducer(act)
+                            PrepareProducer(act, playActions)
+                        End Sub)
+        Next
+
+        ' Start the non-producers, so their effect is applied at once
+        For Each act In playActions.StartingNonProducers
+            ApplySafely(Sub()
+                            PrepareNonProducer(act, playActions)
+                            act.Start()
+                            RaisePlaybackStarted(act)
+                        End Sub)
+        Next
+
+        ' Finally start the producers, and those resumed with their applied automations
+        For Each act In playActions.StartingProducers.Cast(Of IPlayerAction)().Concat(playActions.Resuming)
+            ApplySafely(Sub()
+                            act.Start()
+                            RaisePlaybackStarted(act)
+                        End Sub)
+        Next
+
+        ' The play positions now belong to these starts
+        If playActions.StartNumbers.Any() Then
+            StartOperation(Sub() mAudioLib.ActionsStarted(playActions.StartNumbers))
+        End If
+
+        ApplySafely(Sub() RaiseStateChanged(Volatile.Read(mState)))
+
+        If postAction IsNot Nothing Then
+            ApplySafely(postAction)
+        End If
+    End Sub
+
+
+    ''' <summary>
+    ''' Run one step of a batch; a failure is reported and the batch goes on.
+    ''' </summary>
+    ''' <remarks>Runs on the creator's thread.</remarks>
+    Private Sub ApplySafely(applyStep As Action)
+        Try
+            applyStep()
+        Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
+            ReportFailure(ex, False)
+        End Try
     End Sub
 
 

@@ -349,6 +349,24 @@ Public Class AudioManagerQueueTest
 
 
     <TestMethod>
+    Public Sub Batch_StopThrows_ReportedRestartStillStarts()
+        CreateManager("PA PB")
+        Dim failing = AddFailingProducer()
+        mManager.Play(failing, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        RunInTurn()
+        failing.IsStopFailing = True
+        mEvents.Clear()
+
+        mManager.Restart(failing, ExecutionTypes.MainStopPrev, ManualStarts.PlayAgain)
+        RunInTurn()
+        failing.IsStopFailing = False
+
+        Assert.AreEqual(1, mLog.AudioErrors.Count)
+        CollectionAssert.Contains(Transport(), "Started F")
+    End Sub
+
+
+    <TestMethod>
     Public Sub Command_ThrowsTwice_ReportedTwice()
         CreateManager("PA PB")
         Dim failing = AddFailingProducer()

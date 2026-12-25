@@ -141,8 +141,16 @@
 - Manual restart (`IsRestartBy`: PlaySelected, PlayAgain = double-click, "set active", replay): `Play` stops the
   playing parallels in the item's dependant chain (`StopParallelDependants`, before the anchor and `AddTriggers`),
   so they are triggered again or caught up from the mark. Main-line dependants follow the interrupt type.
-- Stop-all and reset (`StopAllSounds`) also stop every action of `mActionList` still `IsPlaying` (slide and text
-  actions stay playing after their start and are never in `mPlayingList`); nothing is sent to PowerPoint.
+- Only a reset also stops every action of `mActionList` still `IsPlaying` (`StopListedStillPlaying`: main-line slide
+  and text actions stay playing after their start and are never in `mPlayingList`); nothing is sent to PowerPoint.
+  A "Stop all" start (`StopAllSounds` from `PlayMain`) stops only `mPlayingList` (user's rule: a scrolling text,
+  an auto-hide text, the slide refresh go on). `StopAll_CuePlaying_KeepsPlaying`, `Reset_CuePlaying_Stopped`.
+- Operator commands vs the library: "Stop" (button, S, MediaStop / MediaPlayPause, voice "Stop") is `PauseAll`, never
+  a stop-all; "Play again" goes through `Restart` with `MainStopPrev` (the `MainStopAll` it passes is dropped);
+  "Start playlist" / `StartWaiting` passes `MainStopAll` with no action, which stops nothing. So `MainStopAll` acts
+  only as an item's own execution type (and in tests as an interrupt).
+- Decided (user): a triggered main-line effect row replaces the operator's chosen "Next" (Rene's R7): "until a main
+  start" stands. Do not raise it again.
 - An end cut short (`NotifyEndReached` more than `mTickStep` before the anchor's predicted end, or a target of a
   caught-up stopping effect): `TriggerReference.EndAt(now)` and `ReconcileTriggers(True)`, so "after end" counts
   from the real end and a passed "before end" is caught up as after a seek. A stopped or skipped item keeps its rules.
@@ -186,7 +194,15 @@
   violation). Used by `AudioManager.RunOperation` / `ReportFailure` (repeats only as a Debug line),
   `OperationQueue` (backstop), `NAudioPlayer` (dispatcher `UnhandledException`, `Execute`) and
   `BackgroundWorkerPool` (per item; Common has no Serilog, so its stack goes to `Trace`). Catches use
-  `When Not RepeatedErrorFilter.IsFatal(ex)`. The UI-thread side (Wendy, `NextPlayer/Diagnostics`) has its own.
+  `When Not RepeatedErrorFilter.IsFatal(ex)` (checks the whole inner chain). The UI-thread side (Wendy,
+  `NextPlayer/Diagnostics`) has its own.
+- Those generic catches also call `IUnexpectedErrorReport.Report(ex, source)` (optional in `InterfaceMapper`;
+  `Application` implements it), every occurrence and before their repeat filter: `UnexpectedErrorLog.Add` counts a
+  repeat cheaply by its site key, so the closing box shows "(N times)". It logs the first one and adds no
+  message-list line. Expected failures (missing file, `StartFailed`) never reach it. Test double:
+  `TestUnexpectedErrorReport` (PlayerTests/Utility).
+- `Dispatcher.Invoke` of a throwing action (.NET Framework 4.8): the caller catches it, the dispatcher's
+  `UnhandledException` is not raised (probed in Windows PowerShell with an `Add-Type` C# class).
   `BackgroundWorkerPool.Dispose` (any thread, no wait) sets the closed flag and `CompleteAdding` under one lock
   that `QueueWorkItem` also takes (a later request is dropped), cancels, and releases the queue and the token source
   only when all workers have ended (`ContinueWhenAll`); `ShutdownToken` is a cached token, readable afterwards.

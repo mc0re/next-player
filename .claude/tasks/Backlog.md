@@ -42,6 +42,13 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   (`If intendedResume And mPlayer IsNot Nothing ... Else`). `PlayerActionFile.vb:740-745`. Reading, Rene.
 - `PlayerActionCollection.sIsUpdateEventEnabled` is Shared: while a playlist loads, the change events of the
   current playlist are suppressed too. `PlayerActionCollection.vb:160, 924, 948`. Reading, Rene.
+- The operator's "Stop" (button "Stop/pause the playback", key S, MediaStop / MediaPlayPause, voice "Stop") is
+  described as "Stop all actions" (`Common/Voice commands/CommandList.vb:12`) and logged as `StoppedAll`, but it is
+  `PauseAll`: main tracks pause, parallels (parallel text and slide cues too) stop, main-line text and slide cues go
+  on. Wording only, or should it stop the cues as well? Reading, Claus.
+- `AudioPlaybackLibrary.PlayMain`'s doc says `MainStopAll` is "used for Again command"; "Play again" goes through
+  `Restart` with `MainStopPrev`, and `StartWaiting`'s `MainStopAll` stops nothing. `AudioPlaybackLibrary.vb:939`.
+  Reading, Claus.
 - `PlayerActionCollection.CanAffectStructure` and `CanAffectTriggers` answer False for a change without a property
   (an item replaced with `Items(i) = x`, `ResetItem`): the structure is not arranged and no snapshot is taken. No
   code replaces items today. `PlayerActionCollection.vb` (`Notifications checkers`). Reading, Claus.
@@ -49,8 +56,8 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 
 ## Audio output, channels and 3D
 
-The entries of Rene's review of the audio part (2026-12-24) are fixed on `feature/review-fixes`; two design notes
-stay, by design, not changed:
+The entries of Rene's review of the audio part (2026-12-24) are fixed on `feature/review-fixes`; the first
+three entries below are design notes that stay, by design, not changed:
 
 - Links are not sample-aligned: each link is its own device stream and reader, so after a start or a seek the
   outputs of one logical channel may be up to one buffer period apart. By design, not changed. `NAudioPlayer.vb`.
@@ -60,8 +67,10 @@ stay, by design, not changed:
 - The 2D panning law loses level away from the centre: a mono file on one output gets 1.0 at balance 0 and 0.5
   at -1 / 1 (-6 dB); on two outputs (X -1 and 1) 0.7071 per output at the centre, 0.7071 on one output at full
   right (-3 dB of power); on four outputs the power drops by 4.3 dB. A left-to-right panning effect dips at both
-  ends. `AudioChannelLibrary/Panning/PanningCoefficientGenerator.vb:48-49` (the first factor applies the model to
-  `|P| / 2` on top of the speaker factor). Throw-away measurement test, Claus.
+  ends. By design, not changed (user, 2026-12-25): the first factor (the file's panning model applied to `|P| / 2`,
+  on top of the speaker factor) emulates moving the sound to the sides from a central output; a stereo file loses
+  the same level, its image moves as a whole. `AudioChannelLibrary/Panning/PanningCoefficientGenerator.vb:46-49`.
+  Throw-away measurement test, Claus.
 - The keyboard commands "pan left / right" add a step to `Balance` without a limit
   (`NextPlayer/Windows/PlayerWindow.xaml.vb:1155, 1168`): the saved balance can pass -1..1 and the opposite key
   needs extra presses to come back. The output limits it (`PlayerActionFile.SetPlaybackInfo`). Reading, Claus.
@@ -99,10 +108,6 @@ built.
   every property change of the playlist; the value is the same instance, so it raises nothing (the playlist
   bindings follow the playlist's own `PropertyChanged`). Its list events no longer reach it.
   `NextPlayer/Configuration/AppConfiguration.vb:602`. Reading, Claus.
-- `RepeatedErrorFilter.IsFatal` looks at the exception itself only: a wrapped `OutOfMemoryException` (in a
-  `TargetInvocationException` or `AggregateException`) is caught as not fatal by `BackgroundWorkerPool` and the
-  closing steps (`RunClosingStep`). The dispatcher handler checks the innermost exception as well
-  (`UnexpectedErrorLog.IsFatal`). `Common/NET Utility/RepeatedErrorFilter.vb:55`. Reading, Wendy.
 
 
 ## UI

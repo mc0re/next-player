@@ -43,8 +43,9 @@
 
 ## The manual
 
-- `NextPlayer/Resources/LocalHelp.rtf` is Word RTF, pure ASCII, CRLF (83 814 lines, 11 MB of hex pictures), git
-  attribute `diff=astextplain`. The application shows it in `AboutWindow` with `TextRange.Load(..., DataFormats.Rtf)`
+- `NextPlayer/Resources/LocalHelp.rtf` is Word RTF, pure ASCII, CRLF (about 75 700 lines, 10 MB, mostly hex
+  pictures), git attribute `diff=astextplain`. It is a WPF `Resource` of the exe: the About window shows a change
+  only after a build, so check it with a FlowDocument render instead. The application shows it in `AboutWindow` with `TextRange.Load(..., DataFormats.Rtf)`
   (WPF reader): paragraphs, bold/italic, fonts, `\ls` bullet lists and pictures are safe.
 - No key list; keys are written inline as `[Ctrl+M]` at the start of an item. Cross references read
   `(section 4.4 Audio file)`. Quotes are `\'93` / `\'94`, apostrophes `\rquote`, dashes `\endash`.
@@ -59,3 +60,35 @@
 - Check after an edit: load with WPF in Windows PowerShell 5.1 (`powershell.exe -STA`, a `FlowDocument` and
   `TextRange.Load`), write `TextRange.Text` to a file and diff it with the text before; walk `List` / `ListItem`
   to see that bullets became list items; also load into `System.Windows.Forms.RichTextBox`.
+- Text appended into a group that holds only punctuation (`{\rtlch ... \insrsidN .}`) has no `\loch\f31506` and
+  renders in the serif default font: close that group and open one with `\hich\af31506\dbch\af31505\loch\f31506`.
+  Only a page render shows this; the plain-text diff does not.
+
+## Runs for screenshots
+
+- The started player comes to the foreground: keys typed on the desktop meanwhile reach the playlist ("." added an
+  effect, Space started "Next" in the run of 2026-12-25; the message list showed "not ready for key '`'"). Keep the
+  run short, look at the log and the message list after it, restore the example with `git checkout` if it changed.
+- `player.ps1 invoke` works from the PowerShell tool, not from `powershell.exe -Command` or `pwsh -File`.
+
+## Pictures of the manual
+
+- 133 pictures in 246 `{\pict` groups (2026-12-25): an inline picture is `{\*\shppict{\pict ...\pngblip ...}}`
+  followed by `{\nonshppict{\pict ...\wmetafile8 ...}}` (the WMF fallback, same goal size); a floating picture is a
+  `{\shp ...}` with the PNG in `{\sp{\sn pib}{\sv {\pict ...}}}` and the WMF in `{\shprslt ...}`, and its own box
+  `\shpinst\shpleft\shptop\shpright\shpbottom` (twips) that must follow a size change. A `{\*\listpicture` in the
+  list table is pic001. The WPF reader shows 122 of them (plus any added).
+- Displayed size = `\picwgoal` x `\picscalex` / 100 (twips; 567 per cm); `\picw` / `\pich` are the goal in 0.01 mm
+  (goal x 2540 / 1440), independent of the pixels. `\bliptag` is the first 32 bits of `\blipuid` (signed); a new
+  picture gets the MD5 of its PNG as uid. Hex lines are 128 characters, CRLF.
+- Old pictures: the default skin at about 100 %, small crops (icons 27 to 45 px, rows about 280 px wide), the window
+  overview (pic006, areas tinted and numbered) on a transparent canvas of aspect 1.373.
+- Tools (scripts kept in `C:\Temp\next-player\manual-update\round1\scripts\`): `extract_pictures.py` (every group
+  to `picNNN.png` / `-fallback.wmf` plus `index.txt` with line, size and the text around), `embed_pictures.py`
+  (replace by name, insert at a placeholder word copied from a template picture, WMF fallback generated as an 8 bit
+  DIBSTRETCHBLT, shape boxes fitted, dry run without `--write`), `render-rtf.ps1` (FlowDocument pages to PNG, by
+  page or by text), `wmf-render.ps1` (a fallback WMF to PNG), `shot.ps1` (DPI-aware PrintWindow), `ui.ps1` (select,
+  tab, resize, close, invoke by position through UI Automation), `setmark.ps1` (the "play from here" lane takes a
+  `RangeValuePattern.SetValue` in ms: a mark without the mouse). Python with Pillow is installed (run without `-I`).
+- Numbering: the extraction names every group except a `\nonshppict` one, so a shape's WMF result has a number of
+  its own (pic026 after pic025); an inserted picture shifts the numbers after it in a new extraction.

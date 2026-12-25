@@ -76,11 +76,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 - The log has `UnhandledAppDomainException NAudio.MmException: InvalidParameter calling acmStreamClose at
   NAudio.Wave.Compression.AcmStream.Finalize()` (2026-12-23 15:22:46): an MP3 reader or ACM stream is left to the
   finalizer instead of being disposed. Log, Vibeke.
-- A WASAPI channel whose device is not set or not present on this machine is skipped without a word:
-  `WasapiAudioInterface.CreatePlayer` returns `Nothing` and `NAudioPlayer.CollectLinks` leaves the channel out, so
-  that output stays silent and the message list says nothing (ASIO logs "Cannot open ASIO driver"). No fallback to
-  the default device. `AudioChannelLibrary/Audio interfaces/WasapiAudioInterface.vb:85`,
-  `NextPlayer/Audio/NAudioPlayer.vb:394`. Round-trip harness with an unknown device id, Claus.
 - `PlayerActionFile.Stop(True)` without a player takes the stop branch and resets the play position
   (`If intendedResume And mPlayer IsNot Nothing ... Else`). `PlayerActionFile.vb:740-745`. Reading, Rene.
 - `PlayerActionCollection` raises every list change twice (two handlers on `mItems.ListChanged`). Test, Telma.
@@ -93,65 +88,14 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 
 ## Audio output, channels and 3D
 
-All from Rene's review of the audio part (2026-12-24; harness `C:\Temp\next-player\audio-part-review\round1\Verify.cs`,
-no sound, no hardware). None is caused by NAudio 2.4.0. No test touches `VolumeProvider`, the output interfaces,
-`NAudioPlayer.CloseUnsafe` or a second `Open`.
+The entries of Rene's review of the audio part (2026-12-24) are fixed on `feature/review-fixes`; two design notes
+stay, by design, not changed:
 
-- Wave Out device list: when three or more devices disappear at once the update throws
-  `ArgumentOutOfRangeException` on the UI thread and the application ends; one or two leave a wrong list. The loop
-  removes ascending from a shrinking list. `WaveOutAudioInterface.vb:162-164`. Fix: remove from the end. Harness V6
-  (the arithmetic; the device event needs hardware).
-- An exception from an output's Play / Pause / Stop (NAudio throws `MmException` on a waveOut error) kills the
-  player thread silently (`NAudioPlayer.BeginExecute` `:209-212` unprotected); `CloseUnsafe` (`:319-353`) then
-  aborts at the first failing output: the others keep playing with no handle left, and a blocking `Dispose` queued
-  while the thread dies may never return (1 of 30 runs), which freezes the window. Fix: Try/Catch in the delegate
-  (log, `MediaFailed`), one Try per player in `CloseUnsafe`, `InvokeShutdown` in a Finally. Harness V10-V12.
-- Every started file leaks its `VolumeProvider`s (each keeps 1 s of samples, about 0.35 MB per link at 44.1 kHz
-  stereo) and its `NAudioPlayer`: `WithEvents` fields on the long-lived link, physical channel, info and audio
-  configuration are never cleared (`VolumeProvider.vb:30, 42, 85`, `NAudioPlayer.vb:33`). The x86 process grows
-  with every start, and every settings change runs the handlers of all dead providers. Fix: detach on close.
-  Harness V1 (21 handlers after 21 cycles and a GC).
-- The file reader is disposed before the player reading from it is stopped (`NAudioPlayer.vb:323` before `:332`;
-  the comment "Sometimes a NullReferenceException occurs. Ignore." is this race). The audio thread then prints a
-  false "Error playing '<name>'" (`VolumeProvider.vb:200-204`); for MP3 the ACM stream closes during a decode.
-  Fix: stop the players first. Reading.
-- The test tone runs unprotected on the UI thread: an `Init` / `Play` failure (unsupported rate, more than two
-  WASAPI channels) ends the application. `AudioPhysicalChannel.vb:304-330`. Reading.
-- With no Wave Out device at all no physical channel can be created (`WaveOutAudioInterface.vb:31-37`:
-  `GetCapabilities(-1)` throws), so settings and playlists cannot load. Reading and IL, not run.
-- The duration probe and the voice feedback use long-lived players that call `Init` a second time on the same
-  output (`NAudioPlayer.vb:388`, `:408`; `PlayerWindow.xaml.vb:454`). `WasapiOut` (run: `COMException` 0x88890002)
-  and `AsioOut` (IL) refuse: with such an output on logical channel 1 every probed file after the first gets
-  "Cannot open as audio file" and no duration, and the second spoken phrase fails. These players also hold the
-  devices for the session and keep the routing of their first open. Fix: fresh players per open, or a duration
-  path without `CollectLinks`. Harness V8.
-- A logical channel with no usable output (see the WASAPI entry under "Playback and triggers"): the file opens with
-  duration 0, which overwrites the saved duration, and never ends, so the clock freezes and dependants never start.
-  `NAudioPlayer.vb:72-77, 388-401`. Fix: `MediaFailed` when no output was created. Harness V13.
-- 3D: a source exactly on a room wall (relative coordinate -1 or 1, where the spinners stop) or behind the audience
-  is silent. `Room2DLayouter.vb:96-102`, `PositionCoefficientGenerator.vb:171`. Harness V2.
-- 3D: the level is multiplied by (speaker distance / source distance) squared without a limit: factor 8.84 at the
-  default position of the default environment, 22.5 for a source 1 m above the audience centre; the output clips.
-  `PositionCoefficientGenerator.vb:221-233`; `SoundPositionUtility.NominalDistance` is unused. `PositionModelTests`
-  pins the values, so this needs a decision. Harness V9, V2.
-- 3D: delays are computed in seconds and used as milliseconds, so they are never applied (2.3 m path difference:
-  0 frames instead of 298). `PositionCoefficientGenerator.vb:253`. Decide with the entry above. Harness V2.
-- A total delay above 1000 ms, or a `DeviceChannel` above the interface's channel count, gives a silent output
-  without a message. `VolumeProvider.vb:17, 155, 161, 264`. Harness V3.
-- A file with more channels than the link's `MaxInputs` adds a mapping to the settings model from the player thread
-  (`SoundPositionUtility.vb:298`, `AudioChannelLink.GetOrCreateMapping`). Reading.
-- Mute, unmute and disabling a link are hard steps: `VolumeProvider.Read` skips processing when muted, so the ramp
-  never runs (`:221`). Reading.
-- Wave Out devices are stored by number: a saved number above the current count is clamped to the last device and
-  saved so (`WaveOutAudioInterface.vb:34-35`). Reading.
-- Each link is its own device stream and reader: links are not sample-aligned after a start or a seek (up to one
-  buffer period). `NAudioPlayer.vb:115-119, 417-424`. Reasoning, not measured.
-- Smaller: stereo to one output at centre sums to 1.414 (`SoundPositionUtility.vb:114`, pinned by tests); a
-  coefficient change at the end of a buffer loses its ramp; a delayed output loses its last `delay` of audio at the
-  end of the file; every audio-output property change rebuilds the room layout on the UI thread while player
-  threads read it (`PlaylistEnvironmentConfiguration.vb:69-76`), and only the changed link's provider is refreshed;
-  ASIO opens every installed driver on each endpoint change (`AsioAudioInterface.vb:165-174`, not verifiable here)
-  and leaves the control-panel `AsioOut` (`:33`) to the finalizer; `AudioRouteManager.vb` has no consumer.
+- Links are not sample-aligned: each link is its own device stream and reader, so after a start or a seek the
+  outputs of one logical channel may be up to one buffer period apart. By design, not changed. `NAudioPlayer.vb`.
+  Reasoning, not measured; Rene.
+- Stereo to one output at centre sums to 1.414 (constant-power panning of both channels into one speaker). By
+  design, not changed; pinned by the panning tests. `SoundPositionUtility.vb`. Rene.
 
 
 ## Threading
@@ -243,6 +187,31 @@ built.
   playlist's reference icons bind to the dependency property and show 0.6, but any code reading the CLR property
   (a property grid, a serializer) sees 1; whether the settings save reads it was not checked.
   `NextPlayer/Configuration/AppConfiguration.vb:139`. Reading, Wendy.
+- A text action with "Scroll" and "Hide" on and a hide time of 0 hides the text at the first tick of its timer,
+  although the tool tip says "Hide the text after this period (0 means 'forever')"; without "Scroll" a 0 keeps it
+  shown. `PlayerActions/Data models/PlayerActionText.vb:287, 366`. Reading, not run, Donald.
+- Voice command descriptions (second column, shown in the "Voice control" tab): `AddCommentCommand` says "Add
+  command to playlist" (comment); `CoordinateZDownCommand` / `CoordinateZUpCommand` say "Move the sound location up"
+  / "down" for the phrases "Position down" / "Position up", and the Y pair reads "forward" for `YDown` while the
+  position editor calls +Y "In front". `Common/Voice commands/CommandList.vb:36-41, 51`. Which direction is meant
+  needs Claus; the phrases (third column) are recognised and stay. Reading, Donald.
+
+
+## Manual
+
+What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be checked in the update of 2026-12-25
+(Donald; UI Automation run with `-Copy`, no PowerPoint, no playback):
+
+- 4.9 Auto follow: "The flags are cleared upon manual selection of an item in the list" (see the "Follow" entry
+  under UI: unchecking keeps the producer in the editor).
+- 4.4: "Set the volume to the maximum ... The maximum sample value ... is shown in the tooltip".
+- 4.6 Slide and 6.3.8 PowerPoint definition (video format, "Browse by individual", kiosk time-out, the three
+  buttons): PowerPoint was not run; the pictures of the slide row and the slide preview are the old ones.
+- 6.1: report templates "under Resources/Templates", edited with "Visual Studio 2013 Community Edition".
+- 6.3.4: what the drop-down at the bottom of the position editor ("Speakers only") shows per logical channel.
+- 6.3.6: the microphone set-up path "Control Panel, Sound, Recording" on current Windows.
+- Pictures kept without a check of the expanded state: the environment drop-down (6.3.1, could not be opened by UI
+  Automation), the print and export windows (6.1, 6.2: same layout, other numbers in the example).
 
 
 ## Tests and code hygiene
@@ -269,11 +238,14 @@ built.
   to the output. `NuGet.Frameworks` in both test projects is an orphan too (Microsoft.TestPlatform.ObjectModel
   stopped depending on it). Removing them needs a build and test run of their own. Dependency resolution of the
   package upgrade 2026-12-24, Steve.
-- The panning model tests (`ConstantPowerModelTests`, `ConstantVolumeModelTests`, `FixedModelTests`, 49 tests) read
-  the samples through `ITestDataWriter`, which `VolumeProvider` calls only in a Debug build
-  (`AudioChannelLibrary/Sample providers/VolumeProvider.vb:225`, `#If DEBUG`): against a Release build all 49 fail
-  with "Missing channel 1 - exist channels .". CI leaves them out of its Release run. CI run and local Release run
-  2026-12-24, Steve.
+- `player.ps1 invoke` fails with "Unable to find type [System.Windows.Automation.AutomationElement]" when the script
+  is started as `pwsh -NoProfile -File` or from `powershell.exe -Command` (it works from an interactive PowerShell 7
+  session, where the type is loaded already). `player.ps1 shot` of a window resized by UI Automation on a monitor
+  with scaling returns a cropped picture (800 x 752 of a 1000 x 940 window): the size is read DPI-unaware, the
+  window is printed in physical pixels. `.claude/scripts/player.ps1` (`invoke`, `shot`). Run 2026-12-25, Donald.
+- The four `*InterfaceInfo.vb` classes (`AudioChannelLibrary/Audio interfaces/`) still pass the property name as
+  `NameOf(...)` to `SetField` instead of the lambda form `Function() X` the conventions ask for. Reading, Karen and
+  Claus.
 - `Speak_David` and `Speak_Mix` compare the exact length of the synthesized audio, which depends on the voices
   installed; `Speak_Mix` needs a Russian voice for its Cyrillic words (a hosted runner has none: 199718 bytes
   instead of 415274). They could report inconclusive when a voice is missing. CI leaves `Speak_Mix` out.

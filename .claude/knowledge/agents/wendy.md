@@ -67,17 +67,8 @@
   (`StartLineGrabMargin` / `StopLineGrabMargin`, 3 DIP, limited by the waveform's edges and to half the gap between
   the lines). The splitters carry `Panel.ZIndex="1"`, else the right dimmer (later child) covers the stop line's
   outer side.
-- Hit areas can be checked without the player and without the mouse: Windows PowerShell 5.1 (STA), load
-  `WpfResources.dll`, `XamlReader.Parse` the skin file and a reduced template, `Measure` / `Arrange` / `UpdateLayout`
-  the control, then `VisualTreeHelper.HitTest` along a line. UI Automation `FromPoint` cannot: it answers by the
-  peers' bounding rectangles (a splitter reports its 1 DIP), and rows expose no children. The simple
-  `HitTest(visual, point)` ignores `IsHitTestVisible`: use the overload with a `HitTestFilterCallback` that skips
-  such elements (`ContinueSkipSelfAndChildren`); `InputHitTest` answers nothing off-screen (no presentation source).
-  Unresolved `DynamicResource` brushes are null (a trigger setting a fill from them shows nothing): stub every
-  brush the template uses; a `Cursor="/Resources/....cur"` fails off-screen, replace it before parsing. A press can
-  be simulated by raising `UIElement.MouseDownEvent` on a template element (`GetPosition` returns 0,0 then).
-  Example with point editor, selection and removal: `C:\Temp\next-player\panning-effect\round3\scripts\hit-check.ps1`,
-  `select-check.ps1`. In PowerShell `$p` and `$P` are the same variable.
+- Hit areas without the player: skill `hit-area-check`; trigger values and looks in every skin: skill
+  `offscreen-style-check`. In PowerShell `$p` and `$P` are the same variable.
 - Layout clip: an element arranged larger than its slot (slot = cell plus the negative margins) is clipped to it,
   and a render transform applies after the clip. A mark element placed right of the mark in a narrow end column
   lost its pennant that way; place overflow on the wide side of the mark.
@@ -156,12 +147,10 @@
   window minimum the right pane gets 700 - 10 - 310 - 5 = 375 DIP; a right `MinWidth` above 375 clips the right pane
   under the frame there (seen with 388). Right pane minus the expander content of an editor = 22.4 DIP. Panning row A
   (4 operations, 4 DIP, 2D / 3D, targets) needs 352.5 DIP at 100 % (208 + 144.5; with the old 8 DIP gap 356.5 did not
-  fit the about 353 there); `MinWidth` is 375. Check in the player (125 % only):
-  `C:\Temp\next-player\effect-operations\round2\scripts\run-minimum.ps1` (window resized by `TransformPattern`,
-  rectangles logged; `run-editors.ps1 -LibOnly` is its library). 100 % layout: the player is system-DPI aware (no
-  per-monitor manifest), so the 100 % monitor only scales the bitmap; measure off-screen without layout rounding
-  (`C:\Temp\next-player\effect-operations\round4\scripts\measure-row.ps1`; a PowerShell process rounds at the
-  system DPI, 120, with `UseLayoutRounding`). A group gap bound to `ActualHeight` needs the real row height (34).
+  fit the about 353 there); `MinWidth` is 375. Check in the player: skill `window-check` (`min-width-check.ps1`).
+  100 % layout: measure off-screen (`offscreen-style-check`; example for the panning row:
+  `C:\Temp\next-player\effect-operations\round4\scripts\measure-row.ps1`). A group gap bound to `ActualHeight` needs
+  the real row height (34).
 - Editor height: `ActionControl` sits in `ActionScroller` (`PlayerActionScrollViewerStyle`, own template without
   the shared corner row, which would take 1 px of viewport) with `MinHeight` bound to the viewport, so star rows
   still fill. Only a file action and a panning effect scroll (`KeepsContentHeight` switches the style to `Auto`;
@@ -238,6 +227,22 @@
 - The smoke's S1 waits only 10 s for the tool bar after the "Loaded playlist" log line; on this busy machine it
   timed out twice (CPU 40-60 % from other programs) and passed on rerun; S1 takes 20 to 120 s depending on load.
 - The free Extended.Wpf.Toolkit has no styleable window (only `ChildWindow`).
+- Unexpected errors: `Application.DispatcherUnhandledException` marks them handled; `UnexpectedErrorLog`
+  (`NextPlayer/Diagnostics`, owned by `Application.UnexpectedErrors`) counts them per key (type + stack trace of
+  each exception in the inner chain), the first one is logged and shown in the message list
+  (`MessageLogControl.LogUnexpectedError`, text only, no voice). `PlayerWindow.OnWindowClosing` runs each clean-up
+  step through `RunClosingStep` (caught, reported through `Application.ReportUnexpectedError`, fatal ones pass by
+  `RepeatedErrorFilter.IsFatal`), the closing note last. Unobserved task errors feed the same count; AppDomain errors
+  still end the process.
+- `SaveSilentlyOrAsk` only queues the save (`Dispatcher.BeginInvoke`): in `Closing` it runs after the handler, so the
+  closing note's message loop runs it (the Save As dialog of an unnamed playlist opens over the note); it cannot
+  cancel the close.
+- The smoke's S1 "no error in the message list" matches the word "error" anywhere, also in the copy's path: never give
+  `run-smoke.ps1 -Out` a folder whose name contains "error".
+- The only `MessageBox` with a Yes/No choice is the delete confirmation; other removals (environment, channel, link,
+  marks) ask nothing. A WPF `MessageBox` default button: the five-argument overload (`defaultResult`).
+- No way found to raise an exception on the player's UI thread from outside without a hook (UI Automation calls that
+  throw are returned to the client; `Invoke` of a button is asynchronous, so a throwing click handler would do it).
 - Secondary windows have an `Owner` (the window they are opened from: main window for settings, print, export,
   About; the settings window for the position, channel, link and environment editors, found with
   `Window.GetWindow(Me)` in the editor controls) and `ShowInTaskbar="False"`: WPF sets `WS_EX_APPWINDOW` whenever
@@ -246,13 +251,13 @@
   closes the editors it owns; closing the main window with them open ends the process cleanly.
 - UI Automation lists an owned window under its owner, not at the top level: `smoke-lib.ps1`
   (`Get-PlayerWindowElements`) and `player.ps1` (`status`, `shot -Window`, `Get-PlayerWindows -Owned`) walk the
-  Window children. Win32 checks: `GetWindow(h, 4)` (owner), `GetWindowLong(h, -20)` (`0x40000` app window),
-  `EnumWindows` for the process's windows; script `C:\Temp\next-player\owner-windows\round1\scripts\owner-lib.ps1`,
-  `run.ps1`, `run-all.ps1`.
+  Window children. Owner, taskbar, modality and minimum width checks: skill `window-check`.
 - A UI Automation call that opens a modal dialog synchronously (`SelectionItemPattern.Select` on the environment
   list's "Manage...") does not return until it times out, and that client process's later calls time out too: run
-  it in a job and continue in a new process. Even then a second `TransformPattern.Move` of that dialog hung; `Invoke`
-  of a button is asynchronous and safe (About, print, export).
+  it in a job and continue in a new process. Even then a second `TransformPattern.Move` of that dialog hangs for good
+  (the skill's script skips the move); `Invoke` of a button is asynchronous and safe (About, print, export).
+- Dot-sourced helper scripts share the caller's script scope: a library that sets `$script:Owner` overwrites a
+  parameter `$Owner` of the script that dot-sourced it (the skills' `shot-lib.ps1` copies its parameters first).
 - A style dictionary with a `pack://application:` image cannot be parsed in a test without
   `Application.ResourceAssembly` set (`WindowFrameTest` sets it to the NextPlayer assembly); WPF tests run on an
   STA thread started by the test (`RunOnSta` there).
@@ -269,13 +274,9 @@
   (`TrueValue`, `system:Boolean`), the string "True" does not equal a Boolean `Tag`.
 - `DynamicResource` brushes inside a `DrawingImage` resource are null until the image is shown in the tree (at least
   off-screen): a converter reading them must be evaluated again after layout (bind `ActualWidth` as an extra value).
-- Off-screen renders of controls in every skin and state, pixel-exact before/after, without the player:
-  `C:\Temp\next-player\bw-toggles\scripts\render-toggles.ps1` (Windows PowerShell 5.1 `-STA`; `SkinColorBinding`
-  replaced by literal colours computed with `ColorChangerConverter`, `SkinBinding` by the skin's values; the opacity
-  doubles of `Colors.xaml` injected into each dictionary because style setters resolve `StaticResource` at parse
-  time). Keep a copy of the old build and of the old `Skins` folder for the "before" side.
-- Locked desktop (`LogonUI` running): `Save-FreshShot` (1 px resize nudge) still got correct frames of the main
-  window and the settings dialog in this session, so check the picture before calling it stale.
+- Off-screen renders of controls in every skin and state, pixel-exact before/after, and the ink position of button
+  content: skill `offscreen-style-check` (`render-toggles.ps1`, `measure-toggles.ps1`, `compare-cells.ps1`). Keep a
+  copy of the old build and of the old skin sources for the "before" side.
 - The theme style still applies under an explicit `Style`: a `RadioButton` gets `HorizontalContentAlignment` Left from
   it (a `ToggleButton` gets Center), so a toggle style meant for both sets both content alignments itself. Text in a
   `Viewbox` in a left-aligned presenter shrinks to its own width and sits at the left (the X / Y / Z axis buttons).
@@ -283,17 +284,12 @@
   `ToggleButtonTextStyle` (`Skins/Texts.xaml`) shifts the text by `CapsCentringConverter` (font family metrics:
   line spacing, baseline, caps height); `ToggleTextButtonStyle` uses it through `ToggleTextContentTemplate`, the skin
   editor's B / I directly. WPF snaps glyphs to whole pixels vertically: a shift under a pixel may not change the render.
-- Ink position of button content in every skin and state, without the player:
-  `C:\Temp\next-player\xyz-centre\scripts\measure-toggles.ps1` (axis selector, framed image toggles, and `Mimic\*.xaml`
-  copies of elements of windows that cannot be loaded; each button is rendered again without content and the ink is
-  the difference, so gradients and the inverted look do not disturb it; margins in px against the layout box), and
-  `compare-cells.ps1` (differing pixels per cell between two runs).
 
 ## Desktop, captures, scripts
 
-- Locked desktop: a `LogonUI` process runs. WPF then renders nothing (a fresh window stays white in `PrintWindow`
-  shots, a screen grab shows the wallpaper); UI Automation, rectangles and state changes still work. The user locks
-  and unlocks during a session: check before any picture is trusted.
+- Locked desktop (`LogonUI` running): WPF presents no new frame; UI Automation, rectangles and state changes still
+  work. Screenshots that are right anyway, pop-ups and flyouts laid in, crops, skin loading, a playlist copy beside a
+  junction to the sound files: skill `player-screenshots` (`shot-lib.ps1`).
 - Start-up capture: `C:\Temp\next-player\window-frame\round1\flash-capture.ps1` (run with `powershell.exe`: its
   C# with `List<>` does not compile under PowerShell 7's Add-Type). A screen grab shows what lies on top (the user's
   windows); `PrintWindow` shows the window itself but blocks while the player's UI thread is busy.
@@ -307,20 +303,12 @@
   (`,` added a panning effect). Radio-like toggle buttons (operation, mode, axis) take
   `SelectionItemPattern.Select` and report `IsSelected`. Scripts:
   `C:\Temp\next-player\panning-effect\round3\scripts\pan-lib.ps1`, `phase-a.ps1`, `phase-b.ps1`.
-- Runs that edit: copy the example to `C:\Temp\next-player\<task>\round<N>\work\Playlists\` with a junction
-  `work\Source files` to `Examples\Source files` (the relative paths hold, the repository's file stays untouched).
-  A row's UI Automation name starts with the action type: `PanningAutomation 'Pan left to right'`, `Effect 'Bounce'`.
-- Pop-ups and tool tips are windows of their own: `player.ps1 shot` (and `Save-FreshShot`) print the main window
-  only, and the resize nudge closes a `PopupNoteButton` pop-up. Shoot them with
-  `C:\Temp\next-player\effect-operations\round4\scripts\run-mark.ps1` (`Shoot-WithPopups`: `PrintWindow` with flag 2
-  of the main window and of every other visible window of the process, laid over it; it worked on a locked desktop).
-  While a pop-up is open `Process.MainWindowHandle` may name the pop-up: take the main handle from UI Automation.
+- A row's UI Automation name starts with the action type (`PanningAutomation 'Pan left to right'`,
+  `Effect 'Bounce'`), except a file row: name and file name run together (`Flute music350495__...mp3`).
 - Clicks cannot be faked: `WM_MOUSEMOVE` / `WM_LBUTTONDOWN` / `WM_LBUTTONUP` posted or sent to the main window did
   not move a waveform even while playing (WPF's mouse handling ignores them). `PlayPositionControl` has no automation
-  peer, so a seek in a run needs the real mouse; check the gate off-screen instead
-  (`C:\Temp\next-player\paused-seek\round1\scripts\moveable-check.ps1`: a `StaticResource` `BasedOn` resolves at parse
-  time only from `New System.Windows.Application`'s resources; a C# `INotifyPropertyChanged` fake as data context;
-  the `local:` converter replaced in the text). The copy's main window sits at 0,0, client = screen coordinates.
+  peer, so a seek in a run needs the real mouse; check the gate off-screen instead (`offscreen-style-check`,
+  `trigger-check.ps1`). The copy's main window sits at 0,0, client = screen coordinates.
 - The log rotates: the current file is the highest-numbered `C:\Temp\NextPlayer_00N.log`; `NextPlayer.log` may be old.
 - Other sessions may edit the tree while I work (audio, manual and wording files changed during this task): check
   `git status` before reporting and name only my own files.

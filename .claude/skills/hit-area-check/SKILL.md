@@ -19,10 +19,19 @@ grab area still reports 1 DIP. The real answer comes from WPF's own hit test on 
      `{DynamicResource ...}` brushes that are not loaded by plain colours: they do not matter for hits.
    - Create the control, set the properties of the case (duration, start and stop position, width), then
      `Measure`, `Arrange` and `UpdateLayout` at a fixed size (300 x 40 DIP is enough).
-   - Walk along a horizontal line in steps of 0.5 DIP and call
-     `[Windows.Media.VisualTreeHelper]::HitTest($control, (New-Object Windows.Point $x, $y))`; climb from
-     `VisualHit` to the first named ancestor and print the ranges per element.
+   - Walk along a horizontal line in steps of 0.5 DIP and hit test each point with
+     `[Windows.Media.VisualTreeHelper]::HitTest($control, $filter, $result, (New-Object Windows.Media.PointHitTestParameters $pt))`,
+     where the `HitTestFilterCallback` returns `ContinueSkipSelfAndChildren` for elements with
+     `IsHitTestVisible = False` (the simple `HitTest(visual, point)` ignores that flag; `InputHitTest` answers nothing
+     off-screen). Climb from the hit to the first named ancestor and print the ranges per element.
+   - Stub every brush the template uses: an unresolved `DynamicResource` is null, and a trigger setting a fill from
+     it makes the element transparent to hits. Replace a `Cursor="/Resources/....cur"` before parsing.
+   - A press can be simulated by raising `UIElement.MouseDownEvent` on a template element (`GetPosition` then
+     returns 0,0). Examples: `C:\Temp\next-player\panning-effect\round3\scripts\hit-check.ps1` (point editor),
+     `select-check.ps1` (selection and removal).
 4. Run the cases that matter: the normal one, both ends (0 and full width: the area must not leave the control),
    and two targets close together (the nearer one must win).
+   The loading rules (base styles, `local:` converters, cursors, skin bindings) are in `offscreen-style-check`,
+   which also checks trigger values and renders looks.
 5. Report the ranges in DIP per case. Say that the mouse cursor and a real drag were not seen: this check proves
    where a hit lands, not how the drag feels.

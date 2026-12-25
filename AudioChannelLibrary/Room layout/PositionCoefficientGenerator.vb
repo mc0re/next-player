@@ -88,8 +88,8 @@ Public Class PositionCoefficientGenerator
     ''' - V[i]/d[i]^2 ~ 1/p[i]
     ''' 
     ''' Delays are proportional to (max - d[i]).
-    ''' 
-    ''' Then the parameters are adjusted by the channels' volumes and delayes.
+    '''
+    ''' Then the parameters are adjusted by the channels' volumes and delays.
     ''' </remarks>
     Private Sub AddPoint(
         source As IPoint3D,
@@ -141,7 +141,7 @@ Public Class PositionCoefficientGenerator
         Dim centerToAud = Vector3D.CreateA2B(Point3DHelper.Create(centerX, centerY, centerZ), Point3DHelper.Origin)
         If Not centerToAud.IsZero Then Return centerToAud
 
-        ' If the center is on the audience plane, assume the sound comes brom above
+        ' If the center is on the audience plane, assume the sound comes from above
         Return Vector3D.AlongZ.Negate
     End Function
 
@@ -152,6 +152,10 @@ Public Class PositionCoefficientGenerator
     ''' </summary>
     ''' <param name="sourceProj">Projection of audio source onto audience</param>
     ''' <param name="sourceToProj">Vector from source to its projection</param>
+    ''' <remarks>
+    ''' Only the channels on the source's side of the audience are used. A source with no channel on its side
+    ''' (behind the audience, with all outputs in front) uses all channels of its room section, so it is not silent.
+    ''' </remarks>
     Private Shared Function CalculateDistances(
         sourceProj As IPoint3D,
         sourceToProj As Vector3D,
@@ -162,17 +166,20 @@ Public Class PositionCoefficientGenerator
         Dim distList = New List(Of Single)()
         Dim projList = New List(Of Single)()
 
+        Dim chToProjList = channels.Select(Function(ch) Vector3D.CreateA2B(ch, sourceProj)).ToList()
+
+        ' Only use if they are on the same side of the source projection
+        Dim isOnSourceSide = chToProjList.Select(Function(v) Sign(sourceToProj.DotProduct(v)) >= 0).ToList()
+        Dim useAll = Not isOnSourceSide.Contains(True)
+
         ' Calculate distances d[i] towards A and their projections p[i]
         For chIdx = 0 To channels.Count - 1
-            Dim ch = channels(chIdx)
-            Dim chToProj = Vector3D.CreateA2B(ch, sourceProj)
+            If Not useAll AndAlso Not isOnSourceSide(chIdx) Then Continue For
 
-            ' Only use if they are on the same side of the source projection
-            If Sign(sourceToProj.DotProduct(chToProj)) >= 0 Then
-                use(chIdx) = True
-                distList.Add(chToProj.Length)
-                projList.Add(chToProj.Rejection(sourceToProj).Length)
-            End If
+            Dim chToProj = chToProjList(chIdx)
+            use(chIdx) = True
+            distList.Add(chToProj.Length)
+            projList.Add(chToProj.Rejection(sourceToProj).Length)
         Next
 
         Return New Distances With {
@@ -217,6 +224,9 @@ Public Class PositionCoefficientGenerator
     ''' <returns>An array of volume coefficients vc</returns>
     ''' <remarks>
     ''' V[i] = V * vc[i]
+    '''
+    ''' A source farther than an output is attenuated; a nearer one is not boosted (the distance factor is at most 1,
+    ''' see <see cref="NominalDistance"/>), so the sum of the coefficients never exceeds the source volume.
     ''' </remarks>
     Private Function AdjustByDistance(angleCoef() As Single, dist() As Single, distToListener As Single) As Single()
         Dim var2 = Math.Max(distToListener, MinSourceDistance)
@@ -226,7 +236,7 @@ Public Class PositionCoefficientGenerator
         For idx = 0 To dist.Length - 1
             Dim di = Math.Max(dist(idx), MinSpeakerDistance)
             di *= di
-            vc(idx) = angleCoef(idx) * di / var2
+            vc(idx) = angleCoef(idx) * Math.Min(1, di / var2)
         Next
 
         Return vc
@@ -236,9 +246,11 @@ Public Class PositionCoefficientGenerator
     ''' <summary>
     ''' Get sound delay from the distances.
     ''' </summary>
+    ''' <returns>The delays in milliseconds</returns>
     ''' <remarks>
     ''' The delays cannot be negative, so the base is the farthest point,
     ''' even though it's a source.
+    ''' A path difference of 343 m gives 1000 ms, the most the output buffers hold.
     ''' </remarks>
     Private Function CalculateDelays(dist() As Single, distToListener As Single) As Single()
         Dim delays = New Single(dist.Length - 1) {}
@@ -250,7 +262,7 @@ Public Class PositionCoefficientGenerator
         Dim maxDist = Math.Max(dist.Max(), distToListener)
 
         For idx = 0 To dist.Length - 1
-            delays(idx) = (maxDist - dist(idx)) / SpeedOfSound
+            delays(idx) = (maxDist - dist(idx)) / SpeedOfSound * MillisecondsInSecond
         Next
 
         Return delays

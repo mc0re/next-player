@@ -295,7 +295,7 @@ Public Module SoundPositionUtility
             .SpeakerPosition = position
         }
 
-        Dim map = link.GetOrCreateMapping(nofSourceChannels)
+        Dim map = link.GetMappingOrDefault(nofSourceChannels)
         info.EnabledMap = CountEnabledChannels(map, Not info.IsEnabled)
 
         If info.EnabledMap.EnabledCount = 0 Then

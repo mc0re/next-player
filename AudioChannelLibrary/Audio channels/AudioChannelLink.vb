@@ -60,7 +60,7 @@ Public Class AudioChannelLink
             Return mDelay
         End Get
         Set(value As Single)
-            SetField(mDelay, value, NameOf(Delay))
+            SetField(mDelay, value, Function() Delay)
         End Set
     End Property
 
@@ -80,7 +80,7 @@ Public Class AudioChannelLink
             Return mReversedPhase
         End Get
         Set(value As Boolean)
-            SetField(mReversedPhase, value, NameOf(ReversedPhase))
+            SetField(mReversedPhase, value, Function() ReversedPhase)
         End Set
     End Property
 
@@ -106,7 +106,7 @@ Public Class AudioChannelLink
             If mCollectionIsBeingModified OrElse value = mMaxInputs Then Return
             mCollectionIsBeingModified = True
 
-            SetField(mMaxInputs, value, NameOf(MaxInputs))
+            SetField(mMaxInputs, value, Function() MaxInputs)
 
             ' Add missing mappings
             For nch = 1 To value
@@ -122,7 +122,7 @@ Public Class AudioChannelLink
 
             MappingCollection.ResetBindings()
             mCollectionIsBeingModified = False
-            RaisePropertyChanged(NameOf(MappingCollection))
+            RaisePropertyChanged(Function() MappingCollection)
         End Set
     End Property
 
@@ -142,7 +142,7 @@ Public Class AudioChannelLink
             Return mMappingCollection
         End Get
         Set(value As BindingList(Of AudioChannelLinkMapping))
-            SetField(mMappingCollection, value, NameOf(MappingCollection))
+            SetField(mMappingCollection, value, Function() MappingCollection)
         End Set
     End Property
 
@@ -157,7 +157,7 @@ Public Class AudioChannelLink
         MappingCollection.RaiseListChangedEvents = True
         MappingCollection.ResetBindings()
 
-        RaisePropertyChanged(NameOf(MappingCollection))
+        RaisePropertyChanged(Function() MappingCollection)
     End Sub
 
 #End Region
@@ -217,6 +217,22 @@ Public Class AudioChannelLink
         End If
 
         Return res
+    End Function
+
+
+    ''' <summary>
+    ''' Get the mapping for the given amount of source channels; if there is none,
+    ''' a new mapping with all channels set, which is not added to the link.
+    ''' </summary>
+    ''' <remarks>
+    ''' For the playback, which runs on the player thread: the mapping list is bound to the settings view,
+    ''' so only the UI thread may change it.
+    ''' </remarks>
+    Public Function GetMappingOrDefault(chCount As Integer) As AudioChannelLinkMapping
+        ' A copy: the list may change on the UI thread meanwhile
+        Dim res = MappingCollection.ToArray().FirstOrDefault(Function(m) m.NofChannels = chCount)
+
+        Return If(res, New AudioChannelLinkMapping(chCount, mLinkIndex, mLinkCount))
     End Function
 
 #End Region

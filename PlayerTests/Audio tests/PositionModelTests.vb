@@ -88,7 +88,7 @@ Public Class PositionModelTests
         Dim room As New Room3D()
         Dim g = CreateGenerator(room, {Point3DHelper.Create(0, 0, 0)}, Point3DHelper.Create(0, 0, 0))
         Dim c = g.Generate(1)
-        Assert.AreEqual(6.25, c(0).Volume(0), VolumePrecision)
+        Assert.AreEqual(1, c(0).Volume(0), VolumePrecision)
     End Sub
 
 
@@ -111,11 +111,11 @@ Public Class PositionModelTests
                                     Point3DHelper.Create(1, 1, 0.5)
                                 }, Point3DHelper.Create(0, 0, 1))
         Dim c1 = g.Generate(1)
-        Assert.AreEqual(0.5178, c1(0).Volume(0), VolumePrecision)
+        Assert.AreEqual(0.4142, c1(0).Volume(0), VolumePrecision)
         Dim c2 = g.Generate(2)
-        Assert.AreEqual(0.659, c2(0).Volume(0), VolumePrecision)
+        Assert.AreEqual(0.2929, c2(0).Volume(0), VolumePrecision)
         Dim c3 = g.Generate(3)
-        Assert.AreEqual(0.659, c3(0).Volume(0), VolumePrecision)
+        Assert.AreEqual(0.2929, c3(0).Volume(0), VolumePrecision)
     End Sub
 
 
@@ -140,7 +140,7 @@ Public Class PositionModelTests
 
         g = MoveSource(Point3DHelper.Create(-0.7, 0.5, 0.5))
         Dim c1 = g.Generate(1)
-        Assert.AreEqual(1.1515, c1(0).Volume(0), VolumePrecision)
+        Assert.AreEqual(1, c1(0).Volume(0), VolumePrecision)
         Dim c2 = g.Generate(2)
         Assert.AreEqual(0, c2.Count)
 

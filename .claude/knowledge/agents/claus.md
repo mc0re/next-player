@@ -160,8 +160,9 @@
 - `AudioPhysicalChannel`: `AudioInterface` and `AudioInterfaceType` set each other. The type setter creates a fresh
   interface only when the type differs from the current interface's, so the instance the `XmlSerializer` loads is
   kept (`AudioPhysicalChannelTests`). The constructor first creates the default type, which the load then replaces.
-- A device missing at load is only found at playback: WASAPI `CreatePlayer` returns `Nothing` (channel skipped,
-  no message), ASIO logs and returns `Nothing`, DirectSound fails in NAudio's playback thread.
+- A device missing at load is only found at playback: WASAPI and Wave Out (a saved number above the device count,
+  kept as saved) `CreatePlayer` return `Nothing`, ASIO logs and returns `Nothing` (`NAudioPlayer` reports "Output
+  ... is not available" and leaves it out), DirectSound fails in NAudio's playback thread.
 - The real interfaces need `Application.Current` (their constructors post to the dispatcher) and WaveOut queries the
   devices: unit tests use `TestMono/Stereo/TripleOutputInterface` (`SetupTestIo`) and an `XmlSerializer` with those
   as extra types.
@@ -172,3 +173,26 @@
   `PlayerActionCollection.Serializer` by reflection (no `AfterLoad`, so no `IConfiguration`). Output differs from
   the file only in the root's namespace order and `Metadata` player name / version.
 - A playback start sends about 13 property notifications to every endpoint client.
+
+## Audio output (`NextPlayer/Audio/NAudioPlayer.vb`, `AudioChannelLibrary/Sample providers/VolumeProvider.vb`)
+
+- `NAudioPlayer` creates fresh device players on every open (`CloseUnsafe(False)` stops and disposes them): WASAPI
+  and ASIO accept one `Init` only. `Open(file, 0)` reads the duration from the stream and opens no output (the
+  duration probe). No usable output = `MediaFailed`; a failing output's Play/Pause/Stop is released and counts as
+  stopped (`RunOnOutputs`); `mDispatcher` is `WithEvents` and its `UnhandledException` keeps the thread alive.
+- `Dispatcher.Invoke` (`Execute`) runs at Send priority, ahead of queued `BeginExecute` operations: it is no barrier
+  for a test. Wait with `SpinWait.SpinUntil` on an observable state instead.
+- Errors of the voice-feedback player must not go to the message list: `LogAudioError` is also spoken through that
+  same player (loop). `NAudioPlayer.mIsMessageListUsed` and the `isReporting` argument of `VolumeProvider` say so.
+- `AudioPlaybackInfo.CoefficientGenerator` notifies; every `VolumeProvider` of a file takes the new generator. Mute
+  and disabled link/output give empty coefficients in `UpdateCoefficients`, so they ramp like any change; the ramp
+  snapshot (`mOldCoef`) is taken under `mCoefLock` at the start of `Read`.
+- `VolumeProvider.Detach` must be called when a provider is dropped (link, output and info outlive it). The test
+  data writer (`ITestDataWriter`) is used whenever one is registered (Debug and Release); `TestAudioWriter` zeroes
+  what it records, so tests that read a provider's output set `ITestDataWriter` to `Nothing` first.
+- Tests: `TestFailingOutputInterface` / `TestFailingWavePlayer` (throw on Play/Stop, unavailable device, one Init
+  only); `AudioOutputTest.CreateProvider` builds a provider without a player; handler leaks are counted through the
+  `PropertyChangedEvent` field of `PropertyChangedHelper`.
+- `WaveStream.TotalTime` is rounded to milliseconds (`TimeSpan.FromSeconds`).
+- `Room2DLayouter` publishes a finished `LayoutState` (one reference) so player threads never see a half-built
+  layout; `Polygon2D.Contains` counts a point on a side as outside (walls are handled in the layouter).

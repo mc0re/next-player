@@ -22,6 +22,12 @@ Public Class VolumeProvider
     ''' </summary>
     Public Const HeadSize As Single = 0.215
 
+
+    ''' <summary>
+    ''' The coefficients while the output is muted or disabled.
+    ''' </summary>
+    Private Shared ReadOnly sSilence As New ChannelModifierCollection()
+
 #End Region
 
 
@@ -58,21 +64,46 @@ Public Class VolumeProvider
 
 
     ''' <summary>
+    ''' Guards <see cref="mCurrentCoef"/>, <see cref="mOldCoef"/> and <see cref="mHasOutput"/>:
+    ''' they are changed on the thread of a setting change and read on the audio thread.
+    ''' </summary>
+    Private ReadOnly mCoefLock As New Object()
+
+
+    ''' <summary>
     ''' A list of modification coefficients.
     ''' </summary>
     Private mCurrentCoef As ChannelModifierCollection
 
 
     ''' <summary>
-    ''' Current play position [frames].
+    ''' The coefficients played before the last change, for a smooth transition during the next read.
     ''' </summary>
-    Private mCurPosition As Long = -1
+    Private mOldCoef As ChannelModifierCollection
 
 
     ''' <summary>
-    ''' Previous read's modification coefficients for smooth transition.
+    ''' Whether samples were produced; before that a change needs no transition.
     ''' </summary>
-    Private mOldCoef As ChannelModifierCollection
+    Private mHasOutput As Boolean
+
+
+    ''' <summary>
+    ''' Whether the source has no more samples; the delayed rest is being played out.
+    ''' </summary>
+    Private mIsSourceEnded As Boolean
+
+
+    ''' <summary>
+    ''' The number of silent samples still to read after the end of the source, to play out the delay.
+    ''' </summary>
+    Private mTailSamples As Integer
+
+
+    ''' <summary>
+    ''' Whether a delay out of range was reported; reported once per provider.
+    ''' </summary>
+    Private mIsDelayReported As Boolean
 
 #End Region
 
@@ -91,6 +122,7 @@ Public Class VolumeProvider
         End Get
         Set(value As AudioPlaybackInfo)
             mPlaybackInfo = value
+            UpdateCoefficients()
         End Set
     End Property
 
@@ -109,8 +141,19 @@ Public Class VolumeProvider
     Private mLogger As IMessageLog
 
 
+    ''' <summary>
+    ''' Whether problems are shown in the message list.
+    ''' </summary>
+    Private ReadOnly mIsReporting As Boolean
+
+
+    ''' <summary>
+    ''' The message list; Nothing when this provider does not report.
+    ''' </summary>
     Public ReadOnly Property Logger As IMessageLog
         Get
+            If Not mIsReporting Then Return Nothing
+
             If mLogger Is Nothing Then
                 mLogger = InterfaceMapper.GetImplementation(Of IMessageLog)(True)
             End If
@@ -130,6 +173,9 @@ Public Class VolumeProvider
     ''' <param name="source">Sample provider from the input data</param>
     ''' <param name="phCh">The output physical channel</param>
     ''' <param name="link">Link settings</param>
+    ''' <param name="isReporting">
+    ''' Whether problems are shown in the message list; not for the voice feedback, which would speak them again
+    ''' </param>
     ''' <remarks>
     ''' The input comes from <paramref name="source"/>, which has a number of channels
     ''' (defined by <paramref name="source"/>.WaveFormat.Channels).
@@ -146,7 +192,11 @@ Public Class VolumeProvider
     ''' 
     ''' Mixing of the single channels is done by the sound driver.
     ''' </remarks>
-    Public Sub New(source As ISampleProvider, info As AudioPlaybackInfo, phCh As AudioPhysicalChannel, link As AudioChannelLink)
+    Public Sub New(
+        source As ISampleProvider, info As AudioPlaybackInfo, phCh As AudioPhysicalChannel, link As AudioChannelLink,
+        Optional isReporting As Boolean = True
+    )
+        mIsReporting = isReporting
         mSource = source
         mNofSourceChannels = mSource.WaveFormat.Channels
         mPlaybackInfo = info
@@ -162,12 +212,32 @@ Public Class VolumeProvider
         mTestWriter = InterfaceMapper.GetImplementation(Of ITestDataWriter)(True)
 
         UpdateCoefficients()
+
+        If mDestChannelIndex < 0 OrElse mDestChannelIndex >= mNofDestChannels Then
+            Logger?.LogAudioError(
+                "Output '{0}' plays nothing: its device channel {1} does not exist, the device has {2} channel(s).",
+                phCh.Description, phCh.DeviceChannel, mNofDestChannels)
+        End If
+    End Sub
+
+
+    ''' <summary>
+    ''' Stop listening to the link, the output and the playback information.
+    ''' </summary>
+    ''' <remarks>
+    ''' Call it when the provider is no longer played: the link and the output live as long as the settings,
+    ''' and their handlers would keep the provider and its buffers.
+    ''' </remarks>
+    Public Sub Detach()
+        mAudioLink = Nothing
+        mDestChannel = Nothing
+        mPlaybackInfo = Nothing
     End Sub
 
 #End Region
 
 
-#Region " Listeners "
+#Region " Event listeners "
 
     Private Sub PropertyChangedHandler() _
     Handles mAudioLink.PropertyChanged, mDestChannel.PropertyChanged, mPlaybackInfo.PropertyChanged
@@ -193,14 +263,15 @@ Public Class VolumeProvider
         Try
             Dim buf = mReader.ProvideBuffer(samplesRequired)
             If buf Is Nothing Then
-                Logger.LogAudioError($"No data provided for {samplesRequired} samples.")
+                Logger?.LogAudioError($"No data provided for {samplesRequired} samples.")
                 Return 0
             End If
-            samplesRead = mSource.Read(buf, 0, samplesRequired)
+
+            samplesRead = ReadSource(buf, samplesRequired)
+
         Catch ex As Exception
             ' If something happened to the file reader
-            Dim log = InterfaceMapper.GetImplementation(Of IMessageLog)()
-            log.LogAudioError("Error playing '{0}': {1}", mPlaybackInfo.ActionName, ex.Message)
+            Logger?.LogAudioError("Error playing '{0}': {1}", mPlaybackInfo?.ActionName, ex.Message)
             Return 0
         End Try
 
@@ -218,15 +289,28 @@ Public Class VolumeProvider
         ' If it is not fully zeroed-out, residual sounds appear.
         Array.Clear(buffer, offset, buffer.Length - offset)
 
-        If Not mPlaybackInfo.IsMuted AndAlso mAudioLink.IsEnabled AndAlso mDestChannel.IsEnabled Then
-            ProcessAndWriteSamples(framesRead, buffer, offset)
+        ' A change during this read is ramped in the next one
+        Dim curCoef As ChannelModifierCollection
+        Dim oldCoef As ChannelModifierCollection
+
+        SyncLock mCoefLock
+            curCoef = mCurrentCoef
+            oldCoef = mOldCoef
+            mOldCoef = Nothing
+            mHasOutput = mHasOutput OrElse framesRead > 0
+        End SyncLock
+
+        Dim isAudible = curCoef.Count > 0 OrElse oldCoef IsNot Nothing
+
+        If isAudible AndAlso mDestChannelIndex >= 0 AndAlso mDestChannelIndex < mNofDestChannels Then
+            ProcessAndWriteSamples(framesRead, buffer, offset, curCoef, oldCoef)
         End If
 
-#If DEBUG Then
-        If mTestWriter IsNot Nothing Then
-            mTestWriter.Write(mDestChannel, buffer, offset, count, samplesProduced)
+        Dim dest = mDestChannel
+
+        If mTestWriter IsNot Nothing AndAlso dest IsNot Nothing Then
+            mTestWriter.Write(dest, buffer, offset, count, samplesProduced)
         End If
-#End If
 
         Return samplesProduced
     End Function
@@ -243,19 +327,24 @@ Public Class VolumeProvider
     ''' <param name="framesRead">The amount of read frames (1 sample for each source channel)</param>
     ''' <param name="buffer">Buffer to fill in</param>
     ''' <param name="offset">From which index to fill in the buffer</param>
+    ''' <param name="curCoef">The coefficients to play</param>
+    ''' <param name="oldCoef">The coefficients played before, to ramp from; Nothing if unchanged</param>
     ''' <remarks>
     ''' Only the values for the destination channel are written in the output <paramref name="buffer"/>,
     ''' the other channels are not touched (and assumed to be zeros).
     ''' </remarks>
-    Private Sub ProcessAndWriteSamples(framesRead As Integer, buffer As Single(), offset As Integer)
+    Private Sub ProcessAndWriteSamples(
+        framesRead As Integer, buffer As Single(), offset As Integer,
+        curCoef As ChannelModifierCollection, oldCoef As ChannelModifierCollection
+    )
         For frameIdx = 0 To framesRead - 1
             ' To not have jumps in volume and panning, a smooth transition is applied
             ' of a 1-read length.
-            Dim coefList = mCurrentCoef.Transition(mOldCoef, CSng(frameIdx) / framesRead)
+            Dim coefList = curCoef.Transition(oldCoef, CSng(frameIdx) / framesRead)
 
             For Each modif In coefList
                 ' There could be a delay applied to the link
-                mReader.SetReadDelay(DelayToSamples(modif.Delay))
+                mReader.SetReadDelay(LimitDelay(DelayToSamples(modif.Delay)))
 
                 Dim readIdx = frameIdx * mNofSourceChannels
                 Dim writeIdx = offset + frameIdx * mNofDestChannels
@@ -278,11 +367,28 @@ Public Class VolumeProvider
                 Next
             Next
         Next
-
-        ' Only valid for 1 read chunk
-        mOldCoef = Nothing
-        mCurPosition += framesRead
     End Sub
+
+
+    ''' <summary>
+    ''' Read the source into <paramref name="buf"/>; after its end, silence until the delay is played out.
+    ''' </summary>
+    ''' <returns>The number of samples in <paramref name="buf"/></returns>
+    Private Function ReadSource(buf As Single(), samplesRequired As Integer) As Integer
+        If Not mIsSourceEnded Then
+            Dim samplesRead = mSource.Read(buf, 0, samplesRequired)
+            If samplesRead > 0 Then Return samplesRead
+
+            mIsSourceEnded = True
+            mTailSamples = GetLongestDelay()
+        End If
+
+        Dim silent = Math.Min(samplesRequired, mTailSamples)
+        Array.Clear(buf, 0, silent)
+        mTailSamples -= silent
+
+        Return silent
+    End Function
 
 #End Region
 
@@ -294,15 +400,72 @@ Public Class VolumeProvider
     ''' </summary>
     ''' <remarks>
     ''' Also keeps the previous coefficients for a smooth transition effect
-    ''' during playback (not start-up).
+    ''' during playback (not start-up). A muted or disabled output gets no coefficients,
+    ''' so muting ramps like any other change.
+    ''' Runs on the thread of the change (UI or player thread), concurrently with <see cref="Read"/>.
     ''' </remarks>
     Private Sub UpdateCoefficients()
-        If mOldCoef Is Nothing AndAlso mCurPosition > 0 Then
-            mOldCoef = mCurrentCoef
-        End If
+        Dim info = mPlaybackInfo
+        Dim link = mAudioLink
+        Dim dest = mDestChannel
 
-        mCurrentCoef = mPlaybackInfo.CoefficientGenerator.Generate(mDestChannel.Channel)
+        ' Detached
+        If info Is Nothing OrElse link Is Nothing OrElse dest Is Nothing Then Return
+
+        Dim isSilent = info.IsMuted OrElse Not link.IsEnabled OrElse Not dest.IsEnabled
+        Dim newCoef = If(isSilent, sSilence, info.CoefficientGenerator.Generate(dest.Channel))
+
+        ReportDelayOutOfRange(newCoef, dest)
+
+        SyncLock mCoefLock
+            If mOldCoef Is Nothing AndAlso mHasOutput Then
+                mOldCoef = mCurrentCoef
+            End If
+
+            mCurrentCoef = newCoef
+        End SyncLock
     End Sub
+
+
+    ''' <summary>
+    ''' Tell the operator once when a delay does not fit into the buffer and is limited.
+    ''' </summary>
+    Private Sub ReportDelayOutOfRange(coef As ChannelModifierCollection, dest As AudioPhysicalChannel)
+        If mIsDelayReported Then Return
+
+        Dim outOfRange = coef.FirstOrDefault(Function(m) m.Delay < 0 OrElse m.Delay > MaxDelayMilliseconds)
+        If outOfRange Is Nothing Then Return
+
+        mIsDelayReported = True
+        Logger?.LogAudioError(
+            "The delay of {0:0.#} ms on output '{1}' is outside 0 to {2} ms; {3} ms is used.",
+            outOfRange.Delay, dest.Description, MaxDelayMilliseconds,
+            Math.Max(0, Math.Min(outOfRange.Delay, MaxDelayMilliseconds)))
+    End Sub
+
+
+    ''' <summary>
+    ''' The longest delay of the current coefficients, in samples.
+    ''' </summary>
+    Private Function GetLongestDelay() As Integer
+        Dim coef As ChannelModifierCollection
+
+        SyncLock mCoefLock
+            coef = mCurrentCoef
+        End SyncLock
+
+        If coef.Count = 0 Then Return 0
+
+        Return coef.Max(Function(m) LimitDelay(DelayToSamples(m.Delay)))
+    End Function
+
+
+    ''' <summary>
+    ''' Limit a delay in samples to what the buffer holds.
+    ''' </summary>
+    Private Function LimitDelay(samples As Integer) As Integer
+        Return Math.Max(0, Math.Min(samples, mReader.MaxDelay))
+    End Function
 
 
     ''' <summary>

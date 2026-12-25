@@ -20,7 +20,7 @@ Public Class AudioChannelMappingItem
 			Return mIsSet
 		End Get
 		Set(value As Boolean)
-			SetField(mIsSet, value, NameOf(IsSet))
+			SetField(mIsSet, value, Function() IsSet)
 		End Set
 	End Property
 

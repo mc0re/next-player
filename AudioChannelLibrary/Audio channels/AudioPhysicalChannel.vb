@@ -58,7 +58,7 @@ Public Class AudioPhysicalChannel
 #Region " AudioInterfaceTypeList shared notifying property "
 
     ''' <summary>
-    ''' Is a Friend to allow unit test inject own player implementation.
+    ''' The available audio interface types; tests replace them with their own.
     ''' </summary>
     Private Shared ReadOnly sAudioInterfaceTypeList As New BindingList(Of TypeImplementationInfo)()
 
@@ -99,7 +99,7 @@ Public Class AudioPhysicalChannel
             ' SetField is not sufficient here, as the property is not updated upon its RaisePropertyChanged
             If value.Equals(mAudioInterface) Then Return
             mAudioInterface = value
-            RaisePropertyChanged(NameOf(AudioInterface))
+            RaisePropertyChanged(Function() AudioInterface)
 
             Dim implInfo = AudioInterfaceTypeList.FirstOrDefault(
                 Function(m) m.ImplementingType = value.GetType())
@@ -121,7 +121,7 @@ Public Class AudioPhysicalChannel
         ' Ignore read-only properties
         If Not p.CanWrite Then Return
 
-        RaisePropertyChanged(NameOf(AudioInterface))
+        RaisePropertyChanged(Function() AudioInterface)
     End Sub
 
 #End Region
@@ -181,7 +181,7 @@ Public Class AudioPhysicalChannel
             Return mDelay
         End Get
         Set(value As Single)
-            SetField(mDelay, value, NameOf(Delay))
+            SetField(mDelay, value, Function() Delay)
         End Set
     End Property
 
@@ -201,7 +201,7 @@ Public Class AudioPhysicalChannel
             Return mReversedPhase
         End Get
         Set(value As Boolean)
-            SetField(mReversedPhase, value, NameOf(ReversedPhase))
+            SetField(mReversedPhase, value, Function() ReversedPhase)
         End Set
     End Property
 
@@ -301,31 +301,63 @@ Public Class AudioPhysicalChannel
     Private mTestPlayer As IWavePlayer
 
 
+    Private mTestProvider As VolumeProvider
+
+
+    ''' <summary>
+    ''' Play a test tone on this output, through the given link.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread; a device failure is shown in the message list.</remarks>
     Public Sub PlayTestSound(Optional link As AudioChannelLink = Nothing)
         StopTestSound()
 
-        mTestPlayer = AudioInterface.CreatePlayer()
-        If mTestPlayer Is Nothing Then Return
+        Try
+            mTestPlayer = AudioInterface.CreatePlayer()
 
-        If link Is Nothing Then
-            link = New AudioChannelLink() With {.Physical = Channel}
-        End If
+            If mTestPlayer Is Nothing Then
+                InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
+                    "Output '{0}' is not available.", Description)
+                Return
+            End If
 
-        Dim signal = CreateTestSoundProvider(link)
-        mTestPlayer.Init(signal)
-        mTestPlayer.Play()
+            If link Is Nothing Then
+                link = New AudioChannelLink() With {.Physical = Channel}
+            End If
 
-        IsActive = True
+            mTestProvider = CreateTestSoundProvider(link)
+            mTestPlayer.Init(mTestProvider)
+            mTestPlayer.Play()
+
+            IsActive = True
+
+        Catch ex As Exception
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
+                "Output '{0}' cannot play the test tone: {1}", Description, ex.Message)
+            StopTestSound()
+        End Try
     End Sub
 
 
+    ''' <summary>
+    ''' Stop the test tone.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread; a device failure is shown in the message list.</remarks>
     Public Sub StopTestSound()
-        If mTestPlayer IsNot Nothing Then
-            mTestPlayer.Stop()
-            mTestPlayer.Dispose()
-            mTestPlayer = Nothing
+        Dim pl = mTestPlayer
+        mTestPlayer = Nothing
+
+        If pl IsNot Nothing Then
+            Try
+                pl.Stop()
+                pl.Dispose()
+            Catch ex As Exception
+                InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
+                    "Output '{0}' cannot stop the test tone: {1}", Description, ex.Message)
+            End Try
         End If
 
+        mTestProvider?.Detach()
+        mTestProvider = Nothing
         IsActive = False
     End Sub
 

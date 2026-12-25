@@ -28,16 +28,16 @@ Public Class AsioAudioInterface
     End Function
 
 
+    ''' <remarks>The driver is released when the control panel returns: ASIO drivers allow one user at a time.</remarks>
     Private Sub OpenAsioControlCommandExecuted(param As Object)
         Try
-            Dim asioDrv As New AsioOut(DriverName)
-            If asioDrv Is Nothing Then Return
-
-            asioDrv.ShowControlPanel()
+            Using asioDrv As New AsioOut(DriverName)
+                asioDrv.ShowControlPanel()
+            End Using
 
         Catch ex As Exception
             InterfaceMapper.GetImplementation(Of IMessageLog).LogAudioError(
-                "Cannot open control panel for '{0}'", DriverName)
+                "Cannot open control panel for '{0}': {1}", DriverName, ex.Message)
         End Try
     End Sub
 
@@ -99,7 +99,7 @@ Public Class AsioAudioInterface
 #End Region
 
 
-#Region " IAudioOutputInterface methods "
+#Region " IAudioOutputInterface implementation "
 
     Public Overrides Function CreatePlayer() As IWavePlayer
         Try
@@ -149,6 +149,10 @@ Public Class AsioAudioInterface
     ''' <summary>
     ''' Creation and updating of the list shall happen on the same thread.
     ''' </summary>
+    ''' <remarks>
+    ''' Only a driver not yet in the list is opened (to read its channels): opening takes the driver,
+    ''' and every device change of any endpoint calls this.
+    ''' </remarks>
     Private Shared Sub UpdateDeviceInfoUnsafe(devList As IEnumerable(Of String))
         ' Make sure it is created in the right thread
         If sDeviceList Is Nothing Then
@@ -161,24 +165,17 @@ Public Class AsioAudioInterface
             Return
         End If
 
-        ' Add or update devices
+        ' Add new devices
         For Each drvName In devList
-            Dim existing = sDeviceList.SingleOrDefault(Function(d) d.DriverName = drvName)
+            If sDeviceList.Any(Function(d) d.DriverName = drvName) Then Continue For
+
             Try
-                Dim info As AsioInterfaceInfo
                 Using asioDriver As New AsioOut(drvName)
-                    info = New AsioInterfaceInfo With {
+                    sDeviceList.Add(New AsioInterfaceInfo With {
                         .DriverName = drvName,
                         .Channels = asioDriver.DriverOutputChannelCount
-                }
+                    })
                 End Using
-
-                If existing Is Nothing Then
-                    sDeviceList.Add(info)
-                Else
-                    existing.DriverName = drvName ' info.DriverName is empty
-                    existing.Channels = info.Channels
-                End If
 
             Catch ex As Exception
                 InterfaceMapper.GetImplementation(Of IMessageLog)().LogAudioError(

@@ -11,36 +11,58 @@ Partial Public Class Room2DLayouter(Of TRef)
 #End Region
 
 
+#Region " Helper class LayoutState "
+
+    ''' <summary>
+    ''' One complete layout; it is replaced as a whole and not changed once in use.
+    ''' </summary>
+    Private NotInheritable Class LayoutState
+
+        Public Sub New(room As Room2D)
+            Me.Room = room
+        End Sub
+
+
+        Public ReadOnly Property Room As Room2D
+
+
+        ''' <summary>
+        ''' When looking for a match, first check exact match with points.
+        ''' </summary>
+        Public ReadOnly Property Points As New List(Of Point2D(Of TRef))()
+
+
+        ''' <summary>
+        ''' When looking for a match, second check if the given point is exactly between a pair.
+        ''' </summary>
+        Public ReadOnly Property Segments As New List(Of LineSegment2D(Of TRef))()
+
+
+        ''' <summary>
+        ''' When looking for a match, finally look for a polygon.
+        ''' </summary>
+        Public ReadOnly Property Polygons As New List(Of Polygon2D(Of TRef))()
+
+    End Class
+
+#End Region
+
+
 #Region " Fields "
 
     ''' <summary>
-    ''' When looking for a match, first check exact match with points.
+    ''' The current layout; player threads read it while the UI thread prepares the next one.
     ''' </summary>
-    Private ReadOnly mPoints As New List(Of Point2D(Of TRef))()
-
-
-    ''' <summary>
-    ''' When looking for a match, second check if the given point is exactly between a pair.
-    ''' </summary>
-    Private ReadOnly mSegments As New List(Of LineSegment2D(Of TRef))()
-
-
-    ''' <summary>
-    ''' When looking for a match, finally look for a polygon.
-    ''' </summary>
-    Private ReadOnly mPolygons As New List(Of Polygon2D(Of TRef))()
+    Private mLayout As New LayoutState(Nothing)
 
 #End Region
 
 
 #Region " ILayouter properties "
 
-    Private mRoom As Room2D
-
-
     Public ReadOnly Property Room As Room2D Implements I2DLayouter(Of TRef).Room
         Get
-            Return mRoom
+            Return mLayout.Room
         End Get
     End Property
 
@@ -49,23 +71,23 @@ Partial Public Class Room2DLayouter(Of TRef)
 
 #Region " ILayouter API "
 
+    ''' <remarks>The new layout replaces the old one when it is complete.</remarks>
     Public Sub PrepareLayout(room As Room2D, vertices As IEnumerable(Of Point2D(Of TRef))) Implements I2DLayouter(Of TRef).PrepareLayout
-        mRoom = room
-        mPoints.Clear()
-        mSegments.Clear()
-        mPolygons.Clear()
+        Dim layout As New LayoutState(room)
 
-        mPoints.AddRange(Point2DHelper.MergePoints(vertices))
+        layout.Points.AddRange(Point2DHelper.MergePoints(vertices))
 
-        If SingleDivider2D.IsSingle(mPoints) Then
-            SingleDivider2D.SplitSingle(room, mPoints, mPolygons)
+        If SingleDivider2D.IsSingle(layout.Points) Then
+            SingleDivider2D.SplitSingle(room, layout.Points, layout.Polygons)
 
-        ElseIf LinearDivider2D.AreColinear(mPoints) Then
-            LinearDivider2D.SplitLinear(room, mPoints, mSegments, mPolygons)
+        ElseIf LinearDivider2D.AreColinear(layout.Points) Then
+            LinearDivider2D.SplitLinear(room, layout.Points, layout.Segments, layout.Polygons)
 
         Else
-            PlaneDivider2D.SplitPlanar(room, mPoints, mSegments, mPolygons)
+            PlaneDivider2D.SplitPlanar(room, layout.Points, layout.Segments, layout.Polygons)
         End If
+
+        mLayout = layout
     End Sub
 
 
@@ -75,25 +97,29 @@ Partial Public Class Room2DLayouter(Of TRef)
     ''' <param name="location"></param>
     ''' <returns>0 or more references</returns>
     Public Function GetReferences(location As IPoint2D) As IReadOnlyCollection(Of TRef) Implements I2DLayouter(Of TRef).GetReferences
+        Dim layout = mLayout
+
         ' 0. Outside the room?
-        If Not mRoom.Borders.Contains(location) Then
+        If Not layout.Room.Borders.Contains(location) Then
             Return New List(Of TRef)()
         End If
 
         ' 1. Check for exact point match
-        Dim exact = mPoints.Where(Function(p) Point2DHelper.IsSame(p, location)).ToList()
+        Dim exact = layout.Points.Where(Function(p) Point2DHelper.IsSame(p, location)).ToList()
         If exact.Any() Then
             Return exact.Single().References
         End If
 
         ' 2. Check for segments
-        Dim pair = mSegments.FirstOrDefault(Function(p) p.Contains(location))
+        Dim pair = layout.Segments.FirstOrDefault(Function(p) p.Contains(location))
         If pair IsNot Nothing Then
             Return pair.References
         End If
 
-        ' 3. Check polygons
-        Dim inside = mPolygons.FirstOrDefault(Function(p) p.Contains(location))
+        ' 3. Check polygons; a point on a polygon's border (a room wall) belongs to it
+        Dim inside = If(
+            layout.Polygons.FirstOrDefault(Function(p) p.Contains(location)),
+            layout.Polygons.FirstOrDefault(Function(p) IsInsideOrOnBorder(p, location)))
 
         If inside Is Nothing Then
             Return New TRef() {}
@@ -102,19 +128,45 @@ Partial Public Class Room2DLayouter(Of TRef)
         End If
     End Function
 
-
 #End Region
 
 
 #Region " Visualization and test API "
 
     Public Function GetPolygons() As IEnumerable(Of Polygon2D(Of TRef)) Implements I2DLayouter(Of TRef).GetPolygons
-        Return mPolygons
+        Return mLayout.Polygons
     End Function
 
 
     Public Function GetContainingPolygon(location As IPoint2D) As Polygon2D(Of TRef) Implements I2DLayouter(Of TRef).GetContainingPolygon
-        Return mPolygons.FirstOrDefault(Function(p) p.Contains(location))
+        Return mLayout.Polygons.FirstOrDefault(Function(p) p.Contains(location))
+    End Function
+
+#End Region
+
+
+#Region " Utility "
+
+    ''' <summary>
+    ''' Whether the point is inside the polygon or on one of its sides.
+    ''' </summary>
+    ''' <remarks><see cref="Polygon2D(Of TRef).Contains"/> counts a point on a side as outside.</remarks>
+    Private Shared Function IsInsideOrOnBorder(polygon As Polygon2D(Of TRef), location As IPoint2D) As Boolean
+        For Each side In polygon.Sides
+            Dim direction = Sign(side.Line.GetDistanceToLine(location))
+            Dim expected = 0
+
+            Select Case side.InsideDirection
+                Case Line2DDirections.Left
+                    expected = -1
+                Case Line2DDirections.Right
+                    expected = 1
+            End Select
+
+            If direction <> 0 AndAlso direction <> expected Then Return False
+        Next
+
+        Return True
     End Function
 
 #End Region

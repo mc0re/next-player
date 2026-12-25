@@ -24,8 +24,8 @@ Public Class AudioChannelLinkMapping
             Return mNofChannels
         End Get
         Set(value As Integer)
-            SetField(mNofChannels, value, NameOf(NofChannels))
-            RaisePropertyChanged(NameOf(Title))
+            SetField(mNofChannels, value, Function() NofChannels)
+            RaisePropertyChanged(Function() Title)
         End Set
     End Property
 
@@ -68,7 +68,7 @@ Public Class AudioChannelLinkMapping
             Return mPanningModel
         End Get
         Set(value As PanningModels)
-            SetField(mPanningModel, value, NameOf(PanningModel))
+            SetField(mPanningModel, value, Function() PanningModel)
         End Set
     End Property
 
@@ -88,7 +88,7 @@ Public Class AudioChannelLinkMapping
             Return mPanning
         End Get
         Set(value As Single)
-            SetField(mPanning, value, NameOf(Panning))
+            SetField(mPanning, value, Function() Panning)
         End Set
     End Property
 
@@ -109,13 +109,13 @@ Public Class AudioChannelLinkMapping
             Return mMappingList
         End Get
         Set(value As BindingList(Of AudioChannelMappingItem))
-            SetField(mMappingList, value, NameOf(MappingList))
+            SetField(mMappingList, value, Function() MappingList)
         End Set
     End Property
 
 
     Private Sub ConnectionListChangedHandler() Handles mMappingList.ListChanged
-        RaisePropertyChanged(NameOf(MappingList))
+        RaisePropertyChanged(Function() MappingList)
     End Sub
 
 #End Region

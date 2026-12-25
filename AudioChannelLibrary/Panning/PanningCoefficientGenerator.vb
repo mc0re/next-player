@@ -13,7 +13,7 @@ Imports Common
 ''' distributed in -1..1. If there is only one channel, it gets position 0.
 ''' 
 ''' The coefficients are to be used directly on the source samples
-''' for the sake of speed, thereforethe volume is also included.
+''' for the sake of speed, therefore the volume is also included.
 ''' </remarks>
 Public Class PanningCoefficientGenerator
     Implements ICoefficientGenerator

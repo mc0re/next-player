@@ -276,6 +276,55 @@ Public Class PlaybackControlsTest
 #End Region
 
 
+#Region " Reset and stop-all "
+
+    <TestMethod>
+    Public Sub Reset_CuePlaying_Stopped()
+        CreateListWithCue(DelayTypes.Manual)
+        Play("A")
+        Play("T")
+        Assert.IsTrue(Item("T").IsPlaying)
+
+        mDriver.Reset()
+
+        Assert.IsFalse(Item("T").IsPlaying)
+        CollectionAssert.Contains(mDriver.Stopped, "T")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Reset_TriggeredCue_FiresInSecondRun()
+        CreateListWithCue(DelayTypes.TimedAfterEnd)
+        Play("A")
+        AdvanceTo(10000)
+        mDriver.ReachEnd(Producer("A"))
+        Assert.IsTrue(Item("T").IsPlaying)
+
+        mDriver.Reset()
+        Play("A")
+        AdvanceTo(20000)
+        mDriver.ReachEnd(Producer("A"))
+
+        Assert.IsTrue(Item("T").IsPlaying)
+        Assert.AreEqual(2, mDriver.Started.Where(Function(n) n = "T").Count())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StopAll_CuePlaying_Stopped()
+        CreateListWithCue(DelayTypes.Manual)
+        Play("A")
+        Play("T")
+
+        mDriver.Play(Item("A"), ExecutionTypes.MainStopAll, ManualStarts.PlaySelected)
+
+        Assert.IsFalse(Item("T").IsPlaying)
+        CollectionAssert.Contains(mDriver.Stopped, "T")
+    End Sub
+
+#End Region
+
+
 #Region " Starts by the operator "
 
     <TestMethod>
@@ -786,6 +835,19 @@ Public Class PlaybackControlsTest
             AddFade()
         End If
 
+        mDriver = New TestPlaybackDriver(mList)
+    End Sub
+
+
+    ''' <summary>
+    ''' A file A of ten seconds and after it a cue T (as a slide action: it stays playing after its start).
+    ''' </summary>
+    Private Sub CreateListWithCue(delayType As DelayTypes)
+        mList = TestPlaylistUtility.CreateCollection("PA:10")
+        mList.Items.Add(New TestPlayerCue With {
+            .Name = "T", .ExecutionType = ExecutionTypes.MainContinuePrev,
+            .DelayType = delayType, .DelayReference = DelayReferences.LastProducer
+        })
         mDriver = New TestPlaybackDriver(mList)
     End Sub
 

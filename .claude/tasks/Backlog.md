@@ -14,10 +14,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 - A parallel that plays during a pause (started by the operator or by a time-of-day trigger; the pause stays) plays
   without the keep-awake request, which follows the running clock (`PlaybackKeepAwake.IsAwakeNeeded`). Reading,
   Claus.
-- A main action that stays `IsPlaying` after its start (PowerPoint: only the next slide action or "stop this item"
-  stops it; `Reset` stops only `mPlayingList`) is not triggered again, also after a reset: the last slide action
-  does not fire in a second run. `PlayerActionPowerPoint.vb:166-167`, `AudioPlaybackLibrary.vb:223-237`. Harness
-  V11 with a stand-in class, PowerPoint not run, Rene.
 - An item that ends before its natural end (stop-effect) keeps the predicted end as anchor: "after
   end" dependants wait for the nominal duration. `AudioPlaybackLibrary.vb:423-427`. Harness V9, Rene.
 - An automation with execution type Parallel that has finished stays in `mPlayingList` and `IsActive` (no end is

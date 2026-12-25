@@ -121,6 +121,14 @@ Friend Class TestPlaybackDriver
     End Sub
 
 
+    ''' <summary>
+    ''' As <see cref="AudioManager.Reset"/>: stop everything, without a tick.
+    ''' </summary>
+    Public Sub Reset()
+        Process(Library.Reset(), False)
+    End Sub
+
+
     Public Sub PauseAll()
         Process(Library.PauseAll())
     End Sub

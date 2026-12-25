@@ -586,6 +586,18 @@ Public Class AudioManagerQueueTest
         CollectionAssert.AreEqual({1, 2, 3}, mLastState.ManualParallels.Select(Function(a) a.ParallelIndex).ToList())
     End Sub
 
+
+    <TestMethod>
+    Public Sub State_ParallelsBelowEffectRow_OfferedNumbersArePositions()
+        CreateManager("pG PA EF pX pY PB")
+
+        Play("A")
+        RunInTurn()
+
+        Assert.AreEqual("G X Y", ManualParallelNames())
+        CollectionAssert.AreEqual({1, 2, 3}, mLastState.ManualParallels.Select(Function(a) a.ParallelIndex).ToList())
+    End Sub
+
 #End Region
 
 

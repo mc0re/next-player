@@ -10,6 +10,16 @@
 
         Public Property LastMainAction As IPlayerAction
 
+        ''' <summary>
+        ''' The main action that owns the parallels below it: the last one that is not an effect row.
+        ''' </summary>
+        Public Property ParallelOwner As IPlayerAction
+
+        ''' <summary>
+        ''' The parallels between <see cref="LastMainAction"/> and the action being arranged.
+        ''' </summary>
+        Public Property ParallelsBelowLastMain As New List(Of IPlayerAction)
+
         Public Property LastMainProducer As ISoundProducer
 
         Public Property LastParallelProducer As ISoundProducer
@@ -219,6 +229,9 @@
     ''' <summary>
     ''' Adjust main action, add it to the structure cache.
     ''' </summary>
+    ''' <remarks>
+    ''' An effect row runs on the action above it: the parallels below it belong to that action and are numbered on.
+    ''' </remarks>
     Private Shared Sub ArrangeMainAction(act As IPlayerAction, cache As StructureDataDuringCalc)
         ' Set Next for the previous main action to this main action
         If cache.LastMainAction IsNot Nothing Then
@@ -226,7 +239,10 @@
         End If
 
         ' Initialize parallel-line-related properties
-        cache.ParIndex = cache.GlobalParallelCount
+        If TypeOf act IsNot ISoundAutomation OrElse cache.ParallelOwner Is Nothing Then
+            cache.ParallelOwner = act
+            cache.ParIndex = cache.GlobalParallelCount
+        End If
 
         ' Find a reference
         Select Case act.DelayReference
@@ -256,6 +272,7 @@
         cache.LastParallelAction = Nothing
         cache.LastParallelProducer = Nothing
         cache.LastMainAction = act
+        cache.ParallelsBelowLastMain.Clear()
     End Sub
 
 
@@ -263,13 +280,14 @@
     ''' Put a parallel action into the structure.
     ''' </summary>
     Private Shared Sub ArrangeParallelAction(act As IPlayerAction, cache As StructureDataDuringCalc)
-        ' The last action on the main line is it's parent
-        act.ParallelParent = cache.LastMainAction
+        ' The last main action that is not an effect row is its parent, it's a child of that parent
+        act.ParallelParent = cache.ParallelOwner
 
-        ' It's a child of that parent
-        If cache.LastMainAction IsNot Nothing Then
-            cache.LastMainAction.Parallels.Add(act)
+        If cache.ParallelOwner IsNot Nothing Then
+            cache.ParallelOwner.Parallels.Add(act)
         End If
+
+        cache.ParallelsBelowLastMain.Add(act)
 
         ' If the action cannot be executed, this is where processing end
         act.HasParallelIndex = False
@@ -345,7 +363,7 @@
             cache.Link(act, cache.LastParallelProducer)
 
         ElseIf act.EffectTargetParallel = EffectTargets.All Then
-            For Each parProducer In cache.LastMainAction.Parallels.OfType(Of ISoundProducer)()
+            For Each parProducer In cache.ParallelsBelowLastMain.OfType(Of ISoundProducer)()
                 cache.Link(act, parProducer)
             Next
         End If

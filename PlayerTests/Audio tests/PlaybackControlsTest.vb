@@ -600,6 +600,48 @@ Public Class PlaybackControlsTest
         CollectionAssert.AreEqual({1, 2}, offered.Select(Function(a) a.ParallelIndex).ToList())
     End Sub
 
+
+    <TestMethod>
+    Public Sub Offer_BeforeStartEffectRowsBetween_ParallelsBelowThem()
+        CreateEffectRowsOfferList()
+
+        Assert.AreEqual("G X Y", Offered())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Offer_TrackWithEffectRowsStarted_ParallelsBelowThem()
+        CreateEffectRowsOfferList()
+
+        Play("A")
+
+        CollectionAssert.IsSubsetOf({"F", "H"}, mDriver.Started)
+        Assert.AreEqual("G X Y", Offered())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Offer_EffectRowsBetween_NumbersArePositions()
+        CreateEffectRowsOfferList()
+        Play("A")
+
+        Dim offered = Status.ActiveParallels.Where(Function(a) a.DelayType = DelayTypes.Manual).ToList()
+
+        CollectionAssert.AreEqual({1, 2, 3}, offered.Select(Function(a) a.ParallelIndex).ToList())
+        Assert.AreEqual("G1 X2 Y3 Z2", Numbered("G", "X", "Y", "Z"))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Offer_NextTrackAfterEffectRows_ItsParallels()
+        CreateEffectRowsOfferList()
+        Play("A")
+
+        Play("B")
+
+        Assert.AreEqual("G Z", Offered())
+    End Sub
+
 #End Region
 
 
@@ -2237,11 +2279,7 @@ Public Class PlaybackControlsTest
     ''' </summary>
     Private Sub CreateEffectRowsList(rest As String, crossFadeType As DelayTypes)
         mList = TestPlaylistUtility.CreateCollection("PA:20 EF-S EG-S " & rest)
-
-        For Each name In {"F", "G"}
-            Effect(name).HasDuration = False
-            Effect(name).EffectTargetMain = EffectTargets.Last
-        Next
+        SetEffectRows("F", "G")
 
         If crossFadeType <> DelayTypes.Manual Then
             Item("B").ExecutionType = ExecutionTypes.MainCrossFade
@@ -2251,6 +2289,30 @@ Public Class PlaybackControlsTest
         End If
 
         mList.ArrangeStructure()
+        mDriver = New TestPlaybackDriver(mList)
+    End Sub
+
+
+    ''' <summary>
+    ''' Make the given effects effect rows as in the example: no duration, acting on the main producer above them.
+    ''' </summary>
+    Private Sub SetEffectRows(ParamArray names() As String)
+        For Each name In names
+            Effect(name).HasDuration = False
+            Effect(name).EffectTargetMain = EffectTargets.Last
+        Next
+
+        mList.ArrangeStructure()
+    End Sub
+
+
+    ''' <summary>
+    ''' A global parallel G, a file A with its effect rows F and H starting with it, below them the parallels X and Y
+    ''' of A, then B with its parallel Z.
+    ''' </summary>
+    Private Sub CreateEffectRowsOfferList()
+        mList = TestPlaylistUtility.CreateCollection("pG PA:20 EF-S EH-S pX pY PB pZ")
+        SetEffectRows("F", "H")
         mDriver = New TestPlaybackDriver(mList)
     End Sub
 

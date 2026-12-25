@@ -118,3 +118,19 @@ tool.
   `PlayerTests.vbproj`: not compiled, and they do not match the current API.
 - Other tasks may edit the tree during a review: compare `git status` with the one given at the start, and name a
   place by its member; line numbers move.
+- After `AudioManager.ProcessActions` the worker runs the queued tick before or while the UI thread applies the
+  batch: anything the library reads from an item in that tick is the state before the batch. `TestPlaybackDriver`
+  and `AudioManagerQueueTest.RunInTurn` apply the UI callbacks first, so a rule pinned only there is pinned for one
+  order only.
+- `PlayerAction.Stop(True)` writes `IsPlaying`, then `IsPaused`, with the change notification between them.
+  `PlayerActionAutomation.Start` order of `ApplyEffect` and `MyBase.Start()` decides whether a resumed effect is in
+  the chain of its file at the first report.
+- A main start with "Stop all" reaches `StopAllSounds`, which also stops text and slide actions; "Play again"
+  restarts with `MainStopPrev`. The "Now" panel binds `ActiveMainProducer`.
+- Review harness as a test class: a detached worktree under `C:\Temp` (`git worktree add <path> <commit>`), copy
+  `packages`, `MSBuild NextPlayer.sln -t:restore -p:RestorePackagesConfig=true`, then build the solution (building
+  `PlayerTests.vbproj` alone makes `NextPlayer` x86 and vstest x64 cannot load it); run vstest with its own
+  `/ResultsDirectory`. Remove the worktree with `git worktree remove --force <path>` afterwards.
+- To fix an interleave, run `TestOperationQueue` before `TestSynchronizationContext`, or act from a
+  `PropertyChanged` handler. To measure a race, use the real `OperationQueue` with a context on a `ConcurrentQueue`
+  pumped by the test thread.

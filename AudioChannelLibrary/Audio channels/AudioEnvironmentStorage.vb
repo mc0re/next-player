@@ -89,6 +89,8 @@ Public Class AudioEnvironmentStorage
     ''' will be requested for a particular position.
     ''' 
     ''' Calculation is done for each logical channel.
+    '''
+    ''' A layouter swaps in a finished layout, so player threads reading it meanwhile see the old or the new one.
     ''' </remarks>
     Public Sub SetRoom(room As Room3D)
         ' Not ready yet, will be called later

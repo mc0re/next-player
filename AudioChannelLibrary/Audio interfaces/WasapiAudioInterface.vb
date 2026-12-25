@@ -1,5 +1,6 @@
 ﻿Imports System.ComponentModel
 Imports System.Windows
+Imports Common
 Imports NAudio.CoreAudioApi
 Imports NAudio.Wave
 
@@ -73,7 +74,7 @@ Public Class WasapiAudioInterface
 #End Region
 
 
-#Region " IAudioOutputInterface methods "
+#Region " IAudioOutputInterface implementation "
 
     Public Overrides Function CreatePlayer() As IWavePlayer
         Using deviceEnumerator As New MMDeviceEnumerator()
@@ -110,8 +111,6 @@ Public Class WasapiAudioInterface
                 Dim devList = deviceEnumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
                 Dim defDevice = deviceEnumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia)
 
-                If sDeviceList IsNot Nothing AndAlso devList.Count = sDeviceList.Count Then Return
-
                 wasapiList = (
                     From d In devList
                     Select New WasapiInterfaceInfo With {
@@ -123,14 +122,21 @@ Public Class WasapiAudioInterface
                 ).ToList()
             End Using
 
-            Application.Current.Dispatcher.BeginInvoke(
+            ' The same devices: nothing to update
+            Dim isListCurrent = sDeviceList IsNot Nothing AndAlso
+                wasapiList.Select(Function(d) $"{d.Id}|{d.Name}|{d.IsDefault}").SequenceEqual(
+                    sDeviceList.ToList().Select(Function(d) $"{d.Id}|{d.Name}|{d.IsDefault}"))
+            If isListCurrent Then Return
+
+            Application.Current?.Dispatcher.BeginInvoke(
                 Sub()
                     UpdateDeviceInfoUnsafe(wasapiList)
                     RaisePropertyChanged(Function() DeviceList)
                 End Sub)
 
         Catch ex As Exception
-            Return
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
+                "The list of WASAPI devices cannot be read: {0}", ex.Message)
         End Try
     End Sub
 
@@ -158,6 +164,7 @@ Public Class WasapiAudioInterface
             Else
                 existing.Name = dev.Name
                 existing.Icon = dev.Icon
+                existing.IsDefault = dev.IsDefault
             End If
         Next
 

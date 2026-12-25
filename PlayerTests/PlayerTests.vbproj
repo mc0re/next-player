@@ -416,6 +416,12 @@
     <Compile Include="AudioLib helpers\TestPlayerCue.vb" />
     <Compile Include="AudioLib helpers\TestPlayerEffect.vb" />
     <Compile Include="AudioLib helpers\TestPlayerProducer.vb" />
+    <Compile Include="Audio tests\AudioOutputTest.vb" />
+    <Compile Include="Audio tests\NAudioPlayerOutputTest.vb" />
+    <Compile Include="Audio tests\PositionOutputTest.vb" />
+    <Compile Include="Audio tests\WaveOutDeviceListTest.vb" />
+    <Compile Include="AudioLib helpers\TestFailingOutputInterface.vb" />
+    <Compile Include="AudioLib helpers\TestFailingWavePlayer.vb" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AudioPlayerLibrary\AudioPlayerLibrary.vbproj">

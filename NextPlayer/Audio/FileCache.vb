@@ -88,33 +88,38 @@ Public Class FileCache
 #Region " Utility methods "
 
     Private Function CreateReaderStream(fileName As String) As WaveStream
-        Dim res As WaveStream
+        Dim res As WaveStream = Nothing
         Dim strm = mDataCache.GetStreamInternal(fileName)
 		Dim ext = Path.GetExtension(fileName).ToLowerInvariant()
 
-		Select Case ext
-			Case ".wav"
-				res = New WaveFileReader(strm)
-				If res.WaveFormat.Encoding <> WaveFormatEncoding.Pcm AndAlso res.WaveFormat.Encoding <> WaveFormatEncoding.IeeeFloat Then
-					res = WaveFormatConversionStream.CreatePcmStream(res)
-					res = New BlockAlignReductionStream(res)
-				End If
+		Try
+			Select Case ext
+				Case ".wav"
+					res = New WaveFileReader(strm)
+					If res.WaveFormat.Encoding <> WaveFormatEncoding.Pcm AndAlso res.WaveFormat.Encoding <> WaveFormatEncoding.IeeeFloat Then
+						res = WaveFormatConversionStream.CreatePcmStream(res)
+						res = New BlockAlignReductionStream(res)
+					End If
 
-			Case ".mp3"
-				res = New Mp3FileReader(strm)
+				Case ".mp3"
+					res = New Mp3FileReader(strm)
 
-			Case ".aiff"
-				res = New AiffFileReader(strm)
+				Case ".aiff"
+					res = New AiffFileReader(strm)
 
-				'Case ".wma"
-				'	res = New NAudio.WindowsMediaFormat.WMAFileReader(strm)
+				Case Else
+					EraseEntry(fileName)
+					Throw New ArgumentException($"Unknown file extension for '{fileName}'")
+			End Select
 
-			Case Else
-				EraseEntry(fileName)
-                Throw New ArgumentException($"Unknown file extension for '{fileName}'")
-        End Select
+			Return res
 
-		Return res
+		Catch
+			' Release what was opened before the failure; the reader disposes the readers it wraps
+			res?.Dispose()
+			strm.Dispose()
+			Throw
+		End Try
 	End Function
 
 #End Region

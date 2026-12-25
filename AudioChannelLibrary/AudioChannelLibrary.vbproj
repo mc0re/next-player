@@ -161,7 +161,6 @@
     <Compile Include="Audio interfaces\WaveOutAudioInterface.vb" />
     <Compile Include="Audio interfaces\WaveOutInterfaceInfo.vb" />
     <Compile Include="Data types\AudioPlaybackInfo.vb" />
-    <Compile Include="Data types\AudioRouteManager.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />
     <Compile Include="My Project\Application.Designer.vb">
       <AutoGen>True</AutoGen>

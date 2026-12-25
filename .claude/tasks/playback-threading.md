@@ -218,10 +218,18 @@ thread owns; failures are caught, logged and shown as a message.
 - Built: effects end by the library's record: an effect that `EndsWithTargets` ends once none of its targets (the
   snapshot's) is in `mPlayingList` (Rene's R1, R2, R5); `PlayerActionAutomation.IsFinished` is gone.
 - Left: the library still reads `IsPlaying` (status, `IsRunning`, the end of a main producer, `FadedOut`, stop-all of
-  text and slides) and `IsActive` (`IsTriggerUsable`). A running set fed only by reports changes timing (a start is
-  seen one operation later) and needs reports the code does not raise: a text or slide cue that stops itself (its
-  timer, UI thread), an effect that pauses itself in `UpdatePlayPosition` (worker). Proposal: the manager watches
-  `IsPlaying` of the items it started and posts each change as an operation; the library keeps the set from these.
+  text and slides) and `IsActive` (`IsTriggerUsable`). Plan (Rene, second review): for producers and effects the
+  library already has the answer (`mPlayingList`, the anchor state, `mApplied`): use it for the status flags, the
+  choice of the leader, `FadedOut`, `IsRunning`, `IsTriggerUsable`; no new report, nothing seen later. Only silent
+  cues (text, slide) need one report, "ended by itself", from a watch the manager sets in `ApplyActions` for
+  non-audio starts. The effect no longer pauses itself in `UpdatePlayPosition` (built), so it needs no report.
+- Real orders in the manager: the immediate tick is always queued before `ActionsStarted`, so a batch is either
+  tick, apply, report or apply, tick, report. `TestPlaybackDriver` takes the second by default and the first with
+  `IsTickFirst`; with the default changed from apply, report, tick (which cannot happen) no test changed.
+- Built since: a starting producer whose prepare or start throws is not reported started and is passed over as a
+  failed open; a stop that throws still unwatches and raises the end; every snapshot is applied (a start that
+  flushed one is no longer lost behind a newer one); `ArrangeStructure` replaces `TargetList` and `Effects` whole and
+  only when they change; `CheckCanStart` asks the disk through `BoundedFileCheck` (250 ms, "File not reachable").
 - The driver runs the tick before the batch on demand (`TestPlaybackDriver.IsTickFirst`), as the real worker often
   does. With every driver test in that order only two status-report tests differ ("Playing" one tick later).
 
@@ -251,4 +259,7 @@ All on one thread with `TestOperationQueue`, `TestTickSource` and a queueing con
   application?
 - `DurationLibrary` (its own thread, unprotected state) and the position updates (two list events per update from
   the player thread; `UpdatePlayPosition` on the worker writes item state) are not part of steps 2 and 3.
-- `CheckCanStart` on the worker: `File.Exists` on an unreachable network path holds the worker until the time-out.
+- `CheckCanStart` and `PlayerActionFile.CreatePlayer` check the file through `BoundedFileCheck`: the worker and the
+  UI thread wait at most 250 ms. The UI-thread check was kept (bounded), not dropped: without it a missing file
+  creates a player (or none, when no `IAudioPlayer` is mapped) and the "no player" path that tests and the
+  start-failed report rely on would change.

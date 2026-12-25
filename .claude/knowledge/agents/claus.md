@@ -32,8 +32,14 @@
   set by hand need `mDriver.TargetsChanged()`. `TestAction.Guard()` + `PlaybackSnapshotThreadTest` prove no owned
   value is read on another thread. The mark travels with the command (`Play(act, interrupt, command, mark)`).
 - Starts are numbered (`AudioActions.StartNumbers`); the UI batch reports them (`ActionsStarted`); the clock and a
-  seek follow a producer only after that (`mApplied`). `TestPlaybackDriver.IsTickFirst` runs the tick before the
-  batch, as the real worker often does: use it for any rule that reads item state in a tick.
+  seek follow a producer only after that (`mApplied`). The manager queues the immediate tick before that report, so
+  the real orders are apply, tick, report (the driver's default) and tick, apply, report
+  (`TestPlaybackDriver.IsTickFirst`): pin any rule that reads item state in a tick in both. A producer whose prepare
+  or start throws is not reported but passed to `ProcessStartFailed`. Every snapshot is applied (none skipped).
+- `ArrangeStructure` sets `TargetList` / `Effects` whole and only when they change (`ApplyEffectLinks`); both setters
+  replace the collection instance. An effect never pauses itself in `UpdatePlayPosition`.
+- `Common.BoundedFileCheck.Default.Exists(path)`: `File.Exists` on a pool thread, 250 ms, Nothing = not reachable,
+  one check per path at a time, no cache. Used by `PlayerActionFile.CheckCanStart` and `CreatePlayer`.
 - Effects end when `EndsWithTargets` and none of their snapshot targets is in `mPlayingList` (`EndFinishedEffects`);
   test effects (`TestPlayerEffect`, `TestActionEffect`) answer False, so they play until stopped.
 - `AudioManager.ApplyActions` applies each item of a batch guarded (`ApplySafely`); only tick failures are

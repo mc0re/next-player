@@ -73,6 +73,20 @@ stay, by design, not changed:
 The proposed cure for most of these is `.claude/tasks/playback-threading.md`; each entry leaves when its step is
 built.
 
+- A file whose logical channel no longer exists throws in its prepare (`PlayerActionFile.PrepareStartAt`,
+  `mPlaylistAudioConfig.Logical.Channel(Channel)` is Nothing, `ChannelCollection.Channel` returns Nothing for an
+  unknown number). The UI can leave such a file: the settings dialog deletes a logical channel without touching the
+  files that use it (`AudioOutputEditorControl.DeleteLogicalCommandOverride`), and a playlist made with another
+  environment keeps its channel numbers. Since N2 the start is passed over with "Playback operation failed"; it
+  should say which channel is missing (or fall back to channel 1). Reading, Claus.
+- Overloads and constructors only tests call: `PlaylistStructureLibrary.GetFirstAction(IEnumerable(Of
+  IPlayerAction))`, `AudioPlaybackLibrary.SetPlaylist(IReadOnlyList(Of IPlayerAction))`, `PlaybackStatus.New()`,
+  `NotificationCollection.New(status)` (and `TriggerReference.New(act)` behind it): they read the items on the
+  calling thread. Moving their tests to the snapshot path touches about 100 tests (`NotificationCollectionTest`,
+  `AudioPlaybackLibraryTriggerTest`, the old `IPlayerAction` lists). Karen, Claus.
+- `PlayerTests/AudioLib helpers/TestAction.vb`: the guarded properties have backing fields but no property regions
+  (conventions). Karen.
+
 - With the environment option `UseNAudio` off, every tick blocks the playback worker on the UI thread
   (`MediaPlayerWrapper.Execute`, a `Dispatcher.Invoke`, `MediaPlayerWrapper.vb:104-106`). The deadlock with
   `IAudioManager.IsPlaying` is gone with step 1 (harness M8), the blocking call is not. Reading, Rene; open question
@@ -86,6 +100,10 @@ built.
 - Every position update of a playing item raises two list events from the player thread; each walks all items
   (`IsItemSaveNeeded`) and posts dispatcher operations in the window and in `AppConfiguration`.
   `PlayerActionCollection.vb:90-94`, `AppConfiguration.vb:581-582`. Reading, Rene.
+- `RepeatedErrorFilter.IsFatal` looks at the exception itself only: a wrapped `OutOfMemoryException` (in a
+  `TargetInvocationException` or `AggregateException`) is caught as not fatal by `BackgroundWorkerPool` and the
+  closing steps (`RunClosingStep`). The dispatcher handler checks the innermost exception as well
+  (`UnexpectedErrorLog.IsFatal`). `Common/NET Utility/RepeatedErrorFilter.vb:55`. Reading, Wendy.
 
 
 ## UI
@@ -108,6 +126,10 @@ built.
 - The voice command "Cancel dialog" (`CancelWindowCommand`) is passed by the main window to the dialog opened last,
   but only the settings window handles it: with About or print open it does nothing ("Close dialog" closes them).
   `NextPlayer/Windows/AboutWindow.xaml:25`, `PrintListWindow.xaml:21`. Reading, Wendy.
+- A damaged `user.config` (cut off, as a power cut while saving can leave it) stops the player at start
+  (`AppConfiguration`'s type initializer): the box names the XML error ("Name cannot begin with the '<' character
+  ... Line 9") but not the file, which only the log names. Offer to rename the file and start with the defaults?
+  `NextPlayer/Application.xaml.vb` (`UnhandledDispatcherException`). Run (copy run with a cut `user.config`), Wendy.
 - Closing the player with a playlist that has no file and unexpected errors in the session: the queued "Save As"
   dialog (`SaveSilentlyOrAsk`) opens inside the message loop of the closing note, over it. Both work; the order is
   odd. `NextPlayer/Windows/PlayerWindow.xaml.vb` (`OnWindowClosing`). Reading, Wendy.

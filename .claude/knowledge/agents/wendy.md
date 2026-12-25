@@ -195,6 +195,21 @@
 - The smoke's S1 waits only 10 s for the tool bar after the "Loaded playlist" log line; on this busy machine it
   timed out twice (CPU 40-60 % from other programs) and passed on rerun; S1 takes 20 to 120 s depending on load.
 - The free Extended.Wpf.Toolkit has no styleable window (only `ChildWindow`).
+- Secondary windows have an `Owner` (the window they are opened from: main window for settings, print, export,
+  About; the settings window for the position, channel, link and environment editors, found with
+  `Window.GetWindow(Me)` in the editor controls) and `ShowInTaskbar="False"`: WPF sets `WS_EX_APPWINDOW` whenever
+  `ShowInTaskbar` is True, which gives even an owned window a taskbar button. The text output windows
+  (`TextWindowLibrary`) stay unowned on purpose (they would minimize with the player). Closing the settings window
+  closes the editors it owns; closing the main window with them open ends the process cleanly.
+- UI Automation lists an owned window under its owner, not at the top level: `smoke-lib.ps1`
+  (`Get-PlayerWindowElements`) and `player.ps1` (`status`, `shot -Window`, `Get-PlayerWindows -Owned`) walk the
+  Window children. Win32 checks: `GetWindow(h, 4)` (owner), `GetWindowLong(h, -20)` (`0x40000` app window),
+  `EnumWindows` for the process's windows; script `C:\Temp\next-player\owner-windows\round1\scripts\owner-lib.ps1`,
+  `run.ps1`, `run-all.ps1`.
+- A UI Automation call that opens a modal dialog synchronously (`SelectionItemPattern.Select` on the environment
+  list's "Manage...") does not return until it times out, and that client process's later calls time out too: run
+  it in a job and continue in a new process. Even then a second `TransformPattern.Move` of that dialog hung; `Invoke`
+  of a button is asynchronous and safe (About, print, export).
 - A style dictionary with a `pack://application:` image cannot be parsed in a test without
   `Application.ResourceAssembly` set (`WindowFrameTest` sets it to the NextPlayer assembly); WPF tests run on an
   STA thread started by the test (`RunOnSta` there).

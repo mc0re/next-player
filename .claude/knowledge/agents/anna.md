@@ -3,16 +3,16 @@
 ## Where things are
 
 - Main window: `NextPlayer/Windows/PlayerWindow.xaml`. Left pane (min 288 px): tool bar, playlist, add / move /
-  delete buttons - 8 round buttons of 36 px, the bar is full. Right pane (min 388 px; window min 700 px): clock,
-  "Now" / "Next" panels, transport bar, action editor, "Follow" check boxes, message list.
+  delete buttons - 8 round buttons of 36 px, the bar is full. Right pane (`MinWidth="375"`; window min 700 px):
+  clock, "Now" / "Next" panels, transport bar, action editor, "Follow" check boxes, message list.
 - Width at the window minimum with the own frame (`Skins/Window.xaml`: 1 px outline + 4 px inset per side):
-  700 = 10 frame + 288 + 5 splitter + 388 + 9 spare. A left pane of up to 297 px still fits 700: a bar under the
-  playlist has 288 to 297 px.
+  700 = 10 frame + 288 + 5 splitter + 375 + 22 spare; the default split of 310 for the left pane fits it exactly,
+  which is why the right pane cannot grow. Design a bar under the playlist for 288 px.
 - The add bar is not in `PlayerWindow.xaml`: it is a `DockPanel` at the end of `PlaylistControlTemplate`
   (`Skins/PlaylistControl.xaml`), i.e. inside the template of a `ListBox`. Consequences: its buttons are not in the
   UI Automation tree (`Backlog.md`), and probably not reachable with Tab (read, not run).
 - Transport bar: 6 round buttons at the left (36 px, "Next" 56 px) and 2 volume buttons at the right = 308 px;
-  one more 36 px button still fits the 358 px minimum, two do not.
+  one more 36 px button still fits the right pane's minimum (375), two do not.
 - Playlist row: `PlaylistItemFileTemplate` in `NextPlayer/Skins/PlaylistControl.xaml`. The "Now" and "Next" panels
   show the same template (`PlaylistTemplateSelector`): what a row shows, they show too. Row grid: status indicator
   (36 px: line type, delay type, volume bar - no free cell), parallel button, name over a 24 px waveform, duration
@@ -114,9 +114,23 @@
   `Multiply` (on the target's own value, ignores previous effects), `ChainMultiply` (after previous effects; the
   default of the base class, so of a volume effect - the panning class sets `Assign` in its constructor). For the
   panning effect "multiply" means "add" (an offset). The members are written into the `.tpl`: never rename them.
-- Operation buttons: `Skins/EffectTypeControl.xaml`, one template per effect, images `EffectAssignImage` (=),
-  `EffectMultiplyImage` (asterisk), `EffectChainMultiplyImage` (two asterisks), `EffectShiftImage` (plus),
-  `EffectBypassImage` in `Graphics.xaml`. They are `RadioButton`s: no script can press them by tool tip.
+- Operation buttons: `Skins/EffectTypeControl.xaml`, one template per effect, four `RadioButton`s each with an
+  `AutomationProperties.Name` (scripts: `Find-Ui -Name ... -Type 'RadioButton'`; `player.ps1 invoke` does not find
+  them). Built: `=`, `*`, `**`, bypass and `=`, `+`, `++`, bypass (Set / Multiply / Chain multiply, Set / Shift /
+  Chain shift). The user wants one pair for both editors on the word "apply": round 3 proposes "Apply" (one solid
+  layer) and "Chain apply" (a layer over the edge of a second one), the arithmetic only in the tool tip. The names
+  are also printed by `Reports/Reports/ReportPlayerAction.GetOperationName` (tested in `ReportPlayerActionTest`).
+- Row A of the panning editor at the pane's minimum: operations, 8, the 2D / 3D switch, the targets leave 0.8 DIP at
+  125 % scaling, where a margin of 1 is rounded to one pixel (a setting toggle then takes 33.6, not 34). By the XAML
+  the row needs 356.5 against about 353: at 100 % the switch and the targets probably touch (computed, not run).
+  Nothing more fits into that row.
+- The hint "Targets using ... are not moved by this effect." (`PlayerActionControl.xaml`, shown while
+  `HasUnaffectedTargets`) takes 22 to 40 px from the graph. Round 3: a warning mark in the expander's header line.
+- Expander (`Skins/Expander.xaml`): the header is one `ToggleButton` over the whole line (circle icon in a 19 px
+  column, then the header content, left-aligned) that fades as a whole under the pointer; `HeaderTemplate` can be
+  set per expander. The line right of the title is free: the place for a mark that must cost no height.
+- There is no warning or information image in `Graphics.xaml`: `FileErrorImage` is a cross in `ErrorPen`,
+  `AboutImage` the question mark of the tool bar. `AttentionBrush` on the DarkSkin background is 3.7 : 1.
 - The reports print enum values by `ToString` (`ReportDataMirror.CopyFields`): "Operation: ChainMultiply". A display
   text needs `AddPropertyMap` in `Reports/Reports/ReportPlayerAction.vb`; the `.rdlc` templates can stay.
 - A saved voice configuration keeps its phrases: `AppConfiguration.CheckVoiceCommands` takes the default phrase of
@@ -133,7 +147,7 @@
   The row shows the curve with `res:PointListProgressVisualizer`, 14 px high; the editor graph is half as long again
   as the last point unless "Stop after" is checked (`NoDurationFactor="1.5"`).
 - Editor widths: the room inside an expander is the right pane minus about 21.5 DIP (measured on a screenshot: pane
-  476, content 454.4), so 336.5 at the pane's `MinWidth="358"`. A `ToggleImageSettingButtonStyle` button takes 34
+  476, content 454.4), so about 353 at the pane's `MinWidth="375"`. A `ToggleImageSettingButtonStyle` button takes 34
   (frame 30 x 30, image area 20 x 20: a wide image such as two signs side by side gets 2.1 px strokes, a square one
   3.3), a `ToggleTextButtonStyle` one 26, a `SquareImageButtonStyle` at `Height="22"` 24. The target group is 144.5
   wide. Row A of the panning editor is a left `StackPanel` and the right-aligned targets in one cell: when the pane
@@ -155,7 +169,16 @@
   selected action, at the end - as a fourth group button, a caption in the add flyouts, a mark in the list). The
   user's decisions are in `.claude/tasks/panning-effect.md`.
   `C:\Temp\next-player\effect-operations\round1\effect-operations-design.md`: the four operations of both effects
-  (sign = own value, sign twice = chained; names Set / Multiply or Shift / Chain ... / Bypass).
+  (sign = own value, sign twice = chained; names Set / Multiply or Shift / Chain ... / Bypass); built, then
+  superseded for buttons 2 and 3 by `round3\effect-operations-design-round3.md` (the "apply" pair, the hint mark).
+  `C:\Temp\next-player\add-bar\round2\add-placement-design-round2.md`: the user's add model - three place buttons
+  (cells of 36 x 40) on every flyout row, the default place drawn pressed, a place button adds and becomes the
+  default, the comment gets a one-row flyout, flyouts 280 px wide, no place button on the bar.
+- Decided by the user for the add bar: a place button adds and sets the default; a new installation starts with
+  "after the selected action"; the first group needs a name and "producer" is out ("media" proposed).
+- Words that are taken: "output" = channels and devices (settings tabs, position editor); "source" = where a sound
+  comes from; "content(s)" = what the playlist holds; "Media Player" = the fallback audio library (a proper name);
+  "cue" is not used anywhere - the player says "action".
 
 
 ## Pop-ups and lists
@@ -239,6 +262,20 @@
 - A new button image is judged at real size first: draw the candidates in the button at 100 %, 125 % and enlarged
   (`glyphtest.js` there), render at scale 1, then crop and enlarge with nearest-neighbour `System.Drawing`. A plus
   over a plain line reads as the plus-minus sign; a framed row and a plus stay legible at 16 px with pen 20.
+- A solid image: one `GeometryDrawing` with `Brush` and `Pen` of the same colour (round corners come from the pen).
+  An open line in the same image needs a `GeometryDrawing` of its own with the pen only - a brush fills an open
+  figure. A cut-out (an exclamation mark in a triangle) works with one filled drawing and no pen: `PathGeometry`
+  fills even-odd. `ColorsAlikeConverter` (the inverted pressed image of "Black and white") reads every brush and
+  pen of the group.
+- What failed at real size: an arrow on a bar is "download" (and near "Next" and eject), a single chain link is a
+  zero, two arrows are "fast forward", stairs and bars are "volume"; a flat diamond (a layer) is free. A faded
+  image (the mouse-over convention) makes the hovered one of several small framed buttons the least visible: use a
+  ring around it instead.
+- Newer generators: `C:\Temp\next-player\effect-operations\round3\src\` (`glyphs.js`: images made of solid and
+  stroked parts, `toggle()`, `measure()`; `render.sh <name> <w> <h> <scale> <folder under next-player>`) and
+  `C:\Temp\next-player\add-bar\round2\src\rows.js` (flyout rows with place buttons, the bar of three group
+  buttons, `pane()` returning the flyout's geometry for pointers and tool tips). `sed -i` on these scratch files is
+  fine; never on the repository.
 - Real screenshots of every action editor and settings tab in the three skins:
   `C:\Temp\next-player\bw-toggles\round1\after\<skin>-NN-<screen>.png` (at 125 %). Look there before starting the
   player; a few lines of `System.Drawing` (`GetPixel` along one row, printing the colour runs) measure a frame or a

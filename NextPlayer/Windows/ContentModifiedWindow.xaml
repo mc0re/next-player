@@ -3,6 +3,7 @@
 		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Attention"
 		Height="85" Width="300"
+		ShowInTaskbar="False"
 		DataContext="{Binding RelativeSource={RelativeSource Self}}"
 		Background="{DynamicResource BackgroundBrush}"
 		Foreground="{DynamicResource MainTextBrush}"

@@ -10,6 +10,7 @@
 		Top="{local:SettingBinding PrintWindowTop}"
 		Width="{local:SettingBinding PrintWindowWidth}"
 		Height="{local:SettingBinding PrintWindowHeight}"
+		ShowInTaskbar="False"
 		Background="{DynamicResource BackgroundBrush}"
 		Foreground="{DynamicResource MainTextBrush}"
 		Style="{DynamicResource SkinWindowStyle}"

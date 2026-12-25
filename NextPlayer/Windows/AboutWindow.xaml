@@ -8,6 +8,7 @@
 		Top="{local:SettingBinding AboutWindowTop}"
 		Width="{local:SettingBinding AboutWindowWidth}"
 		Height="{local:SettingBinding AboutWindowHeight}"
+		ShowInTaskbar="False"
 		DataContext="{Binding RelativeSource={RelativeSource Self}}"
 		Background="{DynamicResource BackgroundBrush}"
 		Foreground="{DynamicResource MainTextBrush}"

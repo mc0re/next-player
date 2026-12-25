@@ -56,11 +56,21 @@ function Assert-PlayerFree {
 
 
 function Get-PlayerWindowElements {
+    # The top-level windows of the player and the windows they own (settings, print, about, message boxes), which
+    # UI Automation lists under their owner, not at the top level.
     $id = Get-PlayerPid
     if (-not $id) { throw 'The player is not running (crashed or stopped).' }
 
     $cond = New-Object System.Windows.Automation.PropertyCondition($script:Ae::ProcessIdProperty, $id)
-    @($script:Ae::RootElement.FindAll($script:Scope::Children, $cond))
+    $isWindow = New-Object System.Windows.Automation.PropertyCondition($script:Ae::ControlTypeProperty, $script:Ct::Window)
+    $pending = New-Object System.Collections.Queue
+    foreach ($w in $script:Ae::RootElement.FindAll($script:Scope::Children, $cond)) { $pending.Enqueue($w) }
+
+    @(while ($pending.Count -gt 0) {
+        $w = $pending.Dequeue()
+        $w
+        foreach ($c in $w.FindAll($script:Scope::Children, $isWindow)) { $pending.Enqueue($c) }
+    })
 }
 
 

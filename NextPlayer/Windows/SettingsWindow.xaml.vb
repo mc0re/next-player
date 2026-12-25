@@ -39,7 +39,9 @@ Partial Public Class SettingsWindow
 
 
     Private Sub ManageEnvironmentCommandExecuted(param As Object)
-        Dim wnd As New ManageEnvironmentsWindow()
+        Dim wnd As New ManageEnvironmentsWindow() With {
+            .Owner = Me
+        }
         wnd.ShowDialog()
     End Sub
 
@@ -194,6 +196,7 @@ Partial Public Class SettingsWindow
     Private Sub ShowLinkEditorCommandExecuted(sender As Object, e As ExecutedRoutedEventArgs)
         Dim args = CType(e.Parameter, ShowLinkEditorCommandArgs)
         Dim wnd As New ChannelLinkEditorWindow() With {
+            .Owner = Me,
             .Link = args.Link,
             .LinkEditorTemplate = args.Template,
             .DeleteLinkCommand = args.DeleteCommand

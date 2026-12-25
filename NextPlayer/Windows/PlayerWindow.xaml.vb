@@ -1787,6 +1787,7 @@ Class PlayerWindow
     ''' </summary>
     Private Sub ShowSettingsCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim wnd As New SettingsWindow() With {
+            .Owner = Me,
             .VoiceCommands = mVoiceControl.VoiceOperationList,
             .OnAccept = AddressOf RestartVoiceControl
         }
@@ -1810,6 +1811,7 @@ Class PlayerWindow
     ''' </summary>
     Private Sub PrintCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim wnd As New PrintListWindow() With {
+            .Owner = Me,
             .Playlist = ActionList
         }
         AddHandler wnd.Closed, AddressOf DialogClosedHandler
@@ -1824,6 +1826,7 @@ Class PlayerWindow
     ''' </summary>
     Private Sub ExportCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim wnd As New ExportListWindow() With {
+            .Owner = Me,
             .Playlist = ActionList
         }
         AddHandler wnd.Closed, AddressOf DialogClosedHandler
@@ -1837,7 +1840,9 @@ Class PlayerWindow
     ''' Show About dialog
     ''' </summary>
     Private Sub ShowAboutCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        Dim wnd As New AboutWindow()
+        Dim wnd As New AboutWindow() With {
+            .Owner = Me
+        }
         AddHandler wnd.Closed, AddressOf DialogClosedHandler
 
         mDialogWindows.Add(wnd)

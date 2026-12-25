@@ -12,6 +12,7 @@
 		MinWidth="200" Width="250"
 		MinHeight="50"
 		SizeToContent="Height"
+		ShowInTaskbar="False"
 		Background="{DynamicResource BackgroundBrush}"
 		Foreground="{DynamicResource MainTextBrush}"
 		Style="{DynamicResource SkinWindowStyle}"

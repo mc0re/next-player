@@ -12,6 +12,7 @@
 		Top="{local:SettingBinding SettingsWindowTop}"
 		Width="{local:SettingBinding SettingsWindowWidth}"
 		Height="{local:SettingBinding SettingsWindowHeight}"
+		ShowInTaskbar="False"
 		Background="{DynamicResource BackgroundBrush}"
 		Foreground="{DynamicResource MainTextBrush}"
 		Style="{DynamicResource SkinWindowStyle}"

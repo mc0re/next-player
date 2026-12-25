@@ -130,13 +130,26 @@ function Stop-Player($process) {
 }
 
 
-function Get-PlayerWindows($process) {
+function Get-PlayerWindows($process, [switch]$Owned) {
+    # -Owned: also the windows the top-level ones own (settings, print, about, message boxes), which UI Automation
+    # lists under their owner, not at the top level.
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-    $condition = New-Object System.Windows.Automation.PropertyCondition(
-        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
+    $ae = [System.Windows.Automation.AutomationElement]
+    $children = [System.Windows.Automation.TreeScope]::Children
+    $condition = New-Object System.Windows.Automation.PropertyCondition($ae::ProcessIdProperty, $process.Id)
+    $top = $ae::RootElement.FindAll($children, $condition)
+    if (-not $Owned) { return $top }
 
-    [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
-        [System.Windows.Automation.TreeScope]::Children, $condition)
+    $isWindow = New-Object System.Windows.Automation.PropertyCondition(
+        $ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)
+    $pending = New-Object System.Collections.Queue
+    foreach ($w in $top) { $pending.Enqueue($w) }
+
+    while ($pending.Count -gt 0) {
+        $w = $pending.Dequeue()
+        $w
+        foreach ($c in $w.FindAll($children, $isWindow)) { $pending.Enqueue($c) }
+    }
 }
 
 
@@ -315,7 +328,7 @@ switch ($Action) {
         if ($process) {
             "NextPlayer process $($process.Id), responding=$($process.Responding)"
             Format-State $state
-            Get-PlayerWindows $process | ForEach-Object { '  window:   ' + (Format-Element $_.Current) }
+            Get-PlayerWindows $process -Owned | ForEach-Object { '  window:   ' + (Format-Element $_.Current) }
         }
         elseif ($state) {
             "No player started by this script is running; the last one (process $($state.Pid)) has exited (see ""player.ps1 crashes""):"
@@ -402,7 +415,7 @@ switch ($Action) {
         $handle = $process.MainWindowHandle
 
         if ($Window) {
-            $match = @(Get-PlayerWindows $process | Where-Object { $_.Current.Name -like "*$Window*" })
+            $match = @(Get-PlayerWindows $process -Owned | Where-Object { $_.Current.Name -like "*$Window*" })
             if ($match.Count -ne 1) { throw "$($match.Count) windows match '$Window'; see ""player.ps1 status""." }
 
             $handle = [IntPtr]$match[0].Current.NativeWindowHandle

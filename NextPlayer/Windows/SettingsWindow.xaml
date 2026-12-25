@@ -91,11 +91,6 @@
 								<CheckBox Style="{DynamicResource CheckBoxStyle}"
 										Content="Allow drag-and-drop on playlist"
 										IsChecked="{res:ConfigBinding IsEditEnabled}"/>
-
-								<CheckBox Style="{DynamicResource CheckBoxStyle}"
-										Content="Use NAudio (Media Player if unchecked)"
-										IsChecked="{res:ConfigBinding UseNAudio}"
-										ToolTip="Uncheck if you experience problems with regulating audio output, e.g. volume. When unchecked, a few features become unavailable."/>
                             </StackPanel>
                         </res:EnvironmentSelector>
                     </StackPanel>

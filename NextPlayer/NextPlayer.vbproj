@@ -265,7 +265,6 @@
     <Compile Include="Audio\NAudioPlayer.vb" />
     <Compile Include="Audio\AudioPlayerInfo.vb" />
     <Compile Include="Audio\FileCache.vb" />
-    <Compile Include="Audio\MediaPlayerWrapper.vb" />
     <Compile Include="Audio\TimeService.vb" />
     <Compile Include="Configuration\CommandItem.vb" />
     <Compile Include="Configuration\CommandItemCollection.vb" />

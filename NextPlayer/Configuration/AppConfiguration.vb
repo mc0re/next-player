@@ -745,7 +745,6 @@ Public Class AppConfiguration
                 .IsVoiceControlEnabled = envConfig.IsVoiceControlEnabled,
                 .VoiceControlFeedbackChannel = envConfig.VoiceControlFeedbackChannel,
                 .VoiceControlFeedbackVoice = envConfig.VoiceControlFeedbackVoice,
-                .UseNAudio = envConfig.UseNAudio,
                 .PlayerWindowPosition = envConfig.PlayerWindowPosition,
                 .MainWindowSplit = envConfig.MainWindowSplit,
                 .StatusWindowSplit = envConfig.StatusWindowSplit
@@ -799,7 +798,6 @@ Public Class AppConfiguration
                 .IsVoiceControlEnabled = envSett.IsVoiceControlEnabled,
                 .VoiceControlFeedbackChannel = envSett.VoiceControlFeedbackChannel,
                 .VoiceControlFeedbackVoice = envSett.VoiceControlFeedbackVoice,
-                .UseNAudio = envSett.UseNAudio,
                 .PlayerWindowPosition = envSett.PlayerWindowPosition,
                 .MainWindowSplit = envSett.MainWindowSplit,
                 .StatusWindowSplit = envSett.StatusWindowSplit
@@ -890,15 +888,8 @@ Public Class AppConfiguration
         ' Set default interface
         InterfaceMapper.SetType(Of IAudioOutputInterface, WaveOutAudioInterface)()
 
-        If CType(Instance.CurrentEnvironment, AppEnvironmentConfiguration).UseNAudio Then
-            ' NAudio
-            InterfaceMapper.SetType(Of IAudioPlayer, NAudioPlayer)()
-            InterfaceMapper.SetType(Of IVoicePlayer, NAudioPlayer)()
-        Else
-            ' Standard MediaPlayer
-            InterfaceMapper.SetType(Of IAudioPlayer, MediaPlayerWrapper)()
-            InterfaceMapper.SetType(Of IVoicePlayer, MediaPlayerWrapper)()
-        End If
+        InterfaceMapper.SetType(Of IAudioPlayer, NAudioPlayer)()
+        InterfaceMapper.SetType(Of IVoicePlayer, NAudioPlayer)()
     End Sub
 
 

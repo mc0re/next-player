@@ -99,8 +99,12 @@ Public Class EnvironmentConfigurationElement
 #End Region
 
 
-#Region " UseNAudio property "
+#Region " UseNAudio property (not used) "
 
+	''' <summary>
+	''' Not used: read so that settings saved by older versions load (an unknown attribute throws); no longer written.
+	''' </summary>
+	<Obsolete("NAudio is the only player; kept for loading old settings.")>
 	<ConfigurationProperty(NameOf(UseNAudio), DefaultValue:=True)>
 	Public Property UseNAudio As Boolean
 		Get

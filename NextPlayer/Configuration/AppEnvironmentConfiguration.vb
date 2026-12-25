@@ -116,27 +116,6 @@ Public Class AppEnvironmentConfiguration
 #End Region
 
 
-#Region " UseNAudio notifying property "
-
-	Private mUseNAudio As Boolean = True
-
-
-	''' <summary>
-	''' Which playback library to use.
-	''' </summary>
-	Public Property UseNAudio As Boolean
-		Get
-			Return mUseNAudio
-		End Get
-		Set(value As Boolean)
-			SetField(mUseNAudio, value, Function() UseNAudio)
-			AppConfiguration.SetUpAudioLib()
-		End Set
-	End Property
-
-#End Region
-
-
 #Region " PlayerWindowPosition notifying property "
 
 	Private WithEvents mPlayerWindowPosition As New WindowPosition()

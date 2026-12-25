@@ -93,9 +93,9 @@ $Scenarios = [ordered]@{}
 
 $Scenarios.S1 = @{ Title = 'Start and load the example playlist'; Body = {
         Assert-True ((Get-LogSince | Where-Object { $_ -match '\[INF\] Starting NextPlayer' }).Count -ge 1) 'log: "Starting NextPlayer" (Serilog file sink works)'
-        Assert-True ((Get-LogSince | Where-Object { $_ -match "Loaded playlist '.*All features example\.tpl', 20 items\." }).Count -ge 1) 'log: "Loaded playlist ..., 20 items."'
+        Assert-True ((Get-LogSince | Where-Object { $_ -match "Loaded playlist '.*All features example\.tpl', 22 items\." }).Count -ge 1) 'log: "Loaded playlist ..., 22 items."'
         $rows = Get-PlaylistRows
-        Assert-True ($rows.Count -eq 20) "playlist shows 20 rows (found $($rows.Count))"
+        Assert-True ($rows.Count -eq 22) "playlist shows 22 rows (found $($rows.Count))"
         $durations = Get-PlaylistDurations
         Assert-True (($durations -join ' ') -eq '01:16 00:01 02:06 03:28 00:03 00:03 03:02') "durations of the 7 files: $($durations -join ' ')"
         Wait-Pass { (Get-CacheSize) -gt 10000000 } 20 'status bar: audio cache filled (decoded by NAudio)'
@@ -197,7 +197,7 @@ $Scenarios.S6 = @{ Title = 'Edit and automatic save (XML round trip)'; Body = {
         Invoke-Ui -Tip 'Increase relative volume of the selected action'
         Wait-Pass { (Get-Item $PlaylistFile).LastWriteTime -gt $before } 10 'playlist saved to its file within 10 s of the change (no log line: the automatic save does not log)'
         $x = Read-Playlist
-        Assert-True ($x.PlayerActionCollection.Items.ChildNodes.Count -eq 20) 'saved file parses, 20 items'
+        Assert-True ($x.PlayerActionCollection.Items.ChildNodes.Count -eq 22) 'saved file parses, 22 items'
         Assert-True (Test-Path "$PlaylistFile.bak") 'previous version kept as .tpl.bak'
         $ben1 = & $volume 'Big Ben chime, 5 sec after start'
         $flute1 = & $volume 'Flute music'

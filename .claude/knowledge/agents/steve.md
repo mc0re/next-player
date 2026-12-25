@@ -101,6 +101,25 @@
 - Loading `All features example.tpl` took 35 seconds on a cold first start and 2 seconds afterwards: wait for the
   title `All features example - NexT Player` (`status`) before driving the list.
 
+## Playlist XML without the player (`.tpl`)
+
+- Windows PowerShell 5.1 (`powershell.exe`, .NET Framework) loads the built assemblies: copy `NextPlayer\bin\Debug`
+  (`*.dll *.exe *.config`) to the scratchpad first (no lock on the build output), then
+  `[Reflection.Assembly]::LoadFrom(...\PlayerActions.dll)`. PowerShell 7 cannot. The VB enums are not found as
+  `[AudioPlayerLibrary.X]` type literals there: assign enum values as strings (`$a.ExecutionType = 'MainStopPrev'`).
+- Serializer as the player builds it: `XmlSerializer(PlayerActionCollection, $null, [Type[]]@([TextChannelLibrary.RenderTextInterface]), $null, 'http://nextplayer.nikitins.dk')`.
+  A new `PlayerActionCollection` with the new items in `Items` serializes them at the file's own indentation.
+- Deserializing needs services in `InterfaceMapper`: `IVolumeConfiguration` (`PlayerActionFile.Volume`),
+  `IEffectDurationConfiguration` (`PlayerAction.ExecutionType`). Implement them in C# with
+  `Add-Type -OutputAssembly <bin copy>\X.dll -ReferencedAssemblies Common.dll`, then `LoadFrom` it (an in-memory
+  Add-Type fails: it cannot resolve the LoadFrom'd Common). The `EnvironmentList` needs more (`AudioPhysicalChannel`
+  constructor throws): cut it out (`<EnvironmentList />`) when only the items matter.
+- `coll.ArrangeStructure()` then fills the effects' `TargetList`: proves what an effect acts on. Round trip check:
+  re-serialize and compare the new block's text with the file.
+- `All features example.tpl`: UTF-8 without BOM, CRLF, no newline at the end. Its item count is held in
+  `.claude/tests/ui/run-smoke.ps1` (S1 log line and rows, S6 saved items) and `smoke-tests.md`; the export counts
+  (S5) count audio files only, the S1 durations only rows with `textDuration`.
+
 ## Audio sessions (Windows volume mixer)
 
 - The player opens its output device when an action is loaded (`NAudioPlayer.Open` -> `CollectLinks` -> `Init`), so

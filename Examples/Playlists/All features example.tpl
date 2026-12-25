@@ -168,6 +168,53 @@ The circle next to the clock indicates available and active effects.</Descriptio
       </AutomationPointList>
     </PlayerAction>
     <PlayerAction xsi:type="PlayerActionComment">
+      <IsEnabled>false</IsEnabled>
+      <Name>Panning effect moves the sound...</Name>
+      <ExecutionType>MainStopPrev</ExecutionType>
+      <DelayType>Manual</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>0</DelayBefore>
+      <HasDuration>false</HasDuration>
+      <Duration>0</Duration>
+      <Description>The panning effect is attached to the same main action and starts with it as well. It moves the sound from the centre to the left, sweeps it to the right and brings it back to the centre in 12 seconds.
+
+A 2D panning effect only moves files that use panning; files fixed to channels or placed by coordinates keep their position.</Description>
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionPanningAutomation">
+      <IsEnabled>true</IsEnabled>
+      <Name>Pan effect</Name>
+      <ExecutionType>MainContinuePrev</ExecutionType>
+      <DelayType>TimedFromStart</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>0</DelayBefore>
+      <HasDuration>false</HasDuration>
+      <Duration>12000</Duration>
+      <OperationType>Assign</OperationType>
+      <EffectTargetMain>All</EffectTargetMain>
+      <EffectTargetParallel>All</EffectTargetParallel>
+      <PositionMode>Balance</PositionMode>
+      <AutomationPointList>
+        <AutomationPoint>
+          <X>0</X>
+          <Y>0</Y>
+        </AutomationPoint>
+        <AutomationPoint>
+          <X>3000</X>
+          <Y>-1</Y>
+        </AutomationPoint>
+        <AutomationPoint>
+          <X>9000</X>
+          <Y>1</Y>
+        </AutomationPoint>
+        <AutomationPoint>
+          <X>12000</X>
+          <Y>0</Y>
+        </AutomationPoint>
+      </AutomationPointList>
+      <YPointList />
+      <ZPointList />
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionComment">
       <IsEnabled>true</IsEnabled>
       <Name>Ordinary parallel action. Press 2 to play...</Name>
       <ExecutionType>MainStopPrev</ExecutionType>

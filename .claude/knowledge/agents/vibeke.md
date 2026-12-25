@@ -11,7 +11,7 @@
   runs, and with `-Owner` another agent's `invoke`/`stop` refuse too. `run-smoke.ps1` uses the owner `run-smoke`.
 - The scratchpad is shared with other agents of the session: give scratch scripts unique names (`vibeke-*.ps1`).
 - Start to usable: 7 to 10 s (title `All features example - NexT Player`, then the log line `Loaded playlist ...,
-  20 items.`, then the tool bar is on screen; right after the title the buttons may still report off screen).
+  22 items.`, then the tool bar is on screen; right after the title the buttons may still report off screen).
 - Crash check: Windows writes "Application Error" / ".NET Runtime" events for `NextPlayer.exe`
   (`player.ps1 crashes`, `Get-CrashEvents`). `Get-Process` still finds a crashed player for about 20 s while Windows
   Error Reporting dumps it: do not use it as the alive check.

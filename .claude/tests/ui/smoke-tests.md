@@ -47,8 +47,8 @@ are in `smoke-lib.ps1` (dot-source it to drive the player by hand: `Get-NowName`
 
 1. `player.ps1 start "C:\Temp\next-player\<task>\round<N>\Examples\Playlists\All features example.tpl" -Copy`;
    wait until `player.ps1 status` shows the window `All features example - NexT Player` (2 s warm, 35 s on a cold
-   first start) and the log has `Loaded playlist '...All features example.tpl', 20 items.`
-2. Pass when: the log has `Starting NextPlayer`; the list `Playlist` has 20 rows; the duration texts
+   first start) and the log has `Loaded playlist '...All features example.tpl', 22 items.`
+2. Pass when: the log has `Starting NextPlayer`; the list `Playlist` has 22 rows; the duration texts
    (`textDuration`, tip `Duration (minutes:seconds)`) of the playlist read `01:16 00:01 02:06 03:28 00:03 00:03 03:02`;
    the status bar `Cache size: n` is above 10 000 000 (17 770 166 in the baseline: the files were decoded); the
    button tip `Start next action "Flute music"` exists; the "Now" panel shows `No action`; `ClockText` is
@@ -79,7 +79,7 @@ are in `smoke-lib.ps1` (dot-source it to drive the player by hand: `Get-NowName`
 
 1. `invoke "Print playlist"`; window `Print playlist`. Nothing is printed.
 2. Pass when: the report viewer's tool bar shows a `Print` button (within 20 s); the combo box `TemplateList` lists
-   at least one template; the page box `Current Page` reads `1` (the report was rendered: "Action list" with the 20
+   at least one template; the page box `Current Page` reads `1` (the report was rendered: "Action list" with the 22
    actions in the screenshot).
 3. Close. Evidence: `S4-print-preview.png`.
 
@@ -101,7 +101,7 @@ every other action by 0.95; "Decrease" multiplies them by 1.05. The pair does no
 1. Select the row `Flute music` (UI Automation selection; `player.ps1` cannot do this).
 2. `invoke "Increase relative volume of the selected action"`.
 3. Pass when: within 10 s the copy's `.tpl` is newer and a `.tpl.bak` exists (the automatic save writes no log
-   line), the file parses with 20 items, `Big Ben chime, 5 sec after start` has `Volume` 0.361 (0.38 x 0.95) and
+   line), the file parses with 22 items, `Big Ben chime, 5 sec after start` has `Volume` 0.361 (0.38 x 0.95) and
    `Flute music` still 0.24.
 4. `invoke "Decrease relative volume of the selected action"`; pass when the file is saved again with `Big Ben`
    at 0.37905 (x 1.05).

@@ -43,8 +43,8 @@ request is released when playback stops or is paused, so an idle player lets the
 - `StateChanged` comes after every manager operation (play, pause, resume, stop, reset, a natural end, a list
   edit) and after a tick that changed the status flags. Both flags change only by an operation, so the request is
   taken in the `StateChanged` of the first start and released at once on a pause or reset.
-- One exception, as the clock itself: a time-of-day trigger that fires during a pause clears `IsManuallyPaused`
-  (Backlog), the clock runs on and the request is taken again.
+- A start by a trigger (time of day) or a parallel start during a pause keeps the pause, so the request stays
+  released while that item plays, until "Resume" or a start on the main line by the operator (Backlog).
 - States (`PlaybackKeepAwakeTest`): a playing file, a running parallel, a delay before a triggered action, the
   silence after the last sound while the list waits for "Next", waiting mode and a text or PowerPoint item alone
   hold it. A manual pause, a reset and closing the window release it.

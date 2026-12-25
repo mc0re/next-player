@@ -138,27 +138,18 @@ Public Class PlayerActionPanningAutomation
 #Region " Effect functionality "
 
     ''' <summary>
-    ''' Set targets' volume to the interpolated value.
+    ''' Calculate the balance at the current position; the targets' volume is passed on unchanged.
     ''' </summary>
+    ''' <remarks>
+    ''' The balance is not applied to the targets yet: a producer has no effective balance. The volume goes on along
+    ''' the chain of effects, which only the last one playing effectuates.
+    ''' </remarks>
     Protected Overrides Sub ApplyEffect(op As EffectOperationTypes)
         Dim pos = PlayPosition.TotalMilliseconds
         EffectiveBalance = GetAnimationValue(pos, AutomationPointList)
 
         For Each target In TargetList.Where(Function(t) t.IsPlaying).ToList()
-            Select Case op
-                Case EffectOperationTypes.Assign
-                    target.SetEffectiveVolume(Me, EffectiveBalance)
-
-                Case EffectOperationTypes.Multiply
-                    target.SetEffectiveVolume(Me, target.Volume * EffectiveBalance)
-
-                Case EffectOperationTypes.ChainMultiply
-                    target.SetEffectiveVolume(Me, target.EffectiveVolume * EffectiveBalance)
-
-                Case EffectOperationTypes.Bypass
-                    ' Bypass, keep the original volume
-                    target.SetEffectiveVolume(Me, target.Volume)
-            End Select
+            target.SetEffectiveVolume(Me, target.GetEffectiveVolume())
         Next
 
         If HasDuration AndAlso pos >= DurationSerialized Then

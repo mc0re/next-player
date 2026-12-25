@@ -1,8 +1,8 @@
 # Start a triggered item at an offset after a seek over its trigger
 
-Status: 2026-12-24, built on `feature/start-offset-after-seek` (Claus; tests typed by Lars): 676 tests pass, the UI
-smoke passes 8 of 8 (`C:\Temp\next-player\start-offset-after-seek\round1\smoke`). Next: the user confirms the
-decisions marked "assumed". The manual describes it (section 5.2). Not heard in a run (see "Not verified").
+Status: 2026-12-25, built (Claus; tests typed by Lars); on `feature/review-fixes` a seek that a tick reads first is
+caught up too, and the tick step follows the measured time (Rene's S2b, S7). The manual describes it (section
+5.2). Next: the user confirms the decisions marked "assumed". Not heard in a run (see "Not verified").
 
 
 ## Goal
@@ -26,9 +26,13 @@ triggers ends in the same state as a start from the "play from here" mark at tha
     before the last tick (`NotificationCollection.GetPassedTriggers`). Between two ticks only a seek moves the
     clock, so these are the triggers a seek passed.
 - When it runs: at the start of every `GetTriggeredActions` (each tick, each start) with an empty chain, and after a
-  start from the mark with the marked action as the chain. `AdvancePlaylistTime` passes
-  `Math.Max(timeStep, how far this tick moved the clock)` as the tick step, a start between ticks the last tick's
-  step (`mTickStep`). A trigger passed by no more than that fires as before, at its start position.
+  start from the mark with the marked action as the chain. The tick step: `timeStep` is the time measured since the
+  last tick (`AudioManager` reads `ITickSource.Time`), at least `AudioPlaybackLibrary.TickInterval` (the playback
+  tick, set by the manager; 0 in `TestPlaybackDriver` unless a test sets it); the clock's own advance counts up to
+  one interval more (jitter). A larger advance is a seek that the tick read before the seek's own operation ran:
+  what it passed is caught up as after the seek, not consumed as one tick. A start between ticks uses the last
+  tick's step (`mTickStep`, at least the interval). A trigger passed by no more than the step fires as before, at
+  its start position; the same holds for a chain dependant of a start from the mark.
 - The seek (`RecalculateNotifications`) reconciles with `keepPassed`: a pending trigger that the seek of its
   reference (a parallel file) moved before the last tick stays pending instead of being dropped with "its time has
   passed", and the next tick catches it up. An edit still drops it (`triggers-survive-edits`).
@@ -43,16 +47,20 @@ triggers ends in the same state as a start from the "play from here" mark at tha
   overshoot is caught up).
 - Tests: `PlayerTests/Audio tests/SeekCatchUpPlaybackTest.vb` (over one trigger, under and over a tick, a parallel
   seek, two chained triggers, an item that would have ended with its after-end dependant, a cross-fade, a stopping
-  effect ended and running, a plain effect, a cue, pause-seek-resume, no message) and
+  effect ended and running, a plain effect, a cue, pause-seek-resume, no message),
   `AudioManagerQueueTest.Seek_OverTrigger_DependantPreparedAtOvershoot` (the real manager: the offset reaches
-  `PrepareStartAt` in `ProcessActions`). The mark tests (`PlayFromMarkPlaybackTest`) are unchanged and pass.
+  `PrepareStartAt` in `ProcessActions`) and `PlaybackControlsTest.Seek_SeenFirstByTick_StartsAtOvershoot`,
+  `Tick_ClockAheadWithinInterval_StartsAtBeginning` (a seek a tick reads first; jitter).
 
 
 ## Decisions
 
 - Offset only when the overshoot is larger than one tick; a trigger fired by a normal tick starts at its start
   position as before (assumed). One place: the tick step passed to `GetTriggeredActions` by `AdvancePlaylistTime`
-  (pass 0 to catch up every overshoot).
+  (`TickInterval` 0 and a step of 0 catch up every overshoot).
+- A seek is recognised by the clock alone, not marked by the seek: the new position can be read by a tick before
+  `PositionChanged` is raised (the setter stores it before it seeks the player), so no mark set by the seek would
+  be in time. A main file whose position moves more than one interval beyond the measured time was seeked.
 - An offset beyond the end of the item: as the mark catch-up, not started; its end effects (a stopping effect stops
   its targets) and its after-end dependants apply (assumed).
 - A trigger that an edit makes due now or in the past: unchanged, dropped with a message (assumed; decided in

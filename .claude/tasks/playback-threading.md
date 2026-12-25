@@ -1,8 +1,9 @@
 # Playback threading
 
-Status: STEP 1 BUILT 2026-12-24 on `feature/playback-threading` (the ordered worker, the coalesced tick, failures
-logged and shown, the cached status, `Restart` and `CreateState` off the UI thread; 21 tests, Rene's M1 to M8 run
-again). Next: steps 2 and 3 and the questions under Open wait for the user. Step 0 is built within
+Status: STEP 1 BUILT 2026-12-24 (the ordered worker, the coalesced tick, failures logged and shown, the cached
+status, `Restart` and `CreateState` off the UI thread; Rene's M1 to M8 run again); on `feature/review-fixes`
+(2026-12-25) the clock without a playing file follows the measured time and a late end of an earlier run is
+ignored. Next: steps 2 and 3 and the questions under Open wait for the user. Step 0 is built within
 `triggers-survive-edits`.
 
 
@@ -55,8 +56,8 @@ Source: `C:\Temp\next-player\triggers-survive-edits\round2\rene-review.md`, part
   effect generator change `GeneratedEffects` (`AudioPlaybackLibrary.vb:730`, `EffectGenerator.vb:25`). Since the
   trigger fix `SetActiveActions` runs on the pool on every edit burst.
 - State the library decides on, written later by other threads: `IsPlaying` (UI and player thread), `IsActive`
-  (two posts later), `PlayPosition`. V10: a dependant just put into `Stopping` still reads as playing and gets no
-  trigger.
+  (two posts later), `PlayPosition`. V10 (a dependant just put into `Stopping` still reads as playing and got no
+  trigger) is closed: the library counts what the current call stops as not running.
 - `PlaybackStatus` outside the context: `CreateState` (`AudioManager.vb:382-390`) reads it on pool and UI threads;
   `Reset` clears `ActiveParallels` in place (`PlaybackStatus.vb:149`).
 - `mPlayer` of `PlayerActionFile`: used by the UI thread, the pool and the player thread with check-then-use
@@ -151,8 +152,16 @@ thread owns; failures are caught, logged and shown as a message.
   `CreateState` skips `Nothing` in `ActiveParallels` (the library copies a parallel list the UI thread is
   rebuilding: M5 gave such entries, which made the status copy throw).
 - Ticks: every `Tick` adds one to a counter; a tick operation is queued only when the counter goes from 0 to 1, and
-  it takes the counter: the clock moves `count * Interval` when no main producer plays, as the separate ticks did.
-  The tick right after an operation (`ProcessActions`) goes through the same counter.
+  it clears the counter. When no main producer plays, the clock moves by the time measured since the last tick
+  operation (`ITickSource.Time`: a `Stopwatch` in `TimerTickSource`, moved by `Fire` in `TestTickSource`), not by
+  `count * Interval` (a 100 ms `Timers.Timer` fires about every 109 ms: the clock ran 7 to 9 % slow, Rene's M9). An
+  operation that finds the clock standing (inactive or paused) restarts the measurement when it ends, so the time
+  before a start or during a pause does not count, and the tick right after an operation (`ProcessActions`, same
+  counter) adds only the time since the last tick, no longer one interval per operation. `TimerTickSource` raises a
+  tick under its lock and only while enabled: no tick comes after `Stop` has returned.
+- Ends: the worker numbers the runs of each producer it starts, the UI lambda records the number it applied; an end
+  reported for an applied run older than the last issued one belongs to a run a later start has already stopped
+  and is ignored (a late `NotifyEndReached` stopped the restarted run).
 - Snapshots carry their list in the operation and a number; one that a newer snapshot follows is skipped.
   `SetPlaylist` no longer clears anything, so an edit right after it is applied (M6: 0 of 1000 lost).
 - `Restart`: the stop is an operation; after the UI thread has stopped the item, the start is posted as a new

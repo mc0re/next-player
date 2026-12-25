@@ -213,6 +213,59 @@ Public Class AudioManagerQueueTest
         Assert.AreEqual($"Time {start + 500}", times(0))
     End Sub
 
+
+    <TestMethod>
+    Public Sub Clock_NoMainFile_FollowsMeasuredTime()
+        CreateManager("PA")
+        mManager.StartWaiting()
+        RunInTurn()
+
+        For i = 1 To 10
+            mTicks.Fire(109)
+            RunInTurn()
+        Next
+
+        Assert.AreEqual("Time 1090", mEvents.Last(Function(e) e.StartsWith("Time ")))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Clock_OperationsWithoutTicks_ClockStands()
+        CreateManager("PA pX:10")
+        mManager.StartWaiting()
+        RunInTurn()
+
+        For i = 1 To 3
+            mTicks.Fire()
+        Next
+
+        RunInTurn()
+        Play("X")
+        RunInTurn()
+        mManager.StopSingle(Item("X"))
+        RunInTurn()
+
+        Assert.AreEqual("Time 300", mEvents.Last(Function(e) e.StartsWith("Time ")))
+    End Sub
+
+#End Region
+
+
+#Region " Ends "
+
+    <TestMethod>
+    Public Sub End_OfRunRestartedMeanwhile_Ignored()
+        CreateManager("PA PB")
+        Play("A")
+        RunInTurn()
+        mManager.Play(Item("A"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+
+        Producer("A").ReachEnd()
+        RunInTurn()
+
+        Assert.IsTrue(Item("A").IsPlaying)
+    End Sub
+
 #End Region
 
 

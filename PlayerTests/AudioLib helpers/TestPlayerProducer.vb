@@ -112,6 +112,12 @@ Friend Class TestPlayerProducer
     End Property
 
 
+    ''' <summary>
+    ''' The volume the last effect set, Nothing before any.
+    ''' </summary>
+    Public Property LastEffectiveVolume As Double?
+
+
     Public Property IsMuted As Boolean Implements ISoundProducer.IsMuted
 
 
@@ -171,7 +177,7 @@ Friend Class TestPlayerProducer
 
 
     Public Sub SetEffectiveVolume(sender As ISoundAutomation, newVolume As Double) Implements ISoundProducer.SetEffectiveVolume
-        ' Nothing to play
+        LastEffectiveVolume = newVolume
     End Sub
 
 

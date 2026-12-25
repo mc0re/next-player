@@ -10,7 +10,12 @@
 - The manager's `IsActive` / `IsPlaying` / `IsManuallyPaused` are flags the worker stores (`StoreStatus`) after every
   operation and in `ProcessActions` before posting the UI lambda; store before posting, or the lambda's
   `StateChanged` can carry an older state than the operation's own. Ticks: a counter, one tick operation per
-  0-to-1 step, the clock moves `count * Interval`. A failed operation still stores and reports the status: the
+  0-to-1 step; the step given to the library is the time measured on `ITickSource.Time` since the last tick
+  operation (`mLastTickTime`, reset by `RunOperation` after any operation that found the clock standing).
+  `TestTickSource.Fire()` adds one `Interval` to its time, `Fire(ms)` a late tick. The library's `TickInterval` (set
+  by the manager, 0 in `TestPlaybackDriver`) is the floor of a tick step and the jitter allowed before a clock
+  jump counts as a seek. A late end of an earlier run is ignored by run numbers (`mIssuedRuns` on the worker,
+  `mAppliedRuns` in the UI lambda, compared in `ProcessEnd`). A failed operation still stores and reports the status: the
   library may have changed before the throw (`Play` sets `IsActive` before it reads the item's start position;
   `TestFailingProducer` throws there on demand).
 - Test the manager with `TestOperationQueue`, `TestTickSource`, `TestSynchronizationContext` and
@@ -86,7 +91,21 @@
   a state built on `IsPlaying` and the pending triggers flickers there (an `IsStarting` counter bridged it; removed
   with the keep-awake rule). `IsActive` stays True after the last sound until a reset.
 - The playlist clock runs while `IsActive AndAlso Not IsManuallyPaused` (`AdjustPlaybackTime`; a manual pause
-  pauses the main file too). Keep-awake: `PlaybackKeepAwake.IsAwakeNeeded(isActive, isManuallyPaused)` is the one
+  pauses the main file too). Only an operator start on the main line (or waiting) ends a pause; a trigger or a
+  parallel start keeps it (`Play(..., isByOperator)`). `ResumeMain` does nothing unless paused, resumes only
+  anchors in state Paused and lowers `mLastPlayTick` to the clock before reconciling.
+- `IsRunning(act, playActions)`: an item the current call stops (still `IsPlaying` until the UI thread stops it)
+  is not running, so "Play again" re-triggers or catches up its main-line dependants. `GetTriggerInfo` no longer
+  checks `IsPlaying`: its callers filter (`SetNotification` with `isStopping`, `IsRunning`).
+- `PlayMain` applies `interruptType` only to producers; an effect, text or PowerPoint row stops only by its own
+  execution type. `mPlayingList` holds an item once.
+- Effects: `PlayerActionAutomation.Start` after `PrepareStart` / `PrepareStartAt` is a new start, without it a
+  resume (goes on from `PlayPosition`, which a paused tick keeps); after `Stop(False)` (by command or its own end) a
+  resume does nothing. The panning automation passes the volume on (`GetEffectiveVolume`) and applies no balance.
+- `PlaybackControlsTest` (driver) covers pause/resume, starts from the list, restarts, seeks seen first by a tick
+  and effect resumes; `PlayerActionEffect` lives in `PlayerActionVolumeAutomation.vb` and needs an
+  `IVolumeConfiguration` (`TestConfig`).
+- Keep-awake: `PlaybackKeepAwake.IsAwakeNeeded(isActive, isManuallyPaused)` is the one
   decision (user: held while the clock runs); the window updates it in `StateChangedHandler`. `powercfg /requests`
   needs an elevated prompt (not available to agents): prove it with the log lines "Keep-awake request taken" /
   "released".

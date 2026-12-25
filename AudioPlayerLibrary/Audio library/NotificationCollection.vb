@@ -32,7 +32,7 @@ Public Class NotificationCollection
 #End Region
 
 
-#Region " Uiogger property "
+#Region " UiLogger property "
 
     Private mUiLogger As IMessageLog
 
@@ -120,9 +120,8 @@ Public Class NotificationCollection
 
 
     ''' <summary>
-    ''' Remove all triggers relying on the given action.
+    ''' Remove the triggers of the given action.
     ''' </summary>
-    ''' <return>True if the trigger was removed, False if was not found</return>
     Public Sub ClearNotification(toRemove As IPlayerAction)
         Dim delList = (
             From notif In mNotificationList Where notif.Action.Equals(toRemove)
@@ -140,7 +139,6 @@ Public Class NotificationCollection
     ''' <summary>
     ''' Remove all triggers relying on the given action.
     ''' </summary>
-    ''' <return>True if the trigger was removed, False if was not found</return>
     Public Sub ClearDependentNotification(toRemove As IPlayerAction)
         Dim delList = (
             From notif In mNotificationList Where notif.Trigger.Action Is toRemove
@@ -210,31 +208,18 @@ Public Class NotificationCollection
     ''' <summary>
     ''' Set triggers for automatic playback of the given actions.
     ''' </summary>
+    ''' <param name="stopping">
+    ''' The actions the current command stops: they still play, but can be triggered again
+    ''' </param>
     Public Sub SetNotificationTriggers(
         lastWallTick As Double,
         lastPlayTick As Double,
-        actions As IEnumerable(Of IPlayerAction))
+        actions As IEnumerable(Of IPlayerAction),
+        Optional stopping As ICollection(Of IPlayerAction) = Nothing)
 
         For Each act In actions
-            SetNotification(lastWallTick, lastPlayTick, act)
+            SetNotification(lastWallTick, lastPlayTick, act, stopping IsNot Nothing AndAlso stopping.Contains(act))
         Next
-    End Sub
-
-
-    ''' <summary>
-    ''' Recalculate triggers after a seek: the end of every action anchor is now plus what is left to play.
-    ''' </summary>
-    ''' <remarks>The clock anchors do not move.</remarks>
-    Public Sub RecalculateTriggers(curWallTime As Double, curPlayTime As Double)
-        For Each ni In mNotificationList
-            If ni.Trigger.Action IsNot Nothing Then
-                ni.Trigger.CalculateEndTime(If(ni.Trigger.IsAbsolute, curWallTime, curPlayTime))
-            End If
-
-            ni.UpdatePosition(GetStartTime(ni.Action, ni.Trigger))
-        Next
-
-        ReportTriggers()
     End Sub
 
 
@@ -294,8 +279,11 @@ Public Class NotificationCollection
     ''' Set a notification to be fired for the given action to be triggered.
     ''' Do not do that for a manually started actions, and for already playing actions.
     ''' </summary>
-    Friend Sub SetNotification(lastWallTick As Double, lastPlayTick As Double, act As IPlayerAction)
-        Dim notif = GetTriggerInfo(act)
+    ''' <param name="isStopping">Whether the action plays only until the current command has stopped it</param>
+    Friend Sub SetNotification(
+        lastWallTick As Double, lastPlayTick As Double, act As IPlayerAction, Optional isStopping As Boolean = False)
+
+        Dim notif = If(act.IsPlaying AndAlso Not isStopping, Nothing, GetTriggerInfo(act))
 
         ' Only add future triggers
         If notif IsNot Nothing AndAlso notif.IsActual(lastWallTick, lastPlayTick) Then
@@ -348,7 +336,10 @@ Public Class NotificationCollection
     ''' <param name="triggeredAction">Action to check</param>
     ''' <param name="reportProblems">Whether to tell the operator about a trigger that cannot be set</param>
     ''' <returns>If the trigger point is found, its info. Nothing if the action shall not be triggered.</returns>
-    ''' <remarks>Also used to find the triggers a start from the mark skipped, whose time has passed.</remarks>
+    ''' <remarks>
+    ''' Also used to find the triggers a start from the mark skipped, whose time has passed. Whether the action
+    ''' plays is up to the caller: an action the current command stops can be triggered again.
+    ''' </remarks>
     Friend Function GetTriggerInfo(
         triggeredAction As IPlayerAction, Optional reportProblems As Boolean = True
     ) As NotificationInfo
@@ -356,9 +347,6 @@ Public Class NotificationCollection
         ' No trigger for a manual or disabled actions
         If triggeredAction.DelayType = DelayTypes.Manual Then Return Nothing
         If Not triggeredAction.IsEnabled OrElse Not triggeredAction.CanExecute Then Return Nothing
-
-        ' Cannot set a trigger for an already playing actions
-        If triggeredAction.IsPlaying Then Return Nothing
 
         Dim refPoint = GetReferencePoint(triggeredAction.DelayReference, triggeredAction.ReferenceAction)
 

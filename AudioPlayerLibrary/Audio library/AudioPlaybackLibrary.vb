@@ -83,7 +83,8 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' The time step of the last tick [ms]: a start between two ticks catches up a trigger passed by more than this.
+    ''' The time step of the last tick [ms], at least <see cref="TickInterval"/>: a start between two ticks catches up
+    ''' a trigger passed by more than this.
     ''' </summary>
     Private mTickStep As Double
 
@@ -114,6 +115,18 @@ Public Class AudioPlaybackLibrary
             Return mLogger
         End Get
     End Property
+
+#End Region
+
+
+#Region " Properties "
+
+    ''' <summary>
+    ''' The interval of the playback ticks [ms]: a trigger passed by no more than one tick starts as a tick starts it,
+    ''' and the playlist clock may run ahead of the time that has passed by this much in a tick without a seek.
+    ''' </summary>
+    ''' <remarks>Set before the playback starts.</remarks>
+    Public Property TickInterval As Double
 
 #End Region
 
@@ -204,7 +217,7 @@ Public Class AudioPlaybackLibrary
     ''' <summary>
     ''' The playlist structure has changed, update active actions.
     ''' </summary>
-    Public Sub SetActiveActions()
+    Private Sub SetActiveActions()
         Dim act = PlaybackStatus.ActiveMainAction
 
         If act Is Nothing Then
@@ -246,7 +259,7 @@ Public Class AudioPlaybackLibrary
     ''' <summary>
     ''' The playlist structure has changed, update active actions.
     ''' </summary>
-    Public Sub SetParallelActions(act As IPlayerAction)
+    Private Sub SetParallelActions(act As IPlayerAction)
         If act Is Nothing Then
             PlaybackStatus.ActiveParallels = PlaylistStructureLibrary.GetGlobalParallels(mActionList)
         Else
@@ -288,7 +301,7 @@ Public Class AudioPlaybackLibrary
     ''' </param>
     ''' <returns>A list of individual start/stop actions to perform</returns>
     Public Function Play(act As IPlayerAction) As AudioActions
-        Return Play(act, act.ExecutionType, False)
+        Return Play(act, act.ExecutionType, False, False)
     End Function
 
 
@@ -317,9 +330,10 @@ Public Class AudioPlaybackLibrary
     ''' <remarks>
     ''' When the command uses the mark (<see cref="IsMarkUsedBy"/>), a sound producer with a usable "play from here"
     ''' mark starts at the mark, and what its triggers would have started by then is caught up.
+    ''' A start on the main line (or waiting) ends a pause; a parallel start does not.
     ''' </remarks>
     Public Function Play(act As IPlayerAction, interruptType As ExecutionTypes, command As ManualStarts) As AudioActions
-        Return Play(act, interruptType, IsMarkUsedBy(command))
+        Return Play(act, interruptType, IsMarkUsedBy(command), True)
     End Function
 
 
@@ -336,8 +350,16 @@ Public Class AudioPlaybackLibrary
     ''' Start playback of the given item in the given way.
     ''' </summary>
     ''' <param name="useMark">Whether a usable mark of the item is where it starts</param>
-    Private Function Play(act As IPlayerAction, interruptType As ExecutionTypes, useMark As Boolean) As AudioActions
-        PlaybackStatus.IsManuallyPaused = False
+    ''' <param name="isByOperator">
+    ''' Whether the operator started it; a start by a trigger, as a parallel start, leaves a pause as it is: the paused
+    ''' main line waits for "Resume" and the playlist clock stands
+    ''' </param>
+    Private Function Play(
+        act As IPlayerAction, interruptType As ExecutionTypes, useMark As Boolean, isByOperator As Boolean) As AudioActions
+
+        If isByOperator AndAlso (act Is Nothing OrElse act.ExecutionType <> ExecutionTypes.Parallel) Then
+            PlaybackStatus.IsManuallyPaused = False
+        End If
 
         Dim playActions As AudioActions
 
@@ -347,6 +369,7 @@ Public Class AudioPlaybackLibrary
             PlaybackStatus.IsActive = True
             mLastWallTick = mTimeService.GetCurrentTime() - 1
             mLastPlayTick = -1
+            mTickStep = TickInterval
         End If
 
         If act Is Nothing Then
@@ -357,7 +380,7 @@ Public Class AudioPlaybackLibrary
             playActions = PlayParallel(act)
             act.StartTime = PlaybackStatus.PlaylistTime
         Else
-            Logger.Information($"Started main action '{act?.Name}'.")
+            Logger.Information($"Started main action '{act.Name}'.")
             playActions = PlayMain(act, interruptType)
             act.StartTime = PlaybackStatus.PlaylistTime
         End If
@@ -370,7 +393,7 @@ Public Class AudioPlaybackLibrary
             mNotifications.ActionStarted(act)
         End If
 
-        AddTriggers(playActions.GetStartingActions())
+        AddTriggers(playActions.GetStartingActions(), playActions)
 
         If mark.HasValue Then
             CatchUpSkipped(New HashSet(Of IPlayerAction) From {act}, playActions, mTickStep)
@@ -429,19 +452,25 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' Resume all main playbacks, and the triggers that depend on them.
+    ''' Resume all paused main playbacks, and the triggers that depend on them.
     ''' </summary>
-    ''' <returns>A list of individual start actions to perform</returns>
+    ''' <returns>A list of individual start actions to perform; none when not paused</returns>
+    ''' <remarks>
+    ''' What plays meanwhile (a parallel started during the pause) goes on as it is. A trigger after the clock, which
+    ''' stood during the pause, is set again.
+    ''' </remarks>
     Public Function ResumeMain() As AudioActions
+        Dim res = New AudioActions()
+        If Not PlaybackStatus.IsManuallyPaused Then Return res
+
         PlaybackStatus.IsManuallyPaused = False
 
-        Dim res = New AudioActions()
-
-        For Each act In mPlayingList
+        For Each act In mPlayingList.Where(AddressOf IsPaused)
             res.Resuming.Add(act)
             SetAnchorState(act, AnchorStates.Running)
         Next
 
+        mLastPlayTick = Math.Min(mLastPlayTick, PlaybackStatus.PlaylistTime)
         VerifyPlayingStatus()
         ReconcileTriggers()
 
@@ -452,8 +481,13 @@ Public Class AudioPlaybackLibrary
     ''' <summary>
     ''' Update positions, check notifications.
     ''' </summary>
+    ''' <param name="timeStep">The time that has passed since the last tick [ms]</param>
     ''' <returns>Time since the playback has started</returns>
-    ''' <remarks>Shall be executed in the worker thread.</remarks>
+    ''' <remarks>
+    ''' Shall be executed in the worker thread. Without a playing main producer the playlist clock moves by
+    ''' <paramref name="timeStep"/>. A clock that has moved more than one <see cref="TickInterval"/> ahead of the
+    ''' time step was moved by a seek this tick sees first: what the jump passed is caught up as after a seek.
+    ''' </remarks>
     Public Function AdvancePlaylistTime(timeStep As Double) As TimerTickResult
         Dim statusBefore = GetStatusFlags()
 
@@ -472,10 +506,15 @@ Public Class AudioPlaybackLibrary
         ' Update current time of the main line producer
         Dim timeBefore = PlaybackStatus.PlaylistTime
         PlaybackStatus.PlaylistTime = AdjustPlaybackTime(PlaybackStatus, timeStep)
-        mTickStep = timeStep
 
-        ' Check what actions shall be performed now; a trigger passed by more than this tick was passed by a seek
-        Dim actions = GetTriggeredActions(Math.Max(timeStep, PlaybackStatus.PlaylistTime - timeBefore))
+        ' One tick is the time that has passed, at least the tick interval, and the clock's advance up to one interval
+        ' more; a trigger passed by more than this tick was passed by a seek
+        Dim tickTime = Math.Max(timeStep, TickInterval)
+        Dim advance = PlaybackStatus.PlaylistTime - timeBefore
+        mTickStep = Math.Max(tickTime, Math.Min(advance, tickTime + TickInterval))
+
+        ' Check what actions shall be performed now
+        Dim actions = GetTriggeredActions(mTickStep)
         VerifyPlayingStatus()
 
         Return New TimerTickResult With {
@@ -605,12 +644,12 @@ Public Class AudioPlaybackLibrary
     ''' but also action's <see cref="IPlayerAction.ExecutionType"/> is taken into account.
     ''' </param>
     ''' <remarks>
-    ''' THe action is added to <see cref="mPlayingList"/>, if it is a producer.
-    ''' 
+    ''' THe action is added to <see cref="mPlayingList"/>, if it is a producer or an automation, once.
+    '''
     ''' If this is a sound producer, and we're interrupting from UI, stop
     ''' all sounds on the main line.
-    ''' 
-    ''' If this is an automation, don't stop the producers.
+    '''
+    ''' Any other item (an effect, text, PowerPoint) stops only what its own execution type says.
     ''' </remarks>
     Private Function PlayMain(act As IPlayerAction, interruptType As ExecutionTypes) As AudioActions
         Dim res = New AudioActions()
@@ -619,6 +658,7 @@ Public Class AudioPlaybackLibrary
 
         Dim asProducer = TryCast(act, ISoundProducer)
         Dim isProducer = asProducer IsNot Nothing
+        Dim interrupt = If(isProducer, interruptType, act.ExecutionType)
 
         ' Check what to stop.
         ' If a cross-fade action is started before time, stop the previous mains.
@@ -626,11 +666,11 @@ Public Class AudioPlaybackLibrary
         Dim StopAllSoundsTypes = {ExecutionTypes.MainStopAll}
         Dim StopMainKeepParTypes = {ExecutionTypes.MainStopPrev, ExecutionTypes.MainCrossFade}
 
-        If StopAllSoundsTypes.Contains(interruptType) OrElse StopAllSoundsTypes.Contains(act.ExecutionType) Then
+        If StopAllSoundsTypes.Contains(interrupt) OrElse StopAllSoundsTypes.Contains(act.ExecutionType) Then
             StopAllSounds(res)
             mNotifications.Clear()
 
-        ElseIf StopMainKeepParTypes.Contains(interruptType) OrElse StopMainKeepParTypes.Contains(act.ExecutionType) Then
+        ElseIf StopMainKeepParTypes.Contains(interrupt) OrElse StopMainKeepParTypes.Contains(act.ExecutionType) Then
             StopMainSounds(res)
 
             For Each stopped In res.Stopping
@@ -639,7 +679,8 @@ Public Class AudioPlaybackLibrary
         End If
 
         ' Only add audio-related actions to the internal list
-        If isProducer OrElse TryCast(act, ISoundAutomation) IsNot Nothing Then
+        Dim isAudio = isProducer OrElse TryCast(act, ISoundAutomation) IsNot Nothing
+        If isAudio AndAlso Not mPlayingList.Contains(act) Then
             mPlayingList.Add(act)
         End If
 
@@ -672,7 +713,7 @@ Public Class AudioPlaybackLibrary
     ''' Play a file in parallel with the main line.
     ''' </summary>
     ''' <remarks>
-    ''' Add the action to <see cref="mPlayingList"/>.
+    ''' Add the action to <see cref="mPlayingList"/>, once.
     ''' </remarks>
     Private Function PlayParallel(act As IPlayerAction) As AudioActions
         Dim res = New AudioActions()
@@ -680,7 +721,9 @@ Public Class AudioPlaybackLibrary
         ' Not playable, ignore
         If Not act.CanExecute Then Return res
 
-        mPlayingList.Add(act)
+        If Not mPlayingList.Contains(act) Then
+            mPlayingList.Add(act)
+        End If
 
         Dim asProducer = TryCast(act, ISoundProducer)
         If asProducer IsNot Nothing Then
@@ -747,7 +790,9 @@ Public Class AudioPlaybackLibrary
     ''' <paramref name="tickStep"/>, or moved before the last tick. They are taken in their time order, so a later one
     ''' sees what an earlier one did: a cross-fade stops the marked action, which then does not start at all. A
     ''' trigger still in the future is set as usual. The clock triggers are not part of the chain: they are caught up
-    ''' only when a seek has passed them.
+    ''' only when a seek has passed them. One passed by no more than <paramref name="tickStep"/> starts at its
+    ''' beginning, as a tick would start it. An action this command stops (a dependant still playing from the
+    ''' previous pass) is caught up like one that does not play.
     ''' </remarks>
     Private Sub CatchUpSkipped(chain As HashSet(Of IPlayerAction), playActions As AudioActions, tickStep As Double)
         Do
@@ -756,7 +801,7 @@ Public Class AudioPlaybackLibrary
                           Where(Function(a) a.ReferenceAction IsNot Nothing AndAlso
                                             chain.Contains(a.ReferenceAction) AndAlso
                                             Not chain.Contains(a) AndAlso
-                                            Not IsRunning(a)).
+                                            Not IsRunning(a, playActions)).
                           Select(Function(a) mNotifications.GetTriggerInfo(a, False)).
                           Where(Function(ni) ni IsNot Nothing AndAlso
                                              Not ni.IsAbsolute AndAlso
@@ -776,11 +821,11 @@ Public Class AudioPlaybackLibrary
             If isPassed Then
                 mNotifications.ClearNotification(skipped.Action)
                 If Not IsTriggerUsable(skipped.Action) Then Continue Do
+            End If
 
-                ' Moved before the last tick, but passed by no more than a tick: it starts as a tick starts it
-                If PlaybackStatus.PlaylistTime - startTime <= tickStep Then
-                    startTime = PlaybackStatus.PlaylistTime
-                End If
+            ' Passed by no more than a tick: it starts as a tick starts it
+            If PlaybackStatus.PlaylistTime - startTime <= tickStep Then
+                startTime = PlaybackStatus.PlaylistTime
             End If
 
             chain.Add(skipped.Action)
@@ -827,7 +872,7 @@ Public Class AudioPlaybackLibrary
             SetCatchUpPosition(act, offset, playActions)
         End If
 
-        AddTriggers({act})
+        AddTriggers({act}, playActions)
 
         Return ended
     End Function
@@ -940,7 +985,7 @@ Public Class AudioPlaybackLibrary
                 Dim duration = .ActiveMainProducer.PlayPosition.TotalMilliseconds - .ActiveMainProducer.StartPosition.TotalMilliseconds
                 Return .ActiveMainProducer.StartTime + duration
 
-            ElseIf .IsActive And Not .IsManuallyPaused Then
+            ElseIf .IsActive AndAlso Not .IsManuallyPaused Then
                 Return .PlaylistTime + defaultTimeStep
 
             Else
@@ -1104,27 +1149,28 @@ Public Class AudioPlaybackLibrary
     ''' Check notifications for the global and starting actions.
     ''' </summary>
     ''' <param name="starting">A list of actions to check for references</param>
+    ''' <param name="playActions">What the command or tick does so far</param>
     ''' <remarks>
     ''' A list of potential triggers are all actions that have one of <paramref name="starting"/>
     ''' as a reference.
-    ''' 
+    '''
     ''' Global parallels and wall-clock dependent items
     ''' are also added to the list of potential triggers.
-    ''' 
+    '''
     ''' Potential, because those already in <paramref name="starting"/> shall not come twice,
-    ''' and those already playing are not triggered.
+    ''' and those already playing are not triggered, unless <paramref name="playActions"/> stops them.
     ''' </remarks>
-    Private Sub AddTriggers(starting As ICollection(Of IPlayerAction))
+    Private Sub AddTriggers(starting As ICollection(Of IPlayerAction), playActions As AudioActions)
         Dim triggerList = mActionList.
                           Concat(mGeneratedList).
                           Where(Function(a) starting IsNot Nothing AndAlso starting.Contains(a.ReferenceAction) OrElse
                                             a.DelayReference = DelayReferences.WallClock OrElse
                                             a.DelayReference = DelayReferences.MainClock).
                           Except(starting).
-                          Where(Function(a) Not IsRunning(a)).
+                          Where(Function(a) Not IsRunning(a, playActions)).
                           ToList()
 
-        mNotifications.SetNotificationTriggers(mLastWallTick, mLastPlayTick, triggerList)
+        mNotifications.SetNotificationTriggers(mLastWallTick, mLastPlayTick, triggerList, playActions.Stopping)
     End Sub
 
 
@@ -1192,8 +1238,23 @@ Public Class AudioPlaybackLibrary
     ''' <summary>
     ''' Whether the action is playing or paused, so it cannot be triggered.
     ''' </summary>
-    Private Function IsRunning(act As IPlayerAction) As Boolean
-        Return mPlayingList.Contains(act) OrElse act.IsPlaying
+    ''' <param name="playActions">
+    ''' What the current command or tick does: an action it stops plays only until the UI thread has stopped it
+    ''' </param>
+    Private Function IsRunning(act As IPlayerAction, Optional playActions As AudioActions = Nothing) As Boolean
+        If mPlayingList.Contains(act) Then Return True
+
+        Return act.IsPlaying AndAlso (playActions Is Nothing OrElse Not playActions.Stopping.Contains(act))
+    End Function
+
+
+    ''' <summary>
+    ''' Whether the action was paused by the operator and waits for "Resume".
+    ''' </summary>
+    Private Function IsPaused(act As IPlayerAction) As Boolean
+        Dim anchor As TriggerReference = Nothing
+
+        Return mAnchors.TryGetValue(act, anchor) AndAlso anchor.State = AnchorStates.Paused
     End Function
 
 

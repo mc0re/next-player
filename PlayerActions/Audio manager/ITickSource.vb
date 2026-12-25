@@ -18,6 +18,13 @@ Public Interface ITickSource
 
 
     ''' <summary>
+    ''' The time of the clock behind the ticks [ms]: it only moves forward, whether started or not.
+    ''' </summary>
+    ''' <remarks>Any thread. The ticks come late or are merged; the time between them is measured with this.</remarks>
+    ReadOnly Property Time As Double
+
+
+    ''' <summary>
     ''' Start ticking; nothing happens when already started or disposed.
     ''' </summary>
     ''' <remarks>Any thread.</remarks>
@@ -25,7 +32,7 @@ Public Interface ITickSource
 
 
     ''' <summary>
-    ''' Stop ticking; a tick already on its way may still come.
+    ''' Stop ticking: no tick is raised once this has returned.
     ''' </summary>
     ''' <remarks>Any thread.</remarks>
     Sub [Stop]()

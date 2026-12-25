@@ -1,0 +1,542 @@
+﻿Imports AudioPlayerLibrary
+Imports Common
+Imports PlayerActions
+Imports Serilog
+
+
+''' <summary>
+''' Operator commands during playback: pause with a parallel, resume, starts from the list, restarts, seeks seen first
+''' by a tick: the real library through <see cref="TestPlaybackDriver"/>.
+''' </summary>
+<TestClass>
+<TestCategory("Playback controls")>
+Public Class PlaybackControlsTest
+
+#Region " Fields "
+
+    Private mLog As TestMessageLog
+
+
+    Private mList As PlayerActionCollection
+
+
+    Private mDriver As TestPlaybackDriver
+
+
+    Private mFade As PlayerActionEffect
+
+#End Region
+
+
+#Region " Status read-only property "
+
+    Private ReadOnly Property Status As PlaybackStatus
+        Get
+            Return mDriver.Library.PlaybackStatus
+        End Get
+    End Property
+
+#End Region
+
+
+#Region " Init and clean-up "
+
+    <TestInitialize>
+    Public Sub Initialize()
+        InterfaceMapper.SetInstance(Of IEffectDurationConfiguration)(New TestEffectDurationConfiguration())
+        InterfaceMapper.SetInstance(Of IEffectGenerator)(New EffectGenerator())
+        InterfaceMapper.SetInstance(Of ILogger)(New LoggerConfiguration().CreateLogger())
+        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig())
+        mLog = New TestMessageLog()
+        InterfaceMapper.SetInstance(Of IMessageLog)(mLog)
+
+        Dim timeService As New TestTimeService()
+        InterfaceMapper.SetInstance(Of ITimeService)(timeService)
+        TestTimeService.CurrentTime = timeService.GetTime(2019, 10, 5, 12, 0, 0)
+    End Sub
+
+#End Region
+
+
+#Region " Pause and resume "
+
+    <TestMethod>
+    Public Sub Pause_ParallelStarted_StaysPaused()
+        CreatePlaylist("pX:5 PA:60 PB:20-S30")
+        Play("A")
+        AdvanceTo(10000)
+        mDriver.PauseAll()
+
+        PlayParallel("X")
+
+        Assert.IsTrue(Status.IsManuallyPaused)
+        Assert.IsFalse(Item("A").IsPlaying)
+        Assert.IsTrue(Item("X").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pause_ParallelStarted_ClockStands()
+        CreatePlaylist("pX:5 PA:60 PB:20-S30")
+        Play("A")
+        AdvanceTo(10000)
+        mDriver.PauseAll()
+        PlayParallel("X")
+
+        AdvanceTo(13000)
+
+        Assert.AreEqual(10000.0, Status.PlaylistTime)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pause_ParallelEndedLongBeforeResume_DependantStarts()
+        CreatePlaylist("pX:5 PA:60 PB:20-S30")
+        Play("A")
+        AdvanceTo(10000)
+        mDriver.PauseAll()
+        PlayParallel("X")
+        AdvanceTo(15000)
+        mDriver.ReachEnd(Producer("X"))
+        AdvanceTo(40000)
+
+        mDriver.ResumeMain()
+
+        Assert.IsTrue(Item("A").IsPlaying)
+        Assert.AreEqual("B@30000", Pending())
+
+        AdvanceTo(60500)
+
+        Assert.IsTrue(Item("B").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pause_TimeOfDayStart_StaysPaused()
+        CreatePlaylist("PA:60 PW:5-w43210")
+        Play("A")
+        AdvanceTo(5000)
+        mDriver.PauseAll()
+
+        AdvanceTo(11000)
+
+        Assert.IsTrue(Item("W").IsPlaying)
+        Assert.IsTrue(Status.IsManuallyPaused)
+        Assert.IsFalse(Item("A").IsPlaying)
+
+        mDriver.ResumeMain()
+
+        Assert.IsTrue(Item("A").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Resume_Twice_SecondResumesNothing()
+        CreatePlaylist("PA:60 EF-S2")
+        Effect("F").HasDuration = False
+        Effect("F").TargetList.Add(Producer("A"))
+        Play("A")
+        AdvanceTo(5000)
+        mDriver.PauseAll()
+        mDriver.ResumeMain()
+
+        Dim second = mDriver.Library.ResumeMain()
+
+        Assert.AreEqual(0, second.Resuming.Count)
+        Assert.IsTrue(Item("A").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Resume_ParallelStartedDuringPause_NotResumed()
+        CreatePlaylist("pX:5 PA:60")
+        Play("A")
+        AdvanceTo(1000)
+        mDriver.PauseAll()
+        PlayParallel("X")
+
+        Dim res = mDriver.Library.ResumeMain()
+
+        CollectionAssert.AreEqual({"A"}, res.Resuming.Select(Function(a) a.Name).ToList())
+    End Sub
+
+#End Region
+
+
+#Region " Starts by the operator "
+
+    <TestMethod>
+    Public Sub PlaySelected_EffectRow_MainPlaysOn()
+        CreatePlaylist("PA:60 EF")
+        Effect("F").HasDuration = False
+        Effect("F").TargetList.Add(Producer("A"))
+        Play("A")
+        AdvanceTo(5000)
+
+        mDriver.Play(Item("F"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+
+        Assert.IsTrue(Item("A").IsPlaying)
+        Assert.IsTrue(Item("F").IsPlaying)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "A")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaySelected_CueRow_MainPlaysOn()
+        mList = TestPlaylistUtility.CreateCollection("PA:60")
+        mList.Items.Add(New TestPlayerCue With {
+            .Name = "T", .ExecutionType = ExecutionTypes.MainContinuePrev, .DelayType = DelayTypes.Manual
+        })
+        mDriver = New TestPlaybackDriver(mList)
+        Play("A")
+        AdvanceTo(5000)
+
+        mDriver.Play(Item("T"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+
+        Assert.IsTrue(Item("A").IsPlaying)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "A")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaySelected_EffectRowStoppingByOwnType_MainStopped()
+        mList = TestPlaylistUtility.CreateCollection("PA:60 EF")
+        Effect("F").ExecutionType = ExecutionTypes.MainStopPrev
+        mDriver = New TestPlaybackDriver(mList)
+        Effect("F").HasDuration = False
+        Effect("F").TargetList.Add(Producer("A"))
+        Play("A")
+        AdvanceTo(5000)
+
+        mDriver.Play(Item("F"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+
+        Assert.IsFalse(Item("A").IsPlaying)
+        CollectionAssert.Contains(mDriver.Stopped, "A")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaySelected_ParallelPlaying_OneEntry()
+        CreatePlaylist("pX:5 PA:60")
+        Play("A")
+        PlayParallel("X")
+        AdvanceTo(1000)
+        mDriver.Play(Item("X"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+        AdvanceTo(3000)
+        mDriver.ReachEnd(Producer("X"))
+
+        Dim res = mDriver.Library.PauseAll()
+
+        CollectionAssert.DoesNotContain(res.Stopping.Select(Function(a) a.Name).ToList(), "X")
+    End Sub
+
+#End Region
+
+
+#Region " Restarts "
+
+    <TestMethod>
+    Public Sub Restart_DependantStillPlaying_TriggeredAgain()
+        CreatePlaylist("PA:60 PB:40-S5")
+        Play("A")
+        AdvanceTo(8000)
+        Assert.IsTrue(Item("B").IsPlaying)
+
+        mDriver.Restart(Item("A"), ExecutionTypes.MainStopPrev)
+
+        Assert.AreEqual("B@13000", Pending())
+
+        AdvanceTo(13100)
+
+        Assert.IsTrue(Item("B").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayAgainFromMark_DependantStillPlaying_CaughtUp()
+        CreatePlaylist("PA:60 PB:40-S5")
+        Producer("A").PlayFromPosition = TimeSpan.FromSeconds(30)
+        mDriver.Play(Item("A"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+        AdvanceTo(3000)
+
+        mDriver.Restart(Item("A"), ExecutionTypes.MainStopPrev)
+
+        Assert.AreEqual(TimeSpan.FromSeconds(30), Producer("A").PlayPosition)
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.AreEqual(TimeSpan.FromSeconds(25), Producer("B").PlayPosition)
+        CollectionAssert.Contains(mDriver.Stopped, "B")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayFromMark_ChainDependantWithinTick_StartsAtBeginning()
+        CreatePlaylist("PA:60 PB:40-S5")
+        mDriver.Library.TickInterval = 100
+        Producer("A").PlayFromPosition = TimeSpan.FromMilliseconds(5010)
+
+        mDriver.Play(Item("A"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.AreEqual(TimeSpan.Zero, Producer("B").PlayPosition)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayFromMark_ChainDependantPastTick_StartsAtOvershoot()
+        CreatePlaylist("PA:60 PB:40-S5")
+        mDriver.Library.TickInterval = 100
+        Producer("A").PlayFromPosition = TimeSpan.FromMilliseconds(5150)
+
+        mDriver.Play(Item("A"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.AreEqual(TimeSpan.FromMilliseconds(150), Producer("B").PlayPosition)
+    End Sub
+
+#End Region
+
+
+#Region " Seeks "
+
+    <TestMethod>
+    Public Sub Seek_SeenFirstByTick_StartsAtOvershoot()
+        CreatePlaylist("PA:60 PB:20-S5")
+        Play("A")
+        AdvanceTo(1000)
+
+        Producer("A").Progress(TimeSpan.FromSeconds(20))
+        mDriver.Tick(100)
+
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.AreEqual(TimeSpan.FromSeconds(15), Producer("B").PlayPosition)
+
+        mDriver.Library.RecalculateNotifications()
+        mDriver.Tick(100)
+
+        Assert.AreEqual(TimeSpan.FromSeconds(15), Producer("B").PlayPosition)
+        Assert.AreEqual(1, mDriver.Started.Where(Function(n) n = "B").Count())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Tick_ClockAheadWithinInterval_StartsAtBeginning()
+        CreatePlaylist("PA:60 PB:20-S5")
+        mDriver.Library.TickInterval = 100
+        Play("A")
+        AdvanceTo(4900)
+        Producer("A").Progress(TimeSpan.FromMilliseconds(5080))
+
+        mDriver.Tick(10)
+
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.AreEqual(TimeSpan.Zero, Producer("B").PlayPosition)
+    End Sub
+
+#End Region
+
+
+#Region " Effects "
+
+    <TestMethod>
+    Public Sub Resume_FinishedEffect_StaysAtLastValue()
+        CreatePlaylist("PA:300", withFade:=True)
+        Play("A")
+        AdvanceTo(6000)
+        AdvanceTo(60000)
+        Assert.AreEqual(0.3, mFade.EffectiveVolume, 0.001)
+
+        mDriver.PauseAll()
+        mDriver.Tick(100)
+        mDriver.ResumeMain()
+
+        Assert.AreEqual(TimeSpan.FromSeconds(54), mFade.PlayPosition)
+        Assert.AreEqual(0.3, mFade.EffectiveVolume, 0.001)
+
+        AdvanceTo(61000)
+
+        Assert.AreEqual(0.3, mFade.EffectiveVolume, 0.001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Resume_HalfDoneEffect_GoesOn()
+        CreatePlaylist("PA:300", withFade:=True)
+        Play("A")
+        AdvanceTo(6000)
+        AdvanceTo(7000)
+        Assert.AreEqual(0.65, mFade.EffectiveVolume, 0.001)
+
+        mDriver.PauseAll()
+        mDriver.Tick(100)
+        mDriver.ResumeMain()
+
+        Assert.AreEqual(TimeSpan.FromSeconds(1), mFade.PlayPosition)
+        Assert.AreEqual(0.65, mFade.EffectiveVolume, 0.001)
+
+        AdvanceTo(7500)
+
+        Assert.AreEqual(TimeSpan.FromSeconds(1.5), mFade.PlayPosition)
+        Assert.AreEqual(0.475, mFade.EffectiveVolume, 0.001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Effect_ResumeAfterStop_NotStarted()
+        Dim target = CreateTarget()
+        Dim fade = CreateFade()
+        fade.TargetList.Add(target)
+        fade.PrepareStart()
+        fade.Start()
+        fade.Stop(False)
+
+        fade.Start()
+
+        Assert.IsFalse(fade.IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Effect_PrepareStartAfterStop_Started()
+        Dim target = CreateTarget()
+        Dim fade = CreateFade()
+        fade.TargetList.Add(target)
+        fade.PrepareStart()
+        fade.Start()
+        fade.Stop(False)
+        fade.PrepareStart()
+
+        fade.Start()
+
+        Assert.IsTrue(fade.IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PanningAutomation_Apply_VolumePassedOn()
+        Dim target = CreateTarget()
+        target.Volume = 0.8F
+
+        Dim pan As New PlayerActionPanningAutomation()
+        pan.AutomationPointList = New AutomationPointCollection() From {
+            New AutomationPoint(0, 0.0F), New AutomationPoint(1000, 1.0F)
+        }
+        pan.TargetList.Add(target)
+        pan.PrepareStart()
+        pan.Start()
+
+        target.Progress(TimeSpan.FromMilliseconds(500))
+        pan.UpdatePlayPosition()
+        target.Progress(TimeSpan.FromMilliseconds(600))
+        pan.UpdatePlayPosition()
+
+        Assert.AreEqual(0.8, target.LastEffectiveVolume.Value, 0.000001)
+        Assert.AreEqual(0.6, pan.EffectiveBalance, 0.000001)
+    End Sub
+
+#End Region
+
+
+#Region " Utility "
+
+    Private Sub CreatePlaylist(def As String, Optional withFade As Boolean = False)
+        mList = TestPlaylistUtility.CreateCollection(def)
+
+        If withFade Then
+            AddFade()
+        End If
+
+        mDriver = New TestPlaybackDriver(mList)
+    End Sub
+
+
+    Private Function Item(name As String) As PlayerAction
+        Return mList.Items.Single(Function(a) a.Name = name)
+    End Function
+
+
+    Private Function Producer(name As String) As TestPlayerProducer
+        Return CType(Item(name), TestPlayerProducer)
+    End Function
+
+
+    Private Function Effect(name As String) As TestPlayerEffect
+        Return CType(Item(name), TestPlayerEffect)
+    End Function
+
+
+    ''' <summary>
+    ''' Start the item as the "Next" command does.
+    ''' </summary>
+    Private Sub Play(name As String)
+        Dim act = Item(name)
+        Dim interrupt = If(
+            act.ExecutionType = ExecutionTypes.Parallel, ExecutionTypes.Parallel, ExecutionTypes.MainContinuePrev)
+
+        mDriver.Play(act, interrupt)
+    End Sub
+
+
+    Private Sub PlayParallel(name As String)
+        mDriver.Play(Item(name), ExecutionTypes.Parallel, ManualStarts.PlayParallel)
+    End Sub
+
+
+    Private Sub AdvanceTo(playlistTime As Double)
+        mDriver.AdvanceTo(playlistTime)
+    End Sub
+
+
+    ''' <summary>
+    ''' The pending triggers as the operator sees them (<see cref="TestMessageLog.PendingTriggers"/>).
+    ''' </summary>
+    Private Function Pending() As String
+        Return mLog.PendingTriggers
+    End Function
+
+
+    ''' <summary>
+    ''' A fade-out to 0.3 over two seconds, five seconds after the start of the last producer.
+    ''' </summary>
+    Private Function CreateFade() As PlayerActionEffect
+        Dim fade As New PlayerActionEffect(GeneratedVolumeAutomationTypes.FadeIn, TimeSpan.FromSeconds(2)) With {
+            .Name = "F"
+        }
+        fade.AutomationPointList = New AutomationPointCollection() From {
+            New AutomationPoint(0, 1), New AutomationPoint(2000, 0.3F)
+        }
+        fade.ExecutionType = ExecutionTypes.MainContinuePrev
+        fade.DelayType = DelayTypes.TimedFromStart
+        fade.DelayReference = DelayReferences.LastProducer
+        fade.DelayBefore = TimeSpan.FromSeconds(5)
+        fade.HasDuration = False
+        Return fade
+    End Function
+
+
+    ''' <summary>
+    ''' Add the fade to the list, and the producer "A" as its target. Call before the driver is created.
+    ''' </summary>
+    Private Function AddFade() As PlayerActionEffect
+        mFade = CreateFade()
+        mList.Items.Add(mFade)
+
+        If Not mFade.TargetList.Contains(Producer("A")) Then
+            mFade.TargetList.Add(Producer("A"))
+        End If
+
+        Return mFade
+    End Function
+
+
+    Private Function CreateTarget() As TestPlayerProducer
+        Dim target As New TestPlayerProducer With {
+            .Name = "A", .HasDuration = True, .Duration = TimeSpan.FromSeconds(60)
+        }
+        target.PrepareStart()
+        target.Start()
+        Return target
+    End Function
+
+#End Region
+
+End Class

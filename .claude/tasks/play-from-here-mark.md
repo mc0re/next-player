@@ -192,6 +192,13 @@ Model (Claus):
   position) or ends it at once (`EndCaughtUp`, `StopTargetsOfEnded`). `AudioActions.Merge`: a stop that comes
   after a start of the same item in one call cancels that start (`CancelStart`), so a cross-fade fired in the same
   call does not leave its predecessor playing.
+- A dependant skipped by no more than one tick (`TickInterval`, the last tick's step) starts at its beginning, as a
+  tick would start it: an offset only above one tick, for chain dependants as for seek-passed triggers.
+- "Play again" (and any start from the mark) while a main-line dependant still plays from the previous pass: the
+  restart stops it, and since the library counts what the call itself stops as not running
+  (`IsRunning(act, playActions)`, `SetNotificationTriggers(..., stopping)`), it is caught up at the new position (or
+  triggered again without a mark). A parallel dependant is not stopped by a main start and plays on at its old
+  position (see the Backlog).
 - The library reports a start from the mark after `CatchUpSkipped` (`ReportStartFromMark`, called from `Play`):
   `CommandMessages.StartedFromMark` when `playActions.GetStartingActions()` still holds the marked action,
   `CommandMessages.EndedBeforeMark` when the catch-up cancelled its start; both through
@@ -205,7 +212,8 @@ Model (Claus):
   main, parallel, selected, again, "Next"; trigger, cross-fade and clock starts ignore the mark; mark outside the
   played part or removed; stop and pause; the dependants' triggers; every catch-up edge: from start, ended,
   chains, effects with and without "Stop after", non-audio, clocks, the example's cross-fade before and after the
-  mark, the "before end" window; the message, once, played or ended) and `PlayFromMarkModelTest.vb` (the three notifications, the played-part rule,
+  mark, the "before end" window; the message, once, played or ended), `PlaybackControlsTest` ("Play again" with a
+  dependant still playing, a chain dependant within and past one tick) and `PlayFromMarkModelTest.vb` (the three notifications, the played-part rule,
   "modified", the XML of a saved list, no message on a triggered file, stop, an effect started along its curve).
   `TestPlayerCue` stands for a non-audio item.
 - Seen in a run (UI Automation, 2026-12-24, `C:\Temp\next-player\play-from-here-mark\round10\`): the three skins

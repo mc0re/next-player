@@ -2,7 +2,7 @@
 
 
 ''' <summary>
-''' A tick source the test fires by hand.
+''' A tick source the test fires by hand; its time moves only when it fires.
 ''' </summary>
 Friend Class TestTickSource
     Implements ITickSource
@@ -17,6 +17,23 @@ Friend Class TestTickSource
 #Region " Properties "
 
     Public ReadOnly Property Interval As Double Implements ITickSource.Interval
+
+#End Region
+
+
+#Region " Time read-only property "
+
+    Private mTime As Double
+
+
+    ''' <summary>
+    ''' The time the fired ticks have let pass [ms].
+    ''' </summary>
+    Public ReadOnly Property Time As Double Implements ITickSource.Time
+        Get
+            Return mTime
+        End Get
+    End Property
 
 #End Region
 
@@ -89,9 +106,18 @@ Friend Class TestTickSource
 #Region " API "
 
     ''' <summary>
-    ''' Raise <see cref="Tick"/>, whether started or not.
+    ''' Let one <see cref="Interval"/> pass and raise <see cref="Tick"/>, whether started or not.
     ''' </summary>
     Public Sub Fire()
+        Fire(Interval)
+    End Sub
+
+
+    ''' <summary>
+    ''' Let the given time pass [ms] and raise <see cref="Tick"/>, whether started or not: a late tick.
+    ''' </summary>
+    Public Sub Fire(elapsed As Double)
+        mTime += elapsed
         RaiseEvent Tick()
     End Sub
 

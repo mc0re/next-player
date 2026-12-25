@@ -11,26 +11,19 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   freezes (at minus the start position), so dependants and playlist-clock items never start.
   `PlayerActionFile.vb:697-702`, `AudioPlaybackLibrary.vb:603-605`. Harness V5, Rene. It also holds the keep-awake
   request until a pause or reset (`PlaybackKeepAwake` follows `IsPlaying`). Reading, Claus.
-- Any start during a pause clears `IsManuallyPaused` (`AudioPlaybackLibrary.Play`, `:340`): a time-of-day trigger,
-  and also a parallel key, which has no `CanExecute` (`PlayerWindow.xaml:62`). "Resume" is disabled while the main
-  track stays paused and the playlist clock runs on; once the parallel has ended "Stop" is disabled too, so the track
-  can only be restarted. The way back (parallel key, Stop, Resume while the parallel plays) reconciles against the
-  stale last tick: a dependant whose trigger lies between the pause position and that tick never starts, without a
-  message. Fix: keep the flag for parallel and triggered starts, and set `mLastPlayTick` to the clock in
-  `ResumeMain` before reconciling. No test starts anything during a pause. Harness V4 and S1
-  (`C:\Temp\next-player\playback-controls-review\round1`), Rene.
-- A seek of a paused track moves the clock at once (`RecalculateNotifications`). Playlist-clock items no longer
-  start during the pause (a tick while paused checks only the wall clock, since `start-offset-after-seek`), but a
-  time-of-day item still does, and its `Play` clears `IsManuallyPaused` (the entry above). Not reachable today
-  (`PlayPositionControl.xaml:140` seeks only while `IsPlaying`; the "play from here" mark is applied only at a
-  start, never to a paused item). Harness V8, V8b, Rene.
-- Starting an item again while one of its dependants still plays ("Play again", going back one track): the
-  dependant is stopped and gets no new trigger, because `IsPlaying` is still True when the triggers are set.
-  `NotificationCollection.vb:320`, `AudioPlaybackLibrary.vb:859`. Harness V10, V16c, Rene. The catch-up of a mark
-  start has the same gap (`IsRunning`, `AudioPlaybackLibrary.vb:1195`, used at `:759` and `:1124`): "Play again" of
-  a marked file whose dependant still plays from the previous pass stops the dependant (main line) or lets it play
-  on at its old position (parallel) instead of starting it at the caught-up position; this is the usual rehearsal
-  loop. Fix: treat the items in the call's own `Stopping` as not running. Harness S3, S3b, Rene.
+- A seek of a paused track moves the clock at once (`RecalculateNotifications`). Playlist-clock items do not start
+  during the pause (a tick while paused checks only the wall clock); a time-of-day item does, and keeps the pause.
+  Not reachable today (`PlayPositionControl.xaml:140` seeks only while `IsPlaying`; the "play from here" mark is
+  applied only at a start, never to a paused item). Harness V8, V8b, Rene.
+- "Play again" (or going back one track) while a parallel dependant of the item still plays from the previous
+  pass: a main start keeps the parallels, so the dependant plays on at its old position and gets no new trigger
+  (a main-line dependant is stopped and triggered again, or caught up from the mark). Whether "Play again" should
+  restart it is open. Harness S3 (parallel), Rene.
+- "Next" (`MainContinuePrev`) during a pause starts the next main item and ends the pause; the paused main item
+  stays paused in the library with "Resume" disabled, until a "Stop" and "Resume" resume it along with the new one.
+  A time-of-day main item that starts during a pause keeps the pause, plays and drives the playlist clock, and the
+  keep-awake request stays released while it plays. `AudioPlaybackLibrary.Play`, `AdjustPlaybackTime`. Reading,
+  Claus.
 - A main action that stays `IsPlaying` after its start (PowerPoint: only the next slide action or "stop this item"
   stops it; `Reset` stops only `mPlayingList`) is not triggered again, also after a reset: the last slide action
   does not fire in a second run. `PlayerActionPowerPoint.vb:166-167`, `AudioPlaybackLibrary.vb:223-237`. Harness
@@ -53,35 +46,11 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   track may be cut instead of faded. Harness S13b, Rene; not heard. Confirmed with `TestPlaybackDriver` ("PA:20
   PB:30-B5", B cross-fades): at 15 s B, its fade-in and A's fade-out start, and A is stopped in the same tick
   (`AudioPlaybackLibrary.PlayMain`, `MainCrossFade` is in `StopMainKeepParTypes`). Claus.
-- An effect paused with its track ("Stop", then "Resume") starts its curve again from the beginning: `Start` on
-  resume sets `TimelineStart` to the target's current position (`PlayerActionAutomation.vb:252`), so a fade that was
-  half done is applied from its first point once more. Reading, Claus. It also holds for effects that finished long
-  ago: a tick during the pause zeroes the effect's position (`:199-202`), and `ResumeMain` resumes everything in
-  `mPlayingList`, where a main-line effect stays until the next stop of the main line. Measured with the real
-  `PlayerActionEffect`: a 2 s fade to 30 % done at 7 s; Stop and Resume at 60 s put the volume at 1.00, then 0.65,
-  then 0.30. Fix: compute `TimelineStart` only after `PrepareStart` / `PrepareStartAt`. Harness S11, S12, Rene.
-- A start from the list (Enter, double click, "execute N": all pass `MainStopPrev`, `PlayerWindow.xaml.vb:1283,
-  1458, 1320`) of an effect row stops the main-line sound: `PlayMain` applies the stop rule of `interruptType` to
-  non-producers too (`AudioPlaybackLibrary.vb:629-639`, against its own comment at `:610-613`). The effect then has
-  no playing target, yet is reported started. Text and PowerPoint rows take the same branch (not run). Fix: apply
-  `interruptType` only to producers. Harness S5, Rene.
-- Without a playing main file the playlist clock runs 7 to 9 % slow: it counts `ticks * Interval`
-  (`AudioManager.vb:457`), and a 100 ms `Timers.Timer` fires about every 109 ms (worse at smaller `PlaybackTick`:
-  63 % at 20 ms). The player's log shows a 5000 ms clock trigger 5.4 s after "Start the playlist"; 15 minutes become
-  about 16:15. Affects "after end + delay", playlist-clock items in waiting mode, delays after a parallel. Fix:
-  advance by the time measured with a `Stopwatch`. Log and harness M9, Rene.
-- A seek over a trigger loses the offset when a tick reads the new position before the seek's own operation runs:
-  the jump then counts as one tick (`AudioPlaybackLibrary.vb:478`), and the dependant starts at 0 instead of at the
-  overshoot. Rare (the window is one blocking `Execute` per tick), not measured. Fix: let the seek carry its target
-  into the library. Harness S2b by ordering, Rene.
-- Smaller, by harness or reading, Rene: a second start of an item that already plays adds a second entry to
-  `mPlayingList` (`AudioPlaybackLibrary.vb:683`, `:643`), so after its end it counts as playing until the next
-  pause or stop-all and gets no trigger (S6); a second Resume queued before the status is stored restarts playing
-  items and so their effects (S10); a chain dependant of a marked file gets an offset below one tick (the clamp at
-  `:781` covers only seek-passed triggers, S7); a late `NotifyEndReached` of a previous run stops the restarted run
-  (`:507-511`); `PlayerActionPanningAutomation.ApplyEffect` (`:143-162`) sets the target's volume, not its balance,
-  and compounds every tick (reachable only from a hand-edited `.tpl`); `NotificationCollection.RecalculateTriggers`
-  has no production caller; `TimerTickSource_Stop_NoMoreTicks` relies on a 50 ms sleep.
+- `PlayerActionPanningAutomation` computes its balance (`EffectiveBalance`) but does not apply it: a producer has no
+  effective balance, only the saved `Balance`. It passes the target's volume on unchanged (it used to overwrite the
+  volume with the balance and compound it every tick). Applying it needs an effective balance in `ISoundProducer`
+  and `PlayerActionFile.SetPlaybackInfo`, and a meaning for its operation types on a balance. Reachable only from a
+  hand-edited `.tpl`. `PlayerActionPanningAutomation.vb` `ApplyEffect`. Reading, Rene; Claus.
 - When the later of two overlapping main tracks ends first, `NextAction` goes back to that track
   (`PlaybackStatus.SetMainAction`). Harness S20, Rene.
 - When the main producer changes after another main producer was seeked, the playlist clock

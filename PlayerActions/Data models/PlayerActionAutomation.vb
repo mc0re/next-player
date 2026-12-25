@@ -23,6 +23,18 @@ Public MustInherit Class PlayerActionAutomation
     ''' </summary>
     Private mStartAt As TimeSpan
 
+
+    ''' <summary>
+    ''' Whether the next <see cref="Start"/> is a new start (prepared), not a resume.
+    ''' </summary>
+    Private mIsStartPrepared As Boolean
+
+
+    ''' <summary>
+    ''' Whether the effect was stopped for good (by a command or at its end): a resume does not start it again.
+    ''' </summary>
+    Private mIsStopped As Boolean
+
 #End Region
 
 
@@ -191,6 +203,7 @@ Public MustInherit Class PlayerActionAutomation
     ''' <summary>
     ''' Calculate current position and apply the effect.
     ''' </summary>
+    ''' <remarks>While the timeline does not play (paused with the effect), the effect keeps its position.</remarks>
     Public Overrides Sub UpdatePlayPosition()
         If TimelineTarget Is Nothing Then
             AssignTimeline()
@@ -198,7 +211,6 @@ Public MustInherit Class PlayerActionAutomation
 
         If TimelineTarget Is Nothing OrElse Not TimelineTarget.IsPlaying Then
             MyBase.Stop(True)
-            SetPlayPosition(TimeSpan.Zero)
             Return
         End If
 
@@ -241,17 +253,25 @@ Public MustInherit Class PlayerActionAutomation
     Public Overrides Sub PrepareStart()
         MyBase.PrepareStart()
         mStartAt = TimeSpan.Zero
+        mIsStartPrepared = True
+        mIsStopped = False
     End Sub
 
 
     ''' <summary>
-    ''' Find main timeline, assign reference point: the effect begins where it was prepared to.
+    ''' Find main timeline, assign reference point: a prepared start begins where it was prepared to, a resume goes
+    ''' on from where the effect was paused.
     ''' </summary>
+    ''' <remarks>An effect stopped for good is not resumed: a finished effect stays finished.</remarks>
     Public Overrides Sub Start()
-        If AssignTimeline() Then
-            TimelineStart = TimelineTarget.PlayPosition - mStartAt
+        Dim isResume = Not mIsStartPrepared
+        mIsStartPrepared = False
 
-            If mStartAt > TimeSpan.Zero Then
+        If Not (isResume AndAlso mIsStopped) AndAlso AssignTimeline() Then
+            If isResume Then
+                TimelineStart = TimelineTarget.PlayPosition - PlayPosition
+            Else
+                TimelineStart = TimelineTarget.PlayPosition - mStartAt
                 SetPlayPosition(mStartAt)
             End If
 
@@ -270,6 +290,7 @@ Public MustInherit Class PlayerActionAutomation
         MyBase.Stop(intendedResume)
 
         If Not intendedResume Then
+            mIsStopped = True
             ApplyEffect(EffectOperationTypes.Bypass)
         End If
     End Sub
@@ -283,6 +304,8 @@ Public MustInherit Class PlayerActionAutomation
     Public Sub PrepareStartAt(position As TimeSpan) Implements ISoundAutomation.PrepareStartAt
         MyBase.PrepareStart()
         mStartAt = position
+        mIsStartPrepared = True
+        mIsStopped = False
     End Sub
 
 #End Region

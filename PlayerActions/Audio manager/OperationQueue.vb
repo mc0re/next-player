@@ -57,6 +57,7 @@ Public NotInheritable Class OperationQueue
 
 #Region " IOperationQueue implementation "
 
+    ''' <inheritdoc/>
     Public Sub Post(operation As Action) Implements IOperationQueue.Post
         SyncLock mOperations
             If mIsClosed Then Return

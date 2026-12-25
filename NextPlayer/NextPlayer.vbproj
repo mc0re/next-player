@@ -280,6 +280,7 @@
     <Compile Include="Configuration\AddPlacement.vb" />
     <Compile Include="Configuration\FollowActionTypes.vb" />
     <Compile Include="Configuration\SaveOnChangeAttribute.vb" />
+    <Compile Include="Diagnostics\UnexpectedErrorLog.vb" />
     <Compile Include="Environment editor\DataGridTemplateBoundColumn.vb" />
     <Compile Include="Environment editor\EnvironmentDescription.vb" />
     <Compile Include="Environment editor\MachineDescription.vb" />

@@ -387,6 +387,7 @@
     <Compile Include="Common tests\AddPlacementTest.vb" />
     <Compile Include="Common tests\VoiceCommandListTest.vb" />
     <Compile Include="Common tests\WindowFrameTest.vb" />
+    <Compile Include="Common tests\UnexpectedErrorLogTest.vb" />
     <None Include="Audio tests\AudioLibraryTest.vb" />
     <Compile Include="Audio tests\DurationLibraryTest.vb" />
     <Compile Include="AudioLib helpers\TestAction.vb" />

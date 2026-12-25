@@ -556,19 +556,48 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Clean-up.
+    ''' Clean-up: each step runs even when one before it failed.
     ''' </summary>
+    ''' <remarks>
+    ''' The note about unexpected errors comes last, so that it counts the errors of the clean-up; the sound has
+    ''' stopped by then. The save is only queued here: for a playlist without a file its "Save As" dialog opens
+    ''' inside the note's message loop.
+    ''' </remarks>
     Private Sub OnWindowClosing() Handles Me.Closing
-        SaveSilentlyOrAsk(True)
+        RunClosingStep(NameOf(SaveSilentlyOrAsk), Sub() SaveSilentlyOrAsk(True))
+        RunClosingStep(NameOf(AppConfiguration.SaveSettings), Sub() AppConfiguration.Instance.SaveSettings())
+        RunClosingStep(NameOf(mVoiceControl.StopListening), Sub() mVoiceControl.StopListening())
+        RunClosingStep(NameOf(mVoiceControl), Sub() mVoiceControl.Dispose())
+        RunClosingStep(NameOf(mAudioMgr.Reset), Sub() mAudioMgr.Reset())
+        RunClosingStep(NameOf(mKeepAwake), Sub() mKeepAwake.Dispose())
+        RunClosingStep(NameOf(IDurationPlayer), Sub() InterfaceMapper.GetImplementation(Of IDurationPlayer)().Dispose())
+        RunClosingStep(NameOf(DurationLibrary.Shutdown), Sub() DurationLibrary.Shutdown())
+        RunClosingStep(NameOf(WaveformStorage.Cleanup), Sub() WaveformStorage.Cleanup())
+        RunClosingStep(NameOf(ShowUnexpectedErrors), AddressOf ShowUnexpectedErrors)
+    End Sub
 
-        AppConfiguration.Instance.SaveSettings()
-        mVoiceControl.StopListening()
-        mVoiceControl.Dispose()
-        mAudioMgr.Reset()
-        mKeepAwake.Dispose()
-        InterfaceMapper.GetImplementation(Of IDurationPlayer)().Dispose()
-        DurationLibrary.Shutdown()
-        WaveformStorage.Cleanup()
+
+    ''' <summary>
+    ''' Run one step of the clean-up; an error is reported as unexpected and does not stop the close.
+    ''' </summary>
+    Private Shared Sub RunClosingStep(stepName As String, closingStep As Action)
+        Try
+            closingStep()
+        Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
+            TryCast(Application.Current, Application)?.ReportUnexpectedError(ex, $"Closing, {stepName}")
+        End Try
+    End Sub
+
+
+    ''' <summary>
+    ''' Tell the user about the unexpected errors of this session, if there were any.
+    ''' </summary>
+    Private Sub ShowUnexpectedErrors()
+        Dim app = TryCast(Application.Current, Application)
+        If app Is Nothing OrElse Not app.UnexpectedErrors.HasErrors Then Return
+
+        MessageBox.Show(Me, app.UnexpectedErrors.GetClosingText(app.GetLogFile()), AppConfiguration.AppName,
+                        MessageBoxButton.OK, MessageBoxImage.Warning)
     End Sub
 
 #End Region

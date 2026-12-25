@@ -509,6 +509,21 @@ Public Class MessageLogControl
 #End Region
 
 
+#Region " API "
+
+    ''' <summary>
+    ''' Show the line of an unexpected error in the message list, without voice feedback.
+    ''' </summary>
+    ''' <remarks>
+    ''' Any thread.
+    ''' </remarks>
+    Public Sub LogUnexpectedError(line As String)
+        Dispatcher.BeginInvoke(Sub() AddTextMessage(line))
+    End Sub
+
+#End Region
+
+
 #Region " Utility "
 
     ''' <summary>

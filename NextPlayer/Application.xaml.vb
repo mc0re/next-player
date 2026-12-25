@@ -93,12 +93,8 @@ Class Application
 
         mLogger.Error(ex, "{Source:l}; repeats of this error are counted, not logged", source)
 
-        Dim line = UnexpectedErrorLog.GetMessageLine(ex)
-        Dispatcher.BeginInvoke(
-            Sub()
-                Dim messageList = TryCast(InterfaceMapper.GetImplementation(Of IMessageLog)(True), MessageLogControl)
-                messageList?.LogUnexpectedError(line)
-            End Sub)
+        Dim messageList = TryCast(InterfaceMapper.GetImplementation(Of IMessageLog)(True), MessageLogControl)
+        messageList?.LogUnexpectedError(UnexpectedErrorLog.GetMessageLine(ex))
     End Sub
 
 #End Region

@@ -518,7 +518,13 @@ Public Class MessageLogControl
     ''' Any thread.
     ''' </remarks>
     Public Sub LogUnexpectedError(line As String)
-        Dispatcher.BeginInvoke(Sub() AddTextMessage(line))
+        Dispatcher.BeginInvoke(
+            Sub()
+                If line = mLastLine Then Return
+
+                mLastLine = line
+                ShowTextMessage(line)
+            End Sub)
     End Sub
 
 #End Region
@@ -553,16 +559,23 @@ Public Class MessageLogControl
         If message = mLastLine Then Return
 
         mLastLine = message
+        Dispatcher.BeginInvoke(Sub() ShowTextMessage(message))
+    End Sub
 
-        Dispatcher.BeginInvoke(
-            Sub()
-                If IsLoaded Then
-                    Text = Text & message & vbCrLf
-                    mScroller?.ScrollToEnd()
-                Else
-                    OfflineText = OfflineText & message & vbCrLf
-                End If
-            End Sub)
+
+    ''' <summary>
+    ''' Add the line to the list, or keep it until the list is loaded.
+    ''' </summary>
+    ''' <remarks>
+    ''' UI thread.
+    ''' </remarks>
+    Private Sub ShowTextMessage(message As String)
+        If IsLoaded Then
+            Text = Text & message & vbCrLf
+            mScroller?.ScrollToEnd()
+        Else
+            OfflineText = OfflineText & message & vbCrLf
+        End If
     End Sub
 
 

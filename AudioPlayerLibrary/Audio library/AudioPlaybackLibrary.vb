@@ -202,6 +202,7 @@ Public Class AudioPlaybackLibrary
 
         mActionList = newList
         mGlobalParallels = globalParallels
+        DropGeneratedAtRest()
 
         If Not PlaybackStatus.IsActive Then
             SetActiveActions(parallelsOf)
@@ -288,6 +289,7 @@ Public Class AudioPlaybackLibrary
         mAnchors.Clear()
         mLastStartedMain = Nothing
         mParallelOwner = Nothing
+        DropGeneratedAtRest()
 
         PlaybackStatus.Reset()
         SetActiveActions()
@@ -787,6 +789,10 @@ Public Class AudioPlaybackLibrary
         End If
 
         ' Generate in-out effects
+        If isProducer Then
+            DropStaleGenerated(asProducer)
+        End If
+
         If isProducer AndAlso act.ExecutionType = ExecutionTypes.MainCrossFade Then
             Dim fadeIn = CreateFadeInEffect(asProducer)
             mGeneratedList.Add(fadeIn)
@@ -1352,8 +1358,10 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' After an edit, make the fade-outs not yet started fit the items that now follow the playing main producers.
+    ''' After an edit, add or drop the fade-outs not yet started where the item that now follows a playing main
+    ''' producer has become or has stopped being a cross-fade.
     ''' </summary>
+    ''' <remarks>A fade-out keeps its length: a cross-fade length changed by the edit applies from the next start.</remarks>
     Private Sub UpdateFadeOuts()
         Dim mainProducers = mPlayingList.OfType(Of ISoundProducer)().
                             Where(Function(p) p.ExecutionType <> ExecutionTypes.Parallel).
@@ -1367,9 +1375,7 @@ Public Class AudioPlaybackLibrary
             Dim nextProducer = TryCast(producer.NextAction, ISoundProducer)
             Dim isFadeWanted = nextProducer IsNot Nothing AndAlso
                                nextProducer.ExecutionType = ExecutionTypes.MainCrossFade
-            Dim isFadeAsWanted = isFadeWanted AndAlso fadeOuts.Any() AndAlso
-                                 fadeOuts.All(Function(f) f.DelayBefore = nextProducer.DelayBefore)
-            If isFadeAsWanted Then Continue For
+            If isFadeWanted = fadeOuts.Any() Then Continue For
 
             For Each fadeOut In fadeOuts
                 mGeneratedList.Remove(fadeOut)
@@ -1377,6 +1383,48 @@ Public Class AudioPlaybackLibrary
             Next
 
             AddFadeOutEffects(producer)
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' Drop the generated effects of the producers at rest: neither playing nor paused, and none of their generated
+    ''' effects pending or running. Their next start makes new ones.
+    ''' </summary>
+    ''' <remarks>Runs on the worker; the UI thread only reads these lists.</remarks>
+    Private Sub DropGeneratedAtRest()
+        For Each producer In mActionList.OfType(Of ISoundProducer)().Where(Function(p) Not mPlayingList.Contains(p))
+            Dim generated = producer.GeneratedEffects.ToList()
+            If generated.Count = 0 OrElse generated.Any(AddressOf IsGeneratedActive) Then Continue For
+
+            DropGenerated(producer, generated)
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' A starting producer drops the generated effects of an earlier start that neither wait nor run any more.
+    ''' </summary>
+    Private Sub DropStaleGenerated(producer As ISoundProducer)
+        DropGenerated(producer, producer.GeneratedEffects.Where(Function(g) Not IsGeneratedActive(g)).ToList())
+    End Sub
+
+
+    ''' <summary>
+    ''' Whether a generated effect runs or waits for its trigger.
+    ''' </summary>
+    Private Function IsGeneratedActive(effect As ISoundAutomation) As Boolean
+        Return mPlayingList.Contains(effect) OrElse mNotifications.IsPending(effect)
+    End Function
+
+
+    ''' <summary>
+    ''' Take the given generated effects from the producer and from the library.
+    ''' </summary>
+    Private Sub DropGenerated(producer As ISoundProducer, effects As List(Of ISoundAutomation))
+        For Each effect In effects
+            producer.GeneratedEffects.Remove(effect)
+            mGeneratedList.Remove(effect)
         Next
     End Sub
 

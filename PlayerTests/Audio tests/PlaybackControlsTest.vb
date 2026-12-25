@@ -653,6 +653,93 @@ Public Class PlaybackControlsTest
 #End Region
 
 
+#Region " Generated effects and edits "
+
+    <TestMethod>
+    Public Sub Edit_FadeOutPending_Kept()
+        CreateCrossFadeList()
+        Play("A")
+        AdvanceTo(5000)
+
+        AddParallelAtEnd()
+
+        Assert.AreEqual(1, Producer("A").GeneratedEffects.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Edit_FadeInRunning_Kept()
+        CreateCrossFadeList()
+        Play("A")
+        AdvanceTo(10000)
+        AdvanceTo(15000)
+        AdvanceTo(16000)
+        Assert.IsTrue(Item("B").IsPlaying)
+
+        AddParallelAtEnd()
+
+        Assert.AreEqual(1, Producer("B").GeneratedEffects.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Edit_ProducerAtRest_GeneratedCleared()
+        CreateCrossFadeList()
+        Play("A")
+        AdvanceTo(5000)
+        mDriver.StopSingle(Item("A"))
+
+        AddParallelAtEnd()
+
+        Assert.AreEqual(0, Producer("A").GeneratedEffects.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFadeLength_EditedWhileFadeOutPending_KeptUntilNextStart()
+        CreateCrossFadeList()
+        Play("A")
+        AdvanceTo(500)
+
+        Edit("B", Sub(a) a.DelayBefore = TimeSpan.FromSeconds(3))
+
+        StringAssert.Contains(Pending(), "Auto fade out@15000")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFadeLength_Edited_NewLengthFromNextStart()
+        CreateCrossFadeList()
+        Play("A")
+        AdvanceTo(500)
+        Edit("B", Sub(a) a.DelayBefore = TimeSpan.FromSeconds(3))
+
+        mDriver.Restart(Item("A"), ExecutionTypes.MainStopPrev)
+
+        StringAssert.Contains(Pending(), "Auto fade out@17500")
+        Assert.AreEqual(1, Producer("A").GeneratedEffects.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub FileEffectiveVolume_GeneratedFadeAfterArrange_StillCounted()
+        Dim file As New PlayerActionFile() With {
+            .Name = "Rain", .HasDuration = True, .Duration = TimeSpan.FromSeconds(60),
+            .AbsFileToPlay = IO.Path.Combine(IO.Path.GetTempPath(), "no-such-folder", "rain.wav")
+        }
+        mList = New PlayerActionCollection()
+        mList.Items.Add(file)
+        Dim fade = CType(New EffectGenerator().Generate(GeneratedVolumeAutomationTypes.FadeOut, file, TimeSpan.FromSeconds(2)), ISoundAutomation)
+        file.SetEffectiveVolume(fade, 0.5)
+
+        mList.ArrangeStructure()
+
+        Assert.AreEqual(0.5, file.EffectiveVolume, 0.001)
+    End Sub
+
+#End Region
+
+
 #Region " Deleted items "
 
     <TestMethod>
@@ -1234,6 +1321,36 @@ Public Class PlaybackControlsTest
         End If
 
         mDriver = New TestPlaybackDriver(mList)
+    End Sub
+
+
+    ''' <summary>
+    ''' A file A of twenty seconds and B cross-fading into it five seconds before its end.
+    ''' </summary>
+    Private Sub CreateCrossFadeList()
+        mList = TestPlaylistUtility.CreateCollection("PA:20 PB:30-B5")
+        Item("B").ExecutionType = ExecutionTypes.MainCrossFade
+        Item("B").DelayType = DelayTypes.TimedBeforeEnd
+        Item("B").DelayBefore = TimeSpan.FromSeconds(5)
+        mDriver = New TestPlaybackDriver(mList)
+    End Sub
+
+
+    ''' <summary>
+    ''' A structure edit that changes nothing for A and B: a manual parallel added at the end.
+    ''' </summary>
+    Private Sub AddParallelAtEnd()
+        mList.Items.Add(TestPlaylistUtility.CreatePlayerAction("pZ", TimeSpan.FromSeconds(10)))
+        mDriver.EditsDone()
+    End Sub
+
+
+    ''' <summary>
+    ''' Change an item as the editor does, then hand the edit to the library.
+    ''' </summary>
+    Private Sub Edit(name As String, change As Action(Of PlayerAction))
+        change(Item(name))
+        mDriver.EditsDone()
     End Sub
 
 

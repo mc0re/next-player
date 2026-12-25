@@ -121,6 +121,10 @@
     ''' <summary>
     ''' Clear up items, in <see cref="ArrangeStructure"/> they are only added to.
     ''' </summary>
+    ''' <remarks>
+    ''' The generated effects of a producer (cross-fade) belong to the playback, which drops them when the producer is
+    ''' at rest: a running or pending fade keeps acting on its producer through an edit.
+    ''' </remarks>
     Private Shared Sub ClearStructureInfo(list As IEnumerable(Of IPlayerAction))
         For Each act In list
             Dim asProducer = TryCast(act, ISoundProducer)
@@ -132,7 +136,6 @@
 
             If asProducer IsNot Nothing Then
                 asProducer.Effects.Clear()
-                asProducer.GeneratedEffects.Clear()
             ElseIf asEffect IsNot Nothing Then
                 asEffect.TargetList.Clear()
             End If

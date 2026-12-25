@@ -261,6 +261,14 @@ Public Class NotificationCollection
 
 
     ''' <summary>
+    ''' Whether the given action has a trigger that has not fired yet.
+    ''' </summary>
+    Friend Function IsPending(act As IPlayerAction) As Boolean
+        Return mNotificationList.Any(Function(ni) ni.Action Is act AndAlso Not ni.IsTriggered)
+    End Function
+
+
+    ''' <summary>
     ''' The pending triggers on the playlist time before the given time, the earliest first.
     ''' </summary>
     ''' <param name="before">Playlist time [ms]</param>

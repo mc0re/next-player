@@ -19,8 +19,19 @@
   started, without pauses` and `Delay refers to the playlist clock`, code, task files and log (the log line
   `... because 'playlist clock' position is ...` is matched by the smoke test S8). The enum member stays
   `MainClock`; "player clock" survives only in the `About.rtf` release history (2.1.2), which is left as written.
-  The other clock: "wall clock" (tool tip, manual 4.3) vs "Time of day" (enum description) is still undecided.
-  The enum descriptions of `DelayReferences` ("Playlist clock", "Time of day", ...) are user-visible: via
+- The other clock is "time of day" wherever the user sees it (user's decision 2026-12-25): tool tip `Delay refers to
+  the time of day`, enum description "Time of day", manual 4.3 bullet "Time of day; delay specifies ...", 5.1 "an
+  action started at a time of day", passive mode "by the playlist clock or at a time of day". Code comments,
+  identifiers (`WallClock`, `DelayReferenceWallClockImage`), tests and log lines ("wall time") keep "wall clock".
+- What plays on one speaker is a "physical channel" in every message, log line and manual sentence (user's decision
+  2026-12-25), the settings' term; never "output". Messages: `Physical channel '<description>' is not available.`,
+  `... cannot be opened: <error>`, `... cannot play / stop the test tone: <error>`, `... plays nothing: its device
+  channel N does not exist, the device has M channel(s).`, `The delay of X ms on physical channel '<d>' is outside
+  0 to 1000 ms; Y ms is used.`, `<Operation> failed on physical channel '<d>': <error>`, and the open failure
+  `Logical channel N has no physical channel that can be opened.` (shown after the file name). Serilog placeholder
+  `{PhysicalChannel}`. The settings column "Out ch" (manual "Output channel") is the device channel number, which
+  the message calls "device channel"; "Audio output" (settings tab) and the code's `Output` names stay.
+- The enum descriptions of `DelayReferences` ("Playlist clock", "Time of day", ...) are user-visible: via
   `PlayerAction.DelayReferenceName` they appear in the start-delay tool tips of the action editor
   (`StartDelayControl.xaml`: `"Playlist clock" start + 00:05`) and in the printed reports ("Start ... into
   'Playlist clock'"). They are not serialized (the `.tpl` holds the member name `MainClock`), so their wording may

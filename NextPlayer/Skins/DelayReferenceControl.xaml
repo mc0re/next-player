@@ -34,7 +34,7 @@
 						 GroupName="DelayReference"
 						 IsChecked="{Binding DelayReference, ConverterParameter={x:Static audio:DelayReferences.WallClock}, Converter={StaticResource EnumToTrueFalseConverter}}"
 						 Content="{DynamicResource DelayReferenceWallClockImage}"
-						 ToolTip="Delay refers to the wall clock, and thus gives the time of day"/>
+						 ToolTip="Delay refers to the time of day"/>
 		</DockPanel>
 	</ControlTemplate>
 

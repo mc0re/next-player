@@ -325,8 +325,8 @@ Public NotInheritable Class NAudioPlayer
                 operation(info.Player)
 
             Catch ex As Exception
-                Logger?.Error(ex, "{Operation} failed on output {Output}", operationName, info.ToString())
-                errorMessage = $"{operationName} failed on output '{info}': {ex.Message}"
+                Logger?.Error(ex, "{Operation} failed on physical channel {PhysicalChannel}", operationName, info.ToString())
+                errorMessage = $"{operationName} failed on physical channel '{info}': {ex.Message}"
                 ReleaseOutput(info)
                 info.HasStopped = True
             End Try
@@ -354,7 +354,7 @@ Public NotInheritable Class NAudioPlayer
         Try
             pl.Stop()
         Catch ex As Exception
-            Logger?.Error(ex, "Stop failed on output {Output}", info.ToString())
+            Logger?.Error(ex, "Stop failed on physical channel {PhysicalChannel}", info.ToString())
         End Try
     End Sub
 
@@ -372,7 +372,7 @@ Public NotInheritable Class NAudioPlayer
             Try
                 pl.Dispose()
             Catch ex As Exception
-                Logger?.Error(ex, "Dispose failed on output {Output}", info.ToString())
+                Logger?.Error(ex, "Dispose failed on physical channel {PhysicalChannel}", info.ToString())
             End Try
 
             info.Player = Nothing
@@ -384,7 +384,7 @@ Public NotInheritable Class NAudioPlayer
         Try
             info.Reader?.Dispose()
         Catch ex As Exception
-            Logger?.Error(ex, "Closing the reader of output {Output} failed", info.ToString())
+            Logger?.Error(ex, "Closing the reader of physical channel {PhysicalChannel} failed", info.ToString())
         End Try
 
         info.Reader = Nothing
@@ -606,7 +606,8 @@ Public NotInheritable Class NAudioPlayer
         Next
 
         If mInfoList.IsEmpty() Then
-            Throw New InvalidOperationException($"No output of logical channel {mLogicalChannelNr} can be opened.")
+            Throw New InvalidOperationException(
+                $"Logical channel {mLogicalChannelNr} has no physical channel that can be opened.")
         End If
     End Sub
 
@@ -625,7 +626,7 @@ Public NotInheritable Class NAudioPlayer
             info.Player = ph.AudioInterface.CreatePlayer()
 
             If info.Player Is Nothing Then
-                ReportOutputError($"Output '{ph.Description}' is not available.")
+                ReportOutputError($"Physical channel '{ph.Description}' is not available.")
                 Return Nothing
             End If
 
@@ -638,8 +639,8 @@ Public NotInheritable Class NAudioPlayer
             Return info
 
         Catch ex As Exception
-            Logger?.Error(ex, "Output {Output} cannot be opened", ph.Description)
-            ReportOutputError($"Output '{ph.Description}' cannot be opened: {ex.Message}")
+            Logger?.Error(ex, "Physical channel {PhysicalChannel} cannot be opened", ph.Description)
+            ReportOutputError($"Physical channel '{ph.Description}' cannot be opened: {ex.Message}")
             ReleaseOutput(info)
             Return Nothing
         End Try

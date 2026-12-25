@@ -215,7 +215,7 @@ Public Class NAudioPlayerOutputTest
         pl.Open("Any name.wav", 1)
 
         Assert.IsFalse(events.WaitOpen(), "Opened without an output.")
-        StringAssert.Contains(events.Reason, "No output of logical channel 1")
+        StringAssert.Contains(events.Reason, "Logical channel 1 has no physical channel")
         Assert.AreEqual(2, mLog.AudioErrors.Count)
         StringAssert.Contains(mLog.AudioErrors(0), "is not available")
 

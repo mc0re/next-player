@@ -316,7 +316,7 @@ Public Class AudioPhysicalChannel
 
             If mTestPlayer Is Nothing Then
                 InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
-                    "Output '{0}' is not available.", Description)
+                    "Physical channel '{0}' is not available.", Description)
                 Return
             End If
 
@@ -332,7 +332,7 @@ Public Class AudioPhysicalChannel
 
         Catch ex As Exception
             InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
-                "Output '{0}' cannot play the test tone: {1}", Description, ex.Message)
+                "Physical channel '{0}' cannot play the test tone: {1}", Description, ex.Message)
             StopTestSound()
         End Try
     End Sub
@@ -352,7 +352,7 @@ Public Class AudioPhysicalChannel
                 pl.Dispose()
             Catch ex As Exception
                 InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
-                    "Output '{0}' cannot stop the test tone: {1}", Description, ex.Message)
+                    "Physical channel '{0}' cannot stop the test tone: {1}", Description, ex.Message)
             End Try
         End If
 

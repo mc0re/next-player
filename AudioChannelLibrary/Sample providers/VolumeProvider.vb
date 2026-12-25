@@ -215,7 +215,7 @@ Public Class VolumeProvider
 
         If mDestChannelIndex < 0 OrElse mDestChannelIndex >= mNofDestChannels Then
             Logger?.LogAudioError(
-                "Output '{0}' plays nothing: its device channel {1} does not exist, the device has {2} channel(s).",
+                "Physical channel '{0}' plays nothing: its device channel {1} does not exist, the device has {2} channel(s).",
                 phCh.Description, phCh.DeviceChannel, mNofDestChannels)
         End If
     End Sub
@@ -438,7 +438,7 @@ Public Class VolumeProvider
 
         mIsDelayReported = True
         Logger?.LogAudioError(
-            "The delay of {0:0.#} ms on output '{1}' is outside 0 to {2} ms; {3} ms is used.",
+            "The delay of {0:0.#} ms on physical channel '{1}' is outside 0 to {2} ms; {3} ms is used.",
             outOfRange.Delay, dest.Description, MaxDelayMilliseconds,
             Math.Max(0, Math.Min(outOfRange.Delay, MaxDelayMilliseconds)))
     End Sub

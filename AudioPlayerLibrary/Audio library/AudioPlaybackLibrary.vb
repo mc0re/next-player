@@ -203,7 +203,7 @@ Public Class AudioPlaybackLibrary
 #Region " Set-up API "
 
     ''' <summary>
-    ''' Set the current a playlist.
+    ''' Set the current playlist.
     ''' </summary>
     ''' <param name="actionList">The items in their order; their values are taken now, on the calling thread</param>
     ''' <returns>A list of individual stop actions to perform</returns>
@@ -214,7 +214,7 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' Set the current a playlist.
+    ''' Set the current playlist.
     ''' </summary>
     ''' <param name="snapshot">The items and their values, taken on the thread that owns them</param>
     ''' <returns>A list of individual stop actions to perform</returns>
@@ -224,7 +224,7 @@ Public Class AudioPlaybackLibrary
         Dim res = Reset()
 
         ' Forget the actions of the previous playlist: the reset has stopped them
-        Dim kept = New HashSet(Of IPlayerAction)(snapshot.Items)
+        Dim kept As New HashSet(Of IPlayerAction)(snapshot.Items)
 
         For Each act In mValues.Keys.Where(Function(a) Not kept.Contains(a)).ToList()
             mValues.Remove(act)
@@ -294,7 +294,7 @@ Public Class AudioPlaybackLibrary
     Public Function PlaylistChanged(snapshot As PlaylistSnapshot) As AudioActions
         Dim res As New AudioActions()
         Dim newList = snapshot.Items.ToList()
-        Dim kept = New HashSet(Of IPlayerAction)(newList)
+        Dim kept As New HashSet(Of IPlayerAction)(newList)
         Dim deleted = mActionList.Where(Function(a) Not kept.Contains(a)).ToList()
         Dim isMainProducerDeleted = deleted.Contains(PlaybackStatus.ActiveMainProducer)
         Dim chosenNext = If(mIsNextChosen, PlaybackStatus.NextAction, Nothing)
@@ -850,7 +850,6 @@ Public Class AudioPlaybackLibrary
     Public Sub ActionsStarted(startNumbers As IReadOnlyDictionary(Of IPlayerAction, Integer))
         For Each pair In startNumbers
             Dim number As Integer
-
             If mStartNumbers.TryGetValue(pair.Key, number) AndAlso number = pair.Value Then
                 mApplied.Add(pair.Key)
             End If

@@ -64,9 +64,7 @@
     ''' <summary>
     ''' Collect global parallel actions from the playlist: the playable parallels before the first main action.
     ''' </summary>
-    ''' <remarks>
-    ''' Changes no item: the playback worker calls it too, while the UI thread may arrange the structure.
-    ''' </remarks>
+    ''' <remarks>Changes no item.</remarks>
     Public Shared Function GetGlobalParallels(list As IEnumerable(Of IPlayerAction)) As List(Of IPlayerAction)
         If list Is Nothing Then Return New List(Of IPlayerAction)()
 

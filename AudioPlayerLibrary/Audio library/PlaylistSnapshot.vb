@@ -5,13 +5,6 @@
 ''' <remarks>Never changed once taken; the worker may keep it as long as it likes.</remarks>
 Public NotInheritable Class PlaylistSnapshot
 
-#Region " Fields "
-
-    Private ReadOnly mValues As Dictionary(Of IPlayerAction, ActionValues)
-
-#End Region
-
-
 #Region " Properties "
 
     ''' <summary>
@@ -40,11 +33,6 @@ Public NotInheritable Class PlaylistSnapshot
         Me.Values = values
         Items = values.Select(Function(v) v.Action).ToList()
         GlobalParallels = PlaylistStructureLibrary.GetGlobalParallels(values)
-        mValues = New Dictionary(Of IPlayerAction, ActionValues)()
-
-        For Each v In values
-            mValues(v.Action) = v
-        Next
     End Sub
 
 #End Region
@@ -60,16 +48,6 @@ Public NotInheritable Class PlaylistSnapshot
     ''' </remarks>
     Public Shared Function Take(items As IEnumerable(Of IPlayerAction)) As PlaylistSnapshot
         Return New PlaylistSnapshot(items.Select(AddressOf ActionValues.Take).ToList())
-    End Function
-
-
-    ''' <summary>
-    ''' The values of the given item, if it is in the snapshot.
-    ''' </summary>
-    Public Function TryGetValues(act As IPlayerAction, ByRef values As ActionValues) As Boolean
-        If act Is Nothing Then Return False
-
-        Return mValues.TryGetValue(act, values)
     End Function
 
 #End Region

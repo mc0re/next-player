@@ -375,6 +375,41 @@ Public Class ConverterTest
     End Sub
 
 
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub CapsCentringConverter_SegoeUI_Up()
+        Dim target As New CapsCentringConverter()
+
+        Dim actual = CType(target.Convert(New Object() {New FontFamily("Segoe UI"), 100.0}, GetType(Transform), Nothing, CultureInfo.InvariantCulture), TranslateTransform)
+
+        Assert.AreEqual(0.0, actual.X, 0.000001)
+        Assert.AreEqual(-6.396484375, actual.Y, 0.000001)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub CapsCentringConverter_HalfSize_HalfShift()
+        Dim target As New CapsCentringConverter()
+        Dim family As New FontFamily("Segoe UI")
+
+        Dim full = CType(target.Convert(New Object() {family, 100.0}, GetType(Transform), Nothing, CultureInfo.InvariantCulture), TranslateTransform)
+        Dim half = CType(target.Convert(New Object() {family, 50.0}, GetType(Transform), Nothing, CultureInfo.InvariantCulture), TranslateTransform)
+
+        Assert.AreEqual(full.Y / 2, half.Y, 0.000001)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub CapsCentringConverter_MissingValue_Identity()
+        Dim target As New CapsCentringConverter()
+
+        Dim noFamily = target.Convert(New Object() {DependencyProperty.UnsetValue, 12.0}, GetType(Transform), Nothing, CultureInfo.InvariantCulture)
+        Dim noSize = target.Convert(New Object() {New FontFamily("Segoe UI"), DependencyProperty.UnsetValue}, GetType(Transform), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreSame(Transform.Identity, noFamily)
+        Assert.AreSame(Transform.Identity, noSize)
+    End Sub
+
+
     ' Builds a button gradient like RectButtonBackgroundBrush in WpfTemplates\Skins\Colors.xaml.
     Private Shared Function RectButtonGradient(baseColor As Color, ParamArray changes() As String) As LinearGradientBrush
         Dim offsets = {0.0, 0.1, 0.22, 1.0}

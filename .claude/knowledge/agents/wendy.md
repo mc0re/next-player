@@ -233,6 +233,18 @@
   time). Keep a copy of the old build and of the old `Skins` folder for the "before" side.
 - Locked desktop (`LogonUI` running): `Save-FreshShot` (1 px resize nudge) still got correct frames of the main
   window and the settings dialog in this session, so check the picture before calling it stale.
+- The theme style still applies under an explicit `Style`: a `RadioButton` gets `HorizontalContentAlignment` Left from
+  it (a `ToggleButton` gets Center), so a toggle style meant for both sets both content alignments itself. Text in a
+  `Viewbox` in a left-aligned presenter shrinks to its own width and sits at the left (the X / Y / Z axis buttons).
+- Capitals sit low in a text line: Segoe UI leaves 0.064 em more room above them than below the baseline.
+  `ToggleButtonTextStyle` (`Skins/Texts.xaml`) shifts the text by `CapsCentringConverter` (font family metrics:
+  line spacing, baseline, caps height); `ToggleTextButtonStyle` uses it through `ToggleTextContentTemplate`, the skin
+  editor's B / I directly. WPF snaps glyphs to whole pixels vertically: a shift under a pixel may not change the render.
+- Ink position of button content in every skin and state, without the player:
+  `C:\Temp\next-player\xyz-centre\scripts\measure-toggles.ps1` (axis selector, framed image toggles, and `Mimic\*.xaml`
+  copies of elements of windows that cannot be loaded; each button is rendered again without content and the ink is
+  the difference, so gradients and the inverted look do not disturb it; margins in px against the layout box), and
+  `compare-cells.ps1` (differing pixels per cell between two runs).
 
 ## Desktop, captures, scripts
 

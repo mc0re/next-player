@@ -92,7 +92,7 @@
 
 				<ToggleButton.ContentTemplate>
 					<DataTemplate>
-						<TextBlock Style="{DynamicResource ButtonTextStyle}"
+						<TextBlock Style="{DynamicResource ToggleButtonTextStyle}"
 								   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ButtonBase}}}"
 								   FontWeight="Bold" FontStyle="Normal"
 								   Text="B"/>
@@ -110,7 +110,7 @@
 
 				<ToggleButton.ContentTemplate>
 					<DataTemplate>
-						<TextBlock Style="{DynamicResource ButtonTextStyle}"
+						<TextBlock Style="{DynamicResource ToggleButtonTextStyle}"
 								   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ButtonBase}}}"
 								   FontWeight="Normal" FontStyle="Italic"
 								   Text="I"/>

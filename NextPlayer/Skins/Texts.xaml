@@ -6,6 +6,7 @@
 
 	
 	<res:EnumToBooleanConverter x:Key="EnumToTrueFalseConverter"/>
+	<res:CapsCentringConverter x:Key="CapsCentringConverter"/>
 	
 	
 	<Style x:Key="MainTextStyle" TargetType="{x:Type TextBlock}">
@@ -88,7 +89,20 @@
 		<Setter Property="FontWeight" Value="Bold"/>
 	</Style>
 
-	
+
+	<!-- Text of a toggle button: capital letters centred in the line -->
+	<Style x:Key="ToggleButtonTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource ButtonTextStyle}">
+		<Setter Property="RenderTransform">
+			<Setter.Value>
+				<MultiBinding Converter="{StaticResource CapsCentringConverter}">
+					<Binding Path="FontFamily" RelativeSource="{RelativeSource Self}"/>
+					<Binding Path="FontSize" RelativeSource="{RelativeSource Self}"/>
+				</MultiBinding>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+
 	<Style x:Key="PlaylistTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MainTextStyle}">
 		<Setter Property="VerticalAlignment" Value="Top"/>
 		

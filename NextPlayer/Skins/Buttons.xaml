@@ -27,7 +27,19 @@
 		</Grid>
 	</DataTemplate>
 
-	
+
+	<!-- Text of a toggle: capital letters centred in the box -->
+	<DataTemplate x:Key="ToggleTextContentTemplate">
+		<Grid>
+			<Viewbox>
+				<TextBlock Style="{DynamicResource ToggleButtonTextStyle}"
+					Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ButtonBase}}}"
+					Text="{Binding Mode=OneWay}"/>
+			</Viewbox>
+		</Grid>
+	</DataTemplate>
+
+
 	<ControlTemplate x:Key="RoundButtonTemplate" TargetType="{x:Type Button}">
 		<Grid Margin="{TemplateBinding Margin}">
 			<Ellipse Fill="{TemplateBinding Background}"
@@ -349,6 +361,9 @@
 
 	<Style x:Key="ToggleTextButtonStyle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource RectButtonStyle}">
 		<Setter Property="Template" Value="{DynamicResource ToggleRectButtonTemplate}"/>
+		<Setter Property="ContentTemplate" Value="{DynamicResource ToggleTextContentTemplate}"/>
+		<Setter Property="HorizontalContentAlignment" Value="Center"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
 		<Setter Property="Height" Value="26"/>
 		<Setter Property="Width" Value="{Binding ActualHeight, RelativeSource={RelativeSource Self}}"/>
 		

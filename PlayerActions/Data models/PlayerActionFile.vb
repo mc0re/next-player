@@ -16,25 +16,6 @@ Public Class PlayerActionFile
     Inherits PlayerAction
     Implements IInputFile, ISoundProducer, IPositionRelative
 
-#Region " Fields "
-
-    Private Const ResetPosition As Double = -1
-
-    Private mCurrentPlayPosition As Double = ResetPosition
-
-    ''' <summary>
-    ''' The play position at which a panning effect, not the last one, set <see cref="mChainPosition"/>.
-    ''' </summary>
-    Private mPositionChainAt As Double = ResetPosition
-
-    ''' <summary>
-    ''' The position after the panning effects so far in the chain, not effectuated yet.
-    ''' </summary>
-    Private mChainPosition As SoundPosition?
-
-#End Region
-
-
 #Region " ISoundProducer.PositionChanged implementation "
 
     <NonSerialized()>
@@ -461,34 +442,37 @@ Public Class PlayerActionFile
 
 
     ''' <inheritdoc/>
+    ''' <remarks>
+    ''' The saved volume: the file composes the chain of its volume effects itself (<see cref="SetEffectiveVolume"/>),
+    ''' so the value an effect of the chain derives from this is not used.
+    ''' </remarks>
     Public Function GetEffectiveVolume() As Double Implements ISoundProducer.GetEffectiveVolume
-        If mCurrentPlayPosition <> PlayPosition.TotalMilliseconds Then
-            ' First request for the new position
-            mCurrentPlayPosition = PlayPosition.TotalMilliseconds
-            Return mVolume
-        Else
-            Return mEffectiveVolume
-        End If
+        Return mVolume
     End Function
 
 
     ''' <inheritdoc/>
-    ''' <remarks>Panning effects take no part in the chain of volume effects.</remarks>
+    ''' <remarks>
+    ''' The chain is composed here, from the saved volume, through the playing volume effects in their order: the
+    ''' file's own effects in list order, then the generated fades (cross-fade), which act on top. Each takes the
+    ''' result of the one before it, whatever order the effects of a tick report in. The result is effectuated (device
+    ''' and <see cref="EffectiveVolume"/>) when the last playing effect of the chain reports, or when an effect that
+    ''' no longer plays reports (a stop); an intermediate value is never seen. A value from an effect outside the chain
+    ''' is taken as it is. Runs on the tick's thread, or on the UI thread when an effect starts or stops.
+    ''' </remarks>
     Public Sub SetEffectiveVolume(sender As ISoundAutomation, newVolume As Double) Implements ISoundProducer.SetEffectiveVolume
-        mEffectiveVolume = newVolume
+        Dim members = Effects.ToList().Concat(GeneratedEffects.ToList()).OfType(Of PlayerActionEffect)().ToList()
+        Dim chain = members.Where(Function(ef) ef.IsPlaying).ToList()
 
-        Dim lastEffect = (
-            From ef In Effects
-            Where ef.IsPlaying AndAlso TypeOf ef IsNot PlayerActionPanningAutomation
-        ).LastOrDefault()
+        If sender IsNot Nothing AndAlso members.Any(Function(ef) ef Is sender) Then
+            ' A playing effect that is not the last one waits for it
+            If chain.Any(Function(ef) ef Is sender) AndAlso chain.Last() IsNot sender Then Return
 
-        If lastEffect IsNot Nothing AndAlso sender IsNot Nothing AndAlso sender IsNot lastEffect Then
-            Return
+            newVolume = chain.Aggregate(CDbl(mVolume), Function(previous, ef) ef.ChainVolume(previous, mVolume))
         End If
 
+        mEffectiveVolume = newVolume
         SetEffectivePlayerParameters()
-        ' To avoid applying the same effects several times
-        mCurrentPlayPosition = ResetPosition
         RaisePropertyChanged(Function() EffectiveVolume)
     End Sub
 
@@ -558,31 +542,42 @@ Public Class PlayerActionFile
 
 
     ''' <inheritdoc/>
+    ''' <remarks>
+    ''' The own position: the file composes the chain of its panning effects itself
+    ''' (<see cref="SetEffectivePosition"/>), so the value an effect of the chain derives from this is not used.
+    ''' </remarks>
     Public Function GetEffectivePosition() As SoundPosition Implements ISoundProducer.GetEffectivePosition
-        If mPositionChainAt <> PlayPosition.TotalMilliseconds Then Return OwnPosition
-
-        Return mChainPosition.GetValueOrDefault(OwnPosition)
+        Return OwnPosition
     End Function
 
 
     ''' <inheritdoc/>
-    ''' <remarks>Runs on the tick's thread, or on the UI thread when an effect starts or stops.</remarks>
+    ''' <remarks>
+    ''' As the volume chain (<see cref="SetEffectiveVolume"/>): composed here from the own position through the
+    ''' playing panning effects of the file's mode in list order, effectuated when the last of them reports or one that
+    ''' no longer plays reports. Without a playing effect the file returns to its own position. A value from an effect
+    ''' outside the chain is taken as it is. Runs on the tick's thread, or on the UI thread when an effect starts or stops.
+    ''' </remarks>
     Public Sub SetEffectivePosition(sender As ISoundAutomation, position As SoundPosition?) Implements ISoundProducer.SetEffectivePosition
-        Dim lastEffect = (
-            From ef In Effects.OfType(Of PlayerActionPanningAutomation)()
-            Where ef.IsPlaying AndAlso Nullable.Equals(Of PositionAutomationModes)(ef.PositionMode, PositionMode)
-        ).LastOrDefault()
+        Dim members = Effects.ToList().
+                      OfType(Of PlayerActionPanningAutomation)().
+                      Where(Function(ef) Nullable.Equals(Of PositionAutomationModes)(ef.PositionMode, PositionMode)).
+                      ToList()
+        Dim chain = members.Where(Function(ef) ef.IsPlaying).ToList()
 
-        If lastEffect IsNot Nothing AndAlso sender IsNot Nothing AndAlso sender IsNot lastEffect Then
-            ' The next effect of the chain at this play position goes on from here
-            mChainPosition = position
-            mPositionChainAt = PlayPosition.TotalMilliseconds
-            Return
+        If sender IsNot Nothing AndAlso members.Any(Function(ef) ef Is sender) Then
+            ' A playing effect that is not the last one waits for it
+            If chain.Any(Function(ef) ef Is sender) AndAlso chain.Last() IsNot sender Then Return
+
+            Dim own = OwnPosition
+            position = Nothing
+
+            If chain.Any() Then
+                position = chain.Aggregate(own, Function(previous, ef) ef.ChainPosition(previous, own))
+            End If
         End If
 
         mEffectivePosition = position
-        mChainPosition = Nothing
-        mPositionChainAt = ResetPosition
         SetEffectivePlayerParameters()
         RaisePropertyChanged(Function() EffectivePosition)
     End Sub
@@ -935,13 +930,15 @@ Public Class PlayerActionFile
 
 
     ''' <inheritdoc/>
-    ''' <remarks>A start plays at the own position: its panning effects start after it and move it from there.</remarks>
+    ''' <remarks>
+    ''' A start plays at the own position and volume: its effects start after it and change them from there.
+    ''' </remarks>
     Public Sub PrepareStartAt(position As TimeSpan) Implements ISoundProducer.PrepareStartAt
         MyBase.PrepareStart()
         mEffectivePosition = Nothing
-        mChainPosition = Nothing
-        mPositionChainAt = ResetPosition
+        mEffectiveVolume = mVolume
         RaisePropertyChanged(Function() EffectivePosition)
+        RaisePropertyChanged(Function() EffectiveVolume)
 
         If mPlayer Is Nothing Then
             mPlayer = CreatePlayer()
@@ -984,10 +981,7 @@ Public Class PlayerActionFile
         MyBase.Start()
 
         ' Can happen here that the player is stopped due to a loading error
-        mPlayer?.Execute(Sub()
-                             mCurrentPlayPosition = ResetPosition
-                             mPlayer.Position = PlayPosition
-                         End Sub)
+        mPlayer?.Execute(Sub() mPlayer.Position = PlayPosition)
 
         ' Can also happen here that the player is stopped due to a loading error
         Dim player = mPlayer

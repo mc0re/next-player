@@ -248,6 +248,207 @@ Public Class PanningEffectFileTest
         Assert.AreEqual(0.5, file.EffectiveVolume, 0.0001)
     End Sub
 
+
+    <TestMethod>
+    Public Sub File_PanningAppliedOutOfListOrder_SameChain()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        Dim first = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
+        Dim second = CreatePan(EffectOperationTypes.ChainMultiply, Pt(0, 0.25F))
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(second, first)
+
+        Tick(file, 100, second, first)
+        Tick(file, 200, second, first)
+
+        Assert.AreEqual(-0.25, file.EffectivePosition.X, 0.0001)
+    End Sub
+
+#End Region
+
+
+#Region " Chain of volume effects "
+
+    <TestMethod>
+    Public Sub File_VolumeAssignThenChain_Multiplied()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Volume = 0.8F
+        Dim first = CreateVolume(EffectOperationTypes.Assign, 0.3F)
+        Dim second = CreateVolume(EffectOperationTypes.ChainMultiply, 0.5F)
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(first, second)
+
+        Tick(file, 100, first, second)
+
+        Assert.AreEqual(0.15, file.EffectiveVolume, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_VolumeMultiplyThenChain_Multiplied()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Volume = 0.8F
+        Dim first = CreateVolume(EffectOperationTypes.Multiply, 0.5F)
+        Dim second = CreateVolume(EffectOperationTypes.ChainMultiply, 0.5F)
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(first, second)
+
+        Tick(file, 100, first, second)
+
+        Assert.AreEqual(0.2, file.EffectiveVolume, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_VolumeChainThenAssign_AssignWins()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Volume = 0.8F
+        Dim first = CreateVolume(EffectOperationTypes.ChainMultiply, 0.5F)
+        Dim second = CreateVolume(EffectOperationTypes.Assign, 0.3F)
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(first, second)
+
+        Tick(file, 100, first, second)
+
+        Assert.AreEqual(0.3, file.EffectiveVolume, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_VolumeChainThenMultiply_FromSaved()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Volume = 0.8F
+        Dim first = CreateVolume(EffectOperationTypes.ChainMultiply, 0.5F)
+        Dim second = CreateVolume(EffectOperationTypes.Multiply, 0.25F)
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(first, second)
+
+        Tick(file, 100, first, second)
+
+        Assert.AreEqual(0.2, file.EffectiveVolume, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_VolumeChainSamePosition_NotCompounding()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Volume = 0.8F
+        Dim first = CreateVolume(EffectOperationTypes.ChainMultiply, 0.5F)
+        Dim second = CreateVolume(EffectOperationTypes.ChainMultiply, 0.5F)
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(first, second)
+
+        Tick(file, 100, first, second)
+        Tick(file, 100, first, second)
+
+        Assert.AreEqual(0.2, file.EffectiveVolume, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_VolumeAppliedOutOfListOrder_SameChain()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Volume = 0.8F
+        Dim first = CreateVolume(EffectOperationTypes.Assign, 0.3F)
+        Dim second = CreateVolume(EffectOperationTypes.ChainMultiply, 0.5F)
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(second, first)
+
+        Tick(file, 100, second, first)
+        Tick(file, 200, second, first)
+
+        Assert.AreEqual(0.15, file.EffectiveVolume, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_VolumeFirstEffectOnly_NoIntermediateValue()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Volume = 0.8F
+        Dim first = CreateVolume(EffectOperationTypes.Assign, 0.3F)
+        Dim second = CreateVolume(EffectOperationTypes.ChainMultiply, 0.5F)
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(first, second)
+        Tick(file, 100, first, second)
+
+        Tick(file, 200, first)
+
+        Assert.AreEqual(0.15, file.EffectiveVolume, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaybackInfo_VolumeChain_FinalValue()
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        file.Volume = 0.8F
+        Dim first = CreateVolume(EffectOperationTypes.Assign, 0.3F)
+        Dim second = CreateVolume(EffectOperationTypes.ChainMultiply, 0.5F)
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(first, second)
+
+        Tick(file, 100, first, second)
+
+        Assert.AreEqual(0.15, mPlayer.PlaybackInfo.Volume, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_UserEffectAndGeneratedFade_FadeOnTop()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Volume = 0.8F
+        Dim level = CreateVolume(EffectOperationTypes.Assign, 0.5F)
+        Attach(file, level)
+        Dim fade = CType(New EffectGenerator().Generate(GeneratedVolumeAutomationTypes.FadeOut, file, TimeSpan.FromSeconds(2)), PlayerActionEffect)
+        StartFile(file)
+        StartEffects(level, fade)
+
+        Tick(file, 1000, level, fade)
+
+        Assert.AreEqual(0.25, file.EffectiveVolume, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_GeneratedFadeAppliedFirst_FadeStillOnTop()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Volume = 0.8F
+        Dim level = CreateVolume(EffectOperationTypes.Assign, 0.5F)
+        Attach(file, level)
+        Dim fade = CType(New EffectGenerator().Generate(GeneratedVolumeAutomationTypes.FadeOut, file, TimeSpan.FromSeconds(2)), PlayerActionEffect)
+        StartFile(file)
+        StartEffects(fade, level)
+
+        Tick(file, 1000, fade, level)
+        Tick(file, 1000, fade, level)
+
+        Assert.AreEqual(0.25, file.EffectiveVolume, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_LastVolumeEffectStopped_OthersStayApplied()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Volume = 0.8F
+        Dim first = CreateVolume(EffectOperationTypes.Assign, 0.3F)
+        Dim second = CreateVolume(EffectOperationTypes.ChainMultiply, 0.5F)
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(first, second)
+        Tick(file, 100, first, second)
+
+        second.Stop(False)
+
+        Assert.AreEqual(0.3, file.EffectiveVolume, 0.0001)
+    End Sub
+
 #End Region
 
 
@@ -692,6 +893,17 @@ Public Class PanningEffectFileTest
         Next
 
         Return pan
+    End Function
+
+
+    ''' <summary>
+    ''' A volume effect holding the given value, not started.
+    ''' </summary>
+    Private Shared Function CreateVolume(op As EffectOperationTypes, value As Single) As PlayerActionEffect
+        Dim effect As New PlayerActionEffect() With {.Name = "Level", .OperationType = op}
+        effect.AutomationPointList.Add(Pt(0, value))
+
+        Return effect
     End Function
 
 

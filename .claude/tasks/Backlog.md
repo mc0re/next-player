@@ -19,11 +19,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   targets stop (`ISoundAutomation.IsFinished`); the main line was left out because a pause stops its targets too.
   It also shows `IsPaused` True meanwhile: `PlayerActionAutomation.UpdatePlayPosition` calls `PlayerAction.Stop(True)`
   when its timeline stops. Reading, Claus.
-- A volume effect with `ChainMultiply` after an `Assign` effect on the same target starts from the saved volume, not
-  from the assigned one. `PlayerActions/Data models/PlayerActionVolumeAutomation.vb:151`. Reading, Claus.
-- With two volume effects on one target, the first one's intermediate value is stored in `mEffectiveVolume` and can
-  be applied for a moment before the second one of the same tick has run.
-  `PlayerActions/Data models/PlayerActionFile.vb:469-470` (`SetEffectiveVolume`). Reading, Claus.
 - When the later of two overlapping main tracks ends first, `NextAction` goes back to that track
   (`PlaybackStatus.SetMainAction`). Harness S20, Rene.
 - When the main producer changes after another main producer was seeked, the playlist clock
@@ -47,6 +42,9 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   after a full test run the first start failed with "The player started but showed no window within 30 seconds"
   (S2 to S4 then failed with it, S5 to S8 passed); the rerun passed 8 of 8. Run (`bw-toggles\round2\smoke` against
   `round3\smoke`), top-level agent.
+- Smoke S7 failed once on a loaded machine (all scenarios took twice their usual time) with "after next: Now panel
+  'Love letters' (not within 5 s)"; two reruns passed. Whether the wait is too short or the start was really late
+  was not found out. Run (`backlog\round5\smoke` against `smoke-s7`, `smoke-s7b`), top-level agent.
 - After an aborted scenario `run-smoke.ps1` goes on without a reset: S8 after the aborted S7 failed because
   "Big Ben chime" had already played in S7 and the playlist was still active (in Steve's run S8 passed, although the
   log holds only S7's start of "Big Ben chime" at 16:52:03). `.claude/tests/ui/run-smoke.ps1:288-329`. Run, Vibeke.

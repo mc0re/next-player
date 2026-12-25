@@ -310,6 +310,28 @@ Public Class PlayerActionPanningAutomation
 
 
     ''' <summary>
+    ''' This effect's step in its target's chain of panning effects at the current play position.
+    ''' </summary>
+    ''' <param name="previous">The position the earlier effects of the chain reached</param>
+    ''' <param name="own">The target's own position</param>
+    Friend Function ChainPosition(previous As SoundPosition, own As SoundPosition) As SoundPosition
+        Select Case OperationType
+            Case EffectOperationTypes.Assign
+                Return Combine(own, False)
+
+            Case EffectOperationTypes.Multiply
+                Return Combine(own, True)
+
+            Case EffectOperationTypes.ChainMultiply
+                Return Combine(previous, True)
+
+            Case Else
+                Return own
+        End Select
+    End Function
+
+
+    ''' <summary>
     ''' The curves' values at the play position, for the axes of the mode.
     ''' </summary>
     Private Sub UpdateCurveValues()

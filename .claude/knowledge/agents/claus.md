@@ -159,12 +159,13 @@
   `Duration > 0`) gates `IsPlayFromPositionUsable` / `UsablePlayFromPosition`. A file missing at load gets
   `IsLoadingFailed = True` and `HasDuration = False` from `DurationLibrary` at once (the saved `Duration` stays).
   `HasPlayFromPosition` is an overridable base property, so the list (and the window's re-query) sees its change.
-- Effects on a producer form chains per kind: `SetEffectiveVolume` looks for the last playing volume effect
-  (panning effects excluded), `SetEffectivePosition` for the last playing `PlayerActionPanningAutomation` of the
-  producer's `PositionMode`; only the last one effectuates. A non-last panning effect's value waits in
-  `mChainPosition` (marked with the play position) so `GetEffectivePosition` hands it on within the tick and gives
-  the own position at the next one: no compounding. The volume chain has no such separate slot (an intermediate
-  value sits in `mEffectiveVolume`).
+- Effects on a file form chains per kind, composed by the file itself (no play-position key): volume =
+  saved volume through the playing `PlayerActionEffect`s of `Effects` (list order) then `GeneratedEffects` (fades on
+  top), each step `PlayerActionEffect.ChainVolume(previous, own)`; position = own position through the playing
+  panning effects of its mode (`ChainPosition`). The value an effect passes is ignored for chain members; the result
+  is effectuated when the last playing member reports, or a member that no longer plays (a stop). So the order in
+  which a tick applies the effects (start order) does not matter. `GetEffectiveVolume` / `GetEffectivePosition` of a
+  file return the saved volume / own position; test doubles keep the simple pass-through.
 - Panning effect: curves hold -1..1 (`AutomationPointCollection.MinimumY = -1`, set by the effect when it creates
   its lists; `Add` clamps, the serializer adds through the getter's list); a curve without points leaves its axis
   (`GetAnimationValue` alone would give 1 for an empty list). Offsets (`Multiply` from the own position,

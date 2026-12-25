@@ -744,8 +744,13 @@ Public Class PlaybackControlsTest
         }
         mList = New PlayerActionCollection()
         mList.Items.Add(file)
-        Dim fade = CType(New EffectGenerator().Generate(GeneratedVolumeAutomationTypes.FadeOut, file, TimeSpan.FromSeconds(2)), ISoundAutomation)
-        file.SetEffectiveVolume(fade, 0.5)
+        Dim fade = CType(New EffectGenerator().Generate(GeneratedVolumeAutomationTypes.FadeOut, file, TimeSpan.FromSeconds(2)), PlayerActionEffect)
+        file.PrepareStart()
+        file.Start()
+        fade.PrepareStart()
+        fade.Start()
+        file.PlayPosition = TimeSpan.FromSeconds(1)
+        fade.UpdatePlayPosition()
 
         mList.ArrangeStructure()
 

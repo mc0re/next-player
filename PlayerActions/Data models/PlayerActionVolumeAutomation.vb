@@ -167,6 +167,28 @@ Public Class PlayerActionEffect
     End Sub
 
 
+    ''' <summary>
+    ''' This effect's step in its target's chain of volume effects at the current play position.
+    ''' </summary>
+    ''' <param name="previous">The volume the earlier effects of the chain reached</param>
+    ''' <param name="own">The target's saved volume</param>
+    Friend Function ChainVolume(previous As Double, own As Double) As Double
+        Select Case OperationType
+            Case EffectOperationTypes.Assign
+                Return EffectiveVolume
+
+            Case EffectOperationTypes.Multiply
+                Return own * EffectiveVolume
+
+            Case EffectOperationTypes.ChainMultiply
+                Return previous * EffectiveVolume
+
+            Case Else
+                Return own
+        End Select
+    End Function
+
+
     Private Sub SetInitialVolume()
         EffectiveVolume = GetAnimationValue(
             PlayPosition.TotalMilliseconds, AutomationPointList)

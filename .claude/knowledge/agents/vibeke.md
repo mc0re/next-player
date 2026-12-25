@@ -59,8 +59,21 @@
 - Find the elements once before the start (clock `ClockText`, the rows, the editor pane `ActionScroller`), then per
   sample read `.Current.Name` and `row.FindFirst(Descendants, tip = 'Playing position (minutes:seconds)')`: about
   100 ms a sample. `Get-Texts`, `Get-Snap`-style whole-window queries take 10 s while waveforms move. Helpers:
-  `C:\Temp\next-player\live-run\round1\scripts\vibeke-fast.ps1` (`New-FastProbe`, `Read-Fast`).
-- Each `Save-FreshShot` costs about 1.2 s: plan shots between samples, not instead of them.
+  `C:\Temp\next-player\live-run\round2\scripts\vibeke-fast.ps1` (`New-FastProbe`, `Read-Fast`); the round's
+  setup scripts make the three playlist copies (example, `Missing files.tpl`, `Variants.tpl`) from a fresh
+  `Examples` copy; copy the `scripts` folder and replace the round in its paths for a new round.
+- Each `Save-FreshShot` costs about 1.2 s unlocked and 5 s locked: plan shots between samples, not instead of them.
+  A shot early in a scenario on "Love letters" lets the +7 s cross-fade happen before the next step.
+- Never pipe a scenario script into `Select-Object -First n`: it stops the script at that line and leaves the
+  player playing without its reset.
+- A double press that must be fast (under 0.5 s) cannot be made with UIA invokes while locked (2 s each): post two
+  Space keys to a focused row instead.
+- Effective volume during a fade: crop the row's status icon from a shot and scale it 3x (the bar beside the play
+  triangle); effect rows have no position text with the playing-position tip.
+- Relative volume and the balance: the buttons "Increase / Decrease relative volume of the selected action" act on
+  the selected row; read the volumes from the saved `.tpl` (every edit saves once, logged "Saved playlist"). The
+  balance bar and number field cannot be set by UIA (no peer; a collapsed TextBox committing on lost focus) and
+  "Panning left / right" are voice commands only.
 - The example's cross-fade item starts by itself 7 s after the track before it: keep a scenario on "Love letters" or
   "Flute music" under 7 s, or watch the cross-fade on purpose.
 
@@ -107,8 +120,9 @@
   stops the paused track). Editor buttons `Start "<name>"` (disabled while that item plays), `Stop "<name>"`,
   `Set "<name>" as next`. The editor of a cross-fade item has no start-type radios (`radioManual` is absent).
 - Parallel numbers (since "globals, then the locals of the current track"): 1 Laughter, 2 Chime, 3 Chime 2, stable
-  through start, "Next" and reset; timed parallels carry "(0)" in their row name and have no button. 2 and 3 are
-  never enabled in the example (effect rows above them, see `Backlog.md`).
+  through start, "Next" and reset; timed parallels carry "(0)" in their row name and have no button. Offered: the
+  globals always, plus the locals of the playing track (before the start: of the next track); parallels below a
+  track's effect rows belong to the track (since 1f022da), so 2 and 3 are offered while "Love letters" plays.
 - Effective values: the row's status icon has a vertical volume bar (`EffectiveVolume`); a panning effect's row
   shows its balance; the editor's "90%" / "70%" (raw-view texts) are the stored values. Effect rows show a position
   but not with the tip "Playing position (minutes:seconds)".

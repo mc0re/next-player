@@ -74,11 +74,18 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   "Love letters" the second press started the cross-fade item 120 ms later (and cut "Love letters"). The guard of
   "'Next' twice on the item just started is ignored" only catches a second press that still names the started
   item; a nervous double press skips a cue. Needs a decision (a short lock-out after a "Next" start?). Run
-  2026-12-26 (UI Automation invokes, live-run S4b), Vibeke.
+  2026-12-26 (UI Automation invokes, live-run S4b), Vibeke. Unchanged on 1f022da with two Space keys posted 100 ms
+  apart: "Flute music", then "Love letters" 475 ms later; on the cross-fade item the second Space finds no next
+  action and logs "Playlist started in waiting mode" (live-run round 2).
 - "Next" with no next action during a pause stops the paused track: the button stays enabled (tip "No next
   action"), runs `StartWaiting` (`NextPlayer/Windows/PlayerWindow.xaml.vb:1771`), which ends the pause and stops
   "Undiscovered creature" and its effects; the message list shows nothing. At the end of a show a habitual "Next"
-  in a pause kills the last cue. Run 2026-12-26 (live-run S4b), Vibeke.
+  in a pause kills the last cue. Run 2026-12-26 (live-run S4b), Vibeke. Unchanged on 1f022da: it stopped the
+  fading "Love letters", "Undiscovered creature" and all their effects (live-run round 2).
+- A main start that fails still stops the track before it: with "Love letters" missing, "Next" on it ends "Flute
+  music" and the hall is silent until the operator presses "Next" again ("Now: No action"). Keeping the previous track
+  (or saying in the message line that it was stopped) would leave the operator time to react. Run 2026-12-26
+  (live-run round 1 and 2, S3), Vibeke.
 
 
 ## Audio output, channels and 3D
@@ -237,7 +244,18 @@ built.
 - The round button beside the editor's volume bar (set to maximum) has no help text in UI Automation; the duration
   text of an effect row ("Bounce") has no tool tip while those of the files have. Run (`tree`), Vibeke.
 - Log wording: "Trigger 'X' activated because 'Love letters' position is between 1650 and 1650" gives the playlist
-  clock, not the named track's position (`NotificationCollection.vb:210`). Run 2026-12-26, Vibeke.
+  clock, not the named track's position (`NotificationCollection.vb:210`). Run 2026-12-26, Vibeke. On 1f022da some
+  of these lines carry raw doubles: "between 113.785499999998 and 735.4254, must be 500", "between 4991.2419 and
+  5099.3012" (live-run round 2).
+- A disabled parallel button says nothing about when it will be offered: all carry the tip "Press to start / stop".
+  In the example "2" and "3" are grey until "Love letters" plays, right under the comments "Press 2 to play...";
+  before the start the buttons of the next track are offered (in a copy where "Flute music" owns them, 2 and 3 are
+  enabled before the start). A tip such as "Offered while 'Love letters' plays" would explain it. Run 2026-12-26
+  (live-run round 2, S5), Vibeke.
+- The balance of a file can be changed through UI Automation neither by its bar (`BalanceControl` has no automation
+  peer) nor by its number field (a collapsed `TextBox` that commits on losing the focus, opened by a mouse-up), and
+  "Panning left / right" have no key or button (voice only): the balance limits are not testable in a scripted run.
+  Reading and run (live-run round 2), Vibeke.
 
 
 - A file dropped on the middle band of a playlist row, before either drop mark appears, is inserted before that row

@@ -18,6 +18,12 @@ Friend Class TestFailingProducer
     ''' </summary>
     Public Property IsStopFailing As Boolean
 
+
+    ''' <summary>
+    ''' Whether preparing the start throws (on the UI thread, while the manager applies a batch).
+    ''' </summary>
+    Public Property IsPrepareFailing As Boolean
+
 #End Region
 
 
@@ -34,6 +40,13 @@ Friend Class TestFailingProducer
         If IsFailing Then Throw New InvalidOperationException("Position not readable.")
 
         MyBase.UpdatePlayPosition()
+    End Sub
+
+
+    Public Overrides Sub PrepareStart()
+        If IsPrepareFailing Then Throw New InvalidOperationException("Prepare failed.")
+
+        MyBase.PrepareStart()
     End Sub
 
 

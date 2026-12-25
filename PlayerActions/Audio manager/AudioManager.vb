@@ -706,7 +706,8 @@ Public Class AudioManager
     ''' <param name="runs">The run number of every starting producer</param>
     ''' <remarks>
     ''' Runs on the creator's thread. Each item is applied on its own: one that throws is reported
-    ''' (<see cref="ReportFailure"/>) and the rest of the batch goes on.
+    ''' (<see cref="ReportFailure"/>) and the rest of the batch goes on. A starting producer whose prepare or start
+    ''' throws is not reported started; the library passes it over as a failed open (<see cref="ProcessStartFailed"/>).
     ''' </remarks>
     Private Sub ApplyActions(
         playActions As AudioActions, runs As Dictionary(Of IPlayerAction, Integer), postAction As Action)
@@ -734,12 +735,18 @@ Public Class AudioManager
         Next
 
         ' First prepare to start the producers, so non-producers have references
+        Dim failed As New HashSet(Of ISoundProducer)()
+
         For Each act In playActions.StartingProducers
-            ApplySafely(Sub()
-                            mAppliedRuns(act) = runs(act)
-                            WatchProducer(act)
-                            PrepareProducer(act, playActions)
-                        End Sub)
+            Dim isApplied = ApplySafely(Sub()
+                                            mAppliedRuns(act) = runs(act)
+                                            WatchProducer(act)
+                                            PrepareProducer(act, playActions)
+                                        End Sub)
+
+            If Not isApplied Then
+                failed.Add(act)
+            End If
         Next
 
         ' Start the non-producers, so their effect is applied at once
@@ -752,16 +759,39 @@ Public Class AudioManager
         Next
 
         ' Finally start the producers, and those resumed with their applied automations
-        For Each act In playActions.StartingProducers.Cast(Of IPlayerAction)().Concat(playActions.Resuming)
+        For Each act In playActions.StartingProducers.Where(Function(p) Not failed.Contains(p))
+            Dim isApplied = ApplySafely(Sub()
+                                            act.Start()
+                                            RaisePlaybackStarted(act)
+                                        End Sub)
+
+            If Not isApplied Then
+                failed.Add(act)
+            End If
+        Next
+
+        For Each act In playActions.Resuming
             ApplySafely(Sub()
                             act.Start()
                             RaisePlaybackStarted(act)
                         End Sub)
         Next
 
+        ' A producer that could not be prepared or started is passed over, as a failed open
+        For Each act In failed
+            Dim producer = act
+            Dim run = runs(producer)
+            ApplySafely(Sub() UnwatchProducer(producer))
+            StartOperation(Sub() ProcessStartFailed(producer, run))
+        Next
+
         ' The play positions now belong to these starts
-        If playActions.StartNumbers.Any() Then
-            StartOperation(Sub() mAudioLib.ActionsStarted(playActions.StartNumbers))
+        Dim started = playActions.StartNumbers.
+                      Where(Function(pair) Not failed.Contains(TryCast(pair.Key, ISoundProducer))).
+                      ToDictionary(Function(pair) pair.Key, Function(pair) pair.Value)
+
+        If started.Any() Then
+            StartOperation(Sub() mAudioLib.ActionsStarted(started))
         End If
 
         ApplySafely(Sub() RaiseStateChanged(Volatile.Read(mState)))
@@ -775,14 +805,17 @@ Public Class AudioManager
     ''' <summary>
     ''' Run one step of a batch; a failure is reported and the batch goes on.
     ''' </summary>
+    ''' <returns>Whether the step ran through</returns>
     ''' <remarks>Runs on the creator's thread.</remarks>
-    Private Sub ApplySafely(applyStep As Action)
+    Private Function ApplySafely(applyStep As Action) As Boolean
         Try
             applyStep()
+            Return True
         Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
             ReportFailure(ex, False)
+            Return False
         End Try
-    End Sub
+    End Function
 
 
     ''' <summary>

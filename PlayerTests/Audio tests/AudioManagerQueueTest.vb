@@ -367,6 +367,26 @@ Public Class AudioManagerQueueTest
 
 
     <TestMethod>
+    Public Sub Batch_PrepareThrows_PassedOverClockRuns()
+        CreateManager("PA PB")
+        Dim failing = AddFailingProducer()
+        failing.IsPrepareFailing = True
+
+        mManager.Play(failing, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        RunInTurn()
+        failing.IsPrepareFailing = False
+        mEvents.Clear()
+        mTicks.Fire()
+        RunInTurn()
+
+        Assert.IsFalse(failing.IsPlaying)
+        Assert.AreEqual(1, mLog.AudioErrors.Count)
+        CollectionAssert.DoesNotContain(mEvents, "Time 0")
+        Assert.IsTrue(mEvents.Any(Function(e) e.StartsWith("Time ")))
+    End Sub
+
+
+    <TestMethod>
     Public Sub Batch_StopThrows_EndStillRaised()
         CreateManager("PA PB")
         Dim failing = AddFailingProducer()

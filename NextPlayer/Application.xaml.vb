@@ -21,6 +21,12 @@ Class Application
 
     Private mLogger As ILogger
 
+
+    ''' <summary>
+    ''' Whether the main window has loaded: from then on an error on the UI thread is survived.
+    ''' </summary>
+    Private mIsStarted As Boolean
+
 #End Region
 
 
@@ -42,6 +48,8 @@ Class Application
             CreateLogger()
         mLogger.Information("Starting NextPlayer")
         InterfaceMapper.SetInstance(mLogger)
+        EventManager.RegisterClassHandler(GetType(PlayerWindow), FrameworkElement.LoadedEvent,
+                                          New RoutedEventHandler(Sub() mIsStarted = True))
         MyBase.OnStartup(e)
         AddHandler AppDomain.CurrentDomain.UnhandledException, AddressOf UnhandledAppDomainException
         AddHandler TaskScheduler.UnobservedTaskException, AddressOf UnhandledTaskException
@@ -101,7 +109,20 @@ Class Application
     ''' <summary>
     ''' An error on the UI thread is logged and shown, and the player keeps running; playback has its own thread.
     ''' </summary>
+    ''' <remarks>
+    ''' Before the main window has loaded there is no player to keep: the error is logged and shown in a message box,
+    ''' and the process ends at once, without closing the half-built window (which would save its settings).
+    ''' </remarks>
     Private Sub UnhandledDispatcherException(sender As Object, e As DispatcherUnhandledExceptionEventArgs) Handles Me.DispatcherUnhandledException
+        If Not mIsStarted Then
+            mLogger.Fatal(e.Exception, "{Source:l}: the player could not start", NameOf(UnhandledDispatcherException))
+            MessageBox.Show(UnexpectedErrorLog.GetStartupFailureText(e.Exception, GetLogFile()), AppConfiguration.AppName,
+                            MessageBoxButton.OK, MessageBoxImage.Error)
+            If Debugger.IsAttached Then Debugger.Break()
+            TryCast(mLogger, IDisposable)?.Dispose()
+            Environment.Exit(1)
+        End If
+
         ReportUnexpectedError(e.Exception, NameOf(UnhandledDispatcherException))
         e.Handled = True
         If Debugger.IsAttached Then Debugger.Break()

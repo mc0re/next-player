@@ -146,6 +146,19 @@ Public Class UnexpectedErrorLog
 
 
     ''' <summary>
+    ''' The text of the message box shown when the player cannot start.
+    ''' </summary>
+    ''' <param name="logFile">The log file to name, see <see cref="FindLogFile"/>.</param>
+    Public Shared Function GetStartupFailureText(ex As Exception, logFile As String) As String
+        Return String.Join(Environment.NewLine,
+                           $"The player could not start: {GetShortMessage(ex)}.",
+                           String.Empty,
+                           "Details are in the log:",
+                           logFile)
+    End Function
+
+
+    ''' <summary>
     ''' One line per error for the log: count, exception type and message.
     ''' </summary>
     Public Function GetSummary() As String

@@ -142,6 +142,16 @@ Public Class UnexpectedErrorLogTest
 
 
     <TestMethod>
+    Public Sub GetStartupFailureText_Ok()
+        Dim ex As New InvalidOperationException("Outer", New FileNotFoundException("Skin file is missing."))
+
+        Dim expected = "The player could not start: Skin file is missing." & NL & NL &
+            "Details are in the log:" & NL & "C:\Temp\NextPlayer.log"
+        Assert.AreEqual(expected, UnexpectedErrorLog.GetStartupFailureText(ex, "C:\Temp\NextPlayer.log"))
+    End Sub
+
+
+    <TestMethod>
     Public Sub GetClosingText_OneErrorRepeated_Ok()
         Dim log As New UnexpectedErrorLog()
         log.Add(CaptureAtA("Object is gone."))

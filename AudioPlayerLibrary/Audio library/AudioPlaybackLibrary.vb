@@ -392,6 +392,7 @@ Public Class AudioPlaybackLibrary
         Dim res = New AudioActions()
 
         StopAllSounds(res)
+        StopListedStillPlaying(res)
         mNotifications.Clear()
         mPlayingList.Clear()
         mGeneratedList.Clear()
@@ -1389,10 +1390,12 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' Stop everything: what plays here, and every action of the list still marked playing (a slide or text action
-    ''' stays playing after its start), so a new run can trigger each of them again.
+    ''' Stop everything that plays here (<see cref="mPlayingList"/>) and the generated fades.
     ''' </summary>
-    ''' <remarks>Stopping a slide action sends nothing to PowerPoint.</remarks>
+    ''' <remarks>
+    ''' A text or slide action on the main line is not here: a "Stop all" start leaves it alone, only a reset ends it
+    ''' (<see cref="StopListedStillPlaying"/>).
+    ''' </remarks>
     Private Sub StopAllSounds(res As AudioActions)
         For Each act In mPlayingList.ToList()
             res.Stopping.Add(act)
@@ -1400,13 +1403,21 @@ Public Class AudioPlaybackLibrary
             mPlayingList.Remove(act)
         Next
 
+        For Each act In mGeneratedList.ToList()
+            mGeneratedList.Remove(act)
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' Stop every action of the list still marked playing (a slide or text action stays playing after its start), so
+    ''' a new run can trigger each of them again.
+    ''' </summary>
+    ''' <remarks>Only for a reset. Stopping a slide action sends nothing to PowerPoint.</remarks>
+    Private Sub StopListedStillPlaying(res As AudioActions)
         For Each act In mActionList.Where(Function(a) a.IsPlaying AndAlso Not res.Stopping.Contains(a)).ToList()
             res.Stopping.Add(act)
             SetAnchorState(act, AnchorStates.Stopped)
-        Next
-
-        For Each act In mGeneratedList.ToList()
-            mGeneratedList.Remove(act)
         Next
     End Sub
 

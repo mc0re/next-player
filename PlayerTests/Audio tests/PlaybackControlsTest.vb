@@ -311,15 +311,31 @@ Public Class PlaybackControlsTest
 
 
     <TestMethod>
-    Public Sub StopAll_CuePlaying_Stopped()
+    Public Sub StopAll_CuePlaying_KeepsPlaying()
         CreateListWithCue(DelayTypes.Manual)
         Play("A")
         Play("T")
 
         mDriver.Play(Item("A"), ExecutionTypes.MainStopAll, ManualStarts.PlaySelected)
 
-        Assert.IsFalse(Item("T").IsPlaying)
-        CollectionAssert.Contains(mDriver.Stopped, "T")
+        Assert.IsTrue(Item("T").IsPlaying)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "T")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StopAllItem_CuePlaying_KeepsPlaying()
+        CreateListWithCue(DelayTypes.Manual)
+        Play("A")
+        Play("T")
+        Item("A").ExecutionType = ExecutionTypes.MainStopAll
+        mDriver.EditsDone()
+
+        mDriver.Play(Item("A"), ExecutionTypes.MainContinuePrev, ManualStarts.PlaySelected)
+
+        Assert.IsTrue(Item("T").IsPlaying)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "T")
+        CollectionAssert.Contains(mDriver.Stopped, "A")
     End Sub
 
 #End Region

@@ -82,6 +82,9 @@
       <Link>CommonAssemblyInfo.vb</Link>
     </Compile>
     <Compile Include="Controls\ActionHeaderControl.vb" />
+    <Compile Include="Controls\AddFlyoutButton.vb" />
+    <Compile Include="Controls\AddFlyoutRow.vb" />
+    <Compile Include="Controls\AddPlaceButton.vb" />
     <Compile Include="Controls\ActionStatusIndicator.vb" />
     <Compile Include="Controls\BalanceControl.vb" />
     <Compile Include="Controls\BooleanStatusIndicator.vb" />

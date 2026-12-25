@@ -126,6 +126,7 @@
 			<Grid.RowDefinitions>
 				<RowDefinition Height="Auto"/>
 				<RowDefinition/>
+				<RowDefinition Height="Auto"/>
 			</Grid.RowDefinitions>
 
 			<Grid>
@@ -183,6 +184,89 @@
 								 Background="{x:Null}"
 								 BorderBrush="{DynamicResource FrameBrush}"
 								 Foreground="{DynamicResource MainTextBrush}"/>
+
+			<!-- Add bar: three groups whose flyouts add at the default place (a row) or at a named place (its place
+				 buttons); the list buttons act on the selection -->
+			<DockPanel x:Name="AddBar" Grid.Row="2" LastChildFill="False"
+					   res:AddFlyoutButton.FlyoutStateChanged="AddFlyoutStateChangedHandler">
+
+				<res:AddFlyoutButton x:Name="AddMediaButton" Style="{DynamicResource AddFlyoutButtonStyle}"
+									 Content="{DynamicResource AddFileButtonImage}"
+									 FlyoutBoundary="{Binding ElementName=AddBar}"
+									 ToolTip="Add media (audio, text, slide)"
+									 AutomationProperties.Name="Add media (audio, text, slide)">
+
+					<res:AddFlyoutButton.FlyoutContent>
+						<StackPanel>
+							<res:AddFlyoutRow Style="{DynamicResource AddFlyoutRowStyle}"
+											  ItemId="AddFilesItem" Text="Audio files..." ItemName="audio files"
+											  Image="{DynamicResource AddFileButtonImage}"
+											  Command="{StaticResource AddFilesCommand}"
+											  DefaultParameter="{Binding AddPlacement.DefaultPlace}"/>
+							<res:AddFlyoutRow Style="{DynamicResource AddFlyoutRowStyle}"
+											  ItemId="AddTextItem" Text="Text" ItemName="text"
+											  Image="{DynamicResource AddTextButtonImage}"
+											  Command="{StaticResource AddTextCommand}"
+											  DefaultParameter="{Binding AddPlacement.DefaultPlace}"/>
+							<res:AddFlyoutRow Style="{DynamicResource AddFlyoutRowStyle}"
+											  ItemId="AddPowerPointItem" Text="PowerPoint slide" ItemName="PowerPoint slide"
+											  Image="{DynamicResource AddPptButtonImage}"
+											  Command="{StaticResource AddPowerPointCommand}"
+											  DefaultParameter="{Binding AddPlacement.DefaultPlace}"/>
+						</StackPanel>
+					</res:AddFlyoutButton.FlyoutContent>
+				</res:AddFlyoutButton>
+
+				<res:AddFlyoutButton x:Name="AddEffectButton" Style="{DynamicResource AddFlyoutButtonStyle}"
+									 Content="{DynamicResource AddEffectButtonImage}"
+									 FlyoutBoundary="{Binding ElementName=AddBar}"
+									 ToolTip="Add effect (volume, panning)"
+									 AutomationProperties.Name="Add effect (volume, panning)">
+
+					<res:AddFlyoutButton.FlyoutContent>
+						<StackPanel>
+							<res:AddFlyoutRow Style="{DynamicResource AddFlyoutRowStyle}"
+											  ItemId="AddAutoVolumeItem" Text="Volume effect" ItemName="volume effect" KeyText="[.]"
+											  Image="{DynamicResource AddEffectButtonImage}"
+											  Command="{StaticResource AddAutoVolumeCommand}"
+											  DefaultParameter="{Binding AddPlacement.DefaultPlace}"/>
+							<res:AddFlyoutRow Style="{DynamicResource AddFlyoutRowStyle}"
+											  ItemId="AddAutoPanningItem" Text="Panning effect" ItemName="panning effect" KeyText="[,]"
+											  Image="{DynamicResource AddPanningEffectButtonImage}"
+											  Command="{StaticResource AddAutoPanningCommand}"
+											  DefaultParameter="{Binding AddPlacement.DefaultPlace}"/>
+						</StackPanel>
+					</res:AddFlyoutButton.FlyoutContent>
+				</res:AddFlyoutButton>
+
+				<res:AddFlyoutButton x:Name="AddCommentButton" Style="{DynamicResource AddFlyoutButtonStyle}"
+									 Content="{DynamicResource AddCommentButtonImage}"
+									 FlyoutBoundary="{Binding ElementName=AddBar}"
+									 ToolTip="Add comment"
+									 AutomationProperties.Name="Add comment">
+
+					<res:AddFlyoutButton.FlyoutContent>
+						<res:AddFlyoutRow Style="{DynamicResource AddFlyoutRowStyle}"
+										  ItemId="AddCommentItem" Text="Comment" ItemName="comment" KeyText="[;]"
+										  Image="{DynamicResource AddCommentButtonImage}"
+										  Command="{StaticResource AddCommentCommand}"
+										  DefaultParameter="{Binding AddPlacement.DefaultPlace}"/>
+					</res:AddFlyoutButton.FlyoutContent>
+				</res:AddFlyoutButton>
+
+				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource DeleteButtonImage}"
+						DockPanel.Dock="Right"
+						Command="{StaticResource DeleteFileCommand}"
+						ToolTipService.ShowOnDisabled="True" ToolTip="Remove selected action"/>
+				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource MoveDownButtonImage}"
+						DockPanel.Dock="Right"
+						Command="{StaticResource ListItemDownCommand}"
+						ToolTipService.ShowOnDisabled="True" ToolTip="Move selected action down"/>
+				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource MoveUpButtonImage}"
+						DockPanel.Dock="Right"
+						Command="{StaticResource ListItemUpCommand}"
+						ToolTipService.ShowOnDisabled="True" ToolTip="Move selected action up"/>
+			</DockPanel>
 		</Grid>
 		
 		<GridSplitter HorizontalAlignment="Center" Grid.Column="1" Style="{DynamicResource PanelSplitterStyle}"/>

@@ -38,6 +38,12 @@ Class PlayerWindow
 
     Private Shared ReadOnly mVoiceRecognitionCulture As New CultureInfo("en-GB")
 
+
+    ''' <summary>
+    ''' How long the playlist marks the default place after a key or a voice command changed it.
+    ''' </summary>
+    Private Shared ReadOnly AddMarkAfterChange As TimeSpan = TimeSpan.FromSeconds(2)
+
 #End Region
 
 
@@ -68,6 +74,12 @@ Class PlayerWindow
     ''' Keeps the computer and the display awake while the playlist clock runs.
     ''' </summary>
     Private ReadOnly mKeepAwake As New PlaybackKeepAwake(New PowerRequest())
+
+
+    ''' <summary>
+    ''' Runs while the playlist marks the default place after a change by key or voice.
+    ''' </summary>
+    Private WithEvents mAddMarkTimer As New DispatcherTimer() With {.Interval = AddMarkAfterChange}
 
 
     ''' <summary>
@@ -411,12 +423,14 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Store a new default place in the settings.
+    ''' Store a new default place in the settings; move the mark of the next add.
     ''' </summary>
     Private Sub AddPlacementChangedHandler(sender As Object, args As PropertyChangedEventArgs) Handles mAddPlacement.PropertyChanged
-        If args.PropertyName <> NameOf(AddPlacement.DefaultPlace) Then Return
+        If args.PropertyName = NameOf(AddPlacement.DefaultPlace) Then
+            AppConfiguration.Instance.AddPlace = mAddPlacement.DefaultPlace
+        End If
 
-        AppConfiguration.Instance.AddPlace = mAddPlacement.DefaultPlace
+        UpdateAddMark()
     End Sub
 
 #End Region
@@ -849,6 +863,8 @@ Class PlayerWindow
     ''' </summary>
     ''' <param name="parameter">The add command's parameter: an <see cref="AddPlaces"/> or Nothing</param>
     Private Sub AddFilesToPlaylist(parameter As Object)
+        CloseAddFlyouts()
+
         Dim dlg As New Microsoft.Win32.OpenFileDialog() With {
             .DefaultExt = AudiofileDefaultExtension,
             .Filter = AudiofileExtensionFilter,
@@ -859,7 +875,10 @@ Class PlayerWindow
         Dim result? As Boolean = dlg.ShowDialog()
 
         ' Process open file dialog box results
-        If result <> True Then Return
+        If result <> True Then
+            SetPlaylistInFocus()
+            Return
+        End If
 
         Dim actions = (From fileName In dlg.FileNames Select New PlayerActionFile(fileName)).ToArray()
 
@@ -872,10 +891,13 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Add the actions as one block at the place named by the parameter or at the default place, and select the last.
+    ''' Add the actions as one block at the place named by the parameter or at the default place; the last one is
+    ''' selected, focused and brought into view.
     ''' </summary>
     ''' <param name="parameter">The add command's parameter: an <see cref="AddPlaces"/> or Nothing</param>
     Private Sub AddActionsToPlaylist(parameter As Object, ParamArray actions() As PlayerAction)
+        CloseAddFlyouts()
+
         Dim lastIdx = mAddPlacement.Insert(ActionList.Items, actions, parameter, Playlist.SelectedIndex)
         If lastIdx < 0 Then Return
 
@@ -885,11 +907,61 @@ Class PlayerWindow
             mLogger.Information($"Added item '{actions(i).Name}' at index {firstIdx + i}.")
         Next
 
-        Playlist.SelectedItem = actions.Last()
+        Dim lastAction = actions.Last()
+        Playlist.SelectedItem = lastAction
+
+        ' The new row has no container before the next layout
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded,
+                               New Action(Sub()
+                                              Playlist.BringItemToView(lastAction)
+                                              SetPlaylistInFocus()
+                                          End Sub))
 
         If Not My.Settings.SavePlaylistOnChange Then
             IsListModified = True
         End If
+    End Sub
+
+
+    ''' <summary>
+    ''' Close the flyouts of the add bar: an add by key or voice closes an open one.
+    ''' </summary>
+    Private Sub CloseAddFlyouts()
+        For Each btn In GetAddFlyoutButtons()
+            btn.CloseFlyout()
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' The group buttons of the add bar; empty before the window's content is created.
+    ''' </summary>
+    Private Function GetAddFlyoutButtons() As IEnumerable(Of AddFlyoutButton)
+        If AddCommentButton Is Nothing Then Return Enumerable.Empty(Of AddFlyoutButton)()
+
+        Return {AddMediaButton, AddEffectButton, AddCommentButton}
+    End Function
+
+
+    ''' <summary>
+    ''' Mark in the playlist where the next add lands: while a flyout is open (the place under the pointer or the
+    ''' keyboard cursor, else the default place), while a group button shows its tool tip or has the keyboard focus,
+    ''' and for a moment after a key or a voice command changed the default place.
+    ''' </summary>
+    Private Sub UpdateAddMark()
+        If Playlist Is Nothing Then Return
+
+        Dim buttons = GetAddFlyoutButtons().ToList()
+        Dim openButton = buttons.FirstOrDefault(Function(b) b.IsFlyoutOpen)
+        Dim markIndex = -1
+
+        If openButton IsNot Nothing Then
+            markIndex = mAddPlacement.GetIndex(openButton.PreviewParameter)
+        ElseIf mAddMarkTimer.IsEnabled OrElse buttons.Any(Function(b) b.IsHinting) Then
+            markIndex = mAddPlacement.DefaultIndex
+        End If
+
+        Playlist.AddMarkIndex = markIndex
     End Sub
 
 
@@ -907,7 +979,13 @@ Class PlayerWindow
     Private Sub UpdateAddPlacement()
         If Playlist Is Nothing Then Return
 
+        Dim hadSelection = mAddPlacement.HasSelection
         mAddPlacement.Update(Playlist.SelectedIndex, ActionList.Items.Count)
+
+        ' A selection changed by voice or UI Automation comes without input: "before" and "after" follow it at once
+        If mAddPlacement.HasSelection <> hadSelection Then
+            CommandManager.InvalidateRequerySuggested()
+        End If
     End Sub
 
 #End Region
@@ -1099,6 +1177,25 @@ Class PlayerWindow
         mLogger.Information($"New actions go to place {place}.")
         MessageLog.LogCommandExecuted(message)
         SetPlaylistInFocus()
+
+        ' The visible answer: the mark at the new place for a moment
+        mAddMarkTimer.Stop()
+        mAddMarkTimer.Start()
+        UpdateAddMark()
+    End Sub
+
+
+    ''' <summary>
+    ''' A flyout of the add bar opened, closed, previews another place, or a group button shows its tool tip.
+    ''' </summary>
+    Private Sub AddFlyoutStateChangedHandler(sender As Object, args As RoutedEventArgs)
+        UpdateAddMark()
+    End Sub
+
+
+    Private Sub AddMarkTimerTickHandler(sender As Object, args As EventArgs) Handles mAddMarkTimer.Tick
+        mAddMarkTimer.Stop()
+        UpdateAddMark()
     End Sub
 
 #End Region

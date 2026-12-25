@@ -555,7 +555,6 @@
 				<RowDefinition Height="Auto"/>
 				<RowDefinition Height="*"/>
 				<RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
 			<TextBlock Style="{DynamicResource ItemHeaderStyle}"
@@ -566,6 +565,7 @@
 			
 			<ScrollViewer Grid.Row="2" Style="{DynamicResource ScrollViewerStyle}"
 						  CanContentScroll="False">
+				<Grid x:Name="PART_AddMarkHost">
 				<StackPanel>
 					<ItemsPresenter Grid.IsSharedSizeScope="True">
 						<ItemsPresenter.InputBindings>
@@ -616,41 +616,27 @@
 							Height="2"
 							Background="{DynamicResource ActionButtonPlainBrush}"/>
 				</StackPanel>
+
+				<!-- The gap where the next add lands: drawn over the rows, moves none of them -->
+				<Canvas x:Name="AddMarkLayer" IsHitTestVisible="False">
+					<Grid Canvas.Top="{Binding AddMarkOffset, RelativeSource={RelativeSource TemplatedParent}}"
+						  Width="{Binding ActualWidth, ElementName=AddMarkLayer}"
+						  Height="10" Margin="0,-5,0,0"
+						  SnapsToDevicePixels="True"
+						  Visibility="{Binding IsAddMarkShown, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibleCollapsedConverter}}">
+
+						<Rectangle Height="2" VerticalAlignment="Center" Fill="{DynamicResource ActionButtonPlainBrush}"/>
+						<Path HorizontalAlignment="Left" Data="M 0,0 L 7,5 L 0,10 Z"
+							  Fill="{DynamicResource ActionButtonPlainBrush}" Stroke="{DynamicResource BackgroundBrush}" StrokeThickness="1"/>
+						<Path HorizontalAlignment="Right" Data="M 7,0 L 0,5 L 7,10 Z"
+							  Fill="{DynamicResource ActionButtonPlainBrush}" Stroke="{DynamicResource BackgroundBrush}" StrokeThickness="1"/>
+					</Grid>
+				</Canvas>
+				</Grid>
 			</ScrollViewer>
 
 			<Rectangle Grid.Row="3" Stroke="{TemplateBinding BorderBrush}"
 					   Height="{Binding BorderThickness.Bottom, RelativeSource={RelativeSource TemplatedParent}}"/>
-
-			<DockPanel Grid.Row="4" LastChildFill="False">
-				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource AddFileButtonImage}"
-						Command="{StaticResource AddFilesCommand}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Add files"/>
-				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource AddEffectButtonImage}"
-						Command="{StaticResource AddAutoVolumeCommand}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Add volume effect"/>
-				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource AddPptButtonImage}"
-						Command="{StaticResource AddPowerPointCommand}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Add slide control"/>
-				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource AddTextButtonImage}"
-						Command="{StaticResource AddTextCommand}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Add shown text"/>
-				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource AddCommentButtonImage}"
-						Command="{StaticResource AddCommentCommand}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Add comment"/>
-
-                <Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource DeleteButtonImage}"
-						Command="{StaticResource DeleteFileCommand}"
-                        DockPanel.Dock="Right"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Remove selected action"/>
-				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource MoveDownButtonImage}"
-                        DockPanel.Dock="Right"
-						Command="{StaticResource ListItemDownCommand}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Move selected action down"/>
-				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource MoveUpButtonImage}"
-                        DockPanel.Dock="Right"
-						Command="{StaticResource ListItemUpCommand}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Move selected action up"/>
-            </DockPanel>
         </Grid>
     </ControlTemplate>
 

@@ -189,6 +189,25 @@
   `IsPlaying`; a disabled item dims the whole row (`Opacity` 0.6, `PlaylistItemContainerStyle`). Reference icons of
   triggered parallels are always at `ReferenceIconOpacity` 0.6; the play triangle of the status indicator is shown
   for main items only.
+- Add bar (`PlayerWindow.xaml`, left pane row 2; `.claude/tasks/add-bar.md`): `AddFlyoutButton` / `AddFlyoutRow` /
+  `AddPlaceButton` (`WpfResources/Controls`). A flyout's rows are logical children of the window (property element
+  `FlyoutContent`), so the window's bindings (`AddPlacement.DefaultPlace`) and routed commands reach them; they live
+  as long as the window, through skin changes (an `InvertedContent` converter there needs a re-evaluation trigger:
+  `IsVisible` as an extra binding value). `MoveCursor` / `GetFlyoutLeft` are shared and tested off-screen; the
+  templates' automation names are tested by parsing the skin files (`AddFlyoutTest`).
+- `[AddHandler](ClickEvent, ...)` in a class with a custom event: plain `AddHandler(` is parsed as the statement.
+  A WPF `Button` subclass is invokable by UI Automation (`ButtonAutomationPeer`), and the invoke goes through
+  `OnClick` with no key or mouse state: treat it as a pointer click.
+- Keyboard focus by UI Automation `SetFocus` on a button opens its tool tip (.NET 4.8 keyboard tool tips); on a
+  locked desktop one stayed open after the focus had moved on, and a later `SetFocus` on a list item timed out once.
+  Count open flyouts by their rows in the tree, not by the process's visible windows (tool tips are windows too).
+- Keys without real input to a focused button: `PostMessage` `WM_KEYDOWN` / `WM_KEYUP` (0x0100 / 0x0101, the virtual
+  key in `wParam`) to the main window; Enter, arrows and Esc arrived on the button (no modifier state, so no
+  Ctrl+Shift chords this way). Script: `C:\Temp\next-player\add-bar\round3\scripts\run-add.ps1` (`Post-Key`,
+  `Find-Any` over every top-level window of the process, `Get-PlaceState` with `ItemStatus`), `run-bw-mark.ps1`.
+- "Create a new playlist" opens "Save As" at once; filled by `WM_SETTEXT` it saved into the folder of the last file
+  dialog (`NextPlayer/Resources/Skins` after a skin load) under the default name: check `git status` after such a
+  run and move strays out.
 - Keys of the playlist are `KeyBinding`s on the `ItemsPresenter` in `PlaylistControlTemplate`
   (`Skins/PlaylistControl.xaml`); window-wide ones (Ctrl+O, Ctrl+S, media keys) in `PlayerWindow.xaml`. Tool tips do
   not name keys; `LocalHelp.rtf` lists only Ctrl+O, Ctrl+S, Ctrl+Up, Ctrl+Down.

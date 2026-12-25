@@ -109,7 +109,7 @@
 	</DrawingImage>
 
 
-	<!-- Panning effect: a value axis and a curve swinging around the centre; not on the add bar yet -->
+	<!-- Panning effect: a value axis and a curve swinging around the centre -->
 	<DrawingImage x:Key="AddPanningEffectButtonImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
@@ -166,6 +166,46 @@
 						</GeometryDrawing.Geometry>
 					</GeometryDrawing>
 				</DrawingGroup.Children>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
+
+	<!-- Where an added action goes (flyout place buttons): before the selected action, after it, at the end of the playlist -->
+	<DrawingImage x:Key="AddPlaceBeforeImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<GeometryDrawing Pen="{DynamicResource PlaylistIconPen}">
+					<GeometryDrawing.Geometry>
+						<PathGeometry Figures="M 50,0 V 30  M 35,15 H 65  M 0,65 H 100 V 100 H 0 Z"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
+
+	<DrawingImage x:Key="AddPlaceAfterImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<GeometryDrawing Pen="{DynamicResource PlaylistIconPen}">
+					<GeometryDrawing.Geometry>
+						<PathGeometry Figures="M 0,0 H 100 V 35 H 0 Z  M 50,70 V 100  M 35,85 H 65"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
+
+	<DrawingImage x:Key="AddPlaceEndImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<GeometryDrawing Pen="{DynamicResource PlaylistIconPen}">
+					<GeometryDrawing.Geometry>
+						<PathGeometry Figures="M 0,0 H 100  M 0,35 H 100  M 50,70 V 100  M 35,85 H 65"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
 			</DrawingGroup>
 		</DrawingImage.Drawing>
 	</DrawingImage>

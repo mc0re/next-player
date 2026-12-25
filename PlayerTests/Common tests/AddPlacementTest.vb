@@ -226,6 +226,42 @@ Public Class AddPlacementTest
 
 
     <TestMethod>
+    Public Sub GetIndex_NoPlace_DefaultIndex()
+        Dim placement As New AddPlacement() With {.DefaultPlace = AddPlaces.Before}
+        placement.Update(2, 5)
+
+        Assert.AreEqual(2, placement.GetIndex(Nothing))
+        Assert.AreEqual(placement.DefaultIndex, placement.GetIndex(Nothing))
+
+        placement.DefaultPlace = AddPlaces.End
+
+        Assert.AreEqual(5, placement.GetIndex(Nothing))
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(AddPlaces.Before, 2)>
+    <DataRow(AddPlaces.After, 3)>
+    <DataRow(AddPlaces.End, 5)>
+    Public Sub GetIndex_Place_PlaceIndex(place As AddPlaces, expected As Integer)
+        Dim placement As New AddPlacement() With {.DefaultPlace = AddPlaces.After}
+        placement.Update(2, 5)
+
+        Assert.AreEqual(expected, placement.GetIndex(place))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub GetIndex_NothingSelected_End()
+        Dim placement As New AddPlacement() With {.DefaultPlace = AddPlaces.Before}
+        placement.Update(-1, 4)
+
+        Assert.AreEqual(4, placement.GetIndex(AddPlaces.Before))
+        Assert.AreEqual(4, placement.GetIndex(Nothing))
+    End Sub
+
+
+    <TestMethod>
     Public Sub DefaultPlace_Changed_DefaultIndexNotified()
         Dim placement As New AddPlacement()
         placement.Update(1, 3)

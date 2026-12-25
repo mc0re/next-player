@@ -160,6 +160,7 @@ function Format-Element($info) {
     if ($info.Name) { $parts += "name='$($info.Name)'" }
     if ($info.AutomationId) { $parts += "id='$($info.AutomationId)'" }
     if ($info.HelpText) { $parts += "tip='$($info.HelpText)'" }
+    if ($info.ItemStatus) { $parts += "status='$($info.ItemStatus)'" }
     if (-not $info.IsEnabled) { $parts += 'disabled' }
     if ($info.IsOffscreen) { $parts += 'offscreen' }
 
@@ -178,7 +179,7 @@ function Write-CachedTree($element, [int]$level, [int]$maxDepth) {
 function New-CacheRequest {
     $ae = [System.Windows.Automation.AutomationElement]
     $request = New-Object System.Windows.Automation.CacheRequest
-    foreach ($p in 'Name', 'AutomationId', 'HelpText', 'ControlType', 'IsEnabled', 'IsOffscreen') { $request.Add($ae::"${p}Property") }
+    foreach ($p in 'Name', 'AutomationId', 'HelpText', 'ItemStatus', 'ControlType', 'IsEnabled', 'IsOffscreen') { $request.Add($ae::"${p}Property") }
 
     $request
 }

@@ -1,6 +1,6 @@
-Status: 2026-12-25 engine DONE (place model, setting, commands, keys, voice phrases, tests); the bar is not built
-yet. Next: Wendy builds the three group buttons, the flyouts with the place buttons and the mark in the list on the
-API below (Anna's designs); then Vibeke's checks (round 2, section 8); the manual (3.3) with its rework.
+Status: 2026-12-25 engine and views DONE (bar, flyouts, place buttons, mark, keyboard, automation, tests; checked
+through UI Automation in DarkSkin and "Black and white", run `C:\Temp\next-player\add-bar\round3\`). Next: Vibeke's
+checks with a real mouse and keyboard (round 2, section 8); the manual (3.3) with its rework.
 
 # Add bar: add every item before, after or at the end
 
@@ -51,19 +51,36 @@ replace them), `C:\Temp\next-player\panning-effect\round2\add-bar-design.md` (th
   `Skins/PlaylistControl.xaml`, voice phrases in `CommandList.vb` ("Playlist editing").
 - Tests: `AddPlacementTest`, `VoiceCommandListTest.CommandList_AddPlace_Wording`.
 
-## For Wendy (the views)
+## Built (views)
 
-- The pressed place button: `{Binding AddPlacement.DefaultPlace}` (the window's `DataContext`, inherited by the
-  playlist template). `AppConfiguration.AddPlace` is a plain saved property and does not notify: do not use
-  `{res:ConfigBinding AddPlace}`.
-- The mark: `AddPlacement.BeforeIndex`, `AfterIndex`, `EndIndex`, `DefaultIndex` (and `HasSelection`), all
-  notifying.
-- Place buttons: the row's add command with `CommandParameter="{x:Static local:AddPlaces.Before}"` (`After`,
-  `End`); the disabled look comes from `CanExecute`. Rows pass no parameter.
-- The mark for two seconds after a change by key or voice: `SetDefaultAddPlace` in `PlayerWindow.xaml.vb` is the
-  one place both come through.
-- Still to do in the views: the bar, the flyouts, the mark, focus and bring-into-view of the new action, the
-  keyboard inside a flyout, automation ids and `ItemStatus` (round 2, section 8).
+- The bar is the third row of the left pane in `PlayerWindow.xaml` (`DockPanel AddBar`), no longer in the
+  `PlaylistControl` template: three `res:AddFlyoutButton`s (`AddMediaButton`, `AddEffectButton`,
+  `AddCommentButton`; the automation name is the tool tip) and the up / down / remove buttons. 3 x 54 + 3 x 36 = 270
+  of the pane's minimum 288.
+- `WpfResources/Controls/AddFlyoutButton.vb` (style `Skins/AddFlyoutButton.xaml`): a `Button` whose click opens
+  or closes a pop-up above it (`FlyoutContent`: one `AddFlyoutRow` or a panel of them; 280 wide, left edge at the
+  button's unless it would pass the right edge of `FlyoutBoundary`, `GetFlyoutLeft`). Opened by the pointer or UI
+  Automation the focus stays where it was (the playlist); a key closes the flyout and goes on, Esc only closes.
+  Opened by Enter / Space the focus stays on the button and the keys work a cursor (`MoveCursor`): Up / Down /
+  Home / End rows, Left / Right place buttons (from the row they start beside the default and stop at the ends),
+  Enter / Space add, Esc closes, Tab closes and moves on. It closes after an add, on a press elsewhere in the window
+  (the press goes through), on deactivation, move, resize. `PreviewParameter` (place under the pointer or the
+  cursor) and `IsHinting` (tool tip open or keyboard focus) raise the bubbling `FlyoutStateChanged`.
+- `WpfResources/Controls/AddFlyoutRow.vb` (`Skins/AddFlyoutRow.xaml`): `PART_Row` (name = `Text`, id = `ItemId`)
+  and `PART_Place1..3` = `AddPlaceButton`s (tool tip and name "Add <ItemName> before selected action" / "after
+  selected action" / "at end of playlist", ids `<ItemId>Before` / `After` / `End`). Nothing in a flyout is
+  focusable. `AddPlaceButton.vb` (`Skins/AddPlaceButton.xaml`): `IsDefaultPlace` when `CommandParameter` equals
+  `DefaultParameter` (bound to `AddPlacement.DefaultPlace`), then filled like a pressed setting toggle (the image
+  inverted where alike: "Black and white") and `ItemStatus` "default". Images `AddPlaceBeforeImage`,
+  `AddPlaceAfterImage`, `AddPlaceEndImage` in `Graphics.xaml`.
+- The mark: `PlaylistControl.AddMarkIndex` (-1 none), drawn over the rows in `PART_AddMarkHost` (2 px line in
+  `ActionButtonPlainBrush`, two heads), hidden while dragging. `PlayerWindow.UpdateAddMark`: an open flyout shows
+  `AddPlacement.GetIndex(PreviewParameter)`, a hinting group button and the two seconds after
+  `SetDefaultAddPlace` show `DefaultIndex`.
+- After an add the flyouts close and the new last action is brought into view and gets the keyboard focus
+  (`Dispatcher.BeginInvoke` at `Loaded`); a cancelled file dialog returns the focus to the playlist.
+- Tests: `AddFlyoutTest` (cursor, flyout placement, place button state, rows, automation names and ids from the
+  real templates), `PlaylistAddMarkTest`, `AddPlacementTest.GetIndex_*`.
 
 ## Known
 
@@ -76,6 +93,13 @@ replace them), `C:\Temp\next-player\panning-effect\round2\add-bar-design.md` (th
   selection where they added before it (a decided change of the documented behaviour; manual 3.3 still says
   "before").
 
+- Not seen with real input (the desktop was locked; UI Automation and posted keys only): the hover look of rows
+  and place buttons, the mark following the pointer over the place buttons, the tool tip hint, touch, the file
+  dialog of "Audio files...", voice. A mark whose gap is out of view is not scrolled to; its heads are half clipped
+  at the very top and bottom of the list.
+- With the default "at end", Right from a row's cursor goes nowhere (nothing right of the default); Left reaches
+  "after" and "before".
+
 ## Open questions
 
-- None for the engine.
+- None.

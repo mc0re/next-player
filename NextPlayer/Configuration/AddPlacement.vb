@@ -163,6 +163,14 @@ Public Class AddPlacement
 
 
     ''' <summary>
+    ''' The index an action added with this command parameter gets: at the place it names, else at the default place.
+    ''' </summary>
+    Public Function GetIndex(parameter As Object) As Integer
+        Return GetInsertIndex(If(GetPlace(parameter), mDefaultPlace), mSelectedIndex, mCount)
+    End Function
+
+
+    ''' <summary>
     ''' Insert the items as one block, in their order, at the place named by the parameter or else at the default
     ''' place. A named place becomes the default when anything was inserted.
     ''' </summary>

@@ -173,9 +173,10 @@ built.
   dialog closes and after a delete: noise for the operator. Run, Vibeke.
 - The automatic save writes no log line: `Saved playlist` is logged only when `IsListModified`, which the
   save-on-change path never sets. `PlayerWindow.xaml.vb:658-661`. Run (smoke S6), Vibeke.
-- The buttons under the playlist ("Add files", "Remove selected action", "Move selected action up", ...) are not
-  in the UI Automation tree: the template of `PlaylistControl` (a list box) exposes only the rows.
-  `NextPlayer/Skins/PlaylistControl.xaml:550-580`. Run (`player.ps1 tree`), Vibeke.
+- Image buttons without `AutomationProperties.Name` are named `System.Windows.Media.DrawingImage` in the UI
+  Automation tree (what a screen reader says): the toolbar above the playlist, "Move selected action up / down",
+  "Remove selected action", the transport buttons. Their tool tips (help text) are right; the add bar's group
+  buttons carry names. `NextPlayer/Windows/PlayerWindow.xaml`. Run (`player.ps1 tree`), Wendy.
 - Combo box items without a readable name: the output device selector says `AudioChannelLibrary.WaveOutInterfaceInfo`,
   the environment selector ends with `System.Windows.Controls.ComboBoxItem` and two `WpfResources.NamedCommand`
   (UI Automation names, i.e. what a screen reader says). Run, Vibeke.

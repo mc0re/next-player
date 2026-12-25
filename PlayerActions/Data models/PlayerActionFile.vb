@@ -434,8 +434,7 @@ Public Class PlayerActionFile
     <IgnoreForReport()>
     Public ReadOnly Property EffectiveVolume As Double Implements ISoundProducer.EffectiveVolume
         Get
-            ' The effects in the list and the generated ones (cross-fade); counted, not enumerated: the playback
-            ' worker adds and drops generated effects
+            ' The effects in the list and the generated ones (cross-fade)
             Return If(Effects.Count > 0 OrElse GeneratedEffects.Count > 0, mEffectiveVolume, mVolume)
         End Get
     End Property
@@ -461,7 +460,7 @@ Public Class PlayerActionFile
     ''' is taken as it is. Runs on the tick's thread, or on the UI thread when an effect starts or stops.
     ''' </remarks>
     Public Sub SetEffectiveVolume(sender As ISoundAutomation, newVolume As Double) Implements ISoundProducer.SetEffectiveVolume
-        Dim members = Effects.ToList().Concat(GeneratedEffects.ToList()).OfType(Of PlayerActionEffect)().ToList()
+        Dim members = Effects.ToList().Concat(GeneratedEffects).OfType(Of PlayerActionEffect)().ToList()
         Dim chain = members.Where(Function(ef) ef.IsPlaying).ToList()
 
         If sender IsNot Nothing AndAlso members.Any(Function(ef) ef Is sender) Then
@@ -614,7 +613,9 @@ Public Class PlayerActionFile
 #End Region
 
 
-    Public ReadOnly Property GeneratedEffects As IList(Of ISoundAutomation) =
+    ''' <inheritdoc/>
+    <XmlIgnore()>
+    Public Property GeneratedEffects As IReadOnlyList(Of ISoundAutomation) =
         New List(Of ISoundAutomation)() Implements ISoundProducer.GeneratedEffects
 
 

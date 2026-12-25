@@ -177,7 +177,7 @@ Friend Class TestPlayerProducer
     Public Property Effects As IList(Of ISoundAutomation) = New List(Of ISoundAutomation)() Implements ISoundProducer.Effects
 
 
-    Public ReadOnly Property GeneratedEffects As IList(Of ISoundAutomation) = New List(Of ISoundAutomation)() Implements ISoundProducer.GeneratedEffects
+    Public Property GeneratedEffects As IReadOnlyList(Of ISoundAutomation) = New List(Of ISoundAutomation)() Implements ISoundProducer.GeneratedEffects
 
 #End Region
 

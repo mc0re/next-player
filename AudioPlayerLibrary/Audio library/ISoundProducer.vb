@@ -56,7 +56,10 @@ Public Interface ISoundProducer
     ''' <summary>
     ''' Automatically generated effects, not visible in the UI.
     ''' </summary>
-    ReadOnly Property GeneratedEffects As IList(Of ISoundAutomation)
+    ''' <remarks>
+    ''' A list never changed once set: the playback worker sets a new one, any thread reads the one it finds.
+    ''' </remarks>
+    Property GeneratedEffects As IReadOnlyList(Of ISoundAutomation)
 
 
     ''' <summary>

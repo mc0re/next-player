@@ -662,6 +662,21 @@ Public Class PlaybackControlsTest
 
 
     <TestMethod>
+    Public Sub Edit_ProducerAtRest_ListReadBeforeKeptWhole()
+        CreateCrossFadeList()
+        Play("A")
+        AdvanceTo(5000)
+        mDriver.StopSingle(Item("A"))
+        Dim before = Producer("A").GeneratedEffects
+
+        AddParallelAtEnd()
+
+        Assert.AreEqual(1, before.Count)
+        Assert.AreNotSame(before, Producer("A").GeneratedEffects)
+    End Sub
+
+
+    <TestMethod>
     Public Sub CrossFadeLength_EditedWhileFadeOutPending_KeptUntilNextStart()
         CreateCrossFadeList()
         Play("A")

@@ -1786,11 +1786,7 @@ Public Class AudioPlaybackLibrary
                                ValuesOf(nextProducer).ExecutionType = ExecutionTypes.MainCrossFade
             If isFadeWanted = fadeOuts.Any() Then Continue For
 
-            For Each fadeOut In fadeOuts
-                mGeneratedList.Remove(fadeOut)
-                producer.GeneratedEffects.Remove(TryCast(fadeOut, ISoundAutomation))
-            Next
-
+            DropGenerated(producer, fadeOuts)
             AddFadeOutEffects(producer)
         Next
     End Sub
@@ -1800,7 +1796,7 @@ Public Class AudioPlaybackLibrary
     ''' Drop the generated effects of the producers at rest: neither playing nor paused, and none of their generated
     ''' effects pending or running. Their next start makes new ones.
     ''' </summary>
-    ''' <remarks>Runs on the worker; the UI thread only reads these lists.</remarks>
+    ''' <remarks>Runs on the worker; the UI thread only reads these lists, each one never changed once set.</remarks>
     Private Sub DropGeneratedAtRest()
         For Each producer In mActionList.OfType(Of ISoundProducer)().Where(Function(p) Not mPlayingList.Contains(p))
             Dim generated = producer.GeneratedEffects.ToList()
@@ -1830,11 +1826,15 @@ Public Class AudioPlaybackLibrary
     ''' <summary>
     ''' Take the given generated effects from the producer and from the library.
     ''' </summary>
+    ''' <remarks>The producer gets a new list: whoever reads the old one meanwhile reads it whole.</remarks>
     Private Sub DropGenerated(producer As ISoundProducer, effects As List(Of ISoundAutomation))
+        If effects.Count = 0 Then Return
+
         For Each effect In effects
-            producer.GeneratedEffects.Remove(effect)
             mGeneratedList.Remove(effect)
         Next
+
+        producer.GeneratedEffects = producer.GeneratedEffects.Except(effects).ToList()
     End Sub
 
 

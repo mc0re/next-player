@@ -22,7 +22,7 @@ Public Class EffectGenerator
             eff.DelayBefore = duration
         End If
 
-        target.GeneratedEffects.Add(eff)
+        target.GeneratedEffects = target.GeneratedEffects.Concat({eff}).ToList()
 
         Return eff
     End Function

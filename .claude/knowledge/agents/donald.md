@@ -39,6 +39,12 @@
 - Seeks and the mark share one catch-up rule: the manual states it in full in 5.3 ("A start from the mark brings the
   show to where it would be ..."); 5.2 (waveform bar) gives the short form and refers to 5.3. "Moving the playback
   position" is the manual's term for a seek.
+- Effects: "volume effect" and "panning effect" (manual, editor headers, playlist reports); the panning effect has
+  "2D" / "3D" modes (the hint line says "in 3D"; the mode buttons are images with tool tips "Effect moves the sound
+  by panning (left - right)" / "... by coordinates (X, Y, Z)"), operations Assign / Shift / Bypass (only tool tips:
+  "Set the position; previous panning effects are ignored", "Shift the position reached by the previous panning
+  effects", "Effect is bypassed (no change to the position)"). Code and voice still say "automation" (`AddAutoPanningCommand`,
+  voice "Add panning automation", add bar tool tip "Add automation" for the volume effect).
 - Messages of the message list: `<name>: <what happened>.`; voice texts are short sentences ("Playing <name>.").
   `MessageLogControl.LogCommandExecuted` holds the texts of `CommandMessages`; `AddVoiceMessage` only speaks,
   `AddTextMessage` only writes.
@@ -58,6 +64,13 @@
   pictures), git attribute `diff=astextplain`. It is a WPF `Resource` of the exe: the About window shows a change
   only after a build, so check it with a FlowDocument render instead. The application shows it in `AboutWindow` with `TextRange.Load(..., DataFormats.Rtf)`
   (WPF reader): paragraphs, bold/italic, fonts, `\ls` bullet lists and pictures are safe.
+- Section numbers are typed text, not Word numbering; a cross reference is a `REF _Ref...` field whose `\fldrslt`
+  holds the number and title as text (some references are plain text, e.g. "(section 4.9 Comment action)"). A new
+  section means renumbering the following headings and every `\fldrslt` / plain reference by hand: grep the number.
+  Since 2026-12-25: 3.2.4 Panning effect, 3.2.5 Slide output, 3.2.6 Text output, 3.2.7 Status icons; 4.6 Panning
+  effect, 4.7 Slide, 4.8 Text outputs, 4.9 Comment action, 4.10 Auto follow.
+- The sentence to change when the add bar gets a panning button: 3.3, after `[,]`: "There is no button for it yet:
+  use the key or the voice command “Add panning automation”."
 - No key list; keys are written inline as `[Ctrl+M]` at the start of an item. Cross references read
   `(section 4.4 Audio file)`. Quotes are `\'93` / `\'94`, apostrophes `\rquote`, dashes `\endash`.
 - Section 5.1 is a run of picture-plus-key paragraphs; a plain body paragraph after `[Z]` (before the 5.2 heading)
@@ -81,14 +94,20 @@
   effect, Space started "Next" in the run of 2026-12-25; the message list showed "not ready for key '`'"). Keep the
   run short, look at the log and the message list after it, restore the example with `git checkout` if it changed.
 - `player.ps1 invoke` works from the PowerShell tool, not from `powershell.exe -Command` or `pwsh -File`.
+- A locked session gives black captures (`player.ps1 shot` and `PrintWindow` alike) while UI Automation still works.
+  Check first: the foreground window title is "Windows Default Lock Screen" when locked. Do not leave a player
+  running into the unlock (it takes the user's keys).
+- Effects cannot be added without keys: write them into the playlist copy as XML
+  (`C:\Temp\next-player\manual-panning\round1\scripts\make_playlists.py`: a 2D and a 3D panning effect after "Love
+  letters" and "Flute music"; the `Source files` folder is copied beside `Playlists` so the relative paths work).
 
 ## Pictures of the manual
 
-- 133 pictures in 246 `{\pict` groups (2026-12-25): an inline picture is `{\*\shppict{\pict ...\pngblip ...}}`
+- 134 pictures in 248 `{\pict` groups (2026-12-25, after the passive-mode picture): an inline picture is `{\*\shppict{\pict ...\pngblip ...}}`
   followed by `{\nonshppict{\pict ...\wmetafile8 ...}}` (the WMF fallback, same goal size); a floating picture is a
   `{\shp ...}` with the PNG in `{\sp{\sn pib}{\sv {\pict ...}}}` and the WMF in `{\shprslt ...}`, and its own box
   `\shpinst\shpleft\shptop\shpright\shpbottom` (twips) that must follow a size change. A `{\*\listpicture` in the
-  list table is pic001. The WPF reader shows 122 of them (plus any added).
+  list table is pic001. The WPF reader shows 123 of them.
 - Displayed size = `\picwgoal` x `\picscalex` / 100 (twips; 567 per cm); `\picw` / `\pich` are the goal in 0.01 mm
   (goal x 2540 / 1440), independent of the pixels. `\bliptag` is the first 32 bits of `\blipuid` (signed); a new
   picture gets the MD5 of its PNG as uid. Hex lines are 128 characters, CRLF.
@@ -101,5 +120,9 @@
   page or by text), `wmf-render.ps1` (a fallback WMF to PNG), `shot.ps1` (DPI-aware PrintWindow), `ui.ps1` (select,
   tab, resize, close, invoke by position through UI Automation), `setmark.ps1` (the "play from here" lane takes a
   `RangeValuePattern.SetValue` in ms: a mark without the mouse). Python with Pillow is installed (run without `-I`).
+- Current numbering (extraction of 2026-12-25, `C:\Temp\next-player\manual-panning\round1\old\index.txt`): pic006
+  window overview, pic014 volume effect row, pic073 effect targets, pic078 volume graph, pic079 "Stop after" row,
+  pic110 print window, pic112 export window. The embed script's `R`, `REPLACE`, `INSERT` are edited per pass; replacing
+  an old picture shrinks the file a lot (the old WMF fallbacks were uncompressed).
 - Numbering: the extraction names every group except a `\nonshppict` one, so a shape's WMF result has a number of
   its own (pic026 after pic025); an inserted picture shifts the numbers after it in a new extraction.

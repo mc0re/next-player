@@ -226,6 +226,21 @@ built.
 - In the "Black and white" skin the next row of the playlist has no frame (`NextFrameColor="#00FFFFFF"`): it is
   marked only by its status icon and the "Next" panel. `NextPlayer/Resources/Skins/Black and white.tps:10`. Reading,
   Wendy.
+- Wording of the two effects: the add bar's volume effect button says "Add automation"
+  (`NextPlayer/Skins/PlaylistControl.xaml:627`), its command "Effect" (`Commands.xaml:8`), its voice command "Add
+  volume automation"; the manual says "Add a volume effect". With the panning effect the tool tip is ambiguous; it is
+  matched by the UI scripts, so change it with the add bar redesign. Reading, Donald.
+- The volume effect's point tool tip reads "Time 4500 ms, value 0.90" (`WpfResources/Controls/PointListEditor.vb:117`),
+  while the volume bars and the panning graph give per cent ("panning 45 %"). Reading, Donald.
+- The volume effect's operation tool tips ("Effect's volume is assigned to targets", "... multiplied with the
+  original target's volume", "... with the target's effective volume", "Effect's volume modification is bypassed",
+  `NextPlayer/Skins/EffectTypeControl.xaml:16-34`) follow another pattern than the panning ones ("Set the position;
+  previous panning effects are ignored") and than the manual 4.5 ("Effect value is assigned to the producer(s)").
+  Reading, Donald.
+- Voice command description "Add command to playlist" for adding a comment (`Common/Voice commands/CommandList.vb:52`,
+  second column, shown in the voice settings). Reading, Donald.
+- The export window opens at 300 x 300 DIP with a large empty area above the "Export..." button
+  (`NextPlayer/Windows/ExportListWindow.xaml:9`); the manual's picture (6.2) shows it so. Donald.
 
 
 ## Manual
@@ -233,19 +248,22 @@ built.
 What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be checked in the update of 2026-12-25
 (Donald; UI Automation run with `-Copy`, no PowerPoint, no playback):
 
-- 4.9 Auto follow: "The flags are cleared upon manual selection of an item in the list" (see the "Follow" entry
+- 4.10 Auto follow: "The flags are cleared upon manual selection of an item in the list" (see the "Follow" entry
   under UI: unchecking keeps the producer in the editor).
 - 4.4: "Set the volume to the maximum ... The maximum sample value ... is shown in the tooltip".
-- 4.6 Slide and 6.3.8 PowerPoint definition (video format, "Browse by individual", kiosk time-out, the three
+- 4.7 Slide and 6.3.8 PowerPoint definition (video format, "Browse by individual", kiosk time-out, the three
   buttons): PowerPoint was not run; the pictures of the slide row and the slide preview are the old ones.
 - 6.1: report templates "under Resources/Templates", edited with "Visual Studio 2013 Community Edition".
 - 6.3.4: what the drop-down at the bottom of the position editor ("Speakers only") shows per logical channel.
 - 6.3.6: the microphone set-up path "Control Panel, Sound, Recording" on current Windows.
 - Pictures kept without a check of the expanded state: the environment drop-down (6.3.1, could not be opened by UI
   Automation), the print and export windows (6.1, 6.2: same layout, other numbers in the example).
-- Since the own window frame (task window-frame-and-startup), three pictures show the old white system title bar:
-  pic006 (the main window, section 2), pic109 (print window, 6.1), pic111 (export window, 6.2). New shots of the
-  same windows: `C:\Temp\next-player\window-frame\round1\`. Wendy.
+- Since the own window frame (task window-frame-and-startup), pic006 (the main window with its numbered areas,
+  section 2) shows the old white system title bar; the print and export windows (6.1, 6.2) were replaced from
+  `C:\Temp\next-player\window-frame\round1\`. Wendy; Donald.
+- 3.2.4, 3.2.7 and 4.6 (panning effect) have no pictures yet, and the volume effect's graph and tool row in 4.5 are
+  the old pictures (no position line, no "Remove selected point"): the screenshots could not be taken (session
+  locked, the capture came out black). Donald.
 
 
 ## Tests and code hygiene

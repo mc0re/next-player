@@ -33,6 +33,10 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   two full runs passed. `player.ps1 test` printed only the totals and no `.trx` was kept, so the test is not known:
   the script should list the failed tests with their messages and keep the result file. Run 2026-12-26, top-level
   agent.
+- `MissingFilePlaybackTest.MissingMainFile_Started_OneMessage` failed once in a full
+  run (580 ms; 1268 of 1269) and passed alone and in the next five full runs. Probably the 250 ms bound of
+  `BoundedFileCheck.Default.Exists` on a loaded machine (the check then answers "not reachable", not "File not
+  found"). Message not kept (see the entry above). Run 2026-12-26, Claus.
 - After an aborted scenario `run-smoke.ps1` goes on without a reset: S8 after the aborted S7 failed because
   "Big Ben chime" had already played in S7 and the playlist was still active (in Steve's run S8 passed, although the
   log holds only S7's start of "Big Ben chime" at 16:52:03). `.claude/tests/ui/run-smoke.ps1:288-329`. Run, Vibeke.
@@ -56,23 +60,16 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 - `PlayerActionCollection.CanAffectStructure` and `CanAffectTriggers` answer False for a change without a property
   (an item replaced with `Items(i) = x`, `ResetItem`): the structure is not arranged and no snapshot is taken. No
   code replaces items today. `PlayerActionCollection.vb` (`Notifications checkers`). Reading, Claus.
-- A cross-fade cuts the previous track at once when effect rows sit between the two: in the example "Love letters"
-  (its "Fade effect" and "Pan effect" below it) stops the instant "Undiscovered creature" starts, by its trigger or
-  by "Next"; the log has no "fades out" line. With the two effects disabled, "Flute music" before the same item
-  fades out over 7 s as decided (both positions shown, "Auto fade out ended" 7.2 s later). Probable cause:
-  `AddFadeOutEffects` takes `ValuesOf(producer).NextAction`, which for "Love letters" is its own effect row, not a
-  producer (`AudioPlayerLibrary/Audio library/AudioPlaybackLibrary.vb:1760`). Run 2026-12-26
-  (`C:\Temp\next-player\live-run\round1\journal.txt`, S1, S4, S4d), Vibeke.
-- "Next" after a file that cannot start points at that file's own effect rows: with "Love letters" missing the
-  "Next" panel says "Fade effect"; "Next" starts it, it ends at once ("Effect 'Fade effect' ended: its targets have
-  stopped"), then "Pan effect": three presses in silence before "Undiscovered creature". Probably the same
-  `NextAction` (`AudioPlaybackLibrary.vb:1008`, the pass-over branch of `PlayMain`). Run 2026-12-26 (live-run S3),
-  Vibeke.
-- Local parallels below a main-line effect row are never offered: "Chime" (2) and "Chime 2" (3) of the example
-  ("Press 2 to play...") stay disabled while "Love letters" plays, as before any start and after "Next". The
-  structure makes the effect row their owner (`PlaylistStructureLibrary.vb:258, 271`), but an effect start never
-  becomes `mParallelOwner` (`AudioPlaybackLibrary.vb:1048-1050`). With the effects disabled the two are offered
-  (also before the start) and "2" plays "Chime". Run 2026-12-26 (live-run S5, S5b), Vibeke.
+- The effect rows below a disabled or deleted track act on the track above it: the structure attaches a main-line
+  effect row to the previous main producer (targets, "Last producer" reference) and, since the parallel fix, gives
+  the parallels below it to the action above as well. In the example, disabling only "Love letters" makes "Fade
+  effect" and "Pan effect" start with "Flute music" and fade and pan it; with manual rows "Next" lands on them.
+  Should a disabled (deleted) track take its effect rows with it? Needs the user. `PlaylistStructureLibrary.vb`
+  (`ArrangeMainAction`, `SetEffectTargets`); pinned as it is by `DisabledTrack_EffectRowsBelow_ActOnTrackAboveAndAreNext`
+  and `DeletedTrack_NextGivenForIt_StartsTheNextTheEditShows`. Reading, Claus.
+- When the track whose parallels are on offer is deleted and "Next" becomes an effect row (now attached to the track
+  above), only the global parallels are offered until the next main start: the offer reads the parallels of "Next",
+  and an effect row owns none. `AudioPlaybackLibrary.OfferParallels`. Reading, Claus.
 - Two "Next" 0.1 to 0.2 s apart start two items: from idle "Flute music" and 213 ms later "Love letters"; on
   "Love letters" the second press started the cross-fade item 120 ms later (and cut "Love letters"). The guard of
   "'Next' twice on the item just started is ignored" only catches a second press that still names the started
@@ -234,17 +231,13 @@ built.
 - A missing file is reported in two wordings: at load "Cannot open as audio file '<full path>'" (cut off at the
   message list's width), at the start "File not found: <name>". Its round parallel button stays enabled. Run
   2026-12-26 (live-run S3), Vibeke.
-- A volume effect added by the operator is named "Auto fade out", the name of the generated cross-fade fade-outs
-  (`PlayerActions/Data models/PlayerActionVolumeAutomation.vb:103`): the log line "Effect 'Auto fade out' ended" can
-  mean either. Run 2026-12-26 (key `.`), Vibeke.
 - The add bar's flyouts do not open by UI Automation while the desktop is locked (invoking the group buttons does
   nothing after the lock); unlocked they open. Whether an inactive, unlocked window refuses too is not known. Opened
   by UI Automation, two flyouts can be open at once (nothing closes the first). Run 2026-12-25 23:58, Vibeke.
 - The round button beside the editor's volume bar (set to maximum) has no help text in UI Automation; the duration
   text of an effect row ("Bounce") has no tool tip while those of the files have. Run (`tree`), Vibeke.
 - Log wording: "Trigger 'X' activated because 'Love letters' position is between 1650 and 1650" gives the playlist
-  clock, not the named track's position; "Started main action 'Love letters'" is logged for a file that then
-  cannot start (`NotificationCollection.vb:210`, `AudioPlaybackLibrary.vb:550`). Run 2026-12-26, Vibeke.
+  clock, not the named track's position (`NotificationCollection.vb:210`). Run 2026-12-26, Vibeke.
 
 
 - A file dropped on the middle band of a playlist row, before either drop mark appears, is inserted before that row

@@ -66,7 +66,9 @@
 - `ActiveMainAction` is not "the main action started last": `SetMainProducer` never overwrites it, so for files it
   stays at the first main item. `SetActiveActions` alone gives a wrong "Next" after an edit; `PlaylistChanged`
   uses `mLastStartedMain` and the position in the list instead.
-- Generated fades (`EffectGenerator`): `ReferenceAction` is the target, fade-in from start, fade-out before end with
+- Generated fades (`EffectGenerator`, which names them "Auto fade in / out"; a volume effect made with the
+  `PlayerActionEffect(genType)` constructor, as the add bar does, is "Fade out" / "Fade in"): `ReferenceAction` is the
+  target, fade-in from start, fade-out before end with
   `DelayBefore` = fade length, `ExecutionType` Parallel (a pause pauses them with their track, `PauseAll`); they live
   in `mGeneratedList` and in the producer's `GeneratedEffects`. The structure no longer clears `GeneratedEffects`:
   the library drops them for producers at rest (`DropGeneratedAtRest` in `PlaylistChanged` / `Reset`, pending =
@@ -75,8 +77,10 @@
 - Cross-fade (`MainCrossFade`): `DelayBefore` is both the start delay and the fade length (fade-in of the item,
   fade-out of the producer before it). Setting the execution type forces `TimedBeforeEnd` / `LastProducer`
   (`PlayerAction.ExecutionType`), but a loaded file applies its own `DelayType` afterwards, so a `.tpl` can hold a
-  "from start" cross-fade (the example's "Undiscovered creature"). A fade-out is generated only when the producer's
-  `NextAction` is the cross-fade item: an effect between them means no fade-out. A cross-fade start by its trigger or
+  "from start" cross-fade (the example's "Undiscovered creature"). A fade-out is generated when the next main
+  PRODUCER after the track (`GetNextMainProducer`, `GetCrossFadeAfter`) cross-fades: effect rows and text /
+  PowerPoint cues between are passed (comments, disabled rows, parallels are never in the `NextAction` chain); a
+  main producer between (MainContinuePrev) takes the fade-out, the first track is cut. A cross-fade start by its trigger or
   "Next" (`FadeOutPrevious`) keeps a previous track with a fade-out playing (`mFadingOut`; a waiting fade-out starts
   now, in a catch-up from the cross-fade's time); the fade-out's "Stop after" ends it (`SimulateEndReached`). A track
   without a fade-out and the other main rows stop at once, except effects on a fading track (`mFadeCompanions`, stop
@@ -180,6 +184,11 @@
   raises `StartFailed` (UI or player thread); the manager passes it on run-checked like an end, `NotifyStartFailed`
   always returns the producer in `Stopping`. `PlayerActionFile.CheckCanStart` = has a player or the file exists
   (a playing/paused file restarts from memory); it marks `IsLoadingFailed` and logs "File not found: <file>".
+  A producer passed over (either way) goes into `mPassedOver` until it starts; "Next" (pass-over branch, failed open
+  unless chosen, the edit rule and "Next" on a deleted item, all through `GetMainAfter` / `PassOverIdleRows`) passes
+  the main-line effect rows whose targets are all passed over. Rows below a disabled or deleted track are attached
+  to the track above by the structure, so they are not passed (open question in the Backlog).
+  "Started main/parallel action" is logged only for an action that really starts (`Play`, after `PlayMain`).
 - Keep-awake: `PlaybackKeepAwake.IsAwakeNeeded(isActive, isManuallyPaused, isSounding)` is the one
   decision (user: held while the clock runs or a sound plays); the window updates it in `StateChangedHandler`.
   `IsSounding` (library `PlaybackStatus`, manager flag 8) = a sound producer in `mPlayingList` plays; unlike
@@ -289,6 +298,14 @@
   `mParallelOwner` (last main track or cue started, not an effect row; before any start / when deleted: `NextAction`);
   `AudioManager.CreateState` keeps the manual, enabled, executable ones, so key N = `ParallelIndex` N.
   `PlaylistStructureLibrary.GetGlobalParallels` is pure (the worker calls it); `ArrangeStructure` numbers globals.
+  A main-line effect row owns no parallels: those below it belong to the last main action above that is not an
+  effect row (`StructureDataDuringCalc.ParallelOwner`; `ParallelParent` too), numbered on across the rows. Only
+  `EffectTargetParallel = All` still means "the parallels since the last main row" (`ParallelsBelowLastMain`); trigger
+  references of parallels are unchanged (an effect row is still "the last action").
+- Tests of playback rules must use the example's shape: a track, its main-line effect rows (targets through
+  `EffectTargetMain = Last` + `ArrangeStructure`, or by hand + `TargetsChanged`), then its parallels or the next
+  track. Tests without effect rows between let the cross-fade, parallel-offer and "Next" defects of the live run
+  (2026-12-26) pass; two `PlayFromMarkPlaybackTest.CrossFadeExample_*` tests had even pinned the wrong cut.
 - To show that a test catches a fault: comment out the one call, `player.ps1 build`, run the named tests, restore.
 - `TestPlaybackDriver.Restart` mirrors "Again"; `TestMessageLog.Commands` records `LogCommandExecuted` as
   "Message arg1 arg2"; `TestFailingList` throws on enumeration on demand.
@@ -308,7 +325,10 @@
   (Start raises StartFailed); the driver passes failed starts to the library after its tick, as the manager does;
   `TestMessageLog.FileErrors` records `LogFileError`. Tests: `MissingFilePlaybackTest`, `AudioManagerQueueTest`.
 - `TestPlaylistUtility.CreateCollection` names cannot hold spaces; set `ExecutionType = MainCrossFade` before the
-  delay type, which it overwrites. Build the list, change it, then create the driver.
+  delay type, which it overwrites. Build the list, change it, then create the driver. `EffectTargetMain` of the test
+  effects does not notify: call `mList.ArrangeStructure()` after setting it.
+- Log lines in a test: `New LoggerConfiguration().WriteTo.Sink(New InMemorySink())` (`Serilog.Sinks.InMemory`,
+  referenced by PlayerTests) set as `ILogger` before the driver; `sink.LogEvents` + `RenderMessage()`.
 
 ## Durations (`AudioPlayerLibrary/Duration library`)
 

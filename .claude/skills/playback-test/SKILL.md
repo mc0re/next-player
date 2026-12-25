@@ -63,6 +63,9 @@ The driver mirrors `AudioManager`: when `AudioManager` changes how it calls the 
 ## Effects and cues
 
 - A plain effect has no duration: set `HasDuration = False` on its test action, and fill `TestPlayerEffect.TargetList` by hand (the driver does not resolve targets).
+- A rule about what follows a track (cross-fade, "Next", the parallels on offer) needs the example's shape: the track,
+  its main-line effect rows (`EffectTargetMain = EffectTargets.Last`, then `mList.ArrangeStructure()`), then its
+  parallels or the next track. Without effect rows between, the live-run defects of 2026-12-26 passed every test.
 - `TestPlayerCue` stands for an item without a position (text, PowerPoint).
 - An effect or file started part-way (a catch-up after a start from the mark) reports its offset through `PrepareStartAt`; assert on the driver's recorded start positions.
 

@@ -495,6 +495,7 @@ Public Class PlayerActionFile
     ''' <summary>
     ''' Where the panning effects put the sound; the own position when none does.
     ''' </summary>
+    ''' <remarks>Not limited: stacked offsets may pass -1..1 (the output limits the balance).</remarks>
     <XmlIgnore()>
     <IgnoreForReport()>
     Public ReadOnly Property EffectivePosition As SoundPosition Implements ISoundProducer.EffectivePosition
@@ -1058,6 +1059,10 @@ Public Class PlayerActionFile
     ''' <summary>
     ''' Set volume, mute state and panning into <see cref="IAudioPlayer.PlaybackInfo"/>.
     ''' </summary>
+    ''' <remarks>
+    ''' The one place the balance is limited to -1..1 (panning effects may stack beyond); coordinates are passed as
+    ''' they are, beyond -1..1 the sound is outside the room.
+    ''' </remarks>
     Private Sub SetPlaybackInfo(actualVolume As Single, position As SoundPosition)
         If mPlayer Is Nothing Then Return
 
@@ -1067,10 +1072,12 @@ Public Class PlayerActionFile
 
             Select Case SoundPositionMode
                 Case SoundPositionModes.FixedToChannels
+                    ' The output still applies the panning value to the speaker positions: centre it
+                    .Panning = 0
                     .PanningModel = PanningModels.Fixed
 
                 Case SoundPositionModes.Panning
-                    .Panning = CSng(position.X)
+                    .Panning = CSng(Math.Max(-1, Math.Min(1, position.X)))
                     .PanningModel = PanningModels.ConstantPower
 
                 Case SoundPositionModes.Coordinates

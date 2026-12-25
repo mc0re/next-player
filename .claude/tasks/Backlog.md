@@ -100,6 +100,14 @@ stay, by design, not changed:
   Reasoning, not measured; Rene.
 - Stereo to one output at centre sums to 1.414 (constant-power panning of both channels into one speaker). By
   design, not changed; pinned by the panning tests. `SoundPositionUtility.vb`. Rene.
+- The 2D panning law loses level away from the centre: a mono file on one output gets 1.0 at balance 0 and 0.5
+  at -1 / 1 (-6 dB); on two outputs (X -1 and 1) 0.7071 per output at the centre, 0.7071 on one output at full
+  right (-3 dB of power); on four outputs the power drops by 4.3 dB. A left-to-right panning effect dips at both
+  ends. `AudioChannelLibrary/Panning/PanningCoefficientGenerator.vb:48-49` (the first factor applies the model to
+  `|P| / 2` on top of the speaker factor). Throw-away measurement test, Claus.
+- The keyboard commands "pan left / right" add a step to `Balance` without a limit
+  (`NextPlayer/Windows/PlayerWindow.xaml.vb:1155, 1168`): the saved balance can pass -1..1 and the opposite key
+  needs extra presses to come back. The output limits it (`PlayerActionFile.SetPlaybackInfo`). Reading, Claus.
 
 
 ## Threading
@@ -261,6 +269,9 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - The window overview in section 2 (pic006) shows the message list's "Loading ..." line with the path of the
   playlist copy the picture was taken from (`C:\Temp\next-player\manual-panning\...`), not an installation path.
   Donald.
+- 4.6 panning effect, "Shift": "the result stays between -1 and 1" (`LocalHelp.rtf:18508`) is no longer true: an
+  offset is not clamped (the balance is limited at the output, coordinates beyond -1..1 put the sound outside the
+  room). Claus.
 
 
 ## Tests and code hygiene

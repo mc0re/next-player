@@ -132,7 +132,12 @@
   value sits in `mEffectiveVolume`).
 - Panning effect: curves hold -1..1 (`AutomationPointCollection.MinimumY = -1`, set by the effect when it creates
   its lists; `Add` clamps, the serializer adds through the getter's list); a curve without points leaves its axis
-  (`GetAnimationValue` alone would give 1 for an empty list). Effective positions never touch the saved
+  (`GetAnimationValue` alone would give 1 for an empty list). Offsets (`Multiply` from the own position,
+  `ChainMultiply` from the chain) are not clamped; the one 2D clamp is `PlayerActionFile.SetPlaybackInfo`
+  (also catches an own `Balance` beyond -1..1, which the keyboard panning commands can produce). 3D coordinates
+  beyond -1..1 reach `PositionCoefficientGenerator`, which picks the outputs of `Room3D.LimitToRoom(source)` (the
+  2D layouter returns no outputs for a point outside the room: silence) and keeps the real distance (quieter,
+  later). Effective positions never touch the saved
   `Balance`/`X`/`Y`/`Z`; `PrepareStartAt` and a `SoundPositionMode` change reset them. An effect moves only targets
   of its own mode (`ISoundProducer.PositionMode`: Nothing for a file fixed to channels); the others count in
   `HasUnaffectedTargets` (user's rule: mixed modes are ignored).
@@ -235,5 +240,14 @@
   only); `AudioOutputTest.CreateProvider` builds a provider without a player; handler leaks are counted through the
   `PropertyChangedEvent` field of `PropertyChangedHelper`.
 - `WaveStream.TotalTime` is rounded to milliseconds (`TimeSpan.FromSeconds`).
+- 2D output (`PanningCoefficientGenerator`): per output `model(PanningModel, |P|/2) * ConstantPower(|s - P/2|)`,
+  `s` = the output's X among the logical channel's enabled outputs scaled to -0.5..0.5 (0 when all X are equal);
+  `GetModelValue` is 0 outside 0..1. `Fixed` and `ConstantPower` give the same factor at P = 0, so "fixed to
+  channels" sounds like panning at balance 0. The source channels reach an output through the link's mapping
+  (`SourceToMono`; the default mapping pans the links -1..1, so stereo L/R stay apart). A first-start environment
+  creates links with index and count (`CreateNewLink`); links from `TestAudioEnvironmentStorage` have neither, so
+  their default mappings pan 0: give the mapping in the definition (`"1:0:+|-1,++|-1"`).
+- `New PlayerActionFile(fileName)` is the constructor of a new action (add dialog, drag and drop); the
+  parameterless one is the serializer's. `SoundPositionMode` has no `DefaultValue`: always written to the `.tpl`.
 - `Room2DLayouter` publishes a finished `LayoutState` (one reference) so player threads never see a half-built
   layout; `Polygon2D.Contains` counts a point on a side as outside (walls are handled in the layouter).

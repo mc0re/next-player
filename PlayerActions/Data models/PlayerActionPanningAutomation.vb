@@ -9,7 +9,8 @@ Imports Common
 ''' </summary>
 ''' <remarks>
 ''' The curves hold -1..1 as the file's balance and coordinates: -1 is left, back or floor, 0 the centre, 1 right,
-''' front or ceiling. A curve without points does not move its axis.
+''' front or ceiling. A curve without points does not move its axis. An offset may leave -1..1: the output limits
+''' the balance, coordinates beyond place the sound outside the room.
 ''' </remarks>
 <Serializable>
 Public Class PlayerActionPanningAutomation
@@ -284,7 +285,8 @@ Public Class PlayerActionPanningAutomation
     ''' <remarks>
     ''' Per axis the effect moves: Assign - the curve's value, ignoring the earlier panning effects; Multiply - the
     ''' curve's value added to the target's own position; ChainMultiply - added to the position after the earlier
-    ''' panning effects. Bypass returns the target to its own position. Every axis stays in -1..1.
+    ''' panning effects. Bypass returns the target to its own position. An offset is not limited, so stacked effects
+    ''' may pass -1..1 and come back; in 2D the file limits the balance it hands to its output.
     ''' </remarks>
     Private Sub ApplyToTargets(op As EffectOperationTypes)
         Dim targets = TargetList.Where(Function(t) t.IsPlaying AndAlso IsMovable(t)).ToList()
@@ -355,8 +357,7 @@ Public Class PlayerActionPanningAutomation
     Private Shared Function CombineAxis(baseValue As Double, curve As Double?, isOffset As Boolean) As Double
         If Not curve.HasValue Then Return baseValue
 
-        Dim value = If(isOffset, baseValue + curve.Value, curve.Value)
-        Return Math.Max(-1, Math.Min(1, value))
+        Return If(isOffset, baseValue + curve.Value, curve.Value)
     End Function
 
 #End Region

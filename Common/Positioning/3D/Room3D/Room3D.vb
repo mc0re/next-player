@@ -553,6 +553,17 @@ Public Class Room3D
 
 
     ''' <summary>
+    ''' The point of the room nearest to the given one: the point itself when inside, else on the walls.
+    ''' </summary>
+    Public Function LimitToRoom(c As IPoint3D) As IPoint3D
+        Return Point3DHelper.Create(
+            Math.Max(-XLeft, Math.Min(XRight, c.X)),
+            Math.Max(-YBack, Math.Min(YFront, c.Y)),
+            Math.Max(-ZBelow, Math.Min(ZAbove, c.Z)))
+    End Function
+
+
+    ''' <summary>
     ''' Project the given point to the room's walls.
     ''' </summary>
     ''' <remarks>

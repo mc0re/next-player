@@ -1,6 +1,7 @@
 Status: 2026-12-25 engine and editor DONE (build clean, 814 tests, smoke 8/8); manual DONE (3.2.4 playlist row,
 4.6 editor with 2D and 3D pictures, `[,]` in 3.3, status bar in 3.2.7, 5.2, volume 4.5 text and pictures brought up to
-date, window overview with the new frame). Next: the add bar sub-menus (Anna designs, the command exists already;
+date, window overview with the new frame); offsets no longer clamped (engine, tests). Next: a "Multiply" (offset
+from the own position) button in the editor (Wendy), the add bar sub-menus (Anna designs, the command exists already;
 then the 3.3 sentence "There is no button for it yet ..." changes), a run with sound on two outputs.
 
 # Panning effect: automate the balance like the volume
@@ -46,7 +47,11 @@ start it.
 - The effect has a 2D / 3D switch like the file's own panning setting: one balance curve in 2D, three curves
   (X, Y, Z) in 3D.
 - "After the previous effects" is an offset: the curve's value is added to what the previous panning effects
-  produced, limited to -1..1.
+  produced ("Multiply": to the target's own position). An offset is not clamped (user, 2026-12-25): stacked effects
+  may pass -1..1 and come back. In 2D the file limits the balance once, where it hands it to its output
+  (`PlayerActionFile.SetPlaybackInfo`); in 3D a coordinate beyond -1..1 is a source outside the room, which plays
+  through the outputs of the nearest point of the room (`Room3D.LimitToRoom`) at the level and delays of its real
+  distance.
 - Mixed modes do not work: a 2D effect on a target that plays by coordinates, or a 3D effect on a target that
   plays by balance, is ignored for that target; the editor shows a hint.
 - The offset mode is called "Shift" in the UI, with a plus image (not the volume effect's two asterisks). Tool

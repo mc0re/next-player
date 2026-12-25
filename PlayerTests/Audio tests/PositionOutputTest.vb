@@ -112,6 +112,79 @@ Public Class PositionOutputTest
 
 
     <TestMethod>
+    <DataRow(1.5F, 0.5F, 0.5F)>
+    <DataRow(-1.5F, 0.5F, 0.5F)>
+    <DataRow(0.0F, 1.5F, 0.5F)>
+    <DataRow(0.0F, -1.5F, 0.5F)>
+    <DataRow(0.5F, 0.5F, 2.0F)>
+    <DataRow(2.0F, 2.0F, 0.5F)>
+    Public Sub PositionCoef_SourceOutsideRoom_Audible(x As Single, y As Single, z As Single)
+        Dim env = CreateEnvironment()
+
+        Assert.IsTrue(GetTotalVolume(env, x, y, z) > 0.01)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PositionCoef_SourceFartherOutside_Quieter()
+        Dim env = CreateEnvironment()
+
+        Dim onWall = GetTotalVolume(env, 1, 0.5F, 0.5F)
+        Dim near = GetTotalVolume(env, 1.5F, 0.5F, 0.5F)
+        Dim far = GetTotalVolume(env, 3, 0.5F, 0.5F)
+
+        Assert.IsTrue(onWall > near)
+        Assert.IsTrue(near > far)
+        Assert.IsTrue(far > 0)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(1.5F, 2, 1)>
+    <DataRow(-1.5F, 1, 2)>
+    Public Sub PositionCoef_SourceOutsideSide_ThatSideOutput(x As Single, playing As Integer, silent As Integer)
+        Dim env = CreateEnvironment()
+        Dim factory As New PositionCoefficientGeneratorFactory(env.LastLogicalChannel, env, 1)
+
+        Dim g = factory.Create(CreateInfo(x, 0.5F, 0.5F))
+
+        Assert.IsTrue(g.Generate(playing).Sum(Function(m) m.Volume(0)) > 0.01)
+        Assert.AreEqual(0.0F, g.Generate(silent).Sum(Function(m) m.Volume(0)))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PositionCoef_SourceFartherOutside_LaterDelay()
+        Dim env = CreateEnvironment()
+        Dim factory As New PositionCoefficientGeneratorFactory(env.LastLogicalChannel, env, 1)
+
+        Dim onWall = factory.Create(CreateInfo(1, 0.5F, 0.5F)).Generate(2).Single().Delay
+        Dim near = factory.Create(CreateInfo(1.5F, 0.5F, 0.5F)).Generate(2).Single().Delay
+        Dim far = factory.Create(CreateInfo(3, 0.5F, 0.5F)).Generate(2).Single().Delay
+
+        Assert.AreEqual(0, onWall, 0.01)
+        Assert.IsTrue(onWall < near)
+        Assert.IsTrue(near < far)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(7.0, 0.0, 1.0, 5.0, 0.0, 1.0)>
+    <DataRow(-7.0, -8.0, 5.0, -5.0, -6.0, 4.0)>
+    <DataRow(1.0, 2.0, -1.0, 1.0, 2.0, 0.0)>
+    <DataRow(1.0, 2.0, 3.0, 1.0, 2.0, 3.0)>
+    Public Sub Room3D_LimitToRoom_NearestPointInside(x As Double, y As Double, z As Double, ex As Double, ey As Double, ez As Double)
+        Dim room As New Room3D With {.XLeft = 5, .XRight = 5, .YFront = 6, .YBack = 6, .ZAbove = 4, .ZBelow = 0}
+
+        Dim p = room.LimitToRoom(Point3DHelper.Create(x, y, z))
+
+        Assert.AreEqual(ex, p.X, 0.0001)
+        Assert.AreEqual(ey, p.Y, 0.0001)
+        Assert.AreEqual(ez, p.Z, 0.0001)
+    End Sub
+
+
+    <TestMethod>
     Public Sub VolumeProvider_PositionDelay_InFrames()
         Dim env = CreateEnvironment()
         Dim info = CreateInfo(-0.5F, 0.75F, 0.5F)

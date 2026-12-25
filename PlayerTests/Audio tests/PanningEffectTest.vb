@@ -91,9 +91,9 @@ Public Class PanningEffectTest
 
 
     <TestMethod>
-    <DataRow(0.8, 0.5F, 1.0)>
-    <DataRow(-0.8, -0.5F, -1.0)>
-    Public Sub PanningEffect_OffsetBeyondRange_Clamped(ownX As Double, curveY As Single, expected As Double)
+    <DataRow(0.8, 0.5F, 1.3)>
+    <DataRow(-0.8, -0.5F, -1.3)>
+    Public Sub PanningEffect_OffsetBeyondRange_NotClamped(ownX As Double, curveY As Single, expected As Double)
         Dim target = CreateTarget()
         target.OwnPosition = New SoundPosition(ownX)
         Dim pan = CreatePan(target, Pt(0, curveY))

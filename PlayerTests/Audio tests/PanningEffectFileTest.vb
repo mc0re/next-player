@@ -154,6 +154,69 @@ Public Class PanningEffectFileTest
 
 
     <TestMethod>
+    Public Sub File_MultiplyThenChain_AddedToOffset()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Balance = 0.2
+        Dim first = CreatePan(EffectOperationTypes.Multiply, Pt(0, 0.25F))
+        Dim second = CreatePan(EffectOperationTypes.ChainMultiply, Pt(0, 0.25F))
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(first, second)
+
+        Tick(file, 100, first, second)
+
+        Assert.AreEqual(0.7, file.EffectivePosition.X, 0.0001)
+
+        Tick(file, 200, first, second)
+
+        Assert.AreEqual(0.7, file.EffectivePosition.X, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_ChainThenMultiply_OffsetFromOwn()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Balance = 0.2
+        Dim first = CreatePan(EffectOperationTypes.ChainMultiply, Pt(0, 0.5F))
+        Dim second = CreatePan(EffectOperationTypes.Multiply, Pt(0, 0.25F))
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(first, second)
+
+        Tick(file, 100, first, second)
+
+        Assert.AreEqual(0.45, file.EffectivePosition.X, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_MultiplyCoordinates_OffsetFromOwn()
+        Dim file = CreateFile(SoundPositionModes.Coordinates)
+        file.X = 0.1
+        file.Y = 0.2
+        file.Z = 0.3
+        Dim pan = CreatePan(EffectOperationTypes.Multiply, Pt(0, 0.25F))
+        pan.PositionMode = PositionAutomationModes.Coordinates
+        pan.YPointList.Add(Pt(0, -0.5F))
+        Attach(file, pan)
+        StartFile(file)
+        StartEffects(pan)
+
+        Tick(file, 100, pan)
+
+        Assert.AreEqual(0.35, file.EffectivePosition.X, 0.0001)
+        Assert.AreEqual(-0.3, file.EffectivePosition.Y, 0.0001)
+        Assert.AreEqual(0.3, file.EffectivePosition.Z, 0.0001)
+
+        Tick(file, 200, pan)
+
+        Assert.AreEqual(0.35, file.EffectivePosition.X, 0.0001)
+        Assert.AreEqual(-0.3, file.EffectivePosition.Y, 0.0001)
+        Assert.AreEqual(0.3, file.EffectivePosition.Z, 0.0001)
+    End Sub
+
+
+    <TestMethod>
     Public Sub File_PanningEffectLast_VolumeEffectApplies()
         Dim file = CreateFile(SoundPositionModes.Panning)
         Dim volume As New PlayerActionEffect() With {.Name = "Level", .OperationType = EffectOperationTypes.Assign}
@@ -166,6 +229,130 @@ Public Class PanningEffectFileTest
         Tick(file, 100, volume, pan)
 
         Assert.AreEqual(0.5, file.EffectiveVolume, 0.0001)
+    End Sub
+
+#End Region
+
+
+#Region " Offsets beyond -1..1 "
+
+    <TestMethod>
+    <DataRow(0.5, 0.8F, -0.5F, 0.8)>
+    <DataRow(-0.5, -0.8F, 0.5F, -0.8)>
+    Public Sub File_ChainedOffsetsLeaveRange_ComeBack(own As Double, first As Single, second As Single, expected As Double)
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        file.Balance = own
+        Dim f = CreatePan(EffectOperationTypes.ChainMultiply, Pt(0, first))
+        Dim s = CreatePan(EffectOperationTypes.ChainMultiply, Pt(0, second))
+        Attach(file, f, s)
+        StartFile(file)
+        StartEffects(f, s)
+
+        Tick(file, 100, f, s)
+
+        Assert.AreEqual(expected, file.EffectivePosition.X, 0.0001)
+        Assert.AreEqual(expected, mPlayer.PlaybackInfo.Panning, 0.0001)
+
+        Tick(file, 200, f, s)
+
+        Assert.AreEqual(expected, file.EffectivePosition.X, 0.0001)
+        Assert.AreEqual(expected, mPlayer.PlaybackInfo.Panning, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(0.5, 0.8F, 1.3, 1.0F)>
+    <DataRow(-0.5, -0.8F, -1.3, -1.0F)>
+    Public Sub PlaybackInfo_BalanceBeyondRange_LimitedAtOutput(own As Double, offset As Single, effective As Double, output As Single)
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        file.Balance = own
+        Dim pan = CreatePan(EffectOperationTypes.Multiply, Pt(0, offset))
+        Attach(file, pan)
+        StartFile(file)
+        StartEffects(pan)
+
+        Tick(file, 100, pan)
+
+        Assert.AreEqual(effective, file.EffectivePosition.X, 0.0001)
+        Assert.AreEqual(output, mPlayer.PlaybackInfo.Panning, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaybackInfo_OwnBalanceBeyondRange_LimitedAtOutput()
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        file.Balance = 1.5
+
+        StartFile(file)
+
+        Assert.AreEqual(1.0F, mPlayer.PlaybackInfo.Panning, 0.0001)
+        Assert.AreEqual(1.5, file.EffectivePosition.X, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(0, EffectOperationTypes.Multiply, 0.5F, 0.8F, 1.3)>
+    <DataRow(0, EffectOperationTypes.Multiply, -0.5F, -0.8F, -1.3)>
+    <DataRow(0, EffectOperationTypes.ChainMultiply, 0.5F, 0.8F, 1.3)>
+    <DataRow(0, EffectOperationTypes.ChainMultiply, -0.5F, -0.8F, -1.3)>
+    <DataRow(1, EffectOperationTypes.Multiply, 0.5F, 0.8F, 1.3)>
+    <DataRow(1, EffectOperationTypes.Multiply, -0.5F, -0.8F, -1.3)>
+    <DataRow(1, EffectOperationTypes.ChainMultiply, 0.5F, 0.8F, 1.3)>
+    <DataRow(1, EffectOperationTypes.ChainMultiply, -0.5F, -0.8F, -1.3)>
+    <DataRow(2, EffectOperationTypes.Multiply, 0.5F, 0.8F, 1.3)>
+    <DataRow(2, EffectOperationTypes.Multiply, -0.5F, -0.8F, -1.3)>
+    <DataRow(2, EffectOperationTypes.ChainMultiply, 0.5F, 0.8F, 1.3)>
+    <DataRow(2, EffectOperationTypes.ChainMultiply, -0.5F, -0.8F, -1.3)>
+    Public Sub PlaybackInfo_CoordinateOffsetBeyondRange_NotLimited(axis As Integer, op As EffectOperationTypes, own As Single, offset As Single, expected As Double)
+        Dim file = CreateFile(SoundPositionModes.Coordinates, True)
+        file.X = own
+        file.Y = own
+        file.Z = own
+        Dim pan = CreatePan(op)
+        pan.PositionMode = PositionAutomationModes.Coordinates
+
+        Select Case axis
+            Case 0
+                pan.AutomationPointList.Add(Pt(0, offset))
+            Case 1
+                pan.YPointList.Add(Pt(0, offset))
+            Case Else
+                pan.ZPointList.Add(Pt(0, offset))
+        End Select
+
+        Attach(file, pan)
+        StartFile(file)
+        StartEffects(pan)
+
+        Tick(file, 100, pan)
+
+        Dim effective = {file.EffectivePosition.X, file.EffectivePosition.Y, file.EffectivePosition.Z}
+        Dim output = {mPlayer.PlaybackInfo.X, mPlayer.PlaybackInfo.Y, mPlayer.PlaybackInfo.Z}
+
+        For idx = 0 To 2
+            Dim want = If(idx = axis, expected, CDbl(own))
+            Assert.AreEqual(want, effective(idx), 0.0001)
+            Assert.AreEqual(want, CDbl(output(idx)), 0.0001)
+        Next
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_ChainedCoordinateOffsets_NotLimited()
+        Dim file = CreateFile(SoundPositionModes.Coordinates, True)
+        file.X = 0.5
+        Dim first = CreatePan(EffectOperationTypes.ChainMultiply, Pt(0, 0.8F))
+        first.PositionMode = PositionAutomationModes.Coordinates
+        Dim second = CreatePan(EffectOperationTypes.ChainMultiply, Pt(0, 0.5F))
+        second.PositionMode = PositionAutomationModes.Coordinates
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(first, second)
+
+        Tick(file, 100, first, second)
+
+        Assert.AreEqual(1.8, file.EffectivePosition.X, 0.0001)
+        Assert.AreEqual(1.8, mPlayer.PlaybackInfo.X, 0.0001)
     End Sub
 
 #End Region
@@ -282,6 +469,20 @@ Public Class PanningEffectFileTest
 
 
     <TestMethod>
+    Public Sub PlaybackInfo_SwitchedToFixedWhilePlaying_Centred()
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        file.Balance = 0.7
+        StartFile(file)
+        Assert.AreEqual(0.7F, mPlayer.PlaybackInfo.Panning, 0.0001)
+
+        file.SoundPositionMode = SoundPositionModes.FixedToChannels
+
+        Assert.AreEqual(PanningModels.Fixed, mPlayer.PlaybackInfo.PanningModel)
+        Assert.AreEqual(0.0F, mPlayer.PlaybackInfo.Panning)
+    End Sub
+
+
+    <TestMethod>
     Public Sub PlaybackInfo_PannedFileEffectStopped_SavedBalance()
         Dim file = CreateFile(SoundPositionModes.Panning, True)
         file.Balance = 0.3
@@ -374,6 +575,53 @@ Public Class PanningEffectFileTest
         StringAssert.Contains(xml, "<PositionMode>Coordinates</PositionMode>")
         StringAssert.Contains(xml, "<YPointList>")
         StringAssert.Contains(xml, "<ZPointList>")
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(PositionAutomationModes.Balance)>
+    <DataRow(PositionAutomationModes.Coordinates)>
+    Public Sub Save_MultiplyEffectReloaded_OffsetFromOwn(mode As PositionAutomationModes)
+        Dim list As New PlayerActionCollection()
+        list.Items.Add(New PlayerActionFile() With {.Name = "Rain", .FileToPlay = "rain.wav"})
+        Dim coordinates = mode = PositionAutomationModes.Coordinates
+        Dim pan = CreatePan(EffectOperationTypes.Multiply, Pt(0, 0.25F))
+        pan.PositionMode = mode
+
+        If coordinates Then
+            pan.YPointList.Add(Pt(0, -0.5F))
+        End If
+
+        list.Items.Add(pan)
+
+        Dim loaded = Deserialize(Serialize(list))
+
+        Dim copy = TryCast(loaded.Items(1), PlayerActionPanningAutomation)
+        Assert.IsNotNull(copy)
+        Dim file = CreateFile(If(coordinates, SoundPositionModes.Coordinates, SoundPositionModes.Panning))
+
+        If coordinates Then
+            file.X = 0.2
+            file.Y = 0.2
+            file.Z = 0.2
+        Else
+            file.Balance = 0.2
+        End If
+
+        Attach(file, copy)
+        StartFile(file)
+        StartEffects(copy)
+
+        Tick(file, 100, copy)
+
+        Assert.AreEqual(EffectOperationTypes.Multiply, copy.OperationType)
+        Assert.AreEqual(mode, copy.PositionMode)
+        Assert.AreEqual(0.45, file.EffectivePosition.X, 0.0001)
+
+        If coordinates Then
+            Assert.AreEqual(-0.3, file.EffectivePosition.Y, 0.0001)
+            Assert.AreEqual(0.2, file.EffectivePosition.Z, 0.0001)
+        End If
     End Sub
 
 

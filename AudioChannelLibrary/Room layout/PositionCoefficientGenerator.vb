@@ -26,6 +26,10 @@ Public Class PositionCoefficientGenerator
 
 #Region " Init and clean-up "
 
+    ''' <remarks>
+    ''' A source outside the room (a coordinate beyond -1..1) plays through the outputs of the nearest point of the
+    ''' room; the distances, and so the level and the delays, are those of the source itself.
+    ''' </remarks>
     Public Sub New(
         positionControl As IPositionRelative,
         volumeControl As ISimpleVolume,
@@ -35,7 +39,7 @@ Public Class PositionCoefficientGenerator
         If volumeControl.IsMuted Then Return
 
         Dim source = layouter.Room.ConvertRelative(positionControl)
-        Dim channels = layouter.GetReferences(source)
+        Dim channels = layouter.GetReferences(layouter.Room.LimitToRoom(source))
 
         If Not channels.Any() Then Return
 

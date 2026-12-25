@@ -2,9 +2,12 @@
 
 
 ''' <summary>
-''' Where a sound plays: its balance, or its coordinates in the room; each value -1..1.
+''' Where a sound plays: its balance, or its coordinates in the room; -1..1 spans the full balance or the room.
 ''' </summary>
-''' <remarks>In <see cref="PositionAutomationModes.Balance"/> only <see cref="X"/> counts, as the balance.</remarks>
+''' <remarks>
+''' In <see cref="PositionAutomationModes.Balance"/> only <see cref="X"/> counts, as the balance. Panning effects
+''' stacked as offsets may pass -1..1: the output limits a balance, a coordinate beyond is outside the room.
+''' </remarks>
 Public Structure SoundPosition
 
 #Region " Properties "

@@ -34,7 +34,7 @@ Public Interface ISoundProducer
 
 
     ''' <summary>
-    ''' Stereo balance (-1 - 1).
+    ''' Stereo balance (-1 - 1), as saved; a panning effect never changes it.
     ''' </summary>
     Property Balance As Double
 
@@ -80,6 +80,40 @@ Public Interface ISoundProducer
     ''' the volume, it is effectuated.
     ''' </summary>
     Sub SetEffectiveVolume(sender As ISoundAutomation, newVolume As Double)
+
+
+    ''' <summary>
+    ''' What a panning effect can move on this producer; Nothing when none can (fixed to channels).
+    ''' </summary>
+    ''' <remarks>A panning effect of another mode leaves the producer alone.</remarks>
+    ReadOnly Property PositionMode As PositionAutomationModes?
+
+
+    ''' <summary>
+    ''' The position from the saved settings, in the terms of <see cref="PositionMode"/>.
+    ''' </summary>
+    ReadOnly Property OwnPosition As SoundPosition
+
+
+    ''' <summary>
+    ''' Effective (animated) position for UI: the own position unless a panning effect moves it.
+    ''' </summary>
+    ReadOnly Property EffectivePosition As SoundPosition
+
+
+    ''' <summary>
+    ''' Get the position after the panning effects applied so far at the current play position, when asked by a
+    ''' panning effect; the first one asking gets the own position.
+    ''' </summary>
+    Function GetEffectivePosition() As SoundPosition
+
+
+    ''' <summary>
+    ''' Set the effective position; with several panning effects only the last one playing effectuates it.
+    ''' Nothing returns to the own position.
+    ''' </summary>
+    ''' <remarks>Never changes the saved balance or coordinates.</remarks>
+    Sub SetEffectivePosition(sender As ISoundAutomation, position As SoundPosition?)
 
 
     ''' <summary>

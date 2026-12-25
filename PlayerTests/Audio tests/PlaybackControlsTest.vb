@@ -412,7 +412,7 @@ Public Class PlaybackControlsTest
 
 
     <TestMethod>
-    Public Sub PanningAutomation_Apply_VolumePassedOn()
+    Public Sub PanningAutomation_Apply_VolumeUntouched()
         Dim target = CreateTarget()
         target.Volume = 0.8F
 
@@ -429,8 +429,9 @@ Public Class PlaybackControlsTest
         target.Progress(TimeSpan.FromMilliseconds(600))
         pan.UpdatePlayPosition()
 
-        Assert.AreEqual(0.8, target.LastEffectiveVolume.Value, 0.000001)
-        Assert.AreEqual(0.6, pan.EffectiveBalance, 0.000001)
+        Assert.IsFalse(target.LastEffectiveVolume.HasValue)
+        Assert.AreEqual(0.6, target.LastEffectivePosition.Value.X, 0.000001)
+        Assert.AreEqual(0.6, pan.EffectivePosition.X, 0.000001)
     End Sub
 
 #End Region

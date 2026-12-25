@@ -124,6 +124,23 @@
   `Duration > 0`) gates `IsPlayFromPositionUsable` / `UsablePlayFromPosition`. A file missing at load gets
   `IsLoadingFailed = True` and `HasDuration = False` from `DurationLibrary` at once (the saved `Duration` stays).
   `HasPlayFromPosition` is an overridable base property, so the list (and the window's re-query) sees its change.
+- Effects on a producer form chains per kind: `SetEffectiveVolume` looks for the last playing volume effect
+  (panning effects excluded), `SetEffectivePosition` for the last playing `PlayerActionPanningAutomation` of the
+  producer's `PositionMode`; only the last one effectuates. A non-last panning effect's value waits in
+  `mChainPosition` (marked with the play position) so `GetEffectivePosition` hands it on within the tick and gives
+  the own position at the next one: no compounding. The volume chain has no such separate slot (an intermediate
+  value sits in `mEffectiveVolume`).
+- Panning effect: curves hold -1..1 (`AutomationPointCollection.MinimumY = -1`, set by the effect when it creates
+  its lists; `Add` clamps, the serializer adds through the getter's list); a curve without points leaves its axis
+  (`GetAnimationValue` alone would give 1 for an empty list). Effective positions never touch the saved
+  `Balance`/`X`/`Y`/`Z`; `PrepareStartAt` and a `SoundPositionMode` change reset them. An effect moves only targets
+  of its own mode (`ISoundProducer.PositionMode`: Nothing for a file fixed to channels); the others count in
+  `HasUnaffectedTargets` (user's rule: mixed modes are ignored).
+- `PlayerActionFile` can "play" in a test without a player: a path that does not exist, `PrepareStart`, `Start`
+  (IsPlaying True, `mPlayer` Nothing), then move `PlayPosition` by hand.
+- `ActionType` is the class name minus "PlayerAction" ("Effect", "PanningAutomation"); the report templates
+  (`Reports/Templates/*.rdlc`) choose rows by it, and `ReportPlayerAction` mirrors properties by name (a source
+  property marked `IgnoreForReport` is skipped).
 - `Enumerable.ToList` on an `ICollection` uses `CopyTo`, and not even that for an empty one: a failing test list
   must throw there too and must not be empty.
 
@@ -148,6 +165,11 @@
 - To show that a test catches a fault: comment out the one call, `player.ps1 build`, run the named tests, restore.
 - `TestPlaybackDriver.Restart` mirrors "Again"; `TestMessageLog.Commands` records `LogCommandExecuted` as
   "Message arg1 arg2"; `TestFailingList` throws on enumeration on demand.
+- A new worktree may sit on an older commit than the branch with the latest fixes: compare with
+  `git log HEAD..feature/<branch>` before starting and fast-forward (`git merge --ff-only`) while it is clean.
+  A fresh worktree needs `MSBuild NextPlayer.sln -t:restore -p:RestorePackagesConfig=true` before the first build.
+- The Write tool writes UTF-8 without BOM and LF line ends: convert a new file with
+  `[IO.File]::WriteAllText(path, text -replace "(?<!\r)\n", "\r\n", (New-Object Text.UTF8Encoding($true)))`.
 - Lars may edit in parallel when told not to build: two agents building the same solution at once collide.
 - `player.ps1 build` takes 2-4 s when the output is up to date (after Lars built): compare the timestamps of the
   DLLs with the sources rather than rebuild.

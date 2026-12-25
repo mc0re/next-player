@@ -118,6 +118,31 @@ Friend Class TestPlayerProducer
     Public Property LastEffectiveVolume As Double?
 
 
+    ''' <summary>
+    ''' The position the last panning effect set; Nothing before any and after an effect returned it to its own.
+    ''' </summary>
+    Public Property LastEffectivePosition As SoundPosition?
+
+
+    ''' <summary>
+    ''' How many times a panning effect set the position.
+    ''' </summary>
+    Public Property EffectivePositionCount As Integer
+
+
+    Public Property PositionMode As PositionAutomationModes? = PositionAutomationModes.Balance Implements ISoundProducer.PositionMode
+
+
+    Public Property OwnPosition As SoundPosition Implements ISoundProducer.OwnPosition
+
+
+    Public ReadOnly Property EffectivePosition As SoundPosition Implements ISoundProducer.EffectivePosition
+        Get
+            Return LastEffectivePosition.GetValueOrDefault(OwnPosition)
+        End Get
+    End Property
+
+
     Public Property IsMuted As Boolean Implements ISoundProducer.IsMuted
 
 
@@ -178,6 +203,20 @@ Friend Class TestPlayerProducer
 
     Public Sub SetEffectiveVolume(sender As ISoundAutomation, newVolume As Double) Implements ISoundProducer.SetEffectiveVolume
         LastEffectiveVolume = newVolume
+    End Sub
+
+
+    ''' <summary>
+    ''' The own position: no chain of panning effects here.
+    ''' </summary>
+    Public Function GetEffectivePosition() As SoundPosition Implements ISoundProducer.GetEffectivePosition
+        Return OwnPosition
+    End Function
+
+
+    Public Sub SetEffectivePosition(sender As ISoundAutomation, position As SoundPosition?) Implements ISoundProducer.SetEffectivePosition
+        LastEffectivePosition = position
+        EffectivePositionCount += 1
     End Sub
 
 

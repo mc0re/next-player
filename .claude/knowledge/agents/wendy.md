@@ -121,7 +121,14 @@
 - Selection: `SelectedPoint` (read-only DP) set on a left press, cleared when the list is replaced or the point
   removed; containers get `RelativePositionContainer.IsSelected`; the ring fills by a `DataTrigger` on it.
 - Point tool tips are filled in code (`ToolTipOpening`, never handled: a handled event cancels the tool tip), since
-  the format is an editor property (`PointToolTipFormat`).
+  the format is an editor property (`PointToolTipFormat`). `{0}` is the time already formatted as the time fields
+  show it (`TimeSpanFormatConverter.TimeSpanToString`, hours from one hour on), `{1}` the value: "Time {0}, volume
+  {1:p0}" (set in `PointListEditorStyle`), "Time {0}, panning {1:p0}", "Time {0}, X {1:f2}".
+- Operation buttons (`Skins/EffectTypeControl.xaml`): four in both editors, `AutomationProperties.Name` Set / Multiply
+  / Chain multiply / Bypass and Set / Shift / Chain shift / Bypass; scripts pick them with
+  `Find-Ui -Name 'Chain shift' -Type 'RadioButton'` (only one editor is on screen). The reports print the same names
+  (`Reports/Reports/ReportPlayerAction.GetOperationName`, mode "2D" / "3D"); `PlayerTests` references `Reports`, and
+  `New ReportPlayerAction(action)` runs in a test.
 - Other curves on the same time axis: `PointListReferenceCurves` (not hit-testable, drawn between graph and
   points); include them in `MaxPositionConverter` (values after index 3) so the time axis covers them.
 - `PointListVisualizerStyle` must bind `HasDuration` / `Duration` to the control itself: the rows set them (row
@@ -131,6 +138,13 @@
 
 - Default window of a fresh settings file: 875 x 1000 px = 700 x 800 DIP at 125 % (the machine's scaling); 700 DIP
   is also `MinWidth`; there is no `MinHeight`. Measure UI Automation rectangles in px and divide by 1.25.
+- Pane widths (`PlayerWindow.xaml:113-115`): the left column is a pixel width from the environment (`MainWindowSplit`,
+  default 310, `AppConfig/EnvironmentConfigurationElement.vb:145`) and does not shrink with the window, so at the
+  window minimum the right pane gets 700 - 10 - 310 - 5 = 375 DIP; a right `MinWidth` above 375 clips the right pane
+  under the frame there (seen with 388). Right pane minus the expander content of an editor = 22.4 DIP. Panning row A
+  (4 operations, 8, 2D / 3D, targets) needs 352 DIP of content; `MinWidth` is 375. Check:
+  `C:\Temp\next-player\effect-operations\round2\scripts\run-minimum.ps1` (window resized by `TransformPattern`,
+  rectangles logged; `run-editors.ps1 -LibOnly` is its library).
 - Editor height: `ActionControl` sits in `ActionScroller` (`PlayerActionScrollViewerStyle`, own template without
   the shared corner row, which would take 1 px of viewport) with `MinHeight` bound to the viewport, so star rows
   still fill. Only a file action and a panning effect scroll (`KeepsContentHeight` switches the style to `Auto`;
@@ -144,7 +158,9 @@
 
 - Routed commands: key in `Skins/Commands.xaml`, binding in `PlayerWindow.xaml`, handlers in
   `PlayerWindow.xaml.vb`; voice phrases find the command by its resource key (`CommandList.vb`), nothing else to
-  wire. Editor buttons pass `CommandParameter="{Binding}"`; keys and voice pass nothing, so a handler takes
+  wire. A changed default phrase reaches only commands not yet in the user's settings
+  (`AppConfiguration.CheckVoiceCommands` adds those disabled with the default); a saved command keeps its
+  `RecognitionText`, the description always comes from `CommandList`. Editor buttons pass `CommandParameter="{Binding}"`; keys and voice pass nothing, so a handler takes
   `If(args.Parameter, Playlist.SelectedItem)` through `GetSelectedItem`.
 - `CanExecute` is re-queried on input only: call `CommandManager.InvalidateRequerySuggested()` after a change made
   by a command (voice has no input event). A change through a binding (the mark lane, a field) reaches the window as

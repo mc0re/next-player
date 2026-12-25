@@ -234,22 +234,25 @@ built.
 - In the "Black and white" skin the next row of the playlist has no frame (`NextFrameColor="#00FFFFFF"`): it is
   marked only by its status icon and the "Next" panel. `NextPlayer/Resources/Skins/Black and white.tps:10`. Reading,
   Wendy.
-- Wording of the two effects: the add bar's volume effect button says "Add automation"
-  (`NextPlayer/Skins/PlaylistControl.xaml:627`), its command "Effect" (`Commands.xaml:8`), its voice command "Add
-  volume automation"; the manual says "Add a volume effect". With the panning effect the tool tip is ambiguous; it is
-  matched by the UI scripts, so change it with the add bar redesign. Reading, Donald.
-- The volume effect's point tool tip reads "Time 4500 ms, value 0.90" (`WpfResources/Controls/PointListEditor.vb:117`),
-  while the volume bars and the panning graph give per cent ("panning 45 %"). Reading, Donald.
-- The volume effect's operation tool tips ("Effect's volume is assigned to targets", "... multiplied with the
-  original target's volume", "... with the target's effective volume", "Effect's volume modification is bypassed",
-  `NextPlayer/Skins/EffectTypeControl.xaml:16-34`) follow another pattern than the panning ones ("Set the position;
-  previous panning effects are ignored") and than the manual 4.5 ("Effect value is assigned to the producer(s)").
-  Reading, Donald.
+- In DarkSkin the image of a pressed setting toggle (effect operations, modes, line and start types) has a contrast
+  of only 1.4 on its fill: orange `ActionButtonPlainBrush` (#EF8316) on grey `FrameBrush` (#8B8681), 5.6 on the
+  background. Thin images such as `**` and `++` suffer most; the pressed state itself is carried by the fill.
+  `NextPlayer/Skins/Buttons.xaml:281` (`ToggleImageSettingButtonStyle`). Measured by Anna on
+  `C:\Temp\next-player\bw-toggles\round1\after\dark-04-volume-effect.png`.
 - Voice command description "Add command to playlist" for adding a comment (`Common/Voice commands/CommandList.vb:52`,
   second column, shown in the voice settings). Reading, Donald.
 - The export window opens at 300 x 300 DIP with a large empty area above the "Export..." button
   (`NextPlayer/Windows/ExportListWindow.xaml:9`); the manual's picture (6.2) shows it so. Donald.
 
+
+- Several files added with nothing selected land in the wrong order: the first is appended, the rest are inserted
+  from index 0 (three files into an empty playlist end up as 2, 3, 1). `PlayerWindow.xaml.vb:830-837`
+  (`AddFilesToPlaylist`). A series added by button or key also comes out reversed, because each new row is inserted
+  before the selection and then selected. Read, not run; Anna (add placement design).
+- A file dropped on the middle band of a playlist row, before either drop mark appears, is inserted before that row
+  with no mark shown. `WpfResources/Controls/PlaylistControl.vb:209-218, 329-346`. Read, not tried; Anna.
+- The drop mark of the playlist takes 2 px of layout height, so the rows shift while dragging.
+  `NextPlayer/Skins/PlaylistControl.xaml:486-511`. Read; Anna.
 
 ## Manual
 

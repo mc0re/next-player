@@ -405,7 +405,7 @@
 					<TextBlock x:Name="UnaffectedTargetsHint" Grid.Row="1" Style="{DynamicResource MainTextStyle}"
 							   TextWrapping="Wrap" Margin="0,4,0,0"
 							   Visibility="{Binding HasUnaffectedTargets, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
-							   Text="Targets in 3D or fixed to channels are not moved by this effect."/>
+							   Text="Targets using 3D positioning or fixed to channels are not moved by this effect."/>
 
 					<Grid Grid.Row="2" Margin="0,10,0,0">
 						<Grid.ColumnDefinitions>
@@ -466,7 +466,7 @@
 				<Setter Property="Text" TargetName="UnaffectedTargetsHint"
 						Value="Targets using panning or fixed to channels are not moved by this effect."/>
 				<Setter Property="Visibility" TargetName="AxisSelector" Value="Visible"/>
-				<Setter Property="PointToolTipFormat" TargetName="PointEditor" Value="Time {0:f0} ms, X {1:f2}"/>
+				<Setter Property="PointToolTipFormat" TargetName="PointEditor" Value="Time {0}, X {1:f2}"/>
 				<Setter Property="ReferencePoints" TargetName="PointEditor" Value="{Binding YPointList}"/>
 				<Setter Property="ReferenceLabel" TargetName="PointEditor" Value="Y"/>
 				<Setter Property="SecondReferencePoints" TargetName="PointEditor" Value="{Binding ZPointList}"/>
@@ -480,7 +480,7 @@
 				</MultiDataTrigger.Conditions>
 
 				<Setter Property="ItemsSource" TargetName="PointEditor" Value="{Binding YPointList}"/>
-				<Setter Property="PointToolTipFormat" TargetName="PointEditor" Value="Time {0:f0} ms, Y {1:f2}"/>
+				<Setter Property="PointToolTipFormat" TargetName="PointEditor" Value="Time {0}, Y {1:f2}"/>
 				<Setter Property="ReferencePoints" TargetName="PointEditor" Value="{Binding AutomationPointList}"/>
 				<Setter Property="ReferenceLabel" TargetName="PointEditor" Value="X"/>
 			</MultiDataTrigger>
@@ -492,7 +492,7 @@
 				</MultiDataTrigger.Conditions>
 
 				<Setter Property="ItemsSource" TargetName="PointEditor" Value="{Binding ZPointList}"/>
-				<Setter Property="PointToolTipFormat" TargetName="PointEditor" Value="Time {0:f0} ms, Z {1:f2}"/>
+				<Setter Property="PointToolTipFormat" TargetName="PointEditor" Value="Time {0}, Z {1:f2}"/>
 				<Setter Property="ReferencePoints" TargetName="PointEditor" Value="{Binding AutomationPointList}"/>
 				<Setter Property="ReferenceLabel" TargetName="PointEditor" Value="X"/>
 				<Setter Property="SecondReferencePoints" TargetName="PointEditor" Value="{Binding YPointList}"/>

@@ -378,7 +378,9 @@
     <Compile Include="My Project\AssemblyInfo.vb" />
     <Compile Include="Common tests\ConverterTest.vb" />
     <Compile Include="Common tests\EffectGraphTest.vb" />
+    <Compile Include="Common tests\ReportPlayerActionTest.vb" />
     <Compile Include="Common tests\SkinConfigurationTest.vb" />
+    <Compile Include="Common tests\VoiceCommandListTest.vb" />
     <Compile Include="Common tests\WindowFrameTest.vb" />
     <None Include="Audio tests\AudioLibraryTest.vb" />
     <Compile Include="Audio tests\DurationLibraryTest.vb" />
@@ -449,6 +451,10 @@
     <ProjectReference Include="..\PlayerActions\PlayerActions.vbproj">
       <Project>{7f41adba-2194-4f34-99ed-d2bbb599b8f3}</Project>
       <Name>PlayerActions</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\Reports\Reports.vbproj">
+      <Project>{9614fe14-f96f-4e82-9b04-c375b604def1}</Project>
+      <Name>Reports</Name>
     </ProjectReference>
     <ProjectReference Include="..\RoomDivisionLibrary\RoomDivisionLibrary.vbproj">
       <Project>{CFA433B8-85E2-4AB8-9AC1-5F65056D0748}</Project>

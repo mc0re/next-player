@@ -135,10 +135,27 @@ Public Class EffectGraphTest
         Try
             Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture
 
-            Assert.AreEqual("Time 2000 ms, Y -0.50",
-                            PointListEditor.FormatPointToolTip("Time {0:f0} ms, Y {1:f2}", New AutomationPoint(2000, -0.5)))
-            Assert.AreEqual("Time 4500 ms, value 0.90",
-                            PointListEditor.FormatPointToolTip("Time {0:f0} ms, value {1:f2}", New AutomationPoint(4500, 0.9)))
+            Assert.AreEqual("Time 00:02.000, Y -0.50",
+                            PointListEditor.FormatPointToolTip("Time {0}, Y {1:f2}", New AutomationPoint(2000, -0.5)))
+            Assert.AreEqual("Time 00:04.500, volume 90 %",
+                            PointListEditor.FormatPointToolTip("Time {0}, volume {1:p0}", New AutomationPoint(4500, 0.9)))
+            Assert.AreEqual("Time 00:04.500, panning -45 %",
+                            PointListEditor.FormatPointToolTip("Time {0}, panning {1:p0}", New AutomationPoint(4500, -0.45)))
+        Finally
+            Thread.CurrentThread.CurrentCulture = oldCulture
+        End Try
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PointListEditor_ToolTipOverAnHour_Hours()
+        Dim oldCulture = Thread.CurrentThread.CurrentCulture
+
+        Try
+            Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture
+
+            Assert.AreEqual("Time 01:02:03.004, value 0.50",
+                            PointListEditor.FormatPointToolTip("Time {0}, value {1:f2}", New AutomationPoint(3723004, 0.5)))
         Finally
             Thread.CurrentThread.CurrentCulture = oldCulture
         End Try

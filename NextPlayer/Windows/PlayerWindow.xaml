@@ -112,7 +112,7 @@
         <Grid.ColumnDefinitions>
 			<ColumnDefinition Width="{res:ConfigBinding MainWindowSplit}" MinWidth="288"/>
             <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="*" MinWidth="358"/>
+            <ColumnDefinition Width="*" MinWidth="375"/>
         </Grid.ColumnDefinitions>
 		
 		<local:CommandItemCollector DataContext="{Binding ElementName=Playlist}">

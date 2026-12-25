@@ -3,10 +3,11 @@
 ## Where things are
 
 - Main window: `NextPlayer/Windows/PlayerWindow.xaml`. Left pane (min 288 px): tool bar, playlist, add / move /
-  delete buttons - 8 round buttons of 36 px, the bar is full. Right pane (min 358 px; window min 700 px): clock,
+  delete buttons - 8 round buttons of 36 px, the bar is full. Right pane (min 388 px; window min 700 px): clock,
   "Now" / "Next" panels, transport bar, action editor, "Follow" check boxes, message list.
 - Width at the window minimum with the own frame (`Skins/Window.xaml`: 1 px outline + 4 px inset per side):
-  700 = 10 frame + 288 + 5 splitter + 358 + 39 spare. A left pane of up to 327 px still fits 700.
+  700 = 10 frame + 288 + 5 splitter + 388 + 9 spare. A left pane of up to 297 px still fits 700: a bar under the
+  playlist has 288 to 297 px.
 - The add bar is not in `PlayerWindow.xaml`: it is a `DockPanel` at the end of `PlaylistControlTemplate`
   (`Skins/PlaylistControl.xaml`), i.e. inside the template of a `ListBox`. Consequences: its buttons are not in the
   UI Automation tree (`Backlog.md`), and probably not reachable with Tab (read, not run).
@@ -83,6 +84,16 @@
   (`PlaylistControl.DropHandler`; a dropped text becomes a comment; Ctrl+drag copies a row), allowed by the
   environment setting "Allow drag-and-drop on playlist" (`IsEditEnabled`, default on), which does not lock the
   buttons.
+- All six add commands go through one helper, `AddItemToList(idx, act)` (insert at `idx`, append when negative,
+  select): one rule for every type, also for buttons, keys and voice. "Before the selection, then select the new
+  row" makes a series come out in reverse. `AddFilesToPlaylist` raises its index after every file even from -1:
+  several files with nothing selected land as "first at the end, the rest from the top" (read, not run).
+- A drop is placed by the half of the row under the pointer (`IsDraggingOverTop` / `IsDraggingOverBottom`, a 2 px
+  mark in `DragPositionBrush` = `ActionButtonPlainBrush` that takes layout height; `IsDraggingToEnd` draws the same
+  line under the last row). The playlist is a `ListBox` with single selection.
+- The voice control starts a routed command by its name with no parameter or an index (`CommandParameterTypes`:
+  none, parallel index, item index): a choice among fixed values needs one command per value.
+- A modifier on a punctuation key is not layout-safe: `;` is Shift+comma on Danish and German keyboards.
 - `player.ps1 invoke <text>` matches tool tip, name or automation id exactly, in every window of the process,
   and needs the invoke pattern: a `ToggleButton` is not found, a `Button` and a leaf `MenuItem` are. `Invoke-Ui` of
   `tests/ui/smoke-lib.ps1` looks for `Button`s inside one window. An image button needs a tool tip, an element with
@@ -100,25 +111,51 @@
 - Classes (`PlayerActions/Data models`): `PlayerActionAutomation` (base), `PlayerActionEffect` = the volume effect
   (its file is `PlayerActionVolumeAutomation.vb`), `PlayerActionPanningAutomation`. A new volume effect is
   `New PlayerActionEffect(GeneratedVolumeAutomationTypes.FadeOut)`. `EffectOperationTypes`: `Bypass`, `Assign`,
-  `Multiply` (ignores previous effects), `ChainMultiply` (after previous effects, the default).
+  `Multiply` (on the target's own value, ignores previous effects), `ChainMultiply` (after previous effects; the
+  default of the base class, so of a volume effect - the panning class sets `Assign` in its constructor). For the
+  panning effect "multiply" means "add" (an offset). The members are written into the `.tpl`: never rename them.
+- Operation buttons: `Skins/EffectTypeControl.xaml`, one template per effect, images `EffectAssignImage` (=),
+  `EffectMultiplyImage` (asterisk), `EffectChainMultiplyImage` (two asterisks), `EffectShiftImage` (plus),
+  `EffectBypassImage` in `Graphics.xaml`. They are `RadioButton`s: no script can press them by tool tip.
+- The reports print enum values by `ToString` (`ReportDataMirror.CopyFields`): "Operation: ChainMultiply". A display
+  text needs `AddPropertyMap` in `Reports/Reports/ReportPlayerAction.vb`; the `.rdlc` templates can stay.
+- A saved voice configuration keeps its phrases: `AppConfiguration.CheckVoiceCommands` takes the default phrase of
+  `CommandList.vb` only for a command that is not in the settings yet.
 - `res:TypedTemplateSelector` matches the exact type, never a base class: a new action class needs its own entry in
   `PlaylistTemplateSelector` (rows, "Now", "Next"), `ActionTemplateSelector` (editor,
   `Skins/PlayerActionControl.xaml`), `VolumeBarSelector` (the bar of the status indicator,
   `Skins/ActionStatusIndicator.xaml`) and `EffectListTemplateSelector` (the small round buttons on file rows).
 - Graph: `res:PointListEditor` (`WpfResources/Controls`, `Skins/PointListEditor.xaml`). Click on empty area adds a
   point that follows the pointer, drag moves, the drag ends when the pointer leaves (no capture), right click on a
-  point removes it - the only way, nothing on screen says so. The tool tip follows while dragging; its format is
-  fixed in `PointControlTemplate`. The value range 0..1 is built in ("1 - y / height"). The row shows the curve with
-  `res:PointListProgressVisualizer`, 14 px high; the editor graph is half as long again as the last point unless
-  "Stop after" is checked (`NoDurationFactor="1.5"`).
-- Editor widths: 358 px right pane = 347 px inside an expander. A `ToggleImageSettingButtonStyle` button takes
-  34 px (32 + margin), a `ToggleTextButtonStyle` one 26, a `SquareImageButtonStyle` at `Height="22"` 24.
+  point removes it, and so does "Remove selected point" for the point pressed last. The tool tip follows while
+  dragging; its format is the property `PointToolTipFormat` ({0} the time in ms as a number, {1} the value), set per
+  style or template; `EffectGraphTest` asserts the texts. The value range is 0..1, or -1..1 with `MinimumY="-1"`.
+  The row shows the curve with `res:PointListProgressVisualizer`, 14 px high; the editor graph is half as long again
+  as the last point unless "Stop after" is checked (`NoDurationFactor="1.5"`).
+- Editor widths: the room inside an expander is the right pane minus about 21.5 DIP (measured on a screenshot: pane
+  476, content 454.4), so 336.5 at the pane's `MinWidth="358"`. A `ToggleImageSettingButtonStyle` button takes 34
+  (frame 30 x 30, image area 20 x 20: a wide image such as two signs side by side gets 2.1 px strokes, a square one
+  3.3), a `ToggleTextButtonStyle` one 26, a `SquareImageButtonStyle` at `Height="22"` 24. The target group is 144.5
+  wide. Row A of the panning editor is a left `StackPanel` and the right-aligned targets in one cell: when the pane
+  is too narrow they overlap instead of wrapping.
+- DarkSkin: the image of a pressed setting toggle (orange on the grey `FrameBrush` fill) has a contrast of 1.4; the
+  pressed state is carried by the fill, a thin image is hard to read there.
 - Precedents in the position editor (`Windows/AudioPositionEditorWindow.xaml`): the view switch "X-Y / Z-Y / X-Z" is
   three `RadioButton`s in `ToggleTextButtonStyle`; the directions are worded "In front (+Y)", "Behind (-Y)",
   "Above (+Z)", "Below (-Z)". The file's panning switch (`SoundPositionModeControl`) has the images
   `PositionPanningImage` and `PositionCoordinatesImage`.
+- "Producer" in the UI and the manual is an audio file and nothing else (`ISoundProducer` is implemented by
+  `PlayerActionFile` only): the effect targets, the delay reference "last started producer", "Follow ... Producer".
+  The manual writes "sound producer" / "sound-producing action (currently file only)". Text and slide actions only
+  share the producer colour of their parallel button; the skin editor's "Action types" are Producer / Effect /
+  Comment.
 - Designs: `C:\Temp\next-player\panning-effect\round1\panning-effect-design.md` (editor, row) and
-  `round2\add-bar-design.md` (add bar with flyouts); the user's decisions are in `.claude/tasks/panning-effect.md`.
+  `round2\add-bar-design.md` (add bar with flyouts, option C accepted by the user);
+  `C:\Temp\next-player\add-bar\round1\add-placement-design.md` (a sticky place for every add - before / after the
+  selected action, at the end - as a fourth group button, a caption in the add flyouts, a mark in the list). The
+  user's decisions are in `.claude/tasks/panning-effect.md`.
+  `C:\Temp\next-player\effect-operations\round1\effect-operations-design.md`: the four operations of both effects
+  (sign = own value, sign twice = chained; names Set / Multiply or Shift / Chain ... / Bypass).
 
 
 ## Pop-ups and lists
@@ -196,6 +233,19 @@
   expander, playlist rows, status indicator, effect graphs; `bar.js`: group button, flyout, the bottom of the left
   pane; `build.js <folder>` writes the pages, `render.sh <name> <width> <height>` renders one). `C:\Temp` is not
   kept for ever: if the folder is gone, the description here is what to rebuild.
+  `C:\Temp\next-player\add-bar\round1\src\` is the newer copy: `place.js` adds group buttons of 48 px, a flyout
+  with a caption line, a flyout of setting-toggle rows, the insertion mark and a pane with a selectable row;
+  `render.sh` takes the scale as a fourth argument (1 = real size).
+- A new button image is judged at real size first: draw the candidates in the button at 100 %, 125 % and enlarged
+  (`glyphtest.js` there), render at scale 1, then crop and enlarge with nearest-neighbour `System.Drawing`. A plus
+  over a plain line reads as the plus-minus sign; a framed row and a plus stay legible at 16 px with pen 20.
+- Real screenshots of every action editor and settings tab in the three skins:
+  `C:\Temp\next-player\bw-toggles\round1\after\<skin>-NN-<screen>.png` (at 125 %). Look there before starting the
+  player; a few lines of `System.Drawing` (`GetPixel` along one row, printing the colour runs) measure a frame or a
+  gap to the pixel.
+- To judge an image at its real size, render with `--force-device-scale-factor=1` and draw the control at 1, 1.25
+  (`transform='scale(1.25)'`) and 4 times; `C:\Temp\next-player\effect-operations\round1\src\build.js` does it
+  (`toggle()` there draws a setting toggle with its true measures; `settingToggle()` of `lib.js` is 2 px too big).
 - Scale: the mock-ups are rendered at 2x (1 DIP = 2 image pixels); screenshots of the player on this machine are at
   125 % (875 px = 700 DIP). The Read tool shrinks a picture wider or higher than about 2000 px: keep a page at or
   below 1010 x 1100 CSS pixels, or crop the part to look at.

@@ -114,10 +114,10 @@ Public Class PointListEditor
 
     Public Shared ReadOnly PointToolTipFormatProperty As DependencyProperty = DependencyProperty.Register(
         NameOf(PointToolTipFormat), GetType(String), GetType(PointListEditor),
-        New PropertyMetadata("Time {0:f0} ms, value {1:f2}"))
+        New PropertyMetadata("Time {0}, value {1:f2}"))
 
 
-    <Category("Appearance"), Description("Tool tip of a point: {0} is its time (ms), {1} its value.")>
+    <Category("Appearance"), Description("Tool tip of a point: {0} is its time (mm:ss.fff, hh:mm:ss.fff from one hour on), {1} its value.")>
     Public Property PointToolTipFormat As String
         Get
             Return CStr(GetValue(PointToolTipFormatProperty))
@@ -604,10 +604,12 @@ Public Class PointListEditor
 
 
     ''' <summary>
-    ''' The tool tip text of a point in the given format: {0} is its time (ms), {1} its value.
+    ''' The tool tip text of a point in the given format: {0} is its time as the editor's time fields show it, {1} its
+    ''' value.
     ''' </summary>
     Public Shared Function FormatPointToolTip(format As String, point As AutomationPoint) As String
-        Return String.Format(CultureInfo.CurrentCulture, format, point.X, point.Y)
+        Dim time = TimeSpanFormatConverter.TimeSpanToString(TimeSpan.FromMilliseconds(point.X), Nothing)
+        Return String.Format(CultureInfo.CurrentCulture, format, time, point.Y)
     End Function
 
 #End Region

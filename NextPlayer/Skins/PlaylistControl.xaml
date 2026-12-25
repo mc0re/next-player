@@ -624,7 +624,7 @@
 						ToolTipService.ShowOnDisabled="True" ToolTip="Add files"/>
 				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource AddEffectButtonImage}"
 						Command="{StaticResource AddAutoVolumeCommand}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Add automation"/>
+						ToolTipService.ShowOnDisabled="True" ToolTip="Add volume effect"/>
 				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource AddPptButtonImage}"
 						Command="{StaticResource AddPowerPointCommand}"
 						ToolTipService.ShowOnDisabled="True" ToolTip="Add slide control"/>

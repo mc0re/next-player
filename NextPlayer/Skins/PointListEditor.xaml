@@ -347,6 +347,7 @@
 		<Setter Property="ItemTemplate" Value="{DynamicResource PointListItemTemplate}"/>
 		<Setter Property="BorderBrush" Value="{DynamicResource EffectPlainBrush}"/>
 		<Setter Property="Foreground" Value="{DynamicResource MainTextBrush}"/>
+		<Setter Property="PointToolTipFormat" Value="Time {0}, volume {1:p0}"/>
 	</Style>
 
 
@@ -357,7 +358,7 @@
 		<Setter Property="MinHeight" Value="64"/>
 		<Setter Property="MinimumY" Value="-1"/>
 		<Setter Property="ZeroSnapDistance" Value="3"/>
-		<Setter Property="PointToolTipFormat" Value="Time {0:f0} ms, panning {1:p0}"/>
+		<Setter Property="PointToolTipFormat" Value="Time {0}, panning {1:p0}"/>
 	</Style>
 	
 </ResourceDictionary>

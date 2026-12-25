@@ -130,11 +130,53 @@ Public Class ReportPlayerAction
             AddPropertyMap(Function() DelayReferenceShortFileName,
                            Function(src) If(src.ReferenceAction IsNot Nothing AndAlso TypeOf src.ReferenceAction Is PlayerActionFile,
                                             CType(src.ReferenceAction, PlayerActionFile).ShortFileName, String.Empty))
+            AddPropertyMap(Function() OperationType, Function(src) GetOperationName(src))
+            AddPropertyMap(Function() PositionMode, Function(src) GetPositionModeName(src))
             sIsMapAdded = True
         End If
 
         CopyFields(orig)
     End Sub
+
+#End Region
+
+
+#Region " API "
+
+    ''' <summary>
+    ''' The operation of an effect as its editor's button names it ("Chain multiply", "Chain shift"); Nothing for an
+    ''' action that is not an effect.
+    ''' </summary>
+    Public Shared Function GetOperationName(action As PlayerAction) As String
+        Dim effect = TryCast(action, PlayerActionAutomation)
+        If effect Is Nothing Then Return Nothing
+
+        Dim isPanning = TypeOf effect Is PlayerActionPanningAutomation
+
+        Select Case effect.OperationType
+            Case EffectOperationTypes.Assign
+                Return "Set"
+            Case EffectOperationTypes.Multiply
+                Return If(isPanning, "Shift", "Multiply")
+            Case EffectOperationTypes.ChainMultiply
+                Return If(isPanning, "Chain shift", "Chain multiply")
+            Case EffectOperationTypes.Bypass
+                Return "Bypass"
+            Case Else
+                Return effect.OperationType.ToString()
+        End Select
+    End Function
+
+
+    ''' <summary>
+    ''' The mode of a panning effect as its editor's switch names it ("2D", "3D"); Nothing for other actions.
+    ''' </summary>
+    Public Shared Function GetPositionModeName(action As PlayerAction) As String
+        Dim panning = TryCast(action, PlayerActionPanningAutomation)
+        If panning Is Nothing Then Return Nothing
+
+        Return If(panning.PositionMode = PositionAutomationModes.Coordinates, "3D", "2D")
+    End Function
 
 #End Region
 

@@ -14,8 +14,8 @@ Public Class ReportPlayerActionTest
 
     <TestMethod>
     <DataRow(EffectOperationTypes.Assign, "Set")>
-    <DataRow(EffectOperationTypes.Multiply, "Multiply")>
-    <DataRow(EffectOperationTypes.ChainMultiply, "Chain multiply")>
+    <DataRow(EffectOperationTypes.Multiply, "Apply to original")>
+    <DataRow(EffectOperationTypes.ChainMultiply, "Apply on top")>
     <DataRow(EffectOperationTypes.Bypass, "Bypass")>
     Public Sub ReportPlayerAction_VolumeEffect_OperationName(op As EffectOperationTypes, expected As String)
         Dim action As New PlayerActionEffect() With {.OperationType = op}
@@ -26,8 +26,8 @@ Public Class ReportPlayerActionTest
 
     <TestMethod>
     <DataRow(EffectOperationTypes.Assign, "Set")>
-    <DataRow(EffectOperationTypes.Multiply, "Shift")>
-    <DataRow(EffectOperationTypes.ChainMultiply, "Chain shift")>
+    <DataRow(EffectOperationTypes.Multiply, "Apply to original")>
+    <DataRow(EffectOperationTypes.ChainMultiply, "Apply on top")>
     <DataRow(EffectOperationTypes.Bypass, "Bypass")>
     Public Sub ReportPlayerAction_PanningEffect_OperationName(op As EffectOperationTypes, expected As String)
         Dim action As New PlayerActionPanningAutomation() With {.OperationType = op}
@@ -62,7 +62,7 @@ Public Class ReportPlayerActionTest
             .PositionMode = PositionAutomationModes.Coordinates
         })
 
-        Assert.AreEqual("Chain shift", report.OperationType)
+        Assert.AreEqual("Apply on top", report.OperationType)
         Assert.AreEqual("3D", report.PositionMode)
     End Sub
 

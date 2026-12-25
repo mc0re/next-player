@@ -10,6 +10,9 @@
 	<RoutedUICommand x:Key="AddCommentCommand" Text="Comment" />
 	<RoutedUICommand x:Key="AddPowerPointCommand" Text="Slide" />
 	<RoutedUICommand x:Key="AddTextCommand" Text="Text" />
+	<RoutedUICommand x:Key="AddPlaceBeforeCommand" Text="Before selected action" />
+	<RoutedUICommand x:Key="AddPlaceAfterCommand" Text="After selected action" />
+	<RoutedUICommand x:Key="AddPlaceEndCommand" Text="At end of playlist" />
 	
 	<RoutedUICommand x:Key="DeleteFileCommand" Text="Delete" />
 	<RoutedUICommand x:Key="ListItemUpCommand" Text="Up" />

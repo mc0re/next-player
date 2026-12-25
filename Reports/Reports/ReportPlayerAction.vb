@@ -144,22 +144,20 @@ Public Class ReportPlayerAction
 #Region " API "
 
     ''' <summary>
-    ''' The operation of an effect as its editor's button names it ("Chain multiply", "Chain shift"); Nothing for an
-    ''' action that is not an effect.
+    ''' The operation of an effect as its editor's button names it ("Apply on top"); Nothing for an action that is not
+    ''' an effect.
     ''' </summary>
     Public Shared Function GetOperationName(action As PlayerAction) As String
         Dim effect = TryCast(action, PlayerActionAutomation)
         If effect Is Nothing Then Return Nothing
 
-        Dim isPanning = TypeOf effect Is PlayerActionPanningAutomation
-
         Select Case effect.OperationType
             Case EffectOperationTypes.Assign
                 Return "Set"
             Case EffectOperationTypes.Multiply
-                Return If(isPanning, "Shift", "Multiply")
+                Return "Apply to original"
             Case EffectOperationTypes.ChainMultiply
-                Return If(isPanning, "Chain shift", "Chain multiply")
+                Return "Apply on top"
             Case EffectOperationTypes.Bypass
                 Return "Bypass"
             Case Else

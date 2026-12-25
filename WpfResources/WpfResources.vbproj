@@ -112,6 +112,7 @@
     <Compile Include="Controls\PointListEditorPoint.vb" />
     <Compile Include="Controls\PointListProgressVisualizer.vb" />
     <Compile Include="Controls\PointListReferenceCurves.vb" />
+    <Compile Include="Controls\PopupNoteButton.vb" />
     <Compile Include="Controls\PositionedRangeBase.vb" />
     <Compile Include="Controls\RelativePositionContainer.vb" />
     <Compile Include="Controls\SetParallelControl.vb" />

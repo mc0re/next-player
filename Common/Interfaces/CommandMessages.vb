@@ -88,4 +88,19 @@
     ''' </summary>
     MarksRemoved
 
+    ''' <summary>
+    ''' New actions go before the selected action; spoken.
+    ''' </summary>
+    AddPlaceBefore
+
+    ''' <summary>
+    ''' New actions go after the selected action; spoken.
+    ''' </summary>
+    AddPlaceAfter
+
+    ''' <summary>
+    ''' New actions go at the end of the playlist; spoken.
+    ''' </summary>
+    AddPlaceEnd
+
 End Enum

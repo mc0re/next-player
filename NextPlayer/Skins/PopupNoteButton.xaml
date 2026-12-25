@@ -1,0 +1,58 @@
+﻿<ResourceDictionary
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:themes="clr-namespace:Microsoft.Windows.Themes;assembly=PresentationFramework.Aero"
+	xmlns:res="http://nextplayer.nikitins.dk/Resources">
+
+	<!-- The image without a frame, the note in a pop-up under it with the look of a combo box drop-down. No pointer fade
+	     of its own: in the header of an expander the whole header fades. -->
+	<ControlTemplate x:Key="PopupNoteButtonTemplate" TargetType="{x:Type res:PopupNoteButton}">
+		<Grid Background="Transparent">
+			<ContentPresenter RecognizesAccessKey="True"
+							  SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+
+			<!-- Placed by the control: below the button, left-aligned -->
+			<Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" StaysOpen="True"
+				   IsOpen="{TemplateBinding IsNoteOpen}">
+
+				<themes:SystemDropShadowChrome x:Name="Shadow" Color="Transparent">
+					<Border BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1"
+							Background="{DynamicResource BackgroundBrush}"
+							Padding="6,4" MaxWidth="250">
+
+						<TextBlock Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap"
+								   Text="{TemplateBinding Note}"/>
+					</Border>
+				</themes:SystemDropShadowChrome>
+			</Popup>
+		</Grid>
+
+		<ControlTemplate.Triggers>
+			<Trigger Property="HasDropShadow" SourceName="PART_Popup" Value="True">
+				<Setter Property="Margin" TargetName="Shadow" Value="0,0,5,5"/>
+				<Setter Property="Color" TargetName="Shadow" Value="#71000000"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
+	<!-- The note is also the tool tip and the help text; the tool tip is off while the pop-up shows the same text -->
+	<Style x:Key="PopupNoteButtonStyle" TargetType="{x:Type res:PopupNoteButton}">
+		<Setter Property="Template" Value="{DynamicResource PopupNoteButtonTemplate}"/>
+		<Setter Property="ContentTemplate" Value="{DynamicResource ImageButtonContentTemplate}"/>
+		<Setter Property="Width" Value="22"/>
+		<Setter Property="Height" Value="22"/>
+		<Setter Property="Padding" Value="3"/>
+		<Setter Property="ToolTip" Value="{Binding Note, RelativeSource={RelativeSource Self}}"/>
+		<Setter Property="AutomationProperties.HelpText" Value="{Binding Note, RelativeSource={RelativeSource Self}}"/>
+		<Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+		<Setter Property="ToolTipService.ShowDuration" Value="15000"/>
+
+		<Style.Triggers>
+			<Trigger Property="IsNoteOpen" Value="True">
+				<Setter Property="ToolTipService.IsEnabled" Value="False"/>
+			</Trigger>
+		</Style.Triggers>
+	</Style>
+
+</ResourceDictionary>

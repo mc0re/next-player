@@ -1,7 +1,8 @@
 Status: 2026-12-25 engine and editor DONE (build clean, smoke 8/8); offsets no longer clamped (engine, tests); four
-operation buttons in both effect editors with one set of names and tool tips (Anna's design
-`C:\Temp\next-player\effect-operations\round1\effect-operations-design.md`, variant A), "effect" wording in the add
-bar, the command and the voice phrases, point tool tips in mm:ss.fff, report names. Next: the manual for the
+operation buttons in both effect editors with the same images and names (Anna's round 3 design
+`C:\Temp\next-player\effect-operations\round3\effect-operations-design-round3.md`: Set, Apply to original, Apply on
+top, Bypass); the hint line is a warning mark in the "Effect settings" header; "effect" wording in the add bar, the
+command and the voice phrases, point tool tips in mm:ss.fff, report names. Next: the manual for the
 four operations and the new texts (Donald: 3.3, 4.5, 4.6, `README.md`), the add bar sub-menus (Anna designs, the
 command exists already; then the 3.3 sentence "There is no button for it yet ..." changes), a run with sound on two
 outputs.
@@ -22,10 +23,15 @@ start it.
   the effective position without writing its saved `Balance` / coordinates (no save question).
 - The volume effect is the model: same targets, operation buttons, start types, duration and "Stop after".
 - Editor (`PlayerActionPanningEffectTemplate` in `NextPlayer/Skins/PlayerActionControl.xaml`): header "Panning
-  effect"; row of operation (`PanningEffectTypeControlStyle`: Set, Shift, Chain shift, Bypass) and mode
-  (`EffectPositionModeControlStyle`: 2D, 3D) beside the targets (right pane `MinWidth` 375: the row fits, and so does the default split of 310 at the window
-  minimum of 700; the mode switch then touches the targets);
-  a hint line when a target is in the other mode;
+  effect"; row of operation (`PanningEffectTypeControlStyle`: Set, Apply to original, Apply on top, Bypass) and mode
+  (`EffectPositionModeControlStyle`: 2D, 3D, 4 DIP after the operations) beside the targets (right pane `MinWidth`
+  375 with the default split of 310 at the window minimum of 700: the row needs 352.5 DIP, the pane gives about 353,
+  so the mode switch and the targets keep about the normal button spacing at 100 %; measured off-screen,
+  `C:\Temp\next-player\effect-operations\round4\measure-row.txt`);
+  while a target is in the other mode or fixed to channels, a warning mark beside the "Effect settings" header
+  (`UnaffectedTargetsMark`, a `PopupNoteButton`: tool tip, help text and on click a pop-up with "Targets using 3D
+  positioning (panning in 3D) or fixed to channels are not affected by this effect"; it stays while the expander is
+  closed and takes no height);
   the graph `PanPointListEditorStyle` with the labels R / C / L (1 / 0 / -1 in 3D), the centre line and the
   playing position; tool row: "Stop after", "Remove selected point", the axis selector (3D only), the duration.
   In 3D one graph edits the selected axis, the other two are drawn as thin labelled lines
@@ -38,11 +44,12 @@ start it.
   the right click still removes the point under the mouse. Point tool tips give time and value
   (`PointToolTipFormat`, `{0}` is the time as the time fields show it: "Time 00:04.500, panning 45 %" in 2D,
   "Time 00:02.000, Y -0.50" in 3D, "Time 00:04.500, volume 90 %" in the volume editor).
-- Operations (`EffectOperationTypes`, the enum names are in the `.tpl`): Set (`Assign`, `=`), Shift (`Multiply`,
-  `+`, offset from the target's own position), Chain shift (`ChainMultiply`, `++`, offset from what the previous
-  panning effects left), Bypass. The volume editor: Set, Multiply (`*`), Chain multiply (`**`), Bypass. The names are
-  the `AutomationProperties.Name` of the radio buttons and what the reports print (`ReportPlayerAction.GetOperationName`;
-  the mode prints as "2D" / "3D").
+- Operations (`EffectOperationTypes`, the enum names are in the `.tpl`), the same four in both editors: Set
+  (`Assign`, `=`), Apply to original (`Multiply`, one layer `EffectApplyImage`: the volume multiplied, the position
+  shifted from the target's own value), Apply on top (`ChainMultiply`, two layers `EffectChainApplyImage`: from what
+  the previous effects of the kind left), Bypass. The names are the `AutomationProperties.Name` of the radio buttons
+  and what the reports print (`ReportPlayerAction.GetOperationName`, one name for both effects; the mode prints as
+  "2D" / "3D").
 - Playlist row `PlaylistItemPanningEffectTemplate`: the curve, in 3D with the Y and Z curves as thin lines; status
   cell: a vertical `BalanceControl` with `EffectivePosition.X`, hidden when bypassed.
 - Adding: routed command `AddAutoPanningCommand` ("Panning effect", key `,`, voice "Add panning effect"; a saved
@@ -64,13 +71,14 @@ start it.
   through the outputs of the nearest point of the room (`Room3D.LimitToRoom`) at the level and delays of its real
   distance.
 - Mixed modes do not work: a 2D effect on a target that plays by coordinates, or a 3D effect on a target that
-  plays by balance, is ignored for that target; the editor shows a hint.
-- The offset is called "Shift" in the UI. Both editors follow one rule (design variant A, "sign twice"): `=` sets,
-  the effect's sign (`*` volume, `+` panning) acts on the target's own value, the sign twice (`**`, `++`) on what the
-  previous effects left, the dashed arrow bypasses. Tool tips: "Set the position; previous panning effects are
-  ignored", "Shift the target's own position; previous panning effects are ignored", "Shift the position reached by
-  the previous panning effects", "Effect is bypassed (no change to the position)"; the volume four in the same
-  shape. Defaults unchanged: a new volume effect "Chain multiply", a new panning effect "Set".
+  plays by balance, is ignored for that target; the editor shows a warning mark (user, 2026-12-25: a warning, not a
+  "?"; the text line took too much room).
+- One pair of images and names for both editors (user, 2026-12-25: "the same, based on the 'apply' term"; the layers
+  pair; names "Apply to original" / "Apply on top"). Tool tips: "Set the position; previous panning effects are
+  ignored", "Apply to the target's own position (shifts it); previous panning effects are ignored", "Apply on top of
+  the previous panning effects (shifts the position they reached)", "Effect is bypassed (no change to the position)";
+  the volume four in the same shape ("multiplies"). Defaults unchanged: a new volume effect "Apply on top", a new
+  panning effect "Set".
 - Design: `C:\Temp\next-player\panning-effect\round1\panning-effect-design.md` (Anna).
 
 ## Open questions

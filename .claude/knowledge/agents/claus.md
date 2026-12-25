@@ -185,6 +185,26 @@
 - `TestPlaylistUtility.CreateCollection` names cannot hold spaces; set `ExecutionType = MainCrossFade` before the
   delay type, which it overwrites. Build the list, change it, then create the driver.
 
+## Window, settings and commands (`NextPlayer`)
+
+- A per-computer setting needs four places: `My Project/Settings.settings`, `Settings.Designer.vb` (generated, edit
+  by hand in its style), `app.config` `<userSettings>`, and `AppConfiguration` (`LoadSettings` / `SaveSettings`
+  copy each one). `MySettings` is `Friend`: a test reaches it by reflection (`Assembly.GetType("NextPlayer.MySettings")`)
+  and round-trips a value with `SettingsProperty` / `SettingsPropertyValue` (`SerializeAs.String`), without files.
+  `AppConfiguration.Instance` cannot be created in a test (speech synthesizer, interface mappings).
+- Plain saved properties of `AppConfiguration` (`DefaultFollowAction`, `AddPlace`) do not notify: bind the UI to a
+  notifying owner (`PlayerWindow.AddPlacement`), not `{res:ConfigBinding ...}`.
+- New voice commands reach existing settings disabled (`CheckVoiceCommands`). A voice command without an index
+  executes with parameter Nothing.
+- Playlist keys belong in `ItemsPresenter.InputBindings` (`Skins/PlaylistControl.xaml`): they are seen before
+  `ListBox.OnKeyDown`, which handles Up / Down / End (also with Ctrl, which only moves the focus). A gesture on the
+  window or on the command comes too late. The list box adjusts `SelectedIndex` on an insert above the selection
+  without raising `SelectionChanged`: read it live, or refresh after list changes.
+- Add placement: `AddPlacement` (`NextPlayer/Configuration`) holds the rules and is tested without the window;
+  the add handlers in `PlayerWindow.xaml.vb` only pass `args.Parameter` and `Playlist.SelectedIndex`. A property
+  named like its type (`AddPlacement As AddPlacement`) still reaches the type's Shared members without a warning.
+
+
 ## Running the player
 
 - `player.ps1 start ... -Copy`, then a scratch UI Automation script: select a row (`SelectionItemPattern`), set the

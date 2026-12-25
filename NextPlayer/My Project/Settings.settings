@@ -23,6 +23,9 @@
     <Setting Name="DefaultFollowAction" Type="NextPlayer.FollowActionTypes" Scope="User">
       <Value Profile="(Default)">ActiveProducer</Value>
     </Setting>
+    <Setting Name="AddPlace" Type="NextPlayer.AddPlaces" Scope="User">
+      <Value Profile="(Default)">After</Value>
+    </Setting>
     <Setting Name="PowerPointUpdateInterval" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">4</Value>
     </Setting>

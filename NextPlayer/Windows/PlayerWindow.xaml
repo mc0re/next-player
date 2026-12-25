@@ -44,6 +44,9 @@
 		<CommandBinding Command="{StaticResource AddCommentCommand}" Executed="AddCommentCommandExecuted" CanExecute="AddCommentCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource AddPowerPointCommand}" Executed="AddPowerPointCommandExecuted" CanExecute="AddPowerPointCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource AddTextCommand}" Executed="AddTextCommandExecuted" CanExecute="AddTextCommandCanExecute"/>
+		<CommandBinding Command="{StaticResource AddPlaceBeforeCommand}" Executed="AddPlaceBeforeCommandExecuted"/>
+		<CommandBinding Command="{StaticResource AddPlaceAfterCommand}" Executed="AddPlaceAfterCommandExecuted"/>
+		<CommandBinding Command="{StaticResource AddPlaceEndCommand}" Executed="AddPlaceEndCommandExecuted"/>
 
 		<!-- Playlist modification commands -->
 		<CommandBinding Command="{StaticResource DeleteFileCommand}" Executed="DeleteFileCommandExecuted" CanExecute="ListModificationCommandCanExecute"/>

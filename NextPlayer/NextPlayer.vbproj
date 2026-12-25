@@ -276,6 +276,8 @@
     <Compile Include="AppConfig\EnvironmentConfigurationCollection.vb" />
     <Compile Include="AppConfig\EnvironmentConfigurationSection.vb" />
     <Compile Include="Configuration\ConfigurationManager.vb" />
+    <Compile Include="Configuration\AddPlaces.vb" />
+    <Compile Include="Configuration\AddPlacement.vb" />
     <Compile Include="Configuration\FollowActionTypes.vb" />
     <Compile Include="Configuration\SaveOnChangeAttribute.vb" />
     <Compile Include="Environment editor\DataGridTemplateBoundColumn.vb" />
@@ -388,6 +390,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Skins\EffectTypeControl.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Skins\PopupNoteButton.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

@@ -19,19 +19,19 @@
 
 			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
 						 GroupName="OperationType"
-						 Content="{DynamicResource EffectMultiplyImage}"
+						 Content="{DynamicResource EffectApplyImage}"
 						 IsChecked="{Binding OperationType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Multiply}"
-						 AutomationProperties.Name="Multiply"
+						 AutomationProperties.Name="Apply to original"
 						 ToolTipService.ShowOnDisabled="True"
-						 ToolTip="Multiply the target's own volume; previous volume effects are ignored"/>
+						 ToolTip="Apply to the target's own volume (multiplies it); previous volume effects are ignored"/>
 
 			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
 						 GroupName="OperationType"
-						 Content="{DynamicResource EffectChainMultiplyImage}"
+						 Content="{DynamicResource EffectChainApplyImage}"
 						 IsChecked="{Binding OperationType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=ChainMultiply}"
-						 AutomationProperties.Name="Chain multiply"
+						 AutomationProperties.Name="Apply on top"
 						 ToolTipService.ShowOnDisabled="True"
-						 ToolTip="Multiply the volume reached by the previous volume effects"/>
+						 ToolTip="Apply on top of the previous volume effects (multiplies the volume they reached)"/>
 
 			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
 						 GroupName="OperationType"
@@ -61,19 +61,19 @@
 
 			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
 						 GroupName="OperationType"
-						 Content="{DynamicResource EffectShiftImage}"
+						 Content="{DynamicResource EffectApplyImage}"
 						 IsChecked="{Binding OperationType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Multiply}"
-						 AutomationProperties.Name="Shift"
+						 AutomationProperties.Name="Apply to original"
 						 ToolTipService.ShowOnDisabled="True"
-						 ToolTip="Shift the target's own position; previous panning effects are ignored"/>
+						 ToolTip="Apply to the target's own position (shifts it); previous panning effects are ignored"/>
 
 			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
 						 GroupName="OperationType"
-						 Content="{DynamicResource EffectChainShiftImage}"
+						 Content="{DynamicResource EffectChainApplyImage}"
 						 IsChecked="{Binding OperationType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=ChainMultiply}"
-						 AutomationProperties.Name="Chain shift"
+						 AutomationProperties.Name="Apply on top"
 						 ToolTipService.ShowOnDisabled="True"
-						 ToolTip="Shift the position reached by the previous panning effects"/>
+						 ToolTip="Apply on top of the previous panning effects (shifts the position they reached)"/>
 
 			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
 						 GroupName="OperationType"

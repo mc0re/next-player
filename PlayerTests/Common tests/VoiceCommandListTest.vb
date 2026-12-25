@@ -22,6 +22,19 @@ Public Class VoiceCommandListTest
 
 
     <TestMethod>
+    <DataRow("AddPlaceBeforeCommand", "Place before", "Add new actions before the selected action")>
+    <DataRow("AddPlaceAfterCommand", "Place after", "Add new actions after the selected action")>
+    <DataRow("AddPlaceEndCommand", "Place at end", "Add new actions at the end of the playlist")>
+    <DataRow("AddCommentCommand", "Add comment", "Add comment to playlist")>
+    Public Sub CommandList_AddPlace_Wording(cmdName As String, phrase As String, description As String)
+        Dim cmd = CommandList.GetCommandDescription(cmdName)
+
+        Assert.AreEqual(phrase, cmd.DefaultText)
+        Assert.AreEqual(description, cmd.Description)
+    End Sub
+
+
+    <TestMethod>
     Public Sub CommandList_Texts_NoAutomation()
         For Each appGroup In CommandList.AppCommandList
             For Each appCmd In appGroup

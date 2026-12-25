@@ -49,9 +49,12 @@
             {"AddFilesCommand", "Add file(s) to playlist", "Add file"},
             {"AddAutoVolumeCommand", "Add a volume effect to playlist", "Add volume effect"},
             {"AddAutoPanningCommand", "Add a panning effect to playlist", "Add panning effect"},
-            {"AddCommentCommand", "Add command to playlist", "Add comment"},
+            {"AddCommentCommand", "Add comment to playlist", "Add comment"},
             {"AddPowerPointCommand", "Add slide control to playlist", "Add slide"},
             {"AddTextCommand", "Add text control to playlist", "Add text"},
+            {"AddPlaceBeforeCommand", "Add new actions before the selected action", "Place before"},
+            {"AddPlaceAfterCommand", "Add new actions after the selected action", "Place after"},
+            {"AddPlaceEndCommand", "Add new actions at the end of the playlist", "Place at end"},
             {"DeleteFileCommand", "Delete selected action", "Delete this"},
             {"ListItemUpCommand", "Move action up the playlist", "Move up", CommandFlags.Confirm},
             {"ListItemDownCommand", "Move action down the playlist", "Move down", CommandFlags.Confirm}

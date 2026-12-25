@@ -572,6 +572,9 @@
 							<KeyBinding Key="Delete" Command="{StaticResource DeleteFileCommand}" />
 							<KeyBinding Key="Up" Modifiers="Ctrl" Command="{StaticResource ListItemUpCommand}" />
 							<KeyBinding Key="Down" Modifiers="Ctrl" Command="{StaticResource ListItemDownCommand}" />
+							<KeyBinding Key="Up" Modifiers="Ctrl+Shift" Command="{StaticResource AddPlaceBeforeCommand}" />
+							<KeyBinding Key="Down" Modifiers="Ctrl+Shift" Command="{StaticResource AddPlaceAfterCommand}" />
+							<KeyBinding Key="End" Modifiers="Ctrl+Shift" Command="{StaticResource AddPlaceEndCommand}" />
 							<KeyBinding Key="Enter" Command="{StaticResource SetActiveCommand}" />
 							<KeyBinding Key="Space" Command="{StaticResource PlayNextCommand}" />
 							<KeyBinding Key="X" Command="{StaticResource PlayNextCommand}" />

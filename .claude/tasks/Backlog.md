@@ -202,11 +202,11 @@ built.
 - A text action with "Scroll" and "Hide" on and a hide time of 0 hides the text at the first tick of its timer,
   although the tool tip says "Hide the text after this period (0 means 'forever')"; without "Scroll" a 0 keeps it
   shown. `PlayerActions/Data models/PlayerActionText.vb:287, 366`. Reading, not run, Donald.
-- Voice command descriptions (second column, shown in the "Voice control" tab): `AddCommentCommand` says "Add
-  command to playlist" (comment); `CoordinateZDownCommand` / `CoordinateZUpCommand` say "Move the sound location up"
-  / "down" for the phrases "Position down" / "Position up", and the Y pair reads "forward" for `YDown` while the
-  position editor calls +Y "In front". `Common/Voice commands/CommandList.vb:36-41, 51`. Which direction is meant
-  needs Claus; the phrases (third column) are recognised and stay. Reading, Donald.
+- Voice command descriptions (second column, shown in the "Voice control" tab): `CoordinateZDownCommand` /
+  `CoordinateZUpCommand` say "Move the sound location up" / "down" for the phrases "Position down" / "Position up",
+  and the Y pair reads "forward" for `YDown` while the position editor calls +Y "In front".
+  `Common/Voice commands/CommandList.vb:36-41`. Which direction is meant needs Claus; the phrases (third column) are
+  recognised and stay. Reading, Donald.
 - Loading the playlist at start-up blocks the UI thread for 5 to 20 s on this machine (the window does not answer,
   Windows may mark it "Not responding"); the window now shows the empty player in the skin's colours meanwhile.
   `NextPlayer/Windows/PlayerWindow.xaml.vb` (`LoadStartPlaylist`, `LoadPlaylist`). Start-up capture of task
@@ -240,29 +240,18 @@ built.
   background. Thin images such as `**` and `++` suffer most; the pressed state itself is carried by the fill.
   `NextPlayer/Skins/Buttons.xaml:281` (`ToggleImageSettingButtonStyle`). Measured by Anna on
   `C:\Temp\next-player\bw-toggles\round1\after\dark-04-volume-effect.png`.
-- Voice command description "Add command to playlist" for adding a comment (`Common/Voice commands/CommandList.vb:52`,
-  second column, shown in the voice settings). Reading, Donald.
 - The export window opens at 300 x 300 DIP with a large empty area above the "Export..." button
   (`NextPlayer/Windows/ExportListWindow.xaml:9`); the manual's picture (6.2) shows it so. Donald.
 
 
-- Several files added with nothing selected land in the wrong order: the first is appended, the rest are inserted
-  from index 0 (three files into an empty playlist end up as 2, 3, 1). `PlayerWindow.xaml.vb:830-837`
-  (`AddFilesToPlaylist`). A series added by button or key also comes out reversed, because each new row is inserted
-  before the selection and then selected. Read, not run; Anna (add placement design).
 - A file dropped on the middle band of a playlist row, before either drop mark appears, is inserted before that row
   with no mark shown. `WpfResources/Controls/PlaylistControl.vb:209-218, 329-346`. Read, not tried; Anna.
 - The drop mark of the playlist takes 2 px of layout height, so the rows shift while dragging.
   `NextPlayer/Skins/PlaylistControl.xaml:486-511`. Read; Anna.
-
-- The voice settings describe `AddCommentCommand` as "Add command to playlist"; meant is "Add comment to playlist".
-  `Common/Voice commands/CommandList.vb:52`. Read; Donald and Anna.
-- The settings row of the panning editor at 100 % scaling needs 356.5 DIP against about 353 at the right pane's
-  minimum (it fits at 125 % only by rounding): the 2D / 3D switch and the first target button probably touch or
-  overlap by a pixel. Computed from the XAML (`EffectTargetControl.xaml:23`), not run; Anna.
 - The manual is to be reworked as a whole later (user, 2026-12-25); until then it is not kept in step. Known gaps:
-  4.5 / 4.6 name the operations Multiply, Shift, Chain shift and show their pictures (they become Apply / Chain
-  apply), the quoted hint sentences in 4.6 (the hint becomes a mark), 4.4 has no "(Default)" on the panning bullet,
+  4.5 / 4.6 name the operations Multiply, Shift, Chain shift and show their pictures (now Apply to original / Apply
+  on top with the layer images), the quoted hint sentences in 4.6 (now a warning mark beside "Effect settings" whose
+  text says "not affected"), 4.4 has no "(Default)" on the panning bullet,
   3.3 does not describe the add bar's groups and places.
 
 ## Manual

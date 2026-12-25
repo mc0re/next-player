@@ -912,12 +912,13 @@
 	</DrawingImage>
 
 
-	<DrawingImage x:Key="EffectMultiplyImage">
+	<!-- Effect operation: applied to the target's own value -->
+	<DrawingImage x:Key="EffectApplyImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Pen="{DynamicResource PlaylistIconPen}">
+				<GeometryDrawing Brush="{DynamicResource ActionButtonPlainBrush}" Pen="{DynamicResource PlaylistIconPen}">
 					<GeometryDrawing.Geometry>
-						<PathGeometry Figures="M 0,-50 V 50  M -33,25 L 33,-25  M -33,-25 L 33,25"/>
+						<PathGeometry Figures="M 0,25 L 50,0 L 100,25 L 50,50 Z"/>
 					</GeometryDrawing.Geometry>
 				</GeometryDrawing>
 			</DrawingGroup>
@@ -925,41 +926,20 @@
 	</DrawingImage>
 
 
-	<DrawingImage x:Key="EffectChainMultiplyImage">
+	<!-- Effect operation: applied on top of the result of the previous effects -->
+	<DrawingImage x:Key="EffectChainApplyImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Pen="{DynamicResource PlaylistIconPen}">
+				<GeometryDrawing Brush="{DynamicResource ActionButtonPlainBrush}" Pen="{DynamicResource PlaylistIconPen}">
 					<GeometryDrawing.Geometry>
-						<PathGeometry Figures="M 0,-50 V 50  M -33,25 L 33,-25  M -33,-25 L 33,25
-											   M 100,-50 V 50  M 67,25 L 133,-25  M 67,-25 L 133,25"/>
+						<PathGeometry Figures="M 0,25 L 50,0 L 100,25 L 50,50 Z"/>
 					</GeometryDrawing.Geometry>
 				</GeometryDrawing>
-			</DrawingGroup>
-		</DrawingImage.Drawing>
-	</DrawingImage>
 
-
-	<!-- Panning effect: shift the target's own position -->
-	<DrawingImage x:Key="EffectShiftImage">
-		<DrawingImage.Drawing>
-			<DrawingGroup>
+				<!-- The edge of the layer below: an open line, so no brush -->
 				<GeometryDrawing Pen="{DynamicResource PlaylistIconPen}">
 					<GeometryDrawing.Geometry>
-						<PathGeometry Figures="M 0,-50 V 50  M -50,0 H 50"/>
-					</GeometryDrawing.Geometry>
-				</GeometryDrawing>
-			</DrawingGroup>
-		</DrawingImage.Drawing>
-	</DrawingImage>
-
-
-	<!-- Panning effect: shift the position reached by the previous effects -->
-	<DrawingImage x:Key="EffectChainShiftImage">
-		<DrawingImage.Drawing>
-			<DrawingGroup>
-				<GeometryDrawing Pen="{DynamicResource PlaylistIconPen}">
-					<GeometryDrawing.Geometry>
-						<PathGeometry Figures="M 0,-35 V 35  M -35,0 H 35  M 105,-35 V 35  M 70,0 H 140"/>
+						<PathGeometry Figures="M 0,65 L 50,90 L 100,65"/>
 					</GeometryDrawing.Geometry>
 				</GeometryDrawing>
 			</DrawingGroup>
@@ -973,6 +953,21 @@
 				<GeometryDrawing Pen="{DynamicResource PlaylistIconPen}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 0,0 H 10  M 40,0 H 50  M 80,0 H 100 L 70,-30  M 100,0 L 70,30"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
+
+	<!-- Panning effect: a target is not affected; the exclamation mark is cut out by the even-odd rule -->
+	<DrawingImage x:Key="EffectTargetsWarningImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<GeometryDrawing Brush="{DynamicResource AttentionBrush}">
+					<GeometryDrawing.Geometry>
+						<PathGeometry FillRule="EvenOdd"
+									  Figures="M 50,0 L 100,92 H 0 Z  M 43,32 H 57 L 54,62 H 46 Z  M 43,70 H 57 V 82 H 43 Z"/>
 					</GeometryDrawing.Geometry>
 				</GeometryDrawing>
 			</DrawingGroup>

@@ -175,6 +175,27 @@ Public Class AppConfiguration
 #End Region
 
 
+#Region " AddPlace saved property "
+
+    Private mAddPlace As AddPlaces = AddPlaces.After
+
+
+    ''' <summary>
+    ''' Where an add that names no place puts the new actions.
+    ''' </summary>
+    Public Property AddPlace As AddPlaces
+        Get
+            Return mAddPlace
+        End Get
+        Set(value As AddPlaces)
+            mAddPlace = value
+            SaveIfNeeded(Function() AddPlace)
+        End Set
+    End Property
+
+#End Region
+
+
 #Region " Skin dependency property "
 
     ''' <summary>
@@ -704,6 +725,7 @@ Public Class AppConfiguration
             SaveTick = .SaveTick
             PlaybackTick = .PlaybackTick
             DefaultFollowAction = .DefaultFollowAction
+            AddPlace = .AddPlace
             UseUpdateTimer = .UseUpdateTimer
             PowerPointUpdateInterval = .PowerPointUpdateInterval
 
@@ -758,6 +780,7 @@ Public Class AppConfiguration
             .SaveTick = SaveTick
             .PlaybackTick = PlaybackTick
             .DefaultFollowAction = DefaultFollowAction
+            .AddPlace = AddPlace
             .UseUpdateTimer = UseUpdateTimer
             .PowerPointUpdateInterval = PowerPointUpdateInterval
             .VoiceCommands = VoiceCommands

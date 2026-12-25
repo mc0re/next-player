@@ -123,6 +123,7 @@ Class PlayerWindow
         this.mActionList = value
         this.mAudioMgr.SetPlaylist(value)
         this.mVoiceControl?.Restart(value.MaxParallels, value.Items.Count)
+        this.Dispatcher.BeginInvoke(New Action(AddressOf this.UpdateAddPlacement))
     End Sub
 
 
@@ -394,6 +395,33 @@ Class PlayerWindow
 #End Region
 
 
+#Region " AddPlacement read-only property "
+
+    Private WithEvents mAddPlacement As New AddPlacement()
+
+
+    ''' <summary>
+    ''' Where added actions land: the default place and the insert index of each place for the selection.
+    ''' </summary>
+    Public ReadOnly Property AddPlacement As AddPlacement
+        Get
+            Return mAddPlacement
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' Store a new default place in the settings.
+    ''' </summary>
+    Private Sub AddPlacementChangedHandler(sender As Object, args As PropertyChangedEventArgs) Handles mAddPlacement.PropertyChanged
+        If args.PropertyName <> NameOf(AddPlacement.DefaultPlace) Then Return
+
+        AppConfiguration.Instance.AddPlace = mAddPlacement.DefaultPlace
+    End Sub
+
+#End Region
+
+
 #Region " MessageLog property "
 
     Private mMessageLog As IMessageLog
@@ -433,6 +461,9 @@ Class PlayerWindow
         InterfaceMapper.SetInstance(Of IInputStreamProvider)(FileCache.Instance)
         InterfaceMapper.SetInstance(Of ITimeService)(New TimeService())
         InterfaceMapper.SetInstance(Of IEffectGenerator)(New EffectGenerator())
+
+        ' The place of new actions is stored per computer
+        mAddPlacement.DefaultPlace = AppConfiguration.Instance.AddPlace
 
         ' Initialize audio library
         mAudioMgr = New AudioManager(AppConfiguration.Instance.PlaybackTick, ActionList)
@@ -791,6 +822,8 @@ Class PlayerWindow
                 If pargs.ChangedProperty?.Name = NameOf(PlayerAction.HasPlayFromPosition) Then
                     CommandManager.InvalidateRequerySuggested()
                 End If
+
+                UpdateAddPlacement()
             End Sub)
     End Sub
 
@@ -812,40 +845,69 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Returns Trus if the list was modified.
+    ''' Ask for audio files and add them as one block, in the dialog's order.
     ''' </summary>
-    Private Function AddFilesToPlaylist() As Boolean
+    ''' <param name="parameter">The add command's parameter: an <see cref="AddPlaces"/> or Nothing</param>
+    Private Sub AddFilesToPlaylist(parameter As Object)
         Dim dlg As New Microsoft.Win32.OpenFileDialog() With {
             .DefaultExt = AudiofileDefaultExtension,
             .Filter = AudiofileExtensionFilter,
             .Multiselect = True
         }
 
-        ' Show open file dialog box 
+        ' Show open file dialog box
         Dim result? As Boolean = dlg.ShowDialog()
 
-        ' Process open file dialog box results 
-        If result <> True Then Return False
+        ' Process open file dialog box results
+        If result <> True Then Return
 
-        Dim curIdx = Playlist.SelectedIndex
+        Dim actions = (From fileName In dlg.FileNames Select New PlayerActionFile(fileName)).ToArray()
 
-        For Each act In From fileName In dlg.FileNames Select New PlayerActionFile(fileName)
+        For Each act In actions
             act.AfterLoad(String.Empty)
-            AddItemToList(curIdx, act)
-            mLogger.Information($"Added file item '{act.FileToPlay} at index {curIdx}'.")
-            curIdx += 1
         Next
 
-        Return True
-    End Function
+        AddActionsToPlaylist(parameter, actions)
+    End Sub
 
 
     ''' <summary>
-    ''' Add a simple action to the playlist.
+    ''' Add the actions as one block at the place named by the parameter or at the default place, and select the last.
     ''' </summary>
-    Private Sub AddActionToPlaylist(action As PlayerAction)
-        AddItemToList(Playlist.SelectedIndex, action)
-        mLogger.Information($"Added item '{action.Name} at index {Playlist.SelectedIndex}'.")
+    ''' <param name="parameter">The add command's parameter: an <see cref="AddPlaces"/> or Nothing</param>
+    Private Sub AddActionsToPlaylist(parameter As Object, ParamArray actions() As PlayerAction)
+        Dim lastIdx = mAddPlacement.Insert(ActionList.Items, actions, parameter, Playlist.SelectedIndex)
+        If lastIdx < 0 Then Return
+
+        Dim firstIdx = lastIdx - actions.Length + 1
+
+        For i = 0 To actions.Length - 1
+            mLogger.Information($"Added item '{actions(i).Name}' at index {firstIdx + i}.")
+        Next
+
+        Playlist.SelectedItem = actions.Last()
+
+        If Not My.Settings.SavePlaylistOnChange Then
+            IsListModified = True
+        End If
+    End Sub
+
+
+    ''' <summary>
+    ''' An add command can execute unless it names "before" or "after" while nothing is selected.
+    ''' </summary>
+    Private Sub AddCommandCanExecute(args As CanExecuteRoutedEventArgs)
+        args.CanExecute = AddPlacement.CanAdd(args.Parameter, Playlist.SelectedIndex, ActionList.Items.Count)
+    End Sub
+
+
+    ''' <summary>
+    ''' Give the placement the selected index and the length of the list.
+    ''' </summary>
+    Private Sub UpdateAddPlacement()
+        If Playlist Is Nothing Then Return
+
+        mAddPlacement.Update(Playlist.SelectedIndex, ActionList.Items.Count)
     End Sub
 
 #End Region
@@ -955,84 +1017,88 @@ Class PlayerWindow
 #Region " Playlist modification commands: add elements "
 
     Private Sub AddFilesCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = True
+        AddCommandCanExecute(args)
     End Sub
 
 
     Private Sub AddFilesCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        If AddFilesToPlaylist() AndAlso Not My.Settings.SavePlaylistOnChange Then
-            IsListModified = True
-        End If
+        AddFilesToPlaylist(args.Parameter)
     End Sub
 
 
     Private Sub AddAutoVolumeCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = True
+        AddCommandCanExecute(args)
     End Sub
 
 
     Private Sub AddAutoVolumeCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        AddActionToPlaylist(New PlayerActionEffect(GeneratedVolumeAutomationTypes.FadeOut))
-
-        If Not My.Settings.SavePlaylistOnChange Then
-            IsListModified = True
-        End If
+        AddActionsToPlaylist(args.Parameter, New PlayerActionEffect(GeneratedVolumeAutomationTypes.FadeOut))
     End Sub
 
 
     Private Sub AddAutoPanningCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = True
+        AddCommandCanExecute(args)
     End Sub
 
 
     Private Sub AddAutoPanningCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        AddActionToPlaylist(PlayerActionPanningAutomation.CreateDefault())
-
-        If Not My.Settings.SavePlaylistOnChange Then
-            IsListModified = True
-        End If
+        AddActionsToPlaylist(args.Parameter, PlayerActionPanningAutomation.CreateDefault())
     End Sub
 
 
     Private Sub AddPowerPointCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = True
+        AddCommandCanExecute(args)
     End Sub
 
 
     Private Sub AddPowerPointCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        AddActionToPlaylist(New PlayerActionPowerPoint())
-
-        If Not My.Settings.SavePlaylistOnChange Then
-            IsListModified = True
-        End If
+        AddActionsToPlaylist(args.Parameter, New PlayerActionPowerPoint())
     End Sub
 
 
     Private Sub AddTextCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = True
+        AddCommandCanExecute(args)
     End Sub
 
 
     Private Sub AddTextCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        AddActionToPlaylist(New PlayerActionText())
-
-        If Not My.Settings.SavePlaylistOnChange Then
-            IsListModified = True
-        End If
+        AddActionsToPlaylist(args.Parameter, New PlayerActionText())
     End Sub
 
 
     Private Sub AddCommentCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = True
+        AddCommandCanExecute(args)
     End Sub
 
 
     Private Sub AddCommentCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        AddActionToPlaylist(New PlayerActionComment())
+        AddActionsToPlaylist(args.Parameter, New PlayerActionComment())
+    End Sub
 
-        If Not My.Settings.SavePlaylistOnChange Then
-            IsListModified = True
-        End If
+
+    Private Sub AddPlaceBeforeCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        SetDefaultAddPlace(AddPlaces.Before, CommandMessages.AddPlaceBefore)
+    End Sub
+
+
+    Private Sub AddPlaceAfterCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        SetDefaultAddPlace(AddPlaces.After, CommandMessages.AddPlaceAfter)
+    End Sub
+
+
+    Private Sub AddPlaceEndCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        SetDefaultAddPlace(AddPlaces.End, CommandMessages.AddPlaceEnd)
+    End Sub
+
+
+    ''' <summary>
+    ''' Set the default place of new actions (key or voice), answer by speech and return to the playlist.
+    ''' </summary>
+    Private Sub SetDefaultAddPlace(place As AddPlaces, message As CommandMessages)
+        mAddPlacement.DefaultPlace = place
+        mLogger.Information($"New actions go to place {place}.")
+        MessageLog.LogCommandExecuted(message)
+        SetPlaylistInFocus()
     End Sub
 
 #End Region
@@ -1383,6 +1449,8 @@ Class PlayerWindow
         Else
             ActionControl.Action = args.AddedItems.OfType(Of PlayerAction)().LastOrDefault()
         End If
+
+        UpdateAddPlacement()
     End Sub
 
 

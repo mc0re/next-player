@@ -41,7 +41,7 @@ Public Class PlayerActionPanningAutomation
     ''' What the effect moves: the balance (2D, <see cref="AutomationPointList"/>) or the coordinates (3D, X in
     ''' <see cref="AutomationPointList"/>, <see cref="YPointList"/>, <see cref="ZPointList"/>).
     ''' </summary>
-    ''' <remarks>The effect only moves targets of the same mode (<see cref="HasUnaffectedTargets"/>).</remarks>
+    ''' <remarks>The effect only affects targets of the same mode (<see cref="HasUnaffectedTargets"/>).</remarks>
     Public Property PositionMode As PositionAutomationModes
         Get
             Return mPositionMode
@@ -204,7 +204,7 @@ Public Class PlayerActionPanningAutomation
 
     ''' <summary>
     ''' Whether a target plays in another mode (in 3D or fixed to channels for a 2D effect, by balance or fixed to
-    ''' channels for a 3D effect): the effect does not move it.
+    ''' channels for a 3D effect): the effect does not affect it.
     ''' </summary>
     ''' <remarks>Raised when the targets or the mode change, not when a target switches its own mode.</remarks>
     <XmlIgnore()>

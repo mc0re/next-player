@@ -492,6 +492,15 @@ Public Class MessageLogControl
             Case CommandMessages.MarksRemoved
                 AddVoiceMessage(String.Format("{0} mark(s) removed.", args))
 
+            Case CommandMessages.AddPlaceBefore
+                AddVoiceMessage("New actions go before the selected action.")
+
+            Case CommandMessages.AddPlaceAfter
+                AddVoiceMessage("New actions go after the selected action.")
+
+            Case CommandMessages.AddPlaceEnd
+                AddVoiceMessage("New actions go at the end of the playlist.")
+
             Case Else
                 AddTextMessage(String.Format("Unknown command message '{0}'.", message))
         End Select

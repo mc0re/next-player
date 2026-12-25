@@ -136,7 +136,19 @@ Partial Friend NotInheritable Class MySettings
             Me("DefaultFollowAction") = value
         End Set
     End Property
-    
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("After")>  _
+    Public Property AddPlace() As Global.NextPlayer.AddPlaces
+        Get
+            Return CType(Me("AddPlace"),Global.NextPlayer.AddPlaces)
+        End Get
+        Set
+            Me("AddPlace") = value
+        End Set
+    End Property
+
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
      Global.System.Configuration.DefaultSettingValueAttribute("4")>  _

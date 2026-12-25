@@ -91,6 +91,7 @@
 							  FontFamily="{TemplateBinding FontFamily}"
 							  ContentTemplate="{TemplateBinding HeaderTemplate}"
 							  Content="{TemplateBinding Header}"
+							  AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}"
 							  IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
 				
 				<ContentPresenter x:Name="ExpandSite"

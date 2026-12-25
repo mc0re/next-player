@@ -124,11 +124,24 @@
   the format is an editor property (`PointToolTipFormat`). `{0}` is the time already formatted as the time fields
   show it (`TimeSpanFormatConverter.TimeSpanToString`, hours from one hour on), `{1}` the value: "Time {0}, volume
   {1:p0}" (set in `PointListEditorStyle`), "Time {0}, panning {1:p0}", "Time {0}, X {1:f2}".
-- Operation buttons (`Skins/EffectTypeControl.xaml`): four in both editors, `AutomationProperties.Name` Set / Multiply
-  / Chain multiply / Bypass and Set / Shift / Chain shift / Bypass; scripts pick them with
-  `Find-Ui -Name 'Chain shift' -Type 'RadioButton'` (only one editor is on screen). The reports print the same names
-  (`Reports/Reports/ReportPlayerAction.GetOperationName`, mode "2D" / "3D"); `PlayerTests` references `Reports`, and
-  `New ReportPlayerAction(action)` runs in a test.
+- Operation buttons (`Skins/EffectTypeControl.xaml`): four in both editors with the same images (`EffectAssignImage`,
+  `EffectApplyImage`, `EffectChainApplyImage`, `EffectBypassImage`) and `AutomationProperties.Name` Set / Apply to
+  original / Apply on top / Bypass; scripts pick them with `Find-Ui -Name 'Apply on top' -Type 'RadioButton'` (only
+  one editor is on screen). The reports print the same names (`Reports/Reports/ReportPlayerAction.GetOperationName`,
+  mode "2D" / "3D"); `PlayerTests` references `Reports`, and `New ReportPlayerAction(action)` runs in a test.
+- The warning mark of the panning editor: `PopupNoteButton` (`WpfResources/Controls`, `Skins/PopupNoteButton.xaml`),
+  a Button whose `Note` is tool tip, help text and the text of its pop-up; the pop-up has `StaysOpen="True"` (no mouse
+  capture, so the first click elsewhere is not swallowed) and the control closes it (window `PreviewMouseDown` outside
+  it, Esc, lost focus, window deactivated / moved / resized, hidden, new data context), placed by a custom callback
+  (with `Placement="Bottom"` it aligned right: menu drop alignment of a right-handed pen setting). It sits in the
+  expander header (`Expander.Header` as an element with `HeaderTemplate="{x:Null}"`, so the template's triggers can
+  target it; negative vertical margins keep the header 25.6 DIP high). A header element loses the header toggle's
+  automation name: `ExpanderControlTemplate` passes the expander's `AutomationProperties.Name` to it. A Button inside
+  the header `ToggleButton` handles its own click (the expander does not fold) but fades with the header on hover.
+  UI Automation: `Find-Ui -Id 'UnaffectedTargetsMark'`, `InvokePattern.Invoke` toggles the pop-up.
+- `EffectTargetControl` toggles switched off by UI Automation `TogglePattern.Toggle` looked unpressed but the mark
+  (`HasUnaffectedTargets`) stayed: not followed up; to get a state without the mark use a playlist whose targets
+  play in the effect's mode.
 - Other curves on the same time axis: `PointListReferenceCurves` (not hit-testable, drawn between graph and
   points); include them in `MaxPositionConverter` (values after index 3) so the time axis covers them.
 - `PointListVisualizerStyle` must bind `HasDuration` / `Duration` to the control itself: the rows set them (row
@@ -142,9 +155,13 @@
   default 310, `AppConfig/EnvironmentConfigurationElement.vb:145`) and does not shrink with the window, so at the
   window minimum the right pane gets 700 - 10 - 310 - 5 = 375 DIP; a right `MinWidth` above 375 clips the right pane
   under the frame there (seen with 388). Right pane minus the expander content of an editor = 22.4 DIP. Panning row A
-  (4 operations, 8, 2D / 3D, targets) needs 352 DIP of content; `MinWidth` is 375. Check:
+  (4 operations, 4 DIP, 2D / 3D, targets) needs 352.5 DIP at 100 % (208 + 144.5; with the old 8 DIP gap 356.5 did not
+  fit the about 353 there); `MinWidth` is 375. Check in the player (125 % only):
   `C:\Temp\next-player\effect-operations\round2\scripts\run-minimum.ps1` (window resized by `TransformPattern`,
-  rectangles logged; `run-editors.ps1 -LibOnly` is its library).
+  rectangles logged; `run-editors.ps1 -LibOnly` is its library). 100 % layout: the player is system-DPI aware (no
+  per-monitor manifest), so the 100 % monitor only scales the bitmap; measure off-screen without layout rounding
+  (`C:\Temp\next-player\effect-operations\round4\scripts\measure-row.ps1`; a PowerShell process rounds at the
+  system DPI, 120, with `UseLayoutRounding`). A group gap bound to `ActualHeight` needs the real row height (34).
 - Editor height: `ActionControl` sits in `ActionScroller` (`PlayerActionScrollViewerStyle`, own template without
   the shared corner row, which would take 1 px of viewport) with `MinHeight` bound to the viewport, so star rows
   still fill. Only a file action and a panning effect scroll (`KeepsContentHeight` switches the style to `Auto`;
@@ -267,6 +284,11 @@
 - Runs that edit: copy the example to `C:\Temp\next-player\<task>\round<N>\work\Playlists\` with a junction
   `work\Source files` to `Examples\Source files` (the relative paths hold, the repository's file stays untouched).
   A row's UI Automation name starts with the action type: `PanningAutomation 'Pan left to right'`, `Effect 'Bounce'`.
+- Pop-ups and tool tips are windows of their own: `player.ps1 shot` (and `Save-FreshShot`) print the main window
+  only, and the resize nudge closes a `PopupNoteButton` pop-up. Shoot them with
+  `C:\Temp\next-player\effect-operations\round4\scripts\run-mark.ps1` (`Shoot-WithPopups`: `PrintWindow` with flag 2
+  of the main window and of every other visible window of the process, laid over it; it worked on a locked desktop).
+  While a pop-up is open `Process.MainWindowHandle` may name the pop-up: take the main handle from UI Automation.
 - The log rotates: the current file is the highest-numbered `C:\Temp\NextPlayer_00N.log`; `NextPlayer.log` may be old.
 - Other sessions may edit the tree while I work (audio, manual and wording files changed during this task): check
   `git status` before reporting and name only my own files.

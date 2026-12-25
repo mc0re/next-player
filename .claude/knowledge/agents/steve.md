@@ -58,9 +58,11 @@
   about 70 s locally and caught the Release-only failures before the second push.
 - `msbuild -t:Restore -p:RestorePackagesConfig=true` restores the `packages.config` projects and the
   `PackageReference` one in one go, on the runner and locally (no `nuget.exe` on this machine's PATH).
-- Tests that cannot pass in CI: the panning model tests need a Debug build (`VolumeProvider`, `#If DEBUG` around
-  the `ITestDataWriter` call); `Speak_Mix` needs a Russian voice. The runner has "Microsoft David Desktop", and
-  `Speak_David`'s exact length matches there.
+- Tests that cannot pass in CI: `Speak_Mix` needs a Russian voice (this machine has one: it passes locally). The
+  runner has "Microsoft David Desktop", and `Speak_David`'s exact length matches there. The panning model tests run
+  in Release as well since `VolumeProvider` calls `ITestDataWriter` in every configuration (730 of 730 locally).
+- `player.ps1 test -Configuration Release` runs the tests against `bin\Release` (the positional argument is the
+  filter); `check-redirects.ps1` checks the Debug output unless given `-Configuration Release`.
 - vstest `/TestCaseFilter:` takes category names with spaces in one PowerShell argument
   (`"/TestCaseFilter:$env:TEST_FILTER"`), `&` joins the conditions.
 - In PowerShell, `git commit -F -` with a here-string does not pipe; write the message to a file and pass its path.

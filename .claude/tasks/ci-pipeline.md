@@ -1,8 +1,9 @@
 # CI pipeline (GitHub Actions)
 
-Status: 2026-12-24, done on `feature/ci-pipeline` (Steve). Both matrix legs are green on GitHub
-(https://github.com/mc0re/next-player/actions/runs/51585096409), the installer included. Next: merge to `master`; see
-Open for what no run has shown yet.
+Status: 2026-12-25, done (Steve). Both matrix legs are green on GitHub
+(https://github.com/mc0re/next-player/actions/runs/51585096409), the installer included. The Release leg now runs the
+panning model tests as well; no GitHub run has shown that yet. Next: merge to `master`; see Open for what no run has
+shown yet.
 
 
 ## Goal
@@ -42,13 +43,11 @@ about 3 minutes per leg.
 - Both legs: `VoiceControlLibraryTests.SpeechSynthesizerTests.Speak_Mix`. It speaks Cyrillic words and compares the
   exact length of the audio; the runner has no Russian voice (199718 bytes instead of 415274). `Speak_David` and
   `Speak_Disabled` run and pass: the runner has "Microsoft David Desktop".
-- Release only: the categories `ConstantPower panning model`, `ConstantVolume panning model` and `Fixed panning
-  model` (49 tests). They read the samples through `ITestDataWriter`, which `VolumeProvider` calls only in a Debug
-  build (`#If DEBUG`): in Release they fail on any machine, also locally. They run in the Debug leg.
-- Debug runs 622 of the 623 tests, Release 573 (573 counted in a local run with the Release filter; the runner's
-  counts are in the step summary and the `.trx` artifacts, both need a login).
-- Both are in `Backlog.md` ("Tests and code hygiene"): a test that knows its precondition (a voice, a Debug build)
-  could report inconclusive instead and the filter could go.
+- Both legs run the same tests: 729 of the 730 (counted locally against a Release build with the filter; the runner's
+  counts are in the step summary and the `.trx` artifacts, both need a login). The panning model tests (49) run in
+  Release too: `VolumeProvider` calls `ITestDataWriter` in every configuration.
+- `Speak_Mix` is in `Backlog.md` ("Tests and code hygiene"): a test that knows its precondition (a voice) could
+  report inconclusive instead and the filter could go.
 
 
 ## Decisions

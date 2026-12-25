@@ -301,7 +301,7 @@ Public Class AudioPlaybackLibrary
     ''' </param>
     ''' <returns>A list of individual start/stop actions to perform</returns>
     Public Function Play(act As IPlayerAction) As AudioActions
-        Return Play(act, act.ExecutionType, False, False)
+        Return Play(act, act.ExecutionType, False, False, False)
     End Function
 
 
@@ -331,9 +331,11 @@ Public Class AudioPlaybackLibrary
     ''' When the command uses the mark (<see cref="IsMarkUsedBy"/>), a sound producer with a usable "play from here"
     ''' mark starts at the mark, and what its triggers would have started by then is caught up.
     ''' A start on the main line (or waiting) ends a pause; a parallel start does not.
+    ''' A manual restart (<see cref="IsRestartBy"/>) stops the parallels the item's previous pass started that still
+    ''' play: they are triggered again from the new start.
     ''' </remarks>
     Public Function Play(act As IPlayerAction, interruptType As ExecutionTypes, command As ManualStarts) As AudioActions
-        Return Play(act, interruptType, IsMarkUsedBy(command), True)
+        Return Play(act, interruptType, IsMarkUsedBy(command), True, IsRestartBy(command))
     End Function
 
 
@@ -347,6 +349,15 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
+    ''' Whether a start by the given command is a manual restart: "Play again", a double-click on the item or its
+    ''' "set active" command (also going back to an earlier item); not "Next", a parallel key or a trigger.
+    ''' </summary>
+    Public Shared Function IsRestartBy(command As ManualStarts) As Boolean
+        Return command = ManualStarts.PlaySelected OrElse command = ManualStarts.PlayAgain
+    End Function
+
+
+    ''' <summary>
     ''' Start playback of the given item in the given way.
     ''' </summary>
     ''' <param name="useMark">Whether a usable mark of the item is where it starts</param>
@@ -354,8 +365,13 @@ Public Class AudioPlaybackLibrary
     ''' Whether the operator started it; a start by a trigger, as a parallel start, leaves a pause as it is: the paused
     ''' main line waits for "Resume" and the playlist clock stands
     ''' </param>
+    ''' <param name="isRestart">Whether it is a manual restart: the parallels of its previous pass are stopped</param>
     Private Function Play(
-        act As IPlayerAction, interruptType As ExecutionTypes, useMark As Boolean, isByOperator As Boolean) As AudioActions
+        act As IPlayerAction,
+        interruptType As ExecutionTypes,
+        useMark As Boolean,
+        isByOperator As Boolean,
+        isRestart As Boolean) As AudioActions
 
         If isByOperator AndAlso (act Is Nothing OrElse act.ExecutionType <> ExecutionTypes.Parallel) Then
             PlaybackStatus.IsManuallyPaused = False
@@ -388,6 +404,10 @@ Public Class AudioPlaybackLibrary
         Dim mark As TimeSpan? = Nothing
 
         If act IsNot Nothing AndAlso playActions.GetStartingActions().Contains(act) Then
+            If isRestart Then
+                StopParallelDependants(act, playActions)
+            End If
+
             mark = If(useMark, StartFromMark(act, playActions), Nothing)
             mAnchors(act) = New TriggerReference(act)
             mNotifications.ActionStarted(act)
@@ -1071,6 +1091,35 @@ Public Class AudioPlaybackLibrary
 
         For Each act In mGeneratedList.ToList()
             mGeneratedList.Remove(act)
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' A manual restart stops the parallels that still play from the action's previous pass: its dependants and
+    ''' theirs, on either line, that are parallel. They are triggered again from the new start.
+    ''' </summary>
+    ''' <remarks>The main-line dependants are left to the interrupt type of the start, as before.</remarks>
+    Private Sub StopParallelDependants(act As IPlayerAction, res As AudioActions)
+        Dim chain As New HashSet(Of IPlayerAction) From {act}
+        Dim found = chain.ToList()
+
+        While found.Any()
+            found = mActionList.Where(Function(a) a.ReferenceAction IsNot Nothing AndAlso
+                                                  chain.Contains(a.ReferenceAction) AndAlso
+                                                  Not chain.Contains(a)).
+                                ToList()
+            chain.UnionWith(found)
+        End While
+
+        For Each dependant In mPlayingList.Where(Function(a) a IsNot act AndAlso
+                                                             a.ExecutionType = ExecutionTypes.Parallel AndAlso
+                                                             chain.Contains(a)).ToList()
+            Logger.Information($"Parallel '{dependant.Name}' of the previous pass of '{act.Name}' stopped by the restart.")
+            res.Stopping.Add(dependant)
+            SetAnchorState(dependant, AnchorStates.Stopped)
+            mNotifications.ClearDependentNotification(dependant)
+            mPlayingList.Remove(dependant)
         Next
     End Sub
 

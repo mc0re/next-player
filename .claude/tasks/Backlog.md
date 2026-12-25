@@ -11,10 +11,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   `NotifyEndReached` makes the one still playing the main producer again, and `SetMainProducer` takes that one's
   `NextAction`, which is the producer that has just ended. `AudioPlaybackLibrary.vb:535-538`,
   `PlaybackStatus.vb:173-175`. Reading, not run, Claus.
-- "Play again" (or going back one track) while a parallel dependant of the item still plays from the previous
-  pass: a main start keeps the parallels, so the dependant plays on at its old position and gets no new trigger
-  (a main-line dependant is stopped and triggered again, or caught up from the mark). Whether "Play again" should
-  restart it is open. Harness S3 (parallel), Rene.
 - "Next" (`MainContinuePrev`) during a pause starts the next main item and ends the pause; the paused main item
   stays paused in the library with "Resume" disabled, until a "Stop" and "Resume" resume it along with the new one.
   A time-of-day main item that starts during a pause keeps the pause, plays and drives the playlist clock, and the

@@ -293,6 +293,101 @@ Public Class PlaybackControlsTest
         Assert.AreEqual(TimeSpan.FromMilliseconds(150), Producer("B").PlayPosition)
     End Sub
 
+
+    <TestMethod>
+    <DataRow(ManualStarts.PlayNext, False)>
+    <DataRow(ManualStarts.PlaySelected, True)>
+    <DataRow(ManualStarts.PlayAgain, True)>
+    <DataRow(ManualStarts.PlayParallel, False)>
+    Public Sub IsRestartBy_Command_AsDecided(command As ManualStarts, expected As Boolean)
+        Assert.AreEqual(expected, AudioPlaybackLibrary.IsRestartBy(command))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Restart_ParallelDependantPlaying_TriggeredAgain()
+        CreatePlaylist("PA:60 pX:40-S5")
+        Play("A")
+        AdvanceTo(8000)
+        Assert.IsTrue(Item("X").IsPlaying)
+
+        mDriver.Restart(Item("A"), ExecutionTypes.MainStopPrev)
+
+        Assert.IsFalse(Item("X").IsPlaying)
+        CollectionAssert.Contains(mDriver.Stopped, "X")
+        Assert.AreEqual("X@13000", Pending())
+
+        AdvanceTo(13100)
+
+        Assert.IsTrue(Item("X").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaySelected_EarlierItemParallelDependantPlaying_TriggeredAgain()
+        CreatePlaylist("PA:60 pX:40-S5 PB:60")
+        Play("A")
+        AdvanceTo(8000)
+        Play("B")
+        AdvanceTo(9000)
+
+        mDriver.Play(Item("A"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+
+        Assert.IsTrue(Item("A").IsPlaying)
+        Assert.IsFalse(Item("X").IsPlaying)
+        Assert.AreEqual("X@14000", Pending())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Restart_ParallelChainPlaying_AllTriggeredAgain()
+        CreatePlaylist("PA:60 pX:40-S5 pY:40-s1")
+        Play("A")
+        AdvanceTo(5000)
+        AdvanceTo(8000)
+        Assert.IsTrue(Item("Y").IsPlaying)
+
+        mDriver.Restart(Item("A"), ExecutionTypes.MainStopPrev)
+
+        Assert.IsFalse(Item("X").IsPlaying)
+        Assert.IsFalse(Item("Y").IsPlaying)
+
+        AdvanceTo(13000)
+        AdvanceTo(14100)
+
+        Assert.IsTrue(Item("X").IsPlaying)
+        Assert.IsTrue(Item("Y").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayAgainFromMark_ParallelDependantPlaying_CaughtUp()
+        CreatePlaylist("PA:60 pX:40-S5")
+        Producer("A").PlayFromPosition = TimeSpan.FromSeconds(30)
+        mDriver.Play(Item("A"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+        AdvanceTo(3000)
+        Assert.AreEqual(TimeSpan.FromSeconds(28), Producer("X").PlayPosition)
+
+        mDriver.Restart(Item("A"), ExecutionTypes.MainStopPrev)
+
+        CollectionAssert.Contains(mDriver.Stopped, "X")
+        Assert.IsTrue(Item("X").IsPlaying)
+        Assert.AreEqual(TimeSpan.FromSeconds(25), Producer("X").PlayPosition)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayNext_SameItemParallelDependantPlaying_PlaysOn()
+        CreatePlaylist("PA:60 pX:40-S5")
+        Play("A")
+        AdvanceTo(8000)
+
+        mDriver.Play(Item("A"), ExecutionTypes.MainStopPrev, ManualStarts.PlayNext)
+
+        Assert.IsTrue(Item("X").IsPlaying)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "X")
+    End Sub
+
 #End Region
 
 

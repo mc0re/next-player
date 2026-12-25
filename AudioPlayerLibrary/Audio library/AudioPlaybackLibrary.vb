@@ -39,6 +39,25 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
+    ''' The number of the newest start of every action anchored since the last reset.
+    ''' </summary>
+    Private ReadOnly mStartNumbers As New Dictionary(Of IPlayerAction, Integer)()
+
+
+    ''' <summary>
+    ''' The last number given to a start.
+    ''' </summary>
+    Private mLastStartNumber As Integer
+
+
+    ''' <summary>
+    ''' The actions whose newest start the UI thread has applied (<see cref="ActionsStarted"/>): only then do their
+    ''' play positions belong to that start.
+    ''' </summary>
+    Private ReadOnly mApplied As New HashSet(Of IPlayerAction)()
+
+
+    ''' <summary>
     ''' The main-line action started last: after an edit, "Next" plays the main action after it.
     ''' </summary>
     Private mLastStartedMain As IPlayerAction
@@ -377,6 +396,8 @@ Public Class AudioPlaybackLibrary
         mPlayingList.Clear()
         mGeneratedList.Clear()
         mAnchors.Clear()
+        mStartNumbers.Clear()
+        mApplied.Clear()
         mLastStartedMain = Nothing
         mParallelOwner = Nothing
         mFadingOut.Clear()
@@ -536,7 +557,7 @@ Public Class AudioPlaybackLibrary
                 startTime -= (mark.Value - ValuesOf(act).StartPosition).TotalMilliseconds
             End If
 
-            mAnchors(act) = New TriggerReference(ValuesOf(act), startTime)
+            AnchorStart(act, startTime, playActions)
             mNotifications.ActionStarted(act)
         End If
 
@@ -808,6 +829,22 @@ Public Class AudioPlaybackLibrary
 
         mLastPlayTick = Math.Min(mLastPlayTick, PlaybackStatus.PlaylistTime)
         ReconcileTriggers(True)
+    End Sub
+
+
+    ''' <summary>
+    ''' The UI thread has applied these starts (<see cref="AudioActions.StartNumbers"/>): from now on the play position
+    ''' of each producer belongs to that start, so the playlist clock and a seek may follow it.
+    ''' </summary>
+    ''' <remarks>Runs on the worker. A report of a start that a newer start has replaced is ignored.</remarks>
+    Public Sub ActionsStarted(startNumbers As IReadOnlyDictionary(Of IPlayerAction, Integer))
+        For Each pair In startNumbers
+            Dim number As Integer
+
+            If mStartNumbers.TryGetValue(pair.Key, number) AndAlso number = pair.Value Then
+                mApplied.Add(pair.Key)
+            End If
+        Next
     End Sub
 
 #End Region
@@ -1160,7 +1197,7 @@ Public Class AudioPlaybackLibrary
         If Not res.GetStartingActions().Contains(act) Then Return ended
 
         Dim offset = PlaybackStatus.PlaylistTime - startTime
-        mAnchors(act) = New TriggerReference(values, startTime)
+        AnchorStart(act, startTime, playActions)
         mNotifications.ActionStarted(act)
 
         Dim length = GetPlayedLength(values)
@@ -1311,7 +1348,9 @@ Public Class AudioPlaybackLibrary
     ''' </remarks>
     Private Function AdjustPlaybackTime(status As PlaybackStatus, defaultTimeStep As Double) As Double
         With status
-            If .ActiveMainProducer?.IsPlaying Then
+            If .ActiveMainProducer IsNot Nothing AndAlso mApplied.Contains(.ActiveMainProducer) AndAlso
+               .ActiveMainProducer.IsPlaying Then
+
                 Dim duration = .ActiveMainProducer.PlayPosition.TotalMilliseconds -
                                ValuesOf(.ActiveMainProducer).StartPosition.TotalMilliseconds
                 Return GetStartTime(.ActiveMainProducer) + duration
@@ -1556,7 +1595,7 @@ Public Class AudioPlaybackLibrary
     ''' </summary>
     Private Sub StartGenerated(effect As ISoundAutomation, res As AudioActions)
         res.Merge(PlayParallel(effect))
-        mAnchors(effect) = New TriggerReference(ValuesOf(effect), PlaybackStatus.PlaylistTime)
+        AnchorStart(effect, PlaybackStatus.PlaylistTime, res)
         mNotifications.ActionStarted(effect)
     End Sub
 
@@ -1881,6 +1920,19 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
+    ''' Anchor a start of the action at the given time and number it, so the UI thread can report it applied.
+    ''' </summary>
+    ''' <param name="startTime">When its start position was (or would have been) played [playlist ms]</param>
+    Private Sub AnchorStart(act As IPlayerAction, startTime As Double, playActions As AudioActions)
+        mLastStartNumber += 1
+        mAnchors(act) = New TriggerReference(ValuesOf(act), startTime)
+        mStartNumbers(act) = mLastStartNumber
+        mApplied.Remove(act)
+        playActions.StartNumbers(act) = mLastStartNumber
+    End Sub
+
+
+    ''' <summary>
     ''' Set the state of the anchor of a started action; does nothing if it has none.
     ''' </summary>
     Private Sub SetAnchorState(act As IPlayerAction, state As AnchorStates)
@@ -1892,14 +1944,19 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' Whether the play position of a started producer can be trusted: it is playing or paused.
+    ''' Whether the play position of a started producer can be trusted: it is paused, or it plays the start the UI
+    ''' thread has reported applied.
     ''' </summary>
-    ''' <remarks>Right after the start it cannot: the position is set later, on the UI thread.</remarks>
+    ''' <remarks>
+    ''' Right after the start it cannot: the position is set later, on the UI thread; until then a restarted producer
+    ''' still shows the position of its previous run.
+    ''' </remarks>
     Private Function HasPlayPosition(act As IPlayerAction) As Boolean
         Dim anchor As TriggerReference = Nothing
         If TryCast(act, ISoundProducer) Is Nothing OrElse Not mAnchors.TryGetValue(act, anchor) Then Return False
 
-        Return anchor.State = AnchorStates.Paused OrElse (anchor.State = AnchorStates.Running AndAlso act.IsPlaying)
+        Return anchor.State = AnchorStates.Paused OrElse
+               (anchor.State = AnchorStates.Running AndAlso mApplied.Contains(act) AndAlso act.IsPlaying)
     End Function
 
 

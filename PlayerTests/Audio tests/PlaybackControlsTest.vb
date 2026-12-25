@@ -1550,6 +1550,23 @@ Public Class PlaybackControlsTest
 
 
     <TestMethod>
+    Public Sub PlaySelected_EarlierItemTickFirst_ClockKeptDependantTriggeredAgain()
+        CreatePlaylist("PA:60 pX:40-S5 PB:60")
+        mDriver.IsTickFirst = True
+        Play("A")
+        AdvanceTo(8000)
+        Play("B")
+        AdvanceTo(9000)
+
+        mDriver.Play(Item("A"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+
+        Assert.AreEqual(9000, mDriver.Library.PlaybackStatus.PlaylistTime, 1)
+        Assert.IsFalse(Item("X").IsPlaying)
+        Assert.AreEqual("X@14000", Pending())
+    End Sub
+
+
+    <TestMethod>
     Public Sub Restart_ParallelChainPlaying_AllTriggeredAgain()
         CreatePlaylist("PA:60 pX:40-S5 pY:40-s1")
         Play("A")

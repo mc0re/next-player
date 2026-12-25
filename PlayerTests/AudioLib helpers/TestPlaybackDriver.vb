@@ -338,6 +338,10 @@ Friend Class TestPlaybackDriver
             act.Start()
         Next
 
+        If actions.StartNumbers.Any() Then
+            Library.ActionsStarted(actions.StartNumbers)
+        End If
+
         If withTick AndAlso Not IsTickFirst Then
             Tick(0)
         End If

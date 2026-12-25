@@ -20,6 +20,13 @@
     ''' </summary>
     Public Property StartPositions As New Dictionary(Of IPlayerAction, TimeSpan)()
 
+
+    ''' <summary>
+    ''' The number the library gave each start: once the UI thread has started the items, it reports them back
+    ''' (<see cref="AudioPlaybackLibrary.ActionsStarted"/>).
+    ''' </summary>
+    Public Property StartNumbers As New Dictionary(Of IPlayerAction, Integer)()
+
 #End Region
 
 
@@ -48,6 +55,10 @@
         For Each pair In other.StartPositions
             StartPositions(pair.Key) = pair.Value
         Next
+
+        For Each pair In other.StartNumbers
+            StartNumbers(pair.Key) = pair.Value
+        Next
     End Sub
 
 
@@ -75,6 +86,7 @@
     ''' <returns>Whether it was starting</returns>
     Public Function CancelStart(act As IPlayerAction) As Boolean
         StartPositions.Remove(act)
+        StartNumbers.Remove(act)
 
         Dim count = StartingNonProducers.RemoveAll(Function(a) a Is act) +
                     StartingProducers.RemoveAll(Function(a) a Is act)

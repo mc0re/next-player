@@ -720,6 +720,11 @@ Public Class AudioManager
                                  RaisePlaybackStarted(act)
                              Next
 
+                             ' The play positions now belong to these starts
+                             If playActions.StartNumbers.Any() Then
+                                 StartOperation(Sub() mAudioLib.ActionsStarted(playActions.StartNumbers))
+                             End If
+
                              RaiseStateChanged(Volatile.Read(mState))
                              postAction?.Invoke()
                          End Sub, Nothing)

@@ -286,9 +286,10 @@ Friend Class TestPlaybackDriver
 #Region " Utility "
 
     ''' <summary>
-    ''' What <see cref="AudioManager"/>.ProcessActions does, followed by its immediate tick (before the actions are
-    ''' applied when <see cref="IsTickFirst"/>); a failed start and an end raised meanwhile are passed to the library
-    ''' after that tick.
+    ''' What <see cref="AudioManager"/>.ProcessActions does, in one of the two orders the real worker takes: apply,
+    ''' tick, report the starts; or, when <see cref="IsTickFirst"/>, tick, apply, report. The manager queues its
+    ''' immediate tick before the report of the starts, so the report never comes before that tick. A failed start and
+    ''' an end raised meanwhile are passed to the library after that.
     ''' </summary>
     Private Sub Process(actions As AudioActions, Optional withTick As Boolean = True)
         If withTick AndAlso IsTickFirst Then
@@ -338,12 +339,12 @@ Friend Class TestPlaybackDriver
             act.Start()
         Next
 
-        If actions.StartNumbers.Any() Then
-            Library.ActionsStarted(actions.StartNumbers)
-        End If
-
         If withTick AndAlso Not IsTickFirst Then
             Tick(0)
+        End If
+
+        If actions.StartNumbers.Any() Then
+            Library.ActionsStarted(actions.StartNumbers)
         End If
 
         Dim failed = mFailedStarts.ToList()

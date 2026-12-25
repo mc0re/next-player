@@ -128,6 +128,15 @@ Public Class UnexpectedErrorLogTest
 
 
     <TestMethod>
+    Public Sub IsFatal_Ok()
+        Assert.IsTrue(UnexpectedErrorLog.IsFatal(New OutOfMemoryException()))
+        Assert.IsTrue(UnexpectedErrorLog.IsFatal(
+            New Reflection.TargetInvocationException(New InvalidOperationException("x", New AccessViolationException()))))
+        Assert.IsFalse(UnexpectedErrorLog.IsFatal(New InvalidOperationException("x", New ArgumentException())))
+    End Sub
+
+
+    <TestMethod>
     Public Sub GetMessageLine_FullStop_Ok()
         Dim line = UnexpectedErrorLog.GetMessageLine(New InvalidOperationException("Object is gone."))
 

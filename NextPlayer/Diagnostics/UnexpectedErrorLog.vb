@@ -1,4 +1,5 @@
 ﻿Imports System.IO
+Imports Common
 
 
 ''' <summary>
@@ -224,6 +225,15 @@ Public Class UnexpectedErrorLog
         End While
 
         Return String.Join(vbLf, parts)
+    End Function
+
+
+    ''' <summary>
+    ''' Whether the error or the innermost of its inner errors must end the process
+    ''' (see <see cref="RepeatedErrorFilter.IsFatal"/>).
+    ''' </summary>
+    Public Shared Function IsFatal(ex As Exception) As Boolean
+        Return RepeatedErrorFilter.IsFatal(ex) OrElse RepeatedErrorFilter.IsFatal(ex.GetBaseException())
     End Function
 
 

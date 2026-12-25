@@ -112,6 +112,7 @@ Class Application
     ''' <remarks>
     ''' Before the main window has loaded there is no player to keep: the error is logged and shown in a message box,
     ''' and the process ends at once, without closing the half-built window (which would save its settings).
+    ''' A fatal error (see <see cref="UnexpectedErrorLog.IsFatal"/>) is never marked handled.
     ''' </remarks>
     Private Sub UnhandledDispatcherException(sender As Object, e As DispatcherUnhandledExceptionEventArgs) Handles Me.DispatcherUnhandledException
         If Not mIsStarted Then
@@ -122,6 +123,9 @@ Class Application
             TryCast(mLogger, IDisposable)?.Dispose()
             Environment.Exit(1)
         End If
+
+        ' Left unhandled, it ends the process and is logged by UnhandledAppDomainException
+        If UnexpectedErrorLog.IsFatal(e.Exception) Then Return
 
         ReportUnexpectedError(e.Exception, NameOf(UnhandledDispatcherException))
         e.Handled = True

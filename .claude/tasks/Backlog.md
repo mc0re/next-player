@@ -7,9 +7,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 
 ## Playback and triggers
 
-- A parallel that plays during a pause (started by the operator or by a time-of-day trigger; the pause stays) plays
-  without the keep-awake request, which follows the running clock (`PlaybackKeepAwake.IsAwakeNeeded`). Reading,
-  Claus.
 - The smoke start waits only 10 s for the tool bar after the "Loaded playlist" log line: on a slow first start of a
   fresh copy (S1 took 78.7 s, S2 42.5 s in that run) S1 failed with "Timed out after 10 s waiting for the tool
   bar", alone and in the next whole run it passed in 28 s. `.claude/tests/ui/smoke-lib.ps1:392`. Run

@@ -154,8 +154,12 @@
   raises `StartFailed` (UI or player thread); the manager passes it on run-checked like an end, `NotifyStartFailed`
   always returns the producer in `Stopping`. `PlayerActionFile.CheckCanStart` = has a player or the file exists
   (a playing/paused file restarts from memory); it marks `IsLoadingFailed` and logs "File not found: <file>".
-- Keep-awake: `PlaybackKeepAwake.IsAwakeNeeded(isActive, isManuallyPaused)` is the one
-  decision (user: held while the clock runs); the window updates it in `StateChangedHandler`. `powercfg /requests`
+- Keep-awake: `PlaybackKeepAwake.IsAwakeNeeded(isActive, isManuallyPaused, isSounding)` is the one
+  decision (user: held while the clock runs or a sound plays); the window updates it in `StateChangedHandler`.
+  `IsSounding` (library `PlaybackStatus`, manager flag 8) = a sound producer in `mPlayingList` plays; unlike
+  `IsPlaying` it ignores a parallel text / slide cue (those are in `mPlayingList` when started as parallels).
+  A change of it reports the state on the next tick (`GetStatusFlags`); a parallel's end reports through
+  `ProcessActions`. `powercfg /requests`
   needs an elevated prompt (not available to agents): prove it with the log lines "Keep-awake request taken" /
   "released".
 

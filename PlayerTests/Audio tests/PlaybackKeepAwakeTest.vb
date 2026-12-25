@@ -76,12 +76,16 @@ Public Class PlaybackKeepAwakeTest
 #Region " Decision "
 
     <TestMethod>
-    <DataRow(False, False, False)>
-    <DataRow(True, False, True)>
-    <DataRow(True, True, False)>
-    <DataRow(False, True, False)>
-    Public Sub IsAwakeNeeded_States_Expected(isActive As Boolean, isManuallyPaused As Boolean, expected As Boolean)
-        Assert.AreEqual(expected, PlaybackKeepAwake.IsAwakeNeeded(isActive, isManuallyPaused))
+    <DataRow(False, False, False, False)>
+    <DataRow(True, False, False, True)>
+    <DataRow(True, True, False, False)>
+    <DataRow(False, True, False, False)>
+    <DataRow(True, False, True, True)>
+    <DataRow(True, True, True, True)>
+    Public Sub IsAwakeNeeded_States_Expected(
+        isActive As Boolean, isManuallyPaused As Boolean, isSounding As Boolean, expected As Boolean)
+
+        Assert.AreEqual(expected, PlaybackKeepAwake.IsAwakeNeeded(isActive, isManuallyPaused, isSounding))
     End Sub
 
 #End Region
@@ -271,6 +275,99 @@ Public Class PlaybackKeepAwakeTest
 
         Assert.IsFalse(mRequest.IsHeld)
         Assert.AreEqual(1, mRequest.ReleaseCalls)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pause_ParallelStartedDuringPause_Held()
+        CreateManager("pX:30 PA:100")
+        Play("A")
+        RunInTurn()
+        mManager.PauseAll()
+        RunInTurn()
+        Assert.IsFalse(mRequest.IsHeld)
+
+        Play("X")
+        RunInTurn()
+        FireTicks(1)
+
+        Assert.IsTrue(mRequest.IsHeld)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pause_ParallelEndsDuringPause_Released()
+        CreateManager("pX:30 PA:100")
+        Play("A")
+        RunInTurn()
+        mManager.PauseAll()
+        RunInTurn()
+        Play("X")
+        RunInTurn()
+        FireTicks(1)
+
+        Producer("X").ReachEnd()
+        RunInTurn()
+
+        Assert.IsFalse(mRequest.IsHeld)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pause_ParallelEndedThenResume_Held()
+        CreateManager("pX:30 PA:100")
+        Play("A")
+        RunInTurn()
+        mManager.PauseAll()
+        RunInTurn()
+        Play("X")
+        RunInTurn()
+        FireTicks(1)
+        Producer("X").ReachEnd()
+        RunInTurn()
+
+        mManager.ResumeMain()
+        RunInTurn()
+        FireTicks(1)
+
+        Assert.IsTrue(mRequest.IsHeld)
+        Assert.AreEqual(3, mRequest.HoldCalls)
+        Assert.AreEqual(2, mRequest.ReleaseCalls)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pause_ParallelTimeOfDayDuringPause_Held()
+        CreateManager("PA:100 pW:20-w43210")
+        Play("A")
+        RunInTurn()
+        mManager.PauseAll()
+        RunInTurn()
+
+        TestTimeService.CurrentTime += 11000
+        FireTicks(2)
+
+        Assert.IsTrue(Item("W").IsPlaying)
+        Assert.IsTrue(mRequest.IsHeld)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pause_ParallelCueDuringPause_Released()
+        CreateManager("PA")
+        mList.Items.Add(New TestPlayerCue With {.Name = "T", .ExecutionType = ExecutionTypes.Parallel})
+        RunInTurn()
+        Play("A")
+        RunInTurn()
+        mManager.PauseAll()
+        RunInTurn()
+
+        mManager.Play(Item("T"), ExecutionTypes.Parallel, ManualStarts.PlayParallel)
+        RunInTurn()
+        FireTicks(2)
+
+        Assert.IsTrue(Item("T").IsPlaying)
+        Assert.IsFalse(mRequest.IsHeld)
     End Sub
 
 #End Region

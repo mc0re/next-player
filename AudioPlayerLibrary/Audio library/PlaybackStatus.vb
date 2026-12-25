@@ -30,6 +30,12 @@ Public Class PlaybackStatus
 
 
     ''' <summary>
+    ''' Whether a sound producer plays: something is heard. A text or slide cue that stays playing does not count.
+    ''' </summary>
+    Public Property IsSounding As Boolean
+
+
+    ''' <summary>
     ''' Whether the playback is temporarily stalled.
     ''' </summary>
     Public Property IsManuallyPaused As Boolean
@@ -146,6 +152,7 @@ Public Class PlaybackStatus
     Public Sub Reset()
         IsActive = False
         IsPlaying = False
+        IsSounding = False
         IsManuallyPaused = False
 
         ActiveMainProducer = Nothing

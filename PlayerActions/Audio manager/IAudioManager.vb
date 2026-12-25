@@ -42,6 +42,11 @@ Public Interface IAudioManager
 
     ReadOnly Property IsManuallyPaused As Boolean
 
+    ''' <summary>
+    ''' Whether a sound producer plays: something is heard (a text or slide cue does not count).
+    ''' </summary>
+    ReadOnly Property IsSounding As Boolean
+
 #End Region
 
 

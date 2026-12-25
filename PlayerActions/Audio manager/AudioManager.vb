@@ -96,6 +96,9 @@ Public Class AudioManager
 
     Private Const PausedFlag = 4
 
+
+    Private Const SoundingFlag = 8
+
 #End Region
 
 
@@ -230,6 +233,17 @@ Public Class AudioManager
     Public ReadOnly Property IsPlaying As Boolean Implements IAudioManager.IsPlaying
         Get
             Return (Volatile.Read(mStatusFlags) And PlayingFlag) <> 0
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' Whether a sound producer plays: something is heard (a text or slide cue does not count).
+    ''' </summary>
+    ''' <remarks>Any thread: the status after the last operation that has run.</remarks>
+    Public ReadOnly Property IsSounding As Boolean Implements IAudioManager.IsSounding
+        Get
+            Return (Volatile.Read(mStatusFlags) And SoundingFlag) <> 0
         End Get
     End Property
 
@@ -600,7 +614,8 @@ Public Class AudioManager
         Dim state = CreateState(status)
         Dim flags = If(status.IsActive, ActiveFlag, 0) Or
                     If(status.IsPlaying, PlayingFlag, 0) Or
-                    If(status.IsManuallyPaused, PausedFlag, 0)
+                    If(status.IsManuallyPaused, PausedFlag, 0) Or
+                    If(status.IsSounding, SoundingFlag, 0)
 
         Volatile.Write(mState, state)
         Volatile.Write(mStatusFlags, flags)

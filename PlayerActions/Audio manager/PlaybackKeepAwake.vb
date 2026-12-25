@@ -3,7 +3,7 @@ Imports Serilog
 
 
 ''' <summary>
-''' Keeps the computer and the display awake while the playlist clock runs.
+''' Keeps the computer and the display awake while the playlist clock runs or a sound plays.
 ''' </summary>
 ''' <remarks>
 ''' Call it on the thread that raises the manager's events (the UI thread): the request belongs to the thread that
@@ -71,17 +71,21 @@ Public Class PlaybackKeepAwake
     Public Sub Update(manager As IAudioManager)
         If mIsDisposed Then Return
 
-        SetHeld(IsAwakeNeeded(manager.IsActive, manager.IsManuallyPaused))
+        SetHeld(IsAwakeNeeded(manager.IsActive, manager.IsManuallyPaused, manager.IsSounding))
     End Sub
 
 
     ''' <summary>
     ''' Whether the computer must stay awake: the playlist clock runs, that is the list is active (from its start to a
-    ''' reset, also while it waits for "Next") and the operator has not paused.
+    ''' reset, also while it waits for "Next") and the operator has not paused; or a sound of the playlist plays (a
+    ''' parallel during a pause).
     ''' </summary>
-    ''' <remarks>The one place that decides which playback states keep the computer awake.</remarks>
-    Public Shared Function IsAwakeNeeded(isActive As Boolean, isManuallyPaused As Boolean) As Boolean
-        Return isActive AndAlso Not isManuallyPaused
+    ''' <remarks>
+    ''' The one place that decides which playback states keep the computer awake. A text or slide cue that stays
+    ''' playing does not count as sound; the test sound of the settings dialog is outside the playlist and not counted.
+    ''' </remarks>
+    Public Shared Function IsAwakeNeeded(isActive As Boolean, isManuallyPaused As Boolean, isSounding As Boolean) As Boolean
+        Return (isActive AndAlso Not isManuallyPaused) OrElse isSounding
     End Function
 
 #End Region
@@ -99,9 +103,9 @@ Public Class PlaybackKeepAwake
             mRequest.Hold()
 
             If mRequest.IsHeld Then
-                Logger?.Information("Keep-awake request taken: the computer and the display stay on while the playlist clock runs.")
+                Logger?.Information("Keep-awake request taken: the computer and the display stay on while the playlist plays.")
             Else
-                Logger?.Warning("Keep-awake request refused by Windows: the computer may sleep while the playlist clock runs.")
+                Logger?.Warning("Keep-awake request refused by Windows: the computer may sleep while the playlist plays.")
             End If
         Else
             mRequest.Release()

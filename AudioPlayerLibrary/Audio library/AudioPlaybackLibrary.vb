@@ -762,6 +762,7 @@ Public Class AudioPlaybackLibrary
     ''' </summary>
     Private Sub VerifyPlayingStatus()
         PlaybackStatus.IsPlaying = (From act In mPlayingList Where act.IsPlaying).Any()
+        PlaybackStatus.IsSounding = mPlayingList.OfType(Of ISoundProducer)().Any(Function(p) p.IsPlaying)
     End Sub
 
 
@@ -771,7 +772,8 @@ Public Class AudioPlaybackLibrary
     Private Function GetStatusFlags() As Integer
         Return If(PlaybackStatus.IsActive, 1, 0) Or
                If(PlaybackStatus.IsPlaying, 2, 0) Or
-               If(PlaybackStatus.IsManuallyPaused, 4, 0)
+               If(PlaybackStatus.IsManuallyPaused, 4, 0) Or
+               If(PlaybackStatus.IsSounding, 8, 0)
     End Function
 
 #End Region

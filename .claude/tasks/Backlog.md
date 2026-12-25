@@ -15,15 +15,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   targets stop (`ISoundAutomation.IsFinished`); the main line was left out because a pause stops its targets too.
   It also shows `IsPaused` True meanwhile: `PlayerActionAutomation.UpdatePlayPosition` calls `PlayerAction.Stop(True)`
   when its timeline stops. Reading, Claus.
-- A delay typed in the action editor while its reference plays is applied only when the field loses the focus (not
-  per keystroke, no trigger dropped while typing); until then the old trigger stays and fires: "Undiscovered
-  creature" started at its old 7 s while "00:45" was being typed, and the 45 s were saved after it had started.
-  Run 2026-12-23, Vibeke.
-- On `master` a playlist-clock trigger throws a `NullReferenceException` on every tick
-  (`NotificationCollection.CheckNotifications`, master `NotificationCollection.vb:157`, `notifInfo.Trigger.Action`
-  of a "playlist clock" trigger): "Big Ben chime, 5 sec after start" never starts after "Start the playlist in
-  passive mode". Fixed on `feature/triggers-survive-edits` (the trigger fires at 5000 ms there); the entry goes with
-  that merge. Run (smoke S8 against master), Steve.
 - The smoke start waits only 10 s for the tool bar after the "Loaded playlist" log line: on a slow first start of a
   fresh copy (S1 took 78.7 s, S2 42.5 s in that run) S1 failed with "Timed out after 10 s waiting for the tool
   bar", alone and in the next whole run it passed in 28 s. `.claude/tests/ui/smoke-lib.ps1:392`. Run

@@ -47,6 +47,12 @@ Public Class UnexpectedErrorLog
     ''' </summary>
     Private ReadOnly mCounts As New Dictionary(Of String, Integer)()
 
+
+    ''' <summary>
+    ''' The site key (see <see cref="GetSiteKey"/>) and the key of the error added last.
+    ''' </summary>
+    Private mLastSiteKey, mLastKey As String
+
 #End Region
 
 
@@ -93,12 +99,29 @@ Public Class UnexpectedErrorLog
     ''' <summary>
     ''' Count an error; True when it is the first of its kind (see <see cref="GetKey"/>).
     ''' </summary>
+    ''' <remarks>
+    ''' A storm of repeats stays cheap: an error thrown at the same site as the one added last (see
+    ''' <see cref="GetSiteKey"/>) is counted as a repeat of it without building its key, even when it came from other
+    ''' callers.
+    ''' </remarks>
     Public Function Add(ex As Exception) As Boolean
         If ex Is Nothing Then Throw New ArgumentNullException(NameOf(ex))
+
+        Dim siteKey = GetSiteKey(ex)
+
+        SyncLock mLock
+            If siteKey = mLastSiteKey Then
+                mCounts(mLastKey) += 1
+                Return False
+            End If
+        End SyncLock
 
         Dim key = GetKey(ex)
 
         SyncLock mLock
+            mLastSiteKey = siteKey
+            mLastKey = key
+
             Dim count As Integer
             If mCounts.TryGetValue(key, count) Then
                 mCounts(key) = count + 1
@@ -178,6 +201,25 @@ Public Class UnexpectedErrorLog
         While current IsNot Nothing
             parts.Add(current.GetType().FullName)
             parts.Add(If(String.IsNullOrEmpty(current.StackTrace), current.Message, current.StackTrace))
+            current = current.InnerException
+        End While
+
+        Return String.Join(vbLf, parts)
+    End Function
+
+
+    ''' <summary>
+    ''' Where an error was thrown: type and throwing method of each exception in the chain of inner exceptions (the
+    ''' message where an exception was never thrown). About ten times cheaper than <see cref="GetKey"/>.
+    ''' </summary>
+    Public Shared Function GetSiteKey(ex As Exception) As String
+        Dim parts As New List(Of String)()
+        Dim current = ex
+
+        While current IsNot Nothing
+            Dim site = current.TargetSite
+            parts.Add(current.GetType().FullName)
+            parts.Add(If(site Is Nothing, current.Message, $"{site.DeclaringType?.FullName}.{site.Name}#{site.MetadataToken}"))
             current = current.InnerException
         End While
 

@@ -72,6 +72,44 @@ Public Class UnexpectedErrorLogTest
 
 
     <TestMethod>
+    Public Sub Add_SameSiteOtherCaller_Distinct()
+        Dim log As New UnexpectedErrorLog()
+
+        Assert.IsTrue(log.Add(CaptureViaC()))
+        Assert.IsTrue(log.Add(CaptureAtA("x")))
+        Assert.IsTrue(log.Add(CaptureViaD()))
+        Assert.IsFalse(log.Add(CaptureAtA("y")))
+        Assert.IsFalse(log.Add(CaptureViaC()))
+
+        Assert.AreEqual(3, log.DistinctCount)
+        Assert.AreEqual(5, log.TotalCount)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Add_SameSiteOtherCallerInARow_CountedOnce()
+        Dim log As New UnexpectedErrorLog()
+
+        Assert.IsTrue(log.Add(CaptureViaC()))
+        Assert.IsFalse(log.Add(CaptureViaD()))
+
+        Assert.AreEqual(1, log.DistinctCount)
+        Assert.AreEqual(2, log.TotalCount)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub GetSiteKey_Ok()
+        Dim key = UnexpectedErrorLog.GetSiteKey(CaptureViaC())
+
+        Assert.AreEqual(key, UnexpectedErrorLog.GetSiteKey(CaptureViaD()))
+        Assert.AreNotEqual(key, UnexpectedErrorLog.GetSiteKey(CaptureAtA("x")))
+        Assert.AreNotEqual(UnexpectedErrorLog.GetSiteKey(New InvalidOperationException("a")),
+                           UnexpectedErrorLog.GetSiteKey(New InvalidOperationException("b")))
+    End Sub
+
+
+    <TestMethod>
     Public Sub GetKey_NotThrown_UsesMessage()
         Dim key = UnexpectedErrorLog.GetKey(New InvalidOperationException("a"))
 
@@ -283,6 +321,31 @@ Public Class UnexpectedErrorLogTest
             Return ex
         End Try
     End Function
+
+
+    Private Shared Function CaptureViaC() As Exception
+        Try
+            ThrowShared()
+            Return Nothing
+        Catch ex As Exception
+            Return ex
+        End Try
+    End Function
+
+
+    Private Shared Function CaptureViaD() As Exception
+        Try
+            ThrowShared()
+            Return Nothing
+        Catch ex As Exception
+            Return ex
+        End Try
+    End Function
+
+
+    Private Shared Sub ThrowShared()
+        Throw New InvalidOperationException("Shared site")
+    End Sub
 
 
     Private Shared Function CaptureArgument(message As String) As Exception

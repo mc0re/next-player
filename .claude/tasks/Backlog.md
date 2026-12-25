@@ -70,6 +70,10 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   fresh copy (S1 took 78.7 s, S2 42.5 s in that run) S1 failed with "Timed out after 10 s waiting for the tool
   bar", alone and in the next whole run it passed in 28 s. `.claude/tests/ui/smoke-lib.ps1:392`. Run
   (`wasapi-crash\round4\full`), Claus.
+- The smoke start also gives the player only 30 s to show its window: S1 takes 21 to 57 s from run to run, and right
+  after a full test run the first start failed with "The player started but showed no window within 30 seconds"
+  (S2 to S4 then failed with it, S5 to S8 passed); the rerun passed 8 of 8. Run (`bw-toggles\round2\smoke` against
+  `round3\smoke`), top-level agent.
 - After an aborted scenario `run-smoke.ps1` goes on without a reset: S8 after the aborted S7 failed because
   "Big Ben chime" had already played in S7 and the playlist was still active (in Steve's run S8 passed, although the
   log holds only S7's start of "Big Ben chime" at 16:52:03). `.claude/tests/ui/run-smoke.ps1:288-329`. Run, Vibeke.
@@ -213,6 +217,15 @@ built.
   the engine holds the first point's value from the start. The panning graph holds it
   (`PointsToPathConverter.HoldsFirstValue`); the volume graph was left as it was.
   `WpfResources/Value converters/PointsToPathConverter.vb:88`. Reading, Anna; Wendy.
+- In the "Black and white" skin a playing parallel's round button looks exactly like an idle one: producer,
+  effect and attention colours are all white, so `ButtonPlayingBackgroundBrush` equals the idle fill (off-screen
+  renders identical). An inverted disc (black fill, white number) would look like the inactive ring, so a third look
+  for a two-colour skin needs a design (Anna). `NextPlayer/Skins/Buttons.xaml:136` (`IsPlaying` trigger of
+  `ParallelPlayFileButtonStyle`), `NextPlayer/Resources/Skins/Black and white.tps`. Off-screen render
+  (`C:\Temp\next-player\bw-toggles\round1\offscreen-after\bw-sheet.png`, rows "parallel"), Wendy.
+- In the "Black and white" skin the next row of the playlist has no frame (`NextFrameColor="#00FFFFFF"`): it is
+  marked only by its status icon and the "Next" panel. `NextPlayer/Resources/Skins/Black and white.tps:10`. Reading,
+  Wendy.
 
 
 ## Manual

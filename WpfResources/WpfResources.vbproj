@@ -168,6 +168,7 @@
     <Compile Include="Value converters\BooleanToWrapConverter.vb" />
     <Compile Include="Value converters\BrushToStringConverter.vb" />
     <Compile Include="Value converters\ClipRectConverter.vb" />
+    <Compile Include="Value converters\ColorsAlikeConverter.vb" />
     <Compile Include="Value converters\ColorChangerConverter.vb" />
     <Compile Include="Value converters\EnumToBooleanConverter.vb" />
     <Compile Include="Value converters\EnumToVisibilityConverter.vb" />

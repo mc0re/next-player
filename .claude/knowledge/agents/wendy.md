@@ -183,6 +183,26 @@
   `Application.ResourceAssembly` set (`WindowFrameTest` sets it to the NextPlayer assembly); WPF tests run on an
   STA thread started by the test (`RunOnSta` there).
 
+## Skins and toggles
+
+- Toggle looks: setting toggles (`ToggleSettingButtonTemplate`) fill with `FrameBrush`; text and image toggles with a
+  frame (`ToggleRectButtonTemplate`) switch between `RectButtonBackgroundBrush` and `RectButtonPressedBackgroundBrush`.
+  Where those colours cannot be told apart (Black and white), `ColorsAlikeConverter` (`WpfResources`) switches on an
+  inverted look: `InvertedContent`, a rectangle masked by a `VisualBrush` of the content box (transparent background,
+  so the brush bounds are the layout box), laid over the content. Skins with distinct colours stay byte-identical.
+- `ElementName` does not resolve in the conditions of `ControlTemplate` triggers (they bind on the templated parent):
+  bind the value on a template element (`Tag`) and trigger with `SourceName`; a typed value needs a resource
+  (`TrueValue`, `system:Boolean`), the string "True" does not equal a Boolean `Tag`.
+- `DynamicResource` brushes inside a `DrawingImage` resource are null until the image is shown in the tree (at least
+  off-screen): a converter reading them must be evaluated again after layout (bind `ActualWidth` as an extra value).
+- Off-screen renders of controls in every skin and state, pixel-exact before/after, without the player:
+  `C:\Temp\next-player\bw-toggles\scripts\render-toggles.ps1` (Windows PowerShell 5.1 `-STA`; `SkinColorBinding`
+  replaced by literal colours computed with `ColorChangerConverter`, `SkinBinding` by the skin's values; the opacity
+  doubles of `Colors.xaml` injected into each dictionary because style setters resolve `StaticResource` at parse
+  time). Keep a copy of the old build and of the old `Skins` folder for the "before" side.
+- Locked desktop (`LogonUI` running): `Save-FreshShot` (1 px resize nudge) still got correct frames of the main
+  window and the settings dialog in this session, so check the picture before calling it stale.
+
 ## Desktop, captures, scripts
 
 - Locked desktop: a `LogonUI` process runs. WPF then renders nothing (a fresh window stays white in `PrintWindow`

@@ -249,4 +249,144 @@ Public Class ConverterTest
         Assert.AreEqual(Double.PositiveInfinity, actual)
     End Sub
 
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_SameColors_True()
+        Dim target As New ColorsAlikeConverter()
+
+        Dim actual = target.Convert(New Object() {Colors.White, Colors.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(True, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_BlackAndWhite_False()
+        Dim target As New ColorsAlikeConverter()
+
+        Dim actual = target.Convert(New Object() {Colors.Black, Colors.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(False, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_WithinTolerance_True()
+        Dim target As New ColorsAlikeConverter()
+
+        Dim actual = target.Convert(New Object() {Color.FromRgb(100, 100, 100), Color.FromRgb(120, 120, 120)}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(True, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_BeyondTolerance_False()
+        Dim target As New ColorsAlikeConverter()
+
+        Dim actual = target.Convert(New Object() {Color.FromRgb(100, 100, 100), Color.FromRgb(140, 140, 140)}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(False, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_TransparentBrush_False()
+        Dim target As New ColorsAlikeConverter()
+
+        Dim actual = target.Convert(New Object() {Brushes.Transparent, Brushes.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(False, actual)
+
+        actual = target.Convert(New Object() {New SolidColorBrush(Colors.White) With {.Opacity = 0.2}, Brushes.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(False, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_MissingValue_False()
+        Dim target As New ColorsAlikeConverter()
+
+        Dim actual = target.Convert(New Object() {DependencyProperty.UnsetValue, Brushes.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(False, actual)
+
+        actual = target.Convert(New Object() {Nothing, Brushes.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(False, actual)
+
+        actual = target.Convert(New Object() {Brushes.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(False, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_DrawingImageInFillColor_True()
+        Dim target As New ColorsAlikeConverter()
+        Dim group As New DrawingGroup()
+        group.Children.Add(New GeometryDrawing() With {.Geometry = Geometry.Parse("M 0,0 L 10,10"), .Pen = New Pen(Brushes.White, 2)})
+        Dim image As New DrawingImage(group)
+
+        Dim actual = target.Convert(New Object() {image, Brushes.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(True, actual)
+
+        actual = target.Convert(New Object() {image, New SolidColorBrush(Color.FromRgb(&H8B, &H86, &H81))}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(False, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_DrawingImageAnyColor_True()
+        Dim target As New ColorsAlikeConverter()
+        Dim group As New DrawingGroup()
+        group.Children.Add(New GeometryDrawing() With {.Geometry = Geometry.Parse("M 0,0 L 10,10"), .Brush = Brushes.Orange})
+        group.Children.Add(New GeometryDrawing() With {.Geometry = Geometry.Parse("M 0,0 L 10,10"), .Pen = New Pen(Brushes.White, 2)})
+        Dim image As New DrawingImage(group)
+
+        Dim actual = target.Convert(New Object() {Brushes.White, image}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(True, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_GradientMean_Ok()
+        Dim target As New ColorsAlikeConverter()
+        Dim gradient As New LinearGradientBrush(Colors.Black, Colors.White, 90.0)
+
+        Dim actual = target.Convert(New Object() {gradient, Color.FromRgb(128, 128, 128)}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(True, actual)
+
+        actual = target.Convert(New Object() {gradient, Colors.Black}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(False, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    <DataRow("#FF000000", True)>
+    <DataRow("#FF8B8681", False)>
+    <DataRow("#FF704378", False)>
+    Public Sub ColorsAlikeConverter_RectButtonGradients_Ok(baseColor As String, expected As Boolean)
+        Dim target As New ColorsAlikeConverter()
+        Dim baseClr = CType(ColorConverter.ConvertFromString(baseColor), Color)
+        Dim plain = RectButtonGradient(baseClr, "0", "0.4", "0.1", "-0.2")
+        Dim pressed = RectButtonGradient(baseClr, "-0.2", "0.2", "-0.1", "-0.4")
+
+        Dim actual = target.Convert(New Object() {plain, pressed}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(expected, actual)
+    End Sub
+
+
+    ' Builds a button gradient like RectButtonBackgroundBrush in WpfTemplates\Skins\Colors.xaml.
+    Private Shared Function RectButtonGradient(baseColor As Color, ParamArray changes() As String) As LinearGradientBrush
+        Dim offsets = {0.0, 0.1, 0.22, 1.0}
+        Dim converter As New ColorChangerConverter()
+        Dim result As New LinearGradientBrush() With {.StartPoint = New Point(0.5, 0), .EndPoint = New Point(0.5, 1)}
+
+        For i = 0 To changes.Length - 1
+            Dim stopColor = CType(converter.Convert(baseColor, GetType(Color), changes(i), CultureInfo.InvariantCulture), Color)
+            result.GradientStops.Add(New GradientStop(stopColor, offsets(i)))
+        Next
+
+        Return result
+    End Function
+
 End Class

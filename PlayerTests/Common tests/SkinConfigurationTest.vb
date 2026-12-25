@@ -63,6 +63,17 @@ Public Class SkinConfigurationTest
         Assert.AreEqual(saved.PlayFromMarkColor, ParseSkin(xml).PlayFromMarkColor)
     End Sub
 
+
+    <TestMethod>
+    <DataRow("DarkSkin")>
+    <DataRow("Rainbow")>
+    <DataRow("Black and white")>
+    Public Sub DisabledTextColor_SkinFile_DiffersFromMainText(skinName As String)
+        Dim skin = ParseSkin(File.ReadAllText(SkinFilePath(skinName)))
+
+        Assert.AreNotEqual(skin.MainTextColor, skin.DisabledTextColor)
+    End Sub
+
 #End Region
 
 

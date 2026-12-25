@@ -9,7 +9,7 @@
 	NextForegroundColor="#FFFFFFFF"
 	NextFrameColor="#00FFFFFF"
 	MainTextColor="#FFFFFFFF"
-	DisabledTextColor="#FFFFFFFF"
+	DisabledTextColor="#FF808080"
 	MainFontSize="13.333"
 	MainFontWeight="Normal"
 	MainFontStyle="Normal"

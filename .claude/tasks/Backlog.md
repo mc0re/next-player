@@ -151,11 +151,6 @@ built.
 - After "Follow: Producer" is unchecked the editor keeps the producer; clicking the row that is already selected
   does not bring it into the editor, so a selected row and another action in the editor are shown together. "Reset
   the list" sets the Follow switches back to the default (`PlayerWindow.xaml.vb:1461`). Run, Vibeke.
-- A paused track shows no position (the "Playing position" text is visible only while playing): after "Stop/pause"
-  the operator does not see where "Resume" will continue, and cannot move it. The model is ready
-  (`PlayerAction.IsPaused`; a seek while paused moves the paused player and the clock, "Resume" goes on from there);
-  the XAML still binds both to `IsPlaying` only (`PlayPositionControl.xaml:153`, `PlaylistControl.xaml:175, 225,
-  246, 285, 314`, `ActionStatusIndicator.xaml:97`). Run (smoke S7), Vibeke; model done, Claus; binding: Wendy.
 - The message list repeats "Voice recognition stopped." and "Presentation is not opened." after the settings
   dialog closes and after a delete: noise for the operator. Run, Vibeke.
 - The automatic save writes no log line: `Saved playlist` is logged only when `IsListModified`, which the

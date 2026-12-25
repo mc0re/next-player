@@ -602,6 +602,38 @@ Public Class PlaybackControlsTest
 
 
     <TestMethod>
+    Public Sub PlayNext_SameItemAgainDuringCrossFade_Ignored()
+        CreateCrossFadeList()
+        Play("A")
+        AdvanceTo(10000)
+        AdvanceTo(15000)
+        AdvanceTo(16000)
+        Assert.IsTrue(Item("B").IsPlaying)
+
+        mDriver.Play(Item("B"), ExecutionTypes.MainContinuePrev)
+
+        Assert.IsTrue(Item("A").IsPlaying)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "A")
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "B")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayNext_ChosenAgainByOperator_Restarted()
+        CreateCrossFadeList()
+        Play("A")
+        AdvanceTo(10000)
+        AdvanceTo(15000)
+        AdvanceTo(16000)
+        mDriver.Library.SetNextAction(Item("B"))
+
+        mDriver.Play(Item("B"), ExecutionTypes.MainContinuePrev)
+
+        Assert.AreEqual(2, mDriver.Started.Where(Function(n) n = "B").Count())
+    End Sub
+
+
+    <TestMethod>
     Public Sub Edit_FadeInRunning_Kept()
         CreateCrossFadeList()
         Play("A")

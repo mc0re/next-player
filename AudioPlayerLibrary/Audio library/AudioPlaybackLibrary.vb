@@ -462,6 +462,8 @@ Public Class AudioPlaybackLibrary
     ''' play: they are triggered again from the new start.
     ''' An item no longer in the list (deleted after the command was given): "Next" starts the main item that now
     ''' follows its old place instead; any other command starts nothing. Either way what plays goes on.
+    ''' "Next" for the main item started last that is no longer "Next" (and not the operator's choice) is a second
+    ''' press given before the window saw the first: it is ignored, so a cross-fade is not cut.
     ''' </remarks>
     Public Function Play(
         act As IPlayerAction, interruptType As ExecutionTypes, command As ManualStarts, mark As TimeSpan?) As AudioActions
@@ -475,6 +477,14 @@ Public Class AudioPlaybackLibrary
             If follower Is Nothing Then Return New AudioActions()
 
             act = follower
+        End If
+
+        ' "Next" given twice for the same item: the second one came before the first was seen
+        If command = ManualStarts.PlayNext AndAlso act IsNot Nothing AndAlso
+           act Is mLastStartedMain AndAlso act IsNot PlaybackStatus.NextAction Then
+
+            Logger.Information($"'Next' for '{GetName(act)}' ignored: it has just been started.")
+            Return New AudioActions()
         End If
 
         Return Play(act, interruptType, If(IsMarkUsedBy(command), mark, Nothing), IsRestartBy(command))

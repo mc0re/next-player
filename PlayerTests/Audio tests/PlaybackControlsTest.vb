@@ -953,6 +953,106 @@ Public Class PlaybackControlsTest
 #End Region
 
 
+#Region " Next after an end "
+
+    <TestMethod>
+    Public Sub End_ShorterOverlappingTrack_NextStays()
+        CreatePlaylist("PA:60 PB:10 PC:10")
+        Play("A")
+        AdvanceTo(5000)
+        Play("B")
+        Assert.AreSame(Of Object)(Item("C"), Status.NextAction)
+        AdvanceTo(15000)
+
+        mDriver.ReachEnd(Producer("B"))
+
+        Assert.AreSame(Of Object)(Item("C"), Status.NextAction)
+        Assert.AreSame(Of Object)(Item("A"), Status.ActiveMainProducer)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub End_NextSetBackward_Kept()
+        CreatePlaylist("PA:60 PB:10 PC:10")
+        Play("A")
+        AdvanceTo(5000)
+        Play("B")
+        Status.NextAction = Item("A")
+        AdvanceTo(15000)
+
+        mDriver.ReachEnd(Producer("B"))
+
+        Assert.AreSame(Of Object)(Item("A"), Status.NextAction)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CatchUpEnd_OverlappingTrackSkippedByMark_NextStays()
+        CreatePlaylist("PA:60 PB:10-S2 PC:10")
+        Producer("A").PlayFromPosition = TimeSpan.FromSeconds(30)
+
+        mDriver.Play(Item("A"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+
+        Assert.IsFalse(Item("B").IsPlaying)
+        Assert.AreSame(Of Object)(Item("C"), Status.NextAction)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SetNextAction_Backward_KeptAcrossEnd()
+        CreatePlaylist("PA:60 PB:10 PC:10")
+        Play("A")
+        AdvanceTo(5000)
+        Play("B")
+        mDriver.Library.SetNextAction(Item("A"))
+        AdvanceTo(15000)
+
+        mDriver.ReachEnd(Producer("B"))
+
+        Assert.AreSame(Of Object)(Item("A"), Status.NextAction)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SetNextAction_UnrelatedEdit_Kept()
+        CreatePlaylist("PA:60 PB:10 PC:10 PD:10")
+        Play("A")
+        mDriver.Library.SetNextAction(Item("C"))
+
+        mList.Items.Add(TestPlaylistUtility.CreatePlayerAction("pZ", TimeSpan.FromSeconds(10)))
+        mDriver.EditsDone()
+
+        Assert.AreSame(Of Object)(Item("C"), Status.NextAction)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SetNextAction_ChosenItemDeleted_FollowsLastStarted()
+        CreatePlaylist("PA:60 PB:10 PC:10 PD:10")
+        Play("A")
+        mDriver.Library.SetNextAction(Item("C"))
+
+        mList.Items.Remove(Item("C"))
+        mDriver.EditsDone()
+
+        Assert.AreSame(Of Object)(Item("B"), Status.NextAction)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SetNextAction_ThenStart_NextFollowsStartedItem()
+        CreatePlaylist("PA:60 PB:10 PC:10")
+        Play("A")
+        mDriver.Library.SetNextAction(Item("C"))
+
+        Play("C")
+
+        Assert.IsNull(Status.NextAction)
+    End Sub
+
+#End Region
+
+
 #Region " Deleted items "
 
     <TestMethod>

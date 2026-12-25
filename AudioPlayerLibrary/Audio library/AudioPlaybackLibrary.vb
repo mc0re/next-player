@@ -63,6 +63,12 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
+    ''' Whether the operator has set the next action (<see cref="SetNextAction"/>) since the last main start.
+    ''' </summary>
+    Private mIsNextChosen As Boolean
+
+
+    ''' <summary>
     ''' A list of currently active (playing or paused) actions.
     ''' </summary>
     Private ReadOnly mPlayingList As New List(Of IPlayerAction)()
@@ -211,6 +217,7 @@ Public Class AudioPlaybackLibrary
         Dim kept = New HashSet(Of IPlayerAction)(newList)
         Dim deleted = mActionList.Where(Function(a) Not kept.Contains(a)).ToList()
         Dim isMainProducerDeleted = deleted.Contains(PlaybackStatus.ActiveMainProducer)
+        Dim chosenNext = If(mIsNextChosen, PlaybackStatus.NextAction, Nothing)
 
         mActionList = newList
         mGlobalParallels = globalParallels
@@ -218,6 +225,7 @@ Public Class AudioPlaybackLibrary
 
         If Not PlaybackStatus.IsActive Then
             SetActiveActions(parallelsOf)
+            KeepChosenNext(chosenNext, kept, parallelsOf)
             Return res
         End If
 
@@ -238,11 +246,33 @@ Public Class AudioPlaybackLibrary
         SetActiveActions(parallelsOf)
         SetNextAfterLastStarted(newList, kept)
         OfferParallels(parallelsOf)
+        KeepChosenNext(chosenNext, kept, parallelsOf)
         ReconcileTriggers()
         VerifyPlayingStatus()
 
         Return res
     End Function
+
+
+    ''' <summary>
+    ''' A next action the operator set stays through an edit while it is in the list and can play; otherwise the
+    ''' rule of the edit applies and the choice is forgotten.
+    ''' </summary>
+    ''' <param name="chosen">The next action the operator set before the edit, or Nothing</param>
+    Private Sub KeepChosenNext(
+        chosen As IPlayerAction,
+        kept As HashSet(Of IPlayerAction),
+        parallelsOf As Dictionary(Of IPlayerAction, List(Of IPlayerAction)))
+
+        If chosen Is Nothing Then Return
+
+        If kept.Contains(chosen) AndAlso chosen.IsEnabled AndAlso chosen.CanExecute Then
+            PlaybackStatus.NextAction = chosen
+            OfferParallels(parallelsOf)
+        Else
+            mIsNextChosen = False
+        End If
+    End Sub
 
 
     ''' <summary>
@@ -303,6 +333,7 @@ Public Class AudioPlaybackLibrary
         mParallelOwner = Nothing
         mFadingOut.Clear()
         mFadeCompanions.Clear()
+        mIsNextChosen = False
         DropGeneratedAtRest()
 
         PlaybackStatus.Reset()
@@ -467,6 +498,20 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
+    ''' The operator sets the action "Next" starts, also one before the current track.
+    ''' </summary>
+    ''' <remarks>
+    ''' It stays until a main start or the operator changes it: an end does not, an edit only when the action is no
+    ''' longer in the list or can no longer play.
+    ''' </remarks>
+    Public Sub SetNextAction(act As IPlayerAction)
+        PlaybackStatus.NextAction = act
+        mIsNextChosen = act IsNot Nothing
+        OfferParallels()
+    End Sub
+
+
+    ''' <summary>
     ''' Stop playback of the given action without affecting other playing actions.
     ''' </summary>
     ''' <returns>A list of individual stop actions to perform</returns>
@@ -597,6 +642,9 @@ Public Class AudioPlaybackLibrary
     Public Function NotifyEndReached(act As ISoundProducer) As AudioActions
         Dim res As New AudioActions()
 
+        ' The clock follows the main track still playing; "Next" stays: only a start or the operator changes it
+        Dim nextAction = PlaybackStatus.NextAction
+
         If act Is PlaybackStatus.ActiveMainProducer Then
             Dim producers = From a In mPlayingList.OfType(Of ISoundProducer)()
                             Where a.ExecutionType <> ExecutionTypes.Parallel AndAlso a.IsPlaying
@@ -607,6 +655,8 @@ Public Class AudioPlaybackLibrary
                           Where a.ExecutionType <> ExecutionTypes.Parallel AndAlso a.IsPlaying
             PlaybackStatus.SetMainAction(actions.LastOrDefault(), True)
         End If
+
+        PlaybackStatus.NextAction = nextAction
 
         If Not mGeneratedList.Remove(act) Then
             res.Stopping.Add(act)
@@ -813,6 +863,7 @@ Public Class AudioPlaybackLibrary
             ContinueMainWithout(asProducer)
             PlaybackStatus.NextAction = act.NextAction
             mLastStartedMain = act
+            mIsNextChosen = False
             mParallelOwner = act
             OfferParallels()
 
@@ -849,6 +900,7 @@ Public Class AudioPlaybackLibrary
         End If
 
         mLastStartedMain = act
+        mIsNextChosen = False
 
         If TryCast(act, ISoundAutomation) Is Nothing Then
             mParallelOwner = act
@@ -1091,6 +1143,9 @@ Public Class AudioPlaybackLibrary
 
         mGeneratedList.Remove(act)
 
+        ' As at a natural end: the clock follows the main track still playing, "Next" stays
+        Dim nextAction = PlaybackStatus.NextAction
+
         If act Is PlaybackStatus.ActiveMainProducer Then
             PlaybackStatus.SetMainProducer(
                 mPlayingList.OfType(Of ISoundProducer)().LastOrDefault(Function(a) a.ExecutionType <> ExecutionTypes.Parallel))
@@ -1098,6 +1153,8 @@ Public Class AudioPlaybackLibrary
             PlaybackStatus.SetMainAction(
                 mPlayingList.LastOrDefault(Function(a) a.ExecutionType <> ExecutionTypes.Parallel), True)
         End If
+
+        PlaybackStatus.NextAction = nextAction
 
         Dim anchor As TriggerReference = Nothing
         If mAnchors.TryGetValue(act, anchor) AndAlso anchor.State <> AnchorStates.Stopped Then

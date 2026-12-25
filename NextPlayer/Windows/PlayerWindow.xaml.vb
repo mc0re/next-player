@@ -1485,6 +1485,7 @@ Class PlayerWindow
     Private Sub SetNextCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim item = CType(Playlist.SelectedItem, PlayerAction)
         NextAction = item
+        mAudioMgr.SetNextAction(item)
     End Sub
 
 

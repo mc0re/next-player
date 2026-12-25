@@ -7,10 +7,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 
 ## Playback and triggers
 
-- A main producer started over a playing one (`MainContinuePrev`) that ends first sets "Next" back to itself:
-  `NotifyEndReached` makes the one still playing the main producer again, and `SetMainProducer` takes that one's
-  `NextAction`, which is the producer that has just ended. `AudioPlaybackLibrary.NotifyEndReached`,
-  `PlaybackStatus.vb:173-175`. Reading, not run, Claus.
 - A parallel that plays during a pause (started by the operator or by a time-of-day trigger; the pause stays) plays
   without the keep-awake request, which follows the running clock (`PlaybackKeepAwake.IsAwakeNeeded`). Reading,
   Claus.
@@ -19,8 +15,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   targets stop (`ISoundAutomation.IsFinished`); the main line was left out because a pause stops its targets too.
   It also shows `IsPaused` True meanwhile: `PlayerActionAutomation.UpdatePlayPosition` calls `PlayerAction.Stop(True)`
   when its timeline stops. Reading, Claus.
-- When the later of two overlapping main tracks ends first, `NextAction` goes back to that track
-  (`PlaybackStatus.SetMainAction`). Harness S20, Rene.
 - When the main producer changes after another main producer was seeked, the playlist clock
   (`StartTime + position - StartPosition`) can jump. Reading, Claus.
 - The time-of-day anchor is the midnight of the last reset: a session left active overnight sets no time-of-day

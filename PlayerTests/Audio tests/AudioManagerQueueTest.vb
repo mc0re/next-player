@@ -303,6 +303,30 @@ Public Class AudioManagerQueueTest
 #End Region
 
 
+#Region " Next action "
+
+    <TestMethod>
+    Public Sub SetNextAction_Backward_ReportedAndKeptAcrossEnd()
+        CreateManager("PA:60 PB:10 PC")
+        Play("A")
+        RunInTurn()
+        Play("B")
+        RunInTurn()
+
+        mManager.SetNextAction(Item("A"))
+        RunInTurn()
+
+        Assert.AreSame(Of Object)(Item("A"), mLastState.NextAction)
+
+        Producer("B").ReachEnd()
+        RunInTurn()
+
+        Assert.AreSame(Of Object)(Item("A"), mLastState.NextAction)
+    End Sub
+
+#End Region
+
+
 #Region " Parallel offer "
 
     <TestMethod>

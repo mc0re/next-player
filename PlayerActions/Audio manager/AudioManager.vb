@@ -357,6 +357,15 @@ Public Class AudioManager
 
 
     ''' <inheritdoc/>
+    Public Sub SetNextAction(item As IPlayerAction) Implements IAudioManager.SetNextAction
+        StartOperation(Sub()
+                           mAudioLib.SetNextAction(item)
+                           ReportState()
+                       End Sub)
+    End Sub
+
+
+    ''' <inheritdoc/>
     Public Sub StopSingle(item As IPlayerAction) Implements IAudioManager.StopSingle
         StartOperation(Sub()
                            ProcessActions(mAudioLib.StopSingle(item))

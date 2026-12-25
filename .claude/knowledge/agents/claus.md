@@ -39,6 +39,11 @@
 - The reconcile runs on `PlaylistChanged`, `ResumeMain` and `RecalculateNotifications` (seek); never while
   `PlaybackStatus.IsActive` is False. A seek first moves `PlaylistTime` with the main producer and lowers
   `mLastPlayTick` on a seek back.
+- "Next" (`PlaybackStatus.NextAction`) changes only at a main start (`PlayMain`) or when the operator sets it
+  (`SetNextAction`, through `IAudioManager.SetNextAction` from the window's "set next" command; the window used to
+  keep it only locally, and every state report overwrote it). An end keeps it (`NotifyEndReached`, `EndCaughtUp`
+  restore it around `SetMainProducer` / `SetMainAction`, which recompute it). An edit keeps a chosen next while it
+  is in the list and can play (`KeepChosenNext`); otherwise the edit rule (`SetNextAfterLastStarted`) applies.
 - `ActiveMainAction` is not "the main action started last": `SetMainProducer` never overwrites it, so for files it
   stays at the first main item. `SetActiveActions` alone gives a wrong "Next" after an edit; `PlaylistChanged`
   uses `mLastStartedMain` and the position in the list instead.

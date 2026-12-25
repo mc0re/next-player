@@ -6,6 +6,12 @@ Public Class PlaybackStatus
 
     Private ReadOnly mTimeService As ITimeService
 
+
+    ''' <summary>
+    ''' The wall time each action set for a time of day fires at in this run, with the time it was worked out for.
+    ''' </summary>
+    Private ReadOnly mTimesOfDay As New Dictionary(Of IPlayerAction, Tuple(Of TimeSpan, Double))()
+
 #End Region
 
 
@@ -151,6 +157,7 @@ Public Class PlaybackStatus
         PlaylistTime = 0
         ActiveTimeAnchor.ResetAnchor()
         ActiveTimeAnchor.SetTimeAnchor(0)
+        mTimesOfDay.Clear()
 
         ' Wall time starts at midnight
         WallTimeAnchor.ResetAnchor()
@@ -191,6 +198,34 @@ Public Class PlaybackStatus
             End If
         End If
     End Sub
+
+
+    ''' <summary>
+    ''' The wall time at which an action set for a time of day (its delay since midnight) fires in this run: the next
+    ''' time the wall clock shows that time, counted from the first time it is asked in the run.
+    ''' </summary>
+    ''' <remarks>
+    ''' Runs on the playback worker. A time that has just passed means tomorrow. The answer stays for the run, so
+    ''' triggers set again (an edit, a pause, a stop-all start) neither move it nor arm a fired action for the next
+    ''' day; a new run (reset) or a changed time works it out again from now. Local wall time: the time service counts
+    ''' the local clock, so a daylight-saving change moves the clock, not the target.
+    ''' </remarks>
+    Public Function GetTimeOfDay(act As IPlayerAction) As Double
+        Dim known As Tuple(Of TimeSpan, Double) = Nothing
+        If mTimesOfDay.TryGetValue(act, known) AndAlso known.Item1 = act.DelayBefore Then Return known.Item2
+
+        Dim now = mTimeService.GetCurrentTime()
+        Dim today = mTimeService.ToDateTime(now).Date
+        Dim target = mTimeService.GetTime(today + act.DelayBefore)
+
+        If target < now Then
+            target = mTimeService.GetTime(today.AddDays(1) + act.DelayBefore)
+        End If
+
+        mTimesOfDay(act) = Tuple.Create(act.DelayBefore, target)
+
+        Return target
+    End Function
 
 
     ''' <summary>

@@ -88,6 +88,11 @@
   Whether the marked action really starts is known only after `CatchUpSkipped` (a caught-up cross-fade or stopping
   effect cancels it; `CancelStart` also drops its `StartPositions` entry): `Play` keeps the mark from `StartFromMark`
   and `ReportStartFromMark` sends `StartedFromMark` or `EndedBeforeMark` afterwards.
+- Time of day: `NotificationCollection.GetStartTime` asks `PlaybackStatus.GetTimeOfDay(act)`: the next time the wall
+  clock shows the action's time, worked out the first time it is asked in the run and kept (memo per action and
+  delay; cleared by `PlaybackStatus.Reset`, which every new run calls). No grace period; a fired one is not armed
+  again in the run (its target is in the past). The time services count local wall time naively (`GetTime(Date.Now)`
+  as if UTC), so DST moves the clock, not the target. Time-of-day triggers are never caught up (absolute).
 - The playlist clock follows the leading main producer from its anchor's start (`GetClockStart`), not from the
   item's `StartTime`: a seek rebases every playing anchor (`RecalculateNotifications`), so a later change of the
   leader (an end, a failed start, a deletion) does not move the clock.

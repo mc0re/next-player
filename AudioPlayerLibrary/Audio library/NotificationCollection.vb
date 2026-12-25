@@ -399,6 +399,9 @@ Public Class NotificationCollection
     ) As Double
         Dim delay = triggeredAction.DelayBefore.TotalMilliseconds()
 
+        ' A time of day: the next time the wall clock shows it, once per run
+        If refPoint Is mPlaybackStatus.WallTimeAnchor Then Return mPlaybackStatus.GetTimeOfDay(triggeredAction)
+
         Select Case triggeredAction.DelayType
             Case DelayTypes.TimedFromStart
                 Return refPoint.StartTime + delay

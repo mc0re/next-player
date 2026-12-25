@@ -15,8 +15,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   targets stop (`ISoundAutomation.IsFinished`); the main line was left out because a pause stops its targets too.
   It also shows `IsPaused` True meanwhile: `PlayerActionAutomation.UpdatePlayPosition` calls `PlayerAction.Stop(True)`
   when its timeline stops. Reading, Claus.
-- The time-of-day anchor is the midnight of the last reset: a session left active overnight sets no time-of-day
-  triggers. Reading, Rene.
 - A delay typed in the action editor while its reference plays is applied only when the field loses the focus (not
   per keystroke, no trigger dropped while typing); until then the old trigger stays and fires: "Undiscovered
   creature" started at its old 7 s while "00:45" was being typed, and the 45 s were saved after it had started.

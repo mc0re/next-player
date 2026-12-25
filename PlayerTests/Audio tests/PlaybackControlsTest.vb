@@ -1040,6 +1040,144 @@ Public Class PlaybackControlsTest
 #End Region
 
 
+#Region " Time of day "
+
+    <TestMethod>
+    Public Sub TimeOfDay_SetBeforeMidnightForAfter_FiresTonight()
+        SetClock(20, 0, 0)
+        CreatePlaylist("PA:20000 PW:20-w900")
+        Play("A")
+
+        StringAssert.Contains(Pending(), "W@00:15:00")
+
+        AdvanceTo(15299000)
+
+        Assert.IsFalse(Item("W").IsPlaying)
+
+        AdvanceTo(15301000)
+
+        Assert.IsTrue(Item("W").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TimeOfDay_JustPassed_FiresTomorrow()
+        SetClock(19, 31, 0)
+        CreatePlaylist("PA:200000 PW:20-w70200")
+        Play("A")
+
+        StringAssert.Contains(Pending(), "W@19:30:00")
+
+        AdvanceTo(86339000)
+
+        Assert.IsFalse(Item("W").IsPlaying)
+
+        AdvanceTo(86341000)
+
+        Assert.IsTrue(Item("W").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TimeOfDay_SessionOvernight_FiresOncePerRun()
+        SetClock(20, 0, 0)
+        CreatePlaylist("PA:200000 PW:20-w75600")
+        Play("A")
+        AdvanceTo(3601000)
+        Assert.IsTrue(Item("W").IsPlaying)
+        mDriver.ReachEnd(Producer("W"))
+
+        AdvanceTo(3601000 + 86400000)
+
+        Assert.AreEqual(1, mDriver.Started.Where(Function(n) n = "W").Count())
+        Assert.AreEqual("", Pending())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TimeOfDay_EditAfterFired_NotArmedAgain()
+        SetClock(20, 0, 0)
+        CreatePlaylist("PA:200000 PW:20-w75600")
+        Play("A")
+        AdvanceTo(3601000)
+        mDriver.ReachEnd(Producer("W"))
+        AdvanceTo(3661000)
+
+        AddParallelAtEnd()
+
+        Assert.AreEqual("", Pending())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TimeOfDay_PauseAndResumeBeforeIt_SameTarget()
+        SetClock(20, 0, 0)
+        CreatePlaylist("PA:200000 PW:20-w75600")
+        Play("A")
+        AdvanceTo(600000)
+        mDriver.PauseAll()
+        AdvanceTo(1200000)
+
+        mDriver.ResumeMain()
+
+        StringAssert.Contains(Pending(), "W@21:00:00")
+
+        AdvanceTo(3601000)
+
+        Assert.IsTrue(Item("W").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TimeOfDay_TimeEditedBeforeIt_NextOccurrenceOfNewTime()
+        SetClock(20, 0, 0)
+        CreatePlaylist("PA:200000 PW:20-w75600")
+        Play("A")
+        AdvanceTo(1800000)
+
+        Edit("W", Sub(a) a.DelayBefore = TimeSpan.FromSeconds(74700))
+
+        StringAssert.Contains(Pending(), "W@20:45:00")
+
+        AdvanceTo(2701000)
+
+        Assert.IsTrue(Item("W").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TimeOfDay_ResetAfterFired_NextRunTomorrow()
+        SetClock(20, 0, 0)
+        CreatePlaylist("PA:200000 PW:20-w75600")
+        Play("A")
+        AdvanceTo(3601000)
+        mDriver.ReachEnd(Producer("W"))
+        AdvanceTo(3900000)
+
+        mDriver.Reset()
+        Play("A")
+        AdvanceTo(3901000)
+
+        Assert.IsFalse(Item("W").IsPlaying)
+        StringAssert.Contains(Pending(), "W@21:00:00")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TimeOfDay_StartFromMarkAfterIt_NotCaughtUp()
+        SetClock(20, 0, 0)
+        CreatePlaylist("PA:600 PW:20-w68400")
+        Producer("A").PlayFromPosition = TimeSpan.FromSeconds(300)
+
+        mDriver.Play(Item("A"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+
+        Assert.IsFalse(Item("W").IsPlaying)
+        StringAssert.Contains(Pending(), "W@19:00:00")
+    End Sub
+
+#End Region
+
+
 #Region " Next after an end "
 
     <TestMethod>
@@ -1721,6 +1859,14 @@ Public Class PlaybackControlsTest
         End If
 
         mDriver = New TestPlaybackDriver(mList)
+    End Sub
+
+
+    ''' <summary>
+    ''' Set the wall clock to the given time of the test's day. Call before the playlist is created.
+    ''' </summary>
+    Private Shared Sub SetClock(hour As Integer, minute As Integer, second As Integer)
+        TestTimeService.CurrentTime = New TestTimeService().GetTime(2019, 10, 5, hour, minute, second)
     End Sub
 
 

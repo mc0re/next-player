@@ -970,12 +970,12 @@ Public Class PlaylistEditTriggerTest
 
 
     <TestMethod>
-    Public Sub ChangeDelayBefore_TimeOfDayInPast_TriggerDropped()
+    Public Sub ChangeDelayBefore_TimeOfDayInPast_Tomorrow()
         StartCarrier("PC:1000 PK-w43800")
 
         Edit("K", Sub(a) a.DelayBefore = New TimeSpan(11, 50, 0))
 
-        Assert.AreEqual("", Pending())
+        Assert.AreEqual("K@11:50:00", Pending())
     End Sub
 
 

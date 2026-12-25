@@ -134,3 +134,17 @@ tool.
 - To fix an interleave, run `TestOperationQueue` before `TestSynchronizationContext`, or act from a
   `PropertyChanged` handler. To measure a race, use the real `OperationQueue` with a context on a `ConcurrentQueue`
   pumped by the test thread.
+- Since the snapshot work the library reads item values through `ValuesOf` (a `PlaylistSnapshot` taken on the UI
+  thread); live reads left on the worker: `IsPlaying`, `IsActive`, `PlayPosition`, `UpdatePlayPosition` (effects read
+  `TargetList`, files read `Effects`) and `CheckCanStart`.
+- In the manager the immediate tick is always queued before `ActionsStarted`: the real orders are tick, apply,
+  report and apply, tick, report. The default order of `TestPlaybackDriver` (apply, report, tick) cannot happen;
+  `IsTickFirst` and `RunInTurn` cover the two real ones.
+- `AudioManager.ApplyPlaylistSnapshot` skips any snapshot that is not the newest, also one a start flushed.
+- A get-only interface-typed collection property is not written by `XmlSerializer`; a read/write one makes the
+  serializer throw unless it carries `XmlIgnore`.
+- A dispatcher exception from the main window constructor reaches `DispatcherUnhandledException`; marked handled,
+  the application runs on without a window. A layout exception marked handled repeats about 24 000 times a second;
+  input still runs.
+- The example playlist deserializes in a test once `<EnvironmentList>` is cut out of the text.
+- Harness: move the `packages` copy between worktrees instead of copying it, and delete it at the end (568 MB).

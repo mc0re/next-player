@@ -99,19 +99,22 @@ Partial Public Class SettingsWindow
 #Region " XAML-bound commands "
 
     ''' <summary>
-    ''' Accept changes and close this window.
+    ''' Save the settings and close this window.
     ''' </summary>
+    ''' <remarks>
+    ''' The window is shown with <c>Show()</c>: setting <c>DialogResult</c> would throw.
+    ''' </remarks>
     Private Sub CloseSettingsWindowCommandExecuted(sender As Object, e As ExecutedRoutedEventArgs)
         AppConfiguration.Instance.SaveSettings()
-        DialogResult = True
+        Close()
     End Sub
 
 
     ''' <summary>
-    ''' Reject changes and close this window.
+    ''' Close this window; nothing is undone, since the settings apply as they are changed.
     ''' </summary>
     Private Sub CancelSettingsWindowCommandExecuted(sender As Object, e As ExecutedRoutedEventArgs)
-        DialogResult = False
+        Close()
     End Sub
 
 

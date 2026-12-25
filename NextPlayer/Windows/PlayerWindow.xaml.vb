@@ -2068,7 +2068,7 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Close an opened dialog.
+    ''' Pass "Accept and close dialog" or "Cancel and close dialog" (voice) on to the dialog opened last.
     ''' </summary>
     Private Sub CloseWindowCommandExecuted(sender As Object, e As ExecutedRoutedEventArgs)
         If mDialogWindows.IsEmpty() Then Return

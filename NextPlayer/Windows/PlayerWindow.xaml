@@ -93,6 +93,7 @@
 		<CommandBinding Command="{StaticResource ExportCommand}" Executed="ExportCommandExecuted"/>
 		<CommandBinding Command="{StaticResource ShowAboutCommand}" Executed="ShowAboutCommandExecuted"/>
 		<CommandBinding Command="{StaticResource CloseWindowCommand}" Executed="CloseWindowCommandExecuted"/>
+		<CommandBinding Command="{StaticResource CancelWindowCommand}" Executed="CloseWindowCommandExecuted"/>
 		<CommandBinding Command="{StaticResource SelectActiveCommand}" Executed="SelectActiveCommandExecuted" CanExecute="HasActiveActionCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource SelectNextCommand}" Executed="SelectNextCommandExecuted" CanExecute="HasNextActionCommandCanExecute"/>
 

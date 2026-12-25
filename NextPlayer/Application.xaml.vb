@@ -23,6 +23,13 @@ Class Application
 
 
     ''' <summary>
+    ''' The configured log file, read at start: a damaged <c>user.config</c> breaks the configuration for every later
+    ''' reader.
+    ''' </summary>
+    Private mLogPath As String
+
+
+    ''' <summary>
     ''' Whether the main window has loaded: from then on an error on the UI thread is survived.
     ''' </summary>
     Private mIsStarted As Boolean
@@ -46,6 +53,7 @@ Class Application
         mLogger = New LoggerConfiguration().
             ReadFrom.AppSettings().
             CreateLogger()
+        mLogPath = System.Configuration.ConfigurationManager.AppSettings(LogPathSetting)
         mLogger.Information("Starting NextPlayer")
         InterfaceMapper.SetInstance(mLogger)
         EventManager.RegisterClassHandler(GetType(PlayerWindow), FrameworkElement.LoadedEvent,
@@ -74,10 +82,9 @@ Class Application
     ''' The log file the player writes to now, or the configured name when it cannot be found.
     ''' </summary>
     Public Function GetLogFile() As String
-        Dim configured = System.Configuration.ConfigurationManager.AppSettings(LogPathSetting)
-        If String.IsNullOrWhiteSpace(configured) Then Return $"(the file set in {LogPathSetting} of NextPlayer.exe.config)"
+        If String.IsNullOrWhiteSpace(mLogPath) Then Return $"(the file set in {LogPathSetting} of NextPlayer.exe.config)"
 
-        Return UnexpectedErrorLog.FindLogFile(configured)
+        Return UnexpectedErrorLog.FindLogFile(mLogPath)
     End Function
 
 
@@ -112,7 +119,7 @@ Class Application
     ''' </remarks>
     Private Sub UnhandledDispatcherException(sender As Object, e As DispatcherUnhandledExceptionEventArgs) Handles Me.DispatcherUnhandledException
         If Not mIsStarted Then
-            mLogger.Fatal(e.Exception, "{Source:l}: the player could not start", NameOf(UnhandledDispatcherException))
+            mLogger?.Fatal(e.Exception, "{Source:l}: the player could not start", NameOf(UnhandledDispatcherException))
             MessageBox.Show(UnexpectedErrorLog.GetStartupFailureText(e.Exception, GetLogFile()), AppConfiguration.AppName,
                             MessageBoxButton.OK, MessageBoxImage.Error)
             If Debugger.IsAttached Then Debugger.Break()

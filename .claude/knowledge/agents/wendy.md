@@ -227,13 +227,26 @@
 - The smoke's S1 waits only 10 s for the tool bar after the "Loaded playlist" log line; on this busy machine it
   timed out twice (CPU 40-60 % from other programs) and passed on rerun; S1 takes 20 to 120 s depending on load.
 - The free Extended.Wpf.Toolkit has no styleable window (only `ChildWindow`).
-- Unexpected errors: `Application.DispatcherUnhandledException` marks them handled; `UnexpectedErrorLog`
+- Unexpected errors: `Application.DispatcherUnhandledException` marks them handled once the main window has loaded
+  (a class handler of `PlayerWindow.Loaded` sets `mIsStarted`); before that it logs, shows "The player could not
+  start" and calls `Environment.Exit(1)` (a `Shutdown` would close the half-built window and save its settings);
+  fatal ones (`UnexpectedErrorLog.IsFatal`, innermost exception too) stay unhandled. `UnexpectedErrorLog`
   (`NextPlayer/Diagnostics`, owned by `Application.UnexpectedErrors`) counts them per key (type + stack trace of
-  each exception in the inner chain), the first one is logged and shown in the message list
-  (`MessageLogControl.LogUnexpectedError`, text only, no voice). `PlayerWindow.OnWindowClosing` runs each clean-up
-  step through `RunClosingStep` (caught, reported through `Application.ReportUnexpectedError`, fatal ones pass by
-  `RepeatedErrorFilter.IsFatal`), the closing note last. Unobserved task errors feed the same count; AppDomain errors
-  still end the process.
+  each exception in the inner chain); an error from the same site as the last one (`GetSiteKey`: type +
+  `TargetSite`, about 5 against 45 us for a 60-frame stack) is counted without building the key. The first one is
+  logged and shown in the message list (`MessageLogControl.LogUnexpectedError`, one dispatcher hop, text only).
+  `PlayerWindow.OnWindowClosing` runs each clean-up step through `RunClosingStep`, the closing note last.
+  Unobserved task errors feed the same count; AppDomain errors still end the process.
+- A start-up error without a hook: cut the `-Copy` run's `user.config`
+  (`%LOCALAPPDATA%\MC\NextPlayer.exe_Url_jktqk5m0...\2.1.2.0\user.config`, the copy's; back it up first) and start
+  the copy exe directly; `AppConfiguration`'s type initializer throws in the `PlayerWindow` constructor. After that
+  every `ConfigurationManager` read throws, so values needed in the error path are read in `OnStartup`. Script:
+  `C:\Temp\next-player\ui-thread-faults\round2\startup\startup-check.ps1` (cuts the file, starts, finds the `#32770`
+  window of the process, reads its Text elements, invokes "OK", waits for the exit, restores); `move-check.ps1` and
+  `keycost.ps1` (key cost, 32-bit Windows PowerShell since the exe is x86) beside it. The current log is the
+  highest-numbered `NextPlayer_00N.log`, not `NextPlayer.log`.
+- `BindingList.RemoveAt` removes before it raises `ListChanged`: a throwing listener leaves the item out. Moves of
+  playlist items go through `MoveListItem` / `InsertItemHandler`, which put the item back in a `Finally`.
 - `SaveSilentlyOrAsk` only queues the save (`Dispatcher.BeginInvoke`): in `Closing` it runs after the handler, so the
   closing note's message loop runs it (the Save As dialog of an unnamed playlist opens over the note); it cannot
   cancel the close.

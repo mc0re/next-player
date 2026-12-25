@@ -94,6 +94,12 @@
   sound (`SelectionItemPattern.Select`, `ExpandCollapsePattern.Collapse`, `RangeValuePattern.SetValue` on
   automation id `PlayFromMarkLane`); `player.ps1` has no action for them yet, a scratch script does it. The window
   of the process is found with `FindAll` on the root's children filtered by name, not `FindFirst`.
+- A converter's `ConvertBack` that changes the value (`RangeLimitConverter`, the balance field of the file editor)
+  reaches the control too: after updating the source a two-way binding with a converter reads the source again
+  (tested off-screen: `RangeLimitConverterTest`, `SetCurrentValue` on the bound property, not `SetValue`, which
+  would replace the binding). Balance limits for the UI: keys and voice ("Panning left / right", one handler
+  `StepBalance`), the bar (`BalanceControl` limits to its `Minimum` / `Maximum`), the number field (converter);
+  the model itself is not limited (old playlists load as saved, effects shift beyond).
 - `TimeSpanFormatConverter` returns an empty text for `Nothing` (a `TimeSpan?`); its `ConvertBack` returns
   `Binding.DoNothing` for text it cannot parse. Formats in a markup extension need `\\:`
   (`ConverterParameter='{}{0:mm\\:ss}'`).

@@ -1356,9 +1356,7 @@ Class PlayerWindow
         Dim item = GetSelectedItem(Of PlayerActionFile)(Playlist.SelectedItem)
         If item Is Nothing Then Return
 
-        item.SoundPositionMode = SoundPositionModes.Panning
-        item.Balance -= AppConfiguration.Instance.PanningStep
-        MessageLog.LogCommandExecuted(CommandMessages.PanningSet, item.Balance)
+        StepBalance(item, -AppConfiguration.Instance.PanningStep)
     End Sub
 
 
@@ -1369,8 +1367,17 @@ Class PlayerWindow
         Dim item = GetSelectedItem(Of PlayerActionFile)(Playlist.SelectedItem)
         If item Is Nothing Then Return
 
+        StepBalance(item, AppConfiguration.Instance.PanningStep)
+    End Sub
+
+
+    ''' <summary>
+    ''' Switch the file to panning and move its balance by the step, stopping at full left and full right (a saved
+    ''' balance outside them is brought in).
+    ''' </summary>
+    Private Sub StepBalance(item As PlayerActionFile, delta As Double)
         item.SoundPositionMode = SoundPositionModes.Panning
-        item.Balance += AppConfiguration.Instance.PanningStep
+        item.Balance = RangeLimitConverter.Limit(item.Balance + delta, -1, 1)
         MessageLog.LogCommandExecuted(CommandMessages.PanningSet, item.Balance)
     End Sub
 

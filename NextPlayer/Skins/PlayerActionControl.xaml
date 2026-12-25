@@ -13,6 +13,7 @@
 	<res:EnumToBooleanConverter x:Key="EnumToFalseTrueConverter" MatchValue="False" NonMatchValue="True"/>
 	<res:TimeSpanFormatConverter x:Key="TimeSpanFormatConverter"/>
 	<res:EnumToVisibilityConverter x:Key="EnumToVisibleCollapsedConverter"/>
+	<res:RangeLimitConverter x:Key="BalanceLimitConverter" Minimum="-1" Maximum="1"/>
 	<local:MaxSampleConverter x:Key="MaxSampleConverter"/>
 
 
@@ -196,7 +197,8 @@
 						<Grid>
 							<DockPanel Visibility="{Binding SoundPositionMode, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=Panning}">
 								<res:NumberEditor DockPanel.Dock="Right" Style="{DynamicResource NumberEditorStyle}"
-												  Number="{Binding Balance}" ViewerFormat="{}{0:p0}"/>
+												  Number="{Binding Balance, Converter={StaticResource BalanceLimitConverter}}"
+												  ViewerFormat="{}{0:p0}"/>
 
 								<res:BalanceControl Style="{DynamicResource BalanceControlStyle}"
 													Value="{Binding Balance}"

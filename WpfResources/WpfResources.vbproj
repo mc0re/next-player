@@ -188,6 +188,7 @@
     <Compile Include="Value converters\PlayerActionPlaceholderConverter.vb" />
     <Compile Include="Value converters\PointsToPathConverter.vb" />
     <Compile Include="Value converters\RadioButtonCheckedConverter.vb" />
+    <Compile Include="Value converters\RangeLimitConverter.vb" />
     <Compile Include="Value converters\RemainingLengthConverter.vb" />
     <Compile Include="Value converters\ScaleCoordinateConverter.vb" />
     <Compile Include="Value converters\StringToOneLineConverter.vb" />

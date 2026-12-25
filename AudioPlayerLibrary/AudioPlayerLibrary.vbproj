@@ -120,6 +120,8 @@
     <Compile Include="Duration library\DurationLibraryItemBase.vb" />
     <Compile Include="Audio library\ISoundAutomation.vb" />
     <Compile Include="Audio library\ISoundProducer.vb" />
+    <Compile Include="Audio library\PositionAutomationModes.vb" />
+    <Compile Include="Audio library\SoundPosition.vb" />
     <Compile Include="Duration library\IDurationPlayer.vb" />
     <Compile Include="Duration library\MediaFailedEventArgs.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />

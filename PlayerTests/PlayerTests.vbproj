@@ -416,6 +416,10 @@
     <Compile Include="AudioLib helpers\TestPlayerCue.vb" />
     <Compile Include="AudioLib helpers\TestPlayerEffect.vb" />
     <Compile Include="AudioLib helpers\TestPlayerProducer.vb" />
+    <Compile Include="AudioLib helpers\TestAudioPlayer.vb" />
+    <Compile Include="AudioLib helpers\TestAudioChannelStorage.vb" />
+    <Compile Include="Audio tests\PanningEffectTest.vb" />
+    <Compile Include="Audio tests\PanningEffectFileTest.vb" />
     <Compile Include="Audio tests\AudioOutputTest.vb" />
     <Compile Include="Audio tests\NAudioPlayerOutputTest.vb" />
     <Compile Include="Audio tests\PositionOutputTest.vb" />

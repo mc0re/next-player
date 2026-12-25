@@ -86,6 +86,13 @@ Public Class ReportPlayerAction
 #End Region
 
 
+#Region " PlayerActionPanningAutomation mirror properties "
+
+    Public Property PositionMode As String ' PositionAutomationModes
+
+#End Region
+
+
 #Region " PlayerActionPowerPoint mirror properties "
 
     Public Property SetSlideAction As String ' SetSlideActions

@@ -22,6 +22,16 @@ Public Class PlayerActionFile
 
     Private mCurrentPlayPosition As Double = ResetPosition
 
+    ''' <summary>
+    ''' The play position at which a panning effect, not the last one, set <see cref="mChainPosition"/>.
+    ''' </summary>
+    Private mPositionChainAt As Double = ResetPosition
+
+    ''' <summary>
+    ''' The position after the panning effects so far in the chain, not effectuated yet.
+    ''' </summary>
+    Private mChainPosition As SoundPosition?
+
 #End Region
 
 
@@ -190,6 +200,11 @@ Public Class PlayerActionFile
             mSoundPositionModes = value
             RaisePropertyChanged(Function() SoundPositionMode)
 
+            ' An effective position of the other mode means nothing here
+            mEffectivePosition = Nothing
+            RaisePropertyChanged(Function() PositionMode)
+            RaisePropertyChanged(Function() EffectivePosition)
+
             SetEffectivePlayerParameters()
         End Set
     End Property
@@ -216,6 +231,7 @@ Public Class PlayerActionFile
 
             mBalance = value
             RaisePropertyChanged(Function() Balance)
+            RaisePropertyChanged(Function() EffectivePosition)
 
             SetEffectivePlayerParameters()
         End Set
@@ -242,6 +258,7 @@ Public Class PlayerActionFile
 
             mX = value
             RaisePropertyChanged(Function() X)
+            RaisePropertyChanged(Function() EffectivePosition)
 
             SetEffectivePlayerParameters()
         End Set
@@ -268,6 +285,7 @@ Public Class PlayerActionFile
 
             mY = value
             RaisePropertyChanged(Function() Y)
+            RaisePropertyChanged(Function() EffectivePosition)
 
             SetEffectivePlayerParameters()
         End Set
@@ -294,6 +312,7 @@ Public Class PlayerActionFile
 
             mZ = value
             RaisePropertyChanged(Function() Z)
+            RaisePropertyChanged(Function() EffectivePosition)
 
             SetEffectivePlayerParameters()
         End Set
@@ -446,10 +465,15 @@ Public Class PlayerActionFile
 
 
     ''' <inheritdoc/>
+    ''' <remarks>Panning effects take no part in the chain of volume effects.</remarks>
     Public Sub SetEffectiveVolume(sender As ISoundAutomation, newVolume As Double) Implements ISoundProducer.SetEffectiveVolume
         mEffectiveVolume = newVolume
 
-        Dim lastEffect = (From ef In Effects Where ef.IsPlaying).LastOrDefault()
+        Dim lastEffect = (
+            From ef In Effects
+            Where ef.IsPlaying AndAlso TypeOf ef IsNot PlayerActionPanningAutomation
+        ).LastOrDefault()
+
         If lastEffect IsNot Nothing AndAlso sender IsNot Nothing AndAlso sender IsNot lastEffect Then
             Return
         End If
@@ -458,6 +482,100 @@ Public Class PlayerActionFile
         ' To avoid applying the same effects several times
         mCurrentPlayPosition = ResetPosition
         RaisePropertyChanged(Function() EffectiveVolume)
+    End Sub
+
+#End Region
+
+
+#Region " EffectivePosition notifying property "
+
+    Private mEffectivePosition As SoundPosition?
+
+
+    ''' <summary>
+    ''' Where the panning effects put the sound; the own position when none does.
+    ''' </summary>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    Public ReadOnly Property EffectivePosition As SoundPosition Implements ISoundProducer.EffectivePosition
+        Get
+            Return mEffectivePosition.GetValueOrDefault(OwnPosition)
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' What a panning effect moves: the coordinates in 3D mode, the balance when panned, nothing when fixed to
+    ''' channels.
+    ''' </summary>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    Public ReadOnly Property PositionMode As PositionAutomationModes? Implements ISoundProducer.PositionMode
+        Get
+            Select Case SoundPositionMode
+                Case SoundPositionModes.Coordinates
+                    Return PositionAutomationModes.Coordinates
+
+                Case SoundPositionModes.Panning
+                    Return PositionAutomationModes.Balance
+
+                Case Else
+                    Return Nothing
+            End Select
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' The saved position: the coordinates in 3D mode, the balance when panned, the centre when fixed to channels
+    ''' (which no panning effect moves).
+    ''' </summary>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    Public ReadOnly Property OwnPosition As SoundPosition Implements ISoundProducer.OwnPosition
+        Get
+            Select Case SoundPositionMode
+                Case SoundPositionModes.Coordinates
+                    Return New SoundPosition(X, Y, Z)
+
+                Case SoundPositionModes.Panning
+                    Return New SoundPosition(Balance)
+
+                Case Else
+                    Return New SoundPosition(0)
+            End Select
+        End Get
+    End Property
+
+
+    ''' <inheritdoc/>
+    Public Function GetEffectivePosition() As SoundPosition Implements ISoundProducer.GetEffectivePosition
+        If mPositionChainAt <> PlayPosition.TotalMilliseconds Then Return OwnPosition
+
+        Return mChainPosition.GetValueOrDefault(OwnPosition)
+    End Function
+
+
+    ''' <inheritdoc/>
+    ''' <remarks>Runs on the tick's thread, or on the UI thread when an effect starts or stops.</remarks>
+    Public Sub SetEffectivePosition(sender As ISoundAutomation, position As SoundPosition?) Implements ISoundProducer.SetEffectivePosition
+        Dim lastEffect = (
+            From ef In Effects.OfType(Of PlayerActionPanningAutomation)()
+            Where ef.IsPlaying AndAlso Nullable.Equals(Of PositionAutomationModes)(ef.PositionMode, PositionMode)
+        ).LastOrDefault()
+
+        If lastEffect IsNot Nothing AndAlso sender IsNot Nothing AndAlso sender IsNot lastEffect Then
+            ' The next effect of the chain at this play position goes on from here
+            mChainPosition = position
+            mPositionChainAt = PlayPosition.TotalMilliseconds
+            Return
+        End If
+
+        mEffectivePosition = position
+        mChainPosition = Nothing
+        mPositionChainAt = ResetPosition
+        SetEffectivePlayerParameters()
+        RaisePropertyChanged(Function() EffectivePosition)
     End Sub
 
 #End Region
@@ -807,8 +925,13 @@ Public Class PlayerActionFile
 
 
     ''' <inheritdoc/>
+    ''' <remarks>A start plays at the own position: its panning effects start after it and move it from there.</remarks>
     Public Sub PrepareStartAt(position As TimeSpan) Implements ISoundProducer.PrepareStartAt
         MyBase.PrepareStart()
+        mEffectivePosition = Nothing
+        mChainPosition = Nothing
+        mPositionChainAt = ResetPosition
+        RaisePropertyChanged(Function() EffectivePosition)
 
         If mPlayer Is Nothing Then
             mPlayer = CreatePlayer()
@@ -821,7 +944,7 @@ Public Class PlayerActionFile
                             mPlayer.PlaybackInfo = New AudioPlaybackInfo With {
                                 .ActionName = Name
                             }
-                            SetPlaybackInfo(Volume)
+                            SetPlaybackInfo(Volume, OwnPosition)
                             SetPlayPosition(position)
                         End Sub)
 
@@ -927,14 +1050,15 @@ Public Class PlayerActionFile
     Private Sub SetEffectivePlayerParameters()
         If mPlayer Is Nothing Then Return
 
-        mPlayer.Execute(Sub() SetPlaybackInfo(CSng(EffectiveVolume)))
+        Dim position = EffectivePosition
+        mPlayer.Execute(Sub() SetPlaybackInfo(CSng(EffectiveVolume), position))
     End Sub
 
 
     ''' <summary>
     ''' Set volume, mute state and panning into <see cref="IAudioPlayer.PlaybackInfo"/>.
     ''' </summary>
-    Private Sub SetPlaybackInfo(actualVolume As Single)
+    Private Sub SetPlaybackInfo(actualVolume As Single, position As SoundPosition)
         If mPlayer Is Nothing Then Return
 
         With mPlayer.PlaybackInfo
@@ -946,13 +1070,13 @@ Public Class PlayerActionFile
                     .PanningModel = PanningModels.Fixed
 
                 Case SoundPositionModes.Panning
-                    .Panning = CSng(Balance)
+                    .Panning = CSng(position.X)
                     .PanningModel = PanningModels.ConstantPower
 
                 Case SoundPositionModes.Coordinates
-                    .X = X
-                    .Y = Y
-                    .Z = Z
+                    .X = CSng(position.X)
+                    .Y = CSng(position.Y)
+                    .Z = CSng(position.Z)
                     .PanningModel = PanningModels.Coordinates
             End Select
         End With

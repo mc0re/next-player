@@ -1,0 +1,517 @@
+﻿Imports System.IO
+Imports System.Reflection
+Imports System.Text
+Imports System.Xml.Serialization
+Imports AudioChannelLibrary
+Imports AudioPlayerLibrary
+Imports Common
+Imports PlayerActions
+Imports Serilog
+
+
+''' <summary>
+''' A file moved by panning effects: its effective position, the chain of effects, the playback info it gives its
+''' player, and how the effect is saved.
+''' </summary>
+<TestClass>
+<TestCategory("Panning effect")>
+Public Class PanningEffectFileTest
+
+#Region " Fields "
+
+    Private mPlayer As TestAudioPlayer
+
+
+    Private mTempFile As String
+
+#End Region
+
+
+#Region " Init and clean-up "
+
+    <TestInitialize>
+    Public Sub Initialize()
+        InterfaceMapper.SetInstance(Of IEffectDurationConfiguration)(New TestEffectDurationConfiguration())
+        InterfaceMapper.SetInstance(Of IEffectGenerator)(New EffectGenerator())
+        InterfaceMapper.SetInstance(Of ILogger)(New LoggerConfiguration().CreateLogger())
+        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig())
+        InterfaceMapper.SetInstance(Of IMessageLog)(New TestMessageLog())
+
+        Dim timeService As New TestTimeService()
+        InterfaceMapper.SetInstance(Of ITimeService)(timeService)
+        TestTimeService.CurrentTime = timeService.GetTime(2019, 10, 5, 12, 0, 0)
+
+        mPlayer = New TestAudioPlayer()
+        InterfaceMapper.SetInstance(Of IAudioPlayer)(mPlayer)
+        InterfaceMapper.SetInstance(Of IAudioChannelStorage)(New TestAudioChannelStorage())
+        mTempFile = Path.GetTempFileName()
+    End Sub
+
+
+    <TestCleanup>
+    Public Sub CleanUp()
+        IO.File.Delete(mTempFile)
+    End Sub
+
+#End Region
+
+
+#Region " Effective position without an effect "
+
+    <TestMethod>
+    Public Sub File_PanningNoEffect_EffectivePositionIsOwn()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Balance = 0.3
+
+        Assert.AreEqual(0.3, file.EffectivePosition.X, 0.0001)
+        Assert.AreEqual(PositionAutomationModes.Balance, file.PositionMode)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_FixedNoEffect_EffectivePositionIsOwn()
+        Dim file = CreateFile(SoundPositionModes.FixedToChannels)
+        file.Balance = 0.3
+
+        Assert.AreEqual(0.0, file.EffectivePosition.X, 0.0001)
+        Assert.IsFalse(file.PositionMode.HasValue)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_CoordinatesNoEffect_EffectivePositionIsOwn()
+        Dim file = CreateFile(SoundPositionModes.Coordinates)
+        file.X = 0.1
+        file.Y = 0.2
+        file.Z = 0.3
+
+        Assert.AreEqual(0.1, file.EffectivePosition.X, 0.0001)
+        Assert.AreEqual(0.2, file.EffectivePosition.Y, 0.0001)
+        Assert.AreEqual(0.3, file.EffectivePosition.Z, 0.0001)
+        Assert.AreEqual(PositionAutomationModes.Coordinates, file.PositionMode)
+    End Sub
+
+#End Region
+
+
+#Region " Chain of effects "
+
+    <TestMethod>
+    Public Sub File_ChainMultiply_NotCompounding()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Balance = 0.2
+        Dim pan = CreatePan(EffectOperationTypes.ChainMultiply, Pt(0, 0.25F))
+        Attach(file, pan)
+        StartFile(file)
+        StartEffects(pan)
+
+        Tick(file, 100, pan)
+
+        Assert.AreEqual(0.45, file.EffectivePosition.X, 0.0001)
+
+        Tick(file, 200, pan)
+
+        Assert.AreEqual(0.45, file.EffectivePosition.X, 0.0001)
+
+        Tick(file, 200, pan)
+
+        Assert.AreEqual(0.45, file.EffectivePosition.X, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_AssignThenChain_AddedToPrevious()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        Dim first = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
+        Dim second = CreatePan(EffectOperationTypes.ChainMultiply, Pt(0, 0.25F))
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(first, second)
+
+        Tick(file, 100, first, second)
+
+        Assert.AreEqual(-0.25, file.EffectivePosition.X, 0.0001)
+
+        Tick(file, 200, first, second)
+
+        Assert.AreEqual(-0.25, file.EffectivePosition.X, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_LaterAssign_IgnoresPrevious()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        Dim first = CreatePan(EffectOperationTypes.ChainMultiply, Pt(0, 0.25F))
+        Dim second = CreatePan(EffectOperationTypes.Assign, Pt(0, 0.75F))
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(first, second)
+
+        Tick(file, 100, first, second)
+
+        Assert.AreEqual(0.75, file.EffectivePosition.X, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_PanningEffectLast_VolumeEffectApplies()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        Dim volume As New PlayerActionEffect() With {.Name = "Level", .OperationType = EffectOperationTypes.Assign}
+        volume.AutomationPointList.Add(Pt(0, 0.5F))
+        Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
+        Attach(file, volume, pan)
+        StartFile(file)
+        StartEffects(volume, pan)
+
+        Tick(file, 100, volume, pan)
+
+        Assert.AreEqual(0.5, file.EffectiveVolume, 0.0001)
+    End Sub
+
+#End Region
+
+
+#Region " Saved values "
+
+    <TestMethod>
+    Public Sub File_EffectMoves_SavedValuesUnchanged()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Balance = 0.3
+        Dim list = CreateSavedList(file)
+        Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
+        pan.TargetList.Add(file)
+        StartFile(file)
+        StartEffects(pan)
+
+        Assert.AreEqual(-0.5, file.EffectivePosition.X, 0.0001)
+        Assert.AreEqual(0.3, file.Balance, 0.0001)
+        Assert.IsFalse(file.IsSaveNeeded)
+        Assert.IsFalse(list.IsSaveNeeded)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_EffectMovesCoordinates_SavedValuesUnchanged()
+        Dim file = CreateFile(SoundPositionModes.Coordinates)
+        file.X = 0.1
+        file.Y = 0.2
+        file.Z = 0.3
+        Dim list = CreateSavedList(file)
+        Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
+        pan.PositionMode = PositionAutomationModes.Coordinates
+        pan.TargetList.Add(file)
+        StartFile(file)
+        StartEffects(pan)
+
+        Assert.AreEqual(-0.5, file.EffectivePosition.X, 0.0001)
+        Assert.AreEqual(0.1, file.X, 0.0001)
+        Assert.AreEqual(0.2, file.Y, 0.0001)
+        Assert.AreEqual(0.3, file.Z, 0.0001)
+        Assert.IsFalse(file.IsSaveNeeded)
+        Assert.IsFalse(list.IsSaveNeeded)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_SoundPositionModeChanged_EffectivePositionReset()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Balance = 0.3
+        file.X = 0.1
+        file.Y = 0.2
+        file.Z = 0.4
+        Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
+        Attach(file, pan)
+        StartFile(file)
+        StartEffects(pan)
+        Assert.AreEqual(-0.5, file.EffectivePosition.X, 0.0001)
+
+        file.SoundPositionMode = SoundPositionModes.Coordinates
+
+        Assert.AreEqual(0.1, file.EffectivePosition.X, 0.0001)
+        Assert.AreEqual(0.2, file.EffectivePosition.Y, 0.0001)
+        Assert.AreEqual(0.4, file.EffectivePosition.Z, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_PrepareStart_EffectivePositionReset()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Balance = 0.3
+        Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
+        Attach(file, pan)
+        StartFile(file)
+        StartEffects(pan)
+        Assert.AreEqual(-0.5, file.EffectivePosition.X, 0.0001)
+        file.Stop(False)
+
+        file.PrepareStart()
+
+        Assert.AreEqual(0.3, file.EffectivePosition.X, 0.0001)
+    End Sub
+
+#End Region
+
+
+#Region " Playback info "
+
+    <TestMethod>
+    Public Sub PlaybackInfo_FixedFileWithEffect_NotMoved()
+        Dim file = CreateFile(SoundPositionModes.FixedToChannels, True)
+        Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
+        Attach(file, pan)
+        StartFile(file)
+
+        StartEffects(pan)
+
+        Assert.AreEqual(PanningModels.Fixed, mPlayer.PlaybackInfo.PanningModel)
+        Assert.AreEqual(0.0, file.EffectivePosition.X, 0.0001)
+        Assert.IsTrue(pan.HasUnaffectedTargets)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaybackInfo_FixedFileWithoutEffect_Fixed()
+        Dim file = CreateFile(SoundPositionModes.FixedToChannels, True)
+        file.Balance = 0.7
+
+        StartFile(file)
+
+        Assert.AreEqual(PanningModels.Fixed, mPlayer.PlaybackInfo.PanningModel)
+        Assert.AreEqual(0.0F, mPlayer.PlaybackInfo.Panning)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaybackInfo_PannedFileEffectStopped_SavedBalance()
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        file.Balance = 0.3
+        Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
+        Attach(file, pan)
+        StartFile(file)
+        StartEffects(pan)
+        Assert.AreEqual(-0.5F, mPlayer.PlaybackInfo.Panning)
+
+        pan.Stop(False)
+
+        Assert.AreEqual(0.3F, mPlayer.PlaybackInfo.Panning)
+        Assert.AreEqual(PanningModels.ConstantPower, mPlayer.PlaybackInfo.PanningModel)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaybackInfo_CoordinatesFile3DEffect_EffectiveCoordinates()
+        Dim file = CreateFile(SoundPositionModes.Coordinates, True)
+        file.X = 0.1
+        file.Y = 0.2
+        file.Z = 0.3
+        Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, 1))
+        pan.PositionMode = PositionAutomationModes.Coordinates
+        pan.YPointList.Add(Pt(0, -1))
+        Attach(file, pan)
+        StartFile(file)
+
+        StartEffects(pan)
+
+        Assert.AreEqual(1.0F, mPlayer.PlaybackInfo.X)
+        Assert.AreEqual(-1.0F, mPlayer.PlaybackInfo.Y)
+        Assert.AreEqual(0.3F, mPlayer.PlaybackInfo.Z)
+        Assert.AreEqual(PanningModels.Coordinates, mPlayer.PlaybackInfo.PanningModel)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaybackInfo_FileRestarted_OwnPosition()
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        file.Balance = 0.3
+        Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
+        Attach(file, pan)
+        StartFile(file)
+        StartEffects(pan)
+        Assert.AreEqual(-0.5F, mPlayer.PlaybackInfo.Panning)
+        pan.Stop(True)
+        file.Stop(False)
+
+        file.PrepareStart()
+
+        Assert.AreEqual(0.3F, mPlayer.PlaybackInfo.Panning)
+    End Sub
+
+#End Region
+
+
+#Region " Serialization "
+
+    <TestMethod>
+    Public Sub Save_PanningEffect_RoundTrip()
+        Dim list As New PlayerActionCollection()
+        list.Items.Add(New PlayerActionFile() With {.Name = "Rain", .FileToPlay = "rain.wav"})
+        Dim pan = CreatePan(EffectOperationTypes.Multiply, Pt(0, -1), Pt(3000, 1))
+        pan.Name = "Pass by"
+        pan.PositionMode = PositionAutomationModes.Coordinates
+        pan.HasDuration = True
+        pan.Duration = TimeSpan.FromSeconds(3)
+        pan.YPointList.Add(Pt(0, 0))
+        pan.ZPointList.Add(Pt(0, -0.5F))
+        pan.ZPointList.Add(Pt(3000, 0.5F))
+        list.Items.Add(pan)
+
+        Dim xml = Serialize(list)
+        Dim loaded = Deserialize(xml)
+
+        Dim copy = TryCast(loaded.Items(1), PlayerActionPanningAutomation)
+        Assert.IsNotNull(copy)
+        Assert.AreEqual("Pass by", copy.Name)
+        Assert.AreEqual(PositionAutomationModes.Coordinates, copy.PositionMode)
+        Assert.AreEqual(EffectOperationTypes.Multiply, copy.OperationType)
+        Assert.IsTrue(copy.HasDuration)
+        Assert.AreEqual(TimeSpan.FromSeconds(3), copy.Duration)
+        AssertSamePoints(pan.AutomationPointList, copy.AutomationPointList)
+        AssertSamePoints(pan.YPointList, copy.YPointList)
+        AssertSamePoints(pan.ZPointList, copy.ZPointList)
+        Assert.AreEqual(-1.0F, copy.AutomationPointList(0).Y)
+        Assert.AreEqual(-0.5F, copy.ZPointList(0).Y)
+        StringAssert.Contains(xml, "PlayerActionPanningAutomation")
+        StringAssert.Contains(xml, "<PositionMode>Coordinates</PositionMode>")
+        StringAssert.Contains(xml, "<YPointList>")
+        StringAssert.Contains(xml, "<ZPointList>")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Save_NoPanningEffect_NoNewElements()
+        Dim list As New PlayerActionCollection()
+        list.Items.Add(New PlayerActionFile() With {.Name = "Rain", .FileToPlay = "rain.wav"})
+        Dim volume As New PlayerActionEffect() With {.Name = "Level"}
+        volume.AutomationPointList.Add(Pt(0, 0.5F))
+        list.Items.Add(volume)
+
+        Dim xml = Serialize(list)
+
+        For Each name In {"<PositionMode>", "YPointList", "ZPointList", "EffectivePosition", "OwnPosition"}
+            Assert.IsFalse(xml.Contains(name), name)
+        Next
+    End Sub
+
+#End Region
+
+
+#Region " Utility "
+
+    Private Shared Function Pt(timeMs As Double, y As Single) As AutomationPoint
+        Return New AutomationPoint(timeMs, y)
+    End Function
+
+
+    ''' <summary>
+    ''' A file of the given mode; with a real file to play (and so a player) when asked, else without a player.
+    ''' </summary>
+    Private Function CreateFile(mode As SoundPositionModes, Optional hasPlayer As Boolean = False) As PlayerActionFile
+        Return New PlayerActionFile() With {
+            .Name = "Rain",
+            .HasDuration = True,
+            .Duration = TimeSpan.FromSeconds(60),
+            .SoundPositionMode = mode,
+            .AbsFileToPlay = If(hasPlayer, mTempFile, Path.Combine(Path.GetTempPath(), "no-such-folder", "rain.wav"))
+        }
+    End Function
+
+
+    ''' <summary>
+    ''' A balance effect with the points as its curve, not started.
+    ''' </summary>
+    Private Shared Function CreatePan(op As EffectOperationTypes, ParamArray points() As AutomationPoint) As PlayerActionPanningAutomation
+        Dim pan As New PlayerActionPanningAutomation() With {.Name = "Pan", .OperationType = op}
+
+        For Each point In points
+            pan.AutomationPointList.Add(point)
+        Next
+
+        Return pan
+    End Function
+
+
+    ''' <summary>
+    ''' The effects act on the file, in the given order.
+    ''' </summary>
+    Private Shared Sub Attach(file As PlayerActionFile, ParamArray effects() As ISoundAutomation)
+        For Each effect In effects
+            file.Effects.Add(effect)
+            effect.TargetList.Add(file)
+        Next
+    End Sub
+
+
+    Private Shared Sub StartFile(file As PlayerActionFile)
+        file.PrepareStart()
+        file.Start()
+    End Sub
+
+
+    Private Shared Sub StartEffects(ParamArray effects() As PlayerAction)
+        For Each effect In effects
+            effect.PrepareStart()
+            effect.Start()
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' The file plays on to the given position [ms], the effects follow in the chain order.
+    ''' </summary>
+    Private Shared Sub Tick(file As PlayerActionFile, positionMs As Double, ParamArray effects() As PlayerAction)
+        file.PlayPosition = TimeSpan.FromMilliseconds(positionMs)
+
+        For Each effect In effects
+            effect.UpdatePlayPosition()
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' A list with the file, saved: nothing is left to save.
+    ''' </summary>
+    Private Shared Function CreateSavedList(file As PlayerActionFile) As PlayerActionCollection
+        Dim list As New PlayerActionCollection()
+        list.Items.Add(file)
+
+        Using strm As New MemoryStream()
+            list.Save(strm, Path.Combine(Path.GetTempPath(), "panning-effect.tpl"))
+        End Using
+
+        Assert.IsFalse(list.IsSaveNeeded)
+        Return list
+    End Function
+
+
+    Private Shared Function Serialize(list As PlayerActionCollection) As String
+        Using strm As New MemoryStream()
+            list.Save(strm)
+            Return Encoding.UTF8.GetString(strm.ToArray())
+        End Using
+    End Function
+
+
+    ''' <remarks>The serializer is the collection's own: it knows every action type.</remarks>
+    Private Shared Function Deserialize(xml As String) As PlayerActionCollection
+        Dim field = GetType(PlayerActionCollection).GetField(
+            "Serializer", BindingFlags.NonPublic Or BindingFlags.Static)
+        Dim serializer = CType(field.GetValue(Nothing), XmlSerializer)
+
+        Using strm As New MemoryStream(Encoding.UTF8.GetBytes(xml))
+            Return CType(serializer.Deserialize(strm), PlayerActionCollection)
+        End Using
+    End Function
+
+
+    Private Shared Sub AssertSamePoints(expected As AutomationPointCollection, actual As AutomationPointCollection)
+        Assert.AreEqual(expected.Count, actual.Count)
+
+        For idx = 0 To expected.Count - 1
+            Assert.AreEqual(expected(idx).X, actual(idx).X, 0.0001)
+            Assert.AreEqual(expected(idx).Y, actual(idx).Y, 0.0001)
+        Next
+    End Sub
+
+#End Region
+
+End Class

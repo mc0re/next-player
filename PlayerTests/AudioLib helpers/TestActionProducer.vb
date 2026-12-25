@@ -40,6 +40,15 @@ Friend Class TestActionProducer
 
     Public ReadOnly Property UsablePlayFromPosition As TimeSpan? Implements ISoundProducer.UsablePlayFromPosition
 
+
+    Public ReadOnly Property PositionMode As PositionAutomationModes? Implements ISoundProducer.PositionMode
+
+
+    Public ReadOnly Property OwnPosition As SoundPosition Implements ISoundProducer.OwnPosition
+
+
+    Public ReadOnly Property EffectivePosition As SoundPosition Implements ISoundProducer.EffectivePosition
+
 #End Region
 
 
@@ -67,6 +76,16 @@ Friend Class TestActionProducer
 
 
     Public Sub SetEffectiveVolume(sender As ISoundAutomation, newVolume As Double) Implements ISoundProducer.SetEffectiveVolume
+
+    End Sub
+
+
+    Public Function GetEffectivePosition() As SoundPosition Implements ISoundProducer.GetEffectivePosition
+        Return OwnPosition
+    End Function
+
+
+    Public Sub SetEffectivePosition(sender As ISoundAutomation, position As SoundPosition?) Implements ISoundProducer.SetEffectivePosition
 
     End Sub
 

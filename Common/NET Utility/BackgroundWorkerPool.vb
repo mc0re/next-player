@@ -42,6 +42,18 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
 
 
     ''' <summary>
+    ''' Guards <see cref="mDisposed"/> and the adding to the queue against a dispose on another thread.
+    ''' </summary>
+    Private ReadOnly mLock As New Object()
+
+
+    ''' <summary>
+    ''' The token of <see cref="mShutdownToken"/>, still readable after the source is released.
+    ''' </summary>
+    Private ReadOnly mToken As CancellationToken
+
+
+    ''' <summary>
     ''' Reports a failed item once while the same failure repeats.
     ''' </summary>
     Private ReadOnly mErrorFilter As New RepeatedErrorFilter()
@@ -77,9 +89,10 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
     ''' <summary>
     ''' A cancellation token that is set when the worker has to close.
     ''' </summary>
+    ''' <remarks>Readable also after <see cref="Dispose"/>.</remarks>
     Public ReadOnly Property ShutdownToken As CancellationToken Implements IBackgroundWorkerPool(Of TItem).ShutdownToken
         Get
-            Return mShutdownToken.Token
+            Return mToken
         End Get
     End Property
 
@@ -103,6 +116,7 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
     Public Sub New(nofTasks As Integer, method As Action(Of TItem, CancellationToken))
         mMaxDegreeOfParallelism = nofTasks
         mWorkerMethod = method
+        mToken = mShutdownToken.Token
         mWorkerList = New Task(MaxDegreeOfParallelism - 1) {}
 
         For i = 0 To MaxDegreeOfParallelism - 1
@@ -127,11 +141,11 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
         Dim workItem As TItem
 
         Try
-            While mWorkQueue.TryTake(workItem, Timeout.Infinite, mShutdownToken.Token)
+            While mWorkQueue.TryTake(workItem, Timeout.Infinite, mToken)
                 Try
-                    mWorkerMethod(workItem, mShutdownToken.Token)
+                    mWorkerMethod(workItem, mToken)
 
-                Catch ex As OperationCanceledException When mShutdownToken.IsCancellationRequested
+                Catch ex As OperationCanceledException When mToken.IsCancellationRequested
                     Throw
 
                 Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
@@ -164,19 +178,15 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
 
 
     ''' <summary>
-    ''' Ask for cancellation of all activities.
+    ''' Release the queue and the token source once every worker has ended.
     ''' </summary>
-    Private Sub Shutdown(immediate As Boolean)
-        mWorkQueue.CompleteAdding()
-        mShutdownToken.Cancel()
-
-        If Not immediate Then
-            Return
-        End If
-
-        ' Wait for all tasks to finish
-        Task.WaitAll(mWorkerList)
-        Dispose()
+    Private Sub ReleaseWhenEnded()
+        Task.Factory.ContinueWhenAll(
+            mWorkerList,
+            Sub(workers)
+                mWorkQueue.Dispose()
+                mShutdownToken.Dispose()
+            End Sub)
     End Sub
 
 #End Region
@@ -193,15 +203,16 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
     ''' </summary>
     ''' <param name="workItem">The item to perform background operation on</param>
     ''' <param name="comparer">To identify and ignore duplicate requests</param>
+    ''' <remarks>Any thread. A request to a pool that is disposed (also one disposed meanwhile) is dropped.</remarks>
     Public Sub QueueWorkItem(workItem As TItem, comparer As Func(Of TItem, Boolean)
     ) Implements IBackgroundWorkerPool(Of TItem).QueueWorkItem
 
-        If mWorkItemList.Any(comparer) Then
-            Return
-        End If
+        SyncLock mLock
+            If mDisposed OrElse mWorkItemList.Any(comparer) Then Return
 
-        mWorkItemList.Add(workItem)
-        mWorkQueue.Add(workItem)
+            mWorkItemList.Add(workItem)
+            mWorkQueue.Add(workItem)
+        End SyncLock
     End Sub
 
 #End Region
@@ -209,15 +220,20 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
 
 #Region " IDisposable implementation "
 
+    ''' <summary>
+    ''' Take no more items and ask the workers to stop; a job that runs finishes, then the workers end.
+    ''' </summary>
+    ''' <remarks>Any thread; does not wait for the workers. Their queue and token are released when they have ended.</remarks>
     Public Sub Dispose() Implements IDisposable.Dispose
-        If mDisposed Then
-            Return
-        End If
+        SyncLock mLock
+            If mDisposed Then Return
 
-        Shutdown(False)
-        mShutdownToken.Dispose()
-        mWorkQueue.Dispose()
-        mDisposed = True
+            mDisposed = True
+            mWorkQueue.CompleteAdding()
+        End SyncLock
+
+        mShutdownToken.Cancel()
+        ReleaseWhenEnded()
     End Sub
 
 #End Region

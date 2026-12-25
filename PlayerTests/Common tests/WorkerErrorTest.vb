@@ -1,5 +1,6 @@
 ﻿Imports System.Collections.Concurrent
 Imports System.Threading
+Imports System.Threading.Tasks
 Imports Common
 
 
@@ -114,6 +115,73 @@ Public Class WorkerErrorTest
 
             Assert.IsTrue(SpinWait.SpinUntil(Function() done.Count = 1, 5000))
         End Using
+    End Sub
+
+#End Region
+
+
+#Region " Background worker pool at its end "
+
+    <TestMethod>
+    Public Sub BackgroundWorkerPool_QueueAfterDispose_NoThrowNothingRuns()
+        Dim done As New ConcurrentBag(Of Integer)()
+        Dim pool As New BackgroundWorkerPool(Of Integer)(1, Sub(item, token) done.Add(item))
+        pool.Dispose()
+
+        pool.QueueWorkItem(1, Function(i) i = 1)
+
+        Assert.IsFalse(SpinWait.SpinUntil(Function() done.Count > 0, 200))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub BackgroundWorkerPool_DisposeWhileJobRuns_JobFinishesAndTokenReadable()
+        Dim started As New ManualResetEventSlim(False)
+        Dim release As New ManualResetEventSlim(False)
+        Dim failures As New ConcurrentBag(Of Exception)()
+        Dim isFinished = False
+        Dim pool As BackgroundWorkerPool(Of Integer) = Nothing
+        pool = New BackgroundWorkerPool(Of Integer)(
+            1,
+            Sub(item, token)
+                started.Set()
+                release.Wait(5000)
+
+                Try
+                    Volatile.Write(isFinished, pool.ShutdownToken.IsCancellationRequested)
+                Catch ex As Exception
+                    failures.Add(ex)
+                End Try
+            End Sub)
+        pool.QueueWorkItem(1, Function(i) i = 1)
+        Assert.IsTrue(started.Wait(5000))
+
+        pool.Dispose()
+        release.Set()
+
+        Assert.IsTrue(SpinWait.SpinUntil(Function() Volatile.Read(isFinished) OrElse failures.Any(), 5000))
+        Assert.AreEqual(0, failures.Count, String.Join("; ", failures.Select(Function(f) f.Message)))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub BackgroundWorkerPool_QueueWhileDisposing_NoThrow()
+        Dim pool As New BackgroundWorkerPool(Of Integer)(2, Sub(item, token) Thread.SpinWait(10))
+        Dim isRunning As New ManualResetEventSlim(False)
+        Dim queueing = Task.Run(
+            Sub()
+                For i = 1 To 200000
+                    pool.QueueWorkItem(i, Function(x) False)
+
+                    If i = 100 Then isRunning.Set()
+                Next
+            End Sub)
+        Assert.IsTrue(isRunning.Wait(5000))
+
+        pool.Dispose()
+
+        Assert.IsTrue(queueing.Wait(30000))
+        Assert.IsFalse(queueing.IsFaulted)
     End Sub
 
 #End Region

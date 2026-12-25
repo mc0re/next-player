@@ -1,8 +1,7 @@
-Status: 2026-12-25 engine and editor DONE (build clean, 814 tests, smoke 8/8); manual text DONE (3.2.4 playlist row,
-4.6 editor, `[,]` in 3.3, status bar in 3.2.7, 5.2, volume 4.5 brought up to date). Next: the manual's pictures (panning
-editor 2D and 3D, playlist row, new volume editor graph and tool row, window overview pic006), the add bar
-sub-menus (Anna designs, the command exists already; then the 3.3 sentence "There is no button for it yet ..."
-changes), a run with sound on two outputs.
+Status: 2026-12-25 engine and editor DONE (build clean, 814 tests, smoke 8/8); manual DONE (3.2.4 playlist row,
+4.6 editor with 2D and 3D pictures, `[,]` in 3.3, status bar in 3.2.7, 5.2, volume 4.5 text and pictures brought up to
+date, window overview with the new frame). Next: the add bar sub-menus (Anna designs, the command exists already;
+then the 3.3 sentence "There is no button for it yet ..." changes), a run with sound on two outputs.
 
 # Panning effect: automate the balance like the volume
 

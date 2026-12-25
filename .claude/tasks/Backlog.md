@@ -258,12 +258,9 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - 6.3.6: the microphone set-up path "Control Panel, Sound, Recording" on current Windows.
 - Pictures kept without a check of the expanded state: the environment drop-down (6.3.1, could not be opened by UI
   Automation), the print and export windows (6.1, 6.2: same layout, other numbers in the example).
-- Since the own window frame (task window-frame-and-startup), pic006 (the main window with its numbered areas,
-  section 2) shows the old white system title bar; the print and export windows (6.1, 6.2) were replaced from
-  `C:\Temp\next-player\window-frame\round1\`. Wendy; Donald.
-- 3.2.4, 3.2.7 and 4.6 (panning effect) have no pictures yet, and the volume effect's graph and tool row in 4.5 are
-  the old pictures (no position line, no "Remove selected point"): the screenshots could not be taken (session
-  locked, the capture came out black). Donald.
+- The window overview in section 2 (pic006) shows the message list's "Loading ..." line with the path of the
+  playlist copy the picture was taken from (`C:\Temp\next-player\manual-panning\...`), not an installation path.
+  Donald.
 
 
 ## Tests and code hygiene

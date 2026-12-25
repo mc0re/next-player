@@ -94,20 +94,26 @@
   effect, Space started "Next" in the run of 2026-12-25; the message list showed "not ready for key '`'"). Keep the
   run short, look at the log and the message list after it, restore the example with `git checkout` if it changed.
 - `player.ps1 invoke` works from the PowerShell tool, not from `powershell.exe -Command` or `pwsh -File`.
-- A locked session gives black captures (`player.ps1 shot` and `PrintWindow` alike) while UI Automation still works.
-  Check first: the foreground window title is "Windows Default Lock Screen" when locked. Do not leave a player
-  running into the unlock (it takes the user's keys).
+- Locked session ("Windows Default Lock Screen" in the foreground, `LogonUI` running): a plain shot is black, but a
+  shot after a 1 px resize nudge is right. `C:\Temp\next-player\manual-panning\round2\scripts\lib.ps1`
+  (`Save-NudgedShot`: TransformPattern resize to height + 1, 700 ms, back, 900 ms, then `player.ps1 shot`) worked for
+  every shot of 2026-12-25, including after a row change and an expander collapse. Look at each picture anyway. Do not
+  leave a player running into the unlock (it takes the user's keys).
+- Taller effect graphs for pictures: collapse the editor's "Common" expander (`ExpandCollapsePattern` of the Group
+  named "Common"); the 3D axis buttons are radio buttons found by tool tip (`SelectionItemPattern.Select`). Crops at
+  the 1000 x 940 px window: effect settings box (409, 390, 984, 698), volume graph (408, 432, 982, 668), tool row
+  (409, 670, 984, 697); scale 7.06 twips per px like pic066.
 - Effects cannot be added without keys: write them into the playlist copy as XML
   (`C:\Temp\next-player\manual-panning\round1\scripts\make_playlists.py`: a 2D and a 3D panning effect after "Love
   letters" and "Flute music"; the `Source files` folder is copied beside `Playlists` so the relative paths work).
 
 ## Pictures of the manual
 
-- 134 pictures in 248 `{\pict` groups (2026-12-25, after the passive-mode picture): an inline picture is `{\*\shppict{\pict ...\pngblip ...}}`
+- 138 pictures in 256 `{\pict` groups (2026-12-25, after the panning pictures): an inline picture is `{\*\shppict{\pict ...\pngblip ...}}`
   followed by `{\nonshppict{\pict ...\wmetafile8 ...}}` (the WMF fallback, same goal size); a floating picture is a
   `{\shp ...}` with the PNG in `{\sp{\sn pib}{\sv {\pict ...}}}` and the WMF in `{\shprslt ...}`, and its own box
   `\shpinst\shpleft\shptop\shpright\shpbottom` (twips) that must follow a size change. A `{\*\listpicture` in the
-  list table is pic001. The WPF reader shows 123 of them.
+  list table is pic001. The WPF reader shows 127 of them.
 - Displayed size = `\picwgoal` x `\picscalex` / 100 (twips; 567 per cm); `\picw` / `\pich` are the goal in 0.01 mm
   (goal x 2540 / 1440), independent of the pixels. `\bliptag` is the first 32 bits of `\blipuid` (signed); a new
   picture gets the MD5 of its PNG as uid. Hex lines are 128 characters, CRLF.
@@ -120,9 +126,12 @@
   page or by text), `wmf-render.ps1` (a fallback WMF to PNG), `shot.ps1` (DPI-aware PrintWindow), `ui.ps1` (select,
   tab, resize, close, invoke by position through UI Automation), `setmark.ps1` (the "play from here" lane takes a
   `RangeValuePattern.SetValue` in ms: a mark without the mouse). Python with Pillow is installed (run without `-I`).
-- Current numbering (extraction of 2026-12-25, `C:\Temp\next-player\manual-panning\round1\old\index.txt`): pic006
-  window overview, pic014 volume effect row, pic073 effect targets, pic078 volume graph, pic079 "Stop after" row,
-  pic110 print window, pic112 export window. The embed script's `R`, `REPLACE`, `INSERT` are edited per pass; replacing
-  an old picture shrinks the file a lot (the old WMF fallbacks were uncompressed).
+- Numbering before the panning pictures (`C:\Temp\next-player\manual-panning\round2\old\index.txt`): pic006 window
+  overview, pic014 volume effect row, pic022 volume status bar, pic073 effect targets, pic078 volume graph, pic079
+  "Stop after" row, pic110 print window, pic112 export window. Four pictures were inserted after it (panning row in
+  3.2.4, status bar in 3.2.7, 2D and 3D editors in 4.6): extract again before the next pass. The embed script's `R`,
+  `REPLACE`, `INSERT` are edited per pass (round2's copy gives each insert its own `\shplid`); replacing an old picture
+  shrinks the file a lot (the old WMF fallbacks were uncompressed). A placeholder inside a bullet after `\line` puts
+  the picture under the bullet's text.
 - Numbering: the extraction names every group except a `\nonshppict` one, so a shape's WMF result has a number of
   its own (pic026 after pic025); an inserted picture shifts the numbers after it in a new extraction.

@@ -45,7 +45,19 @@ Reading the answers:
   again;
 - an answer that corrects the premise (a feature that already exists, a case the rule breaks) changes the rule:
   restate the rule in one or two sentences and go on, without asking again unless the new rule has a choice in it;
-- when a short answer can be read two ways, say which reading is used and go on; the user corrects it if wrong.
+- when a short answer can be read two ways, say which reading is used and go on; the user corrects it if wrong;
+- "leave it" settles it too: remove the entry from the backlog (the user declined it) and commit that removal, so
+  it is not asked again.
+
+What made descriptions good enough to decide on:
+
+- a table of states or of "should be / is today" with numbers, when the fault is about a rule (which states hold
+  the keep-awake request; 15 % expected, 40 % today);
+- the reason the code is built the way it is, when the obvious fix would be worse (taking a delay per keystroke
+  fires at "00:04" on the way to "00:45");
+- for each option what the operator would then experience, and its cost (one line, or a new undo);
+- the cases the proposed rule has to settle, asked up front (dependants, the pause, a just-passed time), instead
+  of leaving them to the agent to choose silently.
 
 ## 3. Start or queue, then move on
 
@@ -68,10 +80,26 @@ Reading the answers:
 2. Commit one entry per commit: `git stash`, then per patch `git apply`, `git add -u`, commit; at the end
    `git diff stash@{0}` must be empty, then drop the stash. Files of another agent that are still in the tree
    stay out of the commit.
+   A single-step result needs no patch: check `git status` shows only that agent's files, `git add -u`, commit.
+   A smoke scenario that fails once while every scenario runs at twice its usual time (the machine is busy with
+   the test run before it) is rerun alone, twice; if both pass, commit, note the failure in the backlog, and ask
+   the agent whether its change could cause it.
 3. Do not push per entry: every push starts a CI run. Push once per batch of commits or at the end of the session.
 4. Tell the user per entry what was built, what came out differently from the description (the agent's choices),
    and what is not verified (sound, real mouse, PowerPoint).
 5. New flaws the agents found go to the end of their group and get their turn.
+6. An agent's report often holds a second cause or a wider fault than the entry said (the operator's "set next"
+   never reached the playback; the panning chain was only partly immune). Tell the user: it changes what they
+   believe about the player.
+
+What the agents need in the brief to come back with a usable result:
+
+- the questions to answer besides the fix ("say what happens to ...", "name what Wendy has to bind"), each with
+  the expectation, so a deviation shows in the report;
+- the neighbouring entries that must not be fixed in this step, and a request to say how the step interacts with
+  them;
+- when two agents share the tree: which files are whose, "retry later if the build fails in the other's files",
+  and a patch of the first step before a second step touches the same file.
 
 ## 5. Keep track
 

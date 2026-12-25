@@ -711,18 +711,25 @@ Public Class AudioManager
     Private Sub ApplyActions(
         playActions As AudioActions, runs As Dictionary(Of IPlayerAction, Integer), postAction As Action)
 
+        ' A stop that throws still counts: the item no longer plays for the library and the window
         For Each act In playActions.Pausing
             ApplySafely(Sub()
-                            act.Stop(True)
-                            RaisePlaybackEnded(act)
+                            Try
+                                act.Stop(True)
+                            Finally
+                                RaisePlaybackEnded(act)
+                            End Try
                         End Sub)
         Next
 
         For Each act In playActions.Stopping
             ApplySafely(Sub()
-                            act.Stop(False)
-                            UnwatchProducer(act)
-                            RaisePlaybackEnded(act)
+                            Try
+                                act.Stop(False)
+                            Finally
+                                UnwatchProducer(act)
+                                RaisePlaybackEnded(act)
+                            End Try
                         End Sub)
         Next
 

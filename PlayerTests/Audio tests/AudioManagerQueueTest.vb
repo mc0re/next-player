@@ -367,6 +367,23 @@ Public Class AudioManagerQueueTest
 
 
     <TestMethod>
+    Public Sub Batch_StopThrows_EndStillRaised()
+        CreateManager("PA PB")
+        Dim failing = AddFailingProducer()
+        mManager.Play(failing, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        RunInTurn()
+        failing.IsStopFailing = True
+        mEvents.Clear()
+
+        mManager.StopSingle(failing)
+        RunInTurn()
+        failing.IsStopFailing = False
+
+        CollectionAssert.Contains(Transport(), "Ended F")
+    End Sub
+
+
+    <TestMethod>
     Public Sub Command_ThrowsTwice_ReportedTwice()
         CreateManager("PA PB")
         Dim failing = AddFailingProducer()

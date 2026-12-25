@@ -97,6 +97,45 @@ Public Class DurationLibraryTest
 
     End Class
 
+
+    ''' <summary>
+    ''' Answers after a while with a duration that depends on the file opened (its name's length in seconds).
+    ''' </summary>
+    Private Class TestNamedDurationPlayer
+        Implements IDurationPlayer
+
+        Public Event MediaFailed(sender As Object, args As MediaFailedEventArgs) Implements IDurationPlayer.MediaFailed
+
+        Public Event MediaOpened(sender As Object, args As EventArgs) Implements IDurationPlayer.MediaOpened
+
+
+        Public Property NaturalDuration As Duration Implements IDurationPlayer.NaturalDuration
+
+
+        Public Property Opens As Integer
+
+
+        Public Sub Open(fileName As String, channelNo As Integer) Implements IDurationPlayer.Open
+            Opens += 1
+            Dim seconds = IO.Path.GetFileName(fileName).Length
+
+            Tasks.Task.Run(Sub()
+                               Thread.Sleep(50)
+                               NaturalDuration = New Duration(TimeSpan.FromSeconds(seconds))
+                               RaiseEvent MediaOpened(Me, Nothing)
+                           End Sub)
+        End Sub
+
+
+        Public Sub Close() Implements IDurationPlayer.Close
+        End Sub
+
+
+        Public Sub Dispose() Implements IDisposable.Dispose
+        End Sub
+
+    End Class
+
 #End Region
 
 
@@ -194,6 +233,54 @@ Public Class DurationLibraryTest
 
         Assert.IsFalse(OpenedEvent.WaitOne(NoNewOpenDelay))
         Assert.IsFalse(FailedEvent.WaitOne(50))
+    End Sub
+
+
+    <TestMethod(), TestCategory("Duration")>
+    Public Sub Duration_TwoRequestsAtOnce_EachOnItsItem()
+        Dim player As New TestNamedDurationPlayer()
+        InterfaceMapper.SetInstance(Of IDurationPlayer)(player)
+        Dim wrong = 0
+
+        For i = 1 To 20
+            Dim nokia As New TestDurationItem(GetTestFilePath("Electronic [Nokia].mp3"))
+            Dim ericsson As New TestDurationItem(GetTestFilePath("Ericcson ringing tone [].mp3"))
+
+            Using start As New Barrier(2)
+                Dim first = Tasks.Task.Run(Sub()
+                                               start.SignalAndWait()
+                                               DurationLibrary.GetDuration(nokia)
+                                           End Sub)
+                start.SignalAndWait()
+                DurationLibrary.GetDuration(ericsson)
+                first.Wait()
+            End Using
+
+            SpinWait.SpinUntil(Function() nokia.HasDuration AndAlso ericsson.HasDuration, 1000)
+
+            If nokia.Duration.TotalSeconds <> "Electronic [Nokia].mp3".Length OrElse
+               ericsson.Duration.TotalSeconds <> "Ericcson ringing tone [].mp3".Length Then
+                wrong += 1
+            End If
+        Next
+
+        Assert.AreEqual(0, wrong)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Duration")>
+    Public Sub Duration_FileReplacedWhilePending_ResultDropped()
+        Dim player As New TestNamedDurationPlayer()
+        InterfaceMapper.SetInstance(Of IDurationPlayer)(player)
+        Dim item As New TestDurationItem(GetTestFilePath("Electronic [Nokia].mp3"))
+        Dim other As New TestDurationItem(GetTestFilePath("Ericcson ringing tone [].mp3"))
+
+        DurationLibrary.GetDuration(item)
+        item.ReplaceFile(GetTestFilePath("Ericcson ringing tone [].mp3"))
+        DurationLibrary.GetDuration(other)
+
+        Assert.IsTrue(SpinWait.SpinUntil(Function() other.HasDuration, 2000))
+        Assert.IsFalse(item.HasDuration)
     End Sub
 
 

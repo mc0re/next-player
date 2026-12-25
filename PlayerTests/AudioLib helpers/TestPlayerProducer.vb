@@ -23,6 +23,9 @@ Friend Class TestPlayerProducer
 
     Public Event EndReached(sender As ISoundProducer) Implements ISoundProducer.EndReached
 
+
+    Public Event StartFailed(sender As ISoundProducer) Implements ISoundProducer.StartFailed
+
 #End Region
 
 
@@ -96,6 +99,18 @@ Friend Class TestPlayerProducer
 
 
 #Region " Properties "
+
+    ''' <summary>
+    ''' Whether its source is missing: the library passes it over (<see cref="CheckCanStart"/>).
+    ''' </summary>
+    Public Property IsSourceMissing As Boolean
+
+
+    ''' <summary>
+    ''' Whether its start fails after the library has started it, as a file that cannot be opened.
+    ''' </summary>
+    Public Property IsOpenFailing As Boolean
+
 
     ''' <summary>
     ''' The "play from here" mark, as <see cref="PlayerActionFile.PlayFromPosition"/>.
@@ -174,6 +189,18 @@ Friend Class TestPlayerProducer
     End Sub
 
 
+    ''' <summary>
+    ''' As <see cref="PlayerActionFile"/>: a start that fails still plays here and raises <see cref="StartFailed"/>.
+    ''' </summary>
+    Public Overrides Sub Start()
+        MyBase.Start()
+        If Not IsOpenFailing Then Return
+
+        mHasPlayer = False
+        RaiseEvent StartFailed(Me)
+    End Sub
+
+
     Public Overrides Sub [Stop](intendedResume As Boolean)
         If intendedResume Then
             MyBase.Stop(intendedResume)
@@ -195,6 +222,11 @@ Friend Class TestPlayerProducer
 
 
 #Region " ISoundProducer implementation "
+
+    Public Function CheckCanStart() As Boolean Implements ISoundProducer.CheckCanStart
+        Return Not IsSourceMissing
+    End Function
+
 
     Public Function GetEffectiveVolume() As Double Implements ISoundProducer.GetEffectiveVolume
         Return Volume

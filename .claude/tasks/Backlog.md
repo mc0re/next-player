@@ -7,10 +7,10 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 
 ## Playback and triggers
 
-- A file that does not exist "plays" for ever: `IsPlaying` stays True, no end is reported, the playlist clock
-  freezes (at minus the start position), so dependants and playlist-clock items never start.
-  `PlayerActionFile.vb:697-702`, `AudioPlaybackLibrary.vb:603-605`. Harness V5, Rene. It also holds the keep-awake
-  request until a pause or reset (`PlaybackKeepAwake` follows `IsPlaying`). Reading, Claus.
+- A main producer started over a playing one (`MainContinuePrev`) that ends first sets "Next" back to itself:
+  `NotifyEndReached` makes the one still playing the main producer again, and `SetMainProducer` takes that one's
+  `NextAction`, which is the producer that has just ended. `AudioPlaybackLibrary.vb:535-538`,
+  `PlaybackStatus.vb:173-175`. Reading, not run, Claus.
 - A seek of a paused track moves the clock at once (`RecalculateNotifications`). Playlist-clock items do not start
   during the pause (a tick while paused checks only the wall clock); a time-of-day item does, and keeps the pause.
   Not reachable today (`PlayPositionControl.xaml:140` seeks only while `IsPlaying`; the "play from here" mark is
@@ -28,7 +28,7 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   stops it; `Reset` stops only `mPlayingList`) is not triggered again, also after a reset: the last slide action
   does not fire in a second run. `PlayerActionPowerPoint.vb:166-167`, `AudioPlaybackLibrary.vb:223-237`. Harness
   V11 with a stand-in class, PowerPoint not run, Rene.
-- An item that ends before its natural end (failed file, stop-effect) keeps the predicted end as anchor: "after
+- An item that ends before its natural end (stop-effect) keeps the predicted end as anchor: "after
   end" dependants wait for the nominal duration. `AudioPlaybackLibrary.vb:423-427`. Harness V9, Rene.
 - An automation with execution type Parallel that has finished stays in `mPlayingList` and `IsActive` (no end is
   reported for automations): not triggered again until a stop-all. `AudioPlaybackLibrary.vb:582`. Reading, Rene.

@@ -562,6 +562,38 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
+    ''' A started producer could not start after all (its file could not be opened): it stops with the effects generated
+    ''' for it, its dependants get no triggers from it, and the main line goes on without it.
+    ''' </summary>
+    ''' <returns>The producer to stop (also when it is no longer playing here), with its generated effects</returns>
+    ''' <remarks>Runs on the worker. A dependant its start has started already (without a delay) plays on.</remarks>
+    Public Function NotifyStartFailed(act As ISoundProducer) As AudioActions
+        Dim res As New AudioActions()
+        res.Stopping.Add(act)
+
+        If Not mPlayingList.Remove(act) Then Return res
+
+        For Each generated In mGeneratedList.Where(Function(g) g.ReferenceAction Is act).ToList()
+            mGeneratedList.Remove(generated)
+
+            If mPlayingList.Remove(generated) Then
+                res.Stopping.Add(generated)
+            End If
+        Next
+
+        SkipDependants(act)
+
+        If act Is PlaybackStatus.ActiveMainProducer OrElse act Is PlaybackStatus.ActiveMainAction Then
+            ContinueMainWithout(act)
+        End If
+
+        VerifyPlayingStatus()
+
+        Return res
+    End Function
+
+
+    ''' <summary>
     ''' Remove all notifications relying on the given item.
     ''' </summary>
     Public Sub ClearNotification(item As IPlayerAction)
@@ -650,6 +682,9 @@ Public Class AudioPlaybackLibrary
     ''' all sounds on the main line.
     '''
     ''' Any other item (an effect, text, PowerPoint) stops only what its own execution type says.
+    '''
+    ''' A producer that cannot start (<see cref="ISoundProducer.CheckCanStart"/>) still stops what its start stops; then
+    ''' it is passed over with its dependants and "Next" plays the action after it.
     ''' </remarks>
     Private Function PlayMain(act As IPlayerAction, interruptType As ExecutionTypes) As AudioActions
         Dim res = New AudioActions()
@@ -676,6 +711,17 @@ Public Class AudioPlaybackLibrary
             For Each stopped In res.Stopping
                 mNotifications.ClearDependentNotification(stopped)
             Next
+        End If
+
+        ' A producer that cannot start is passed over; what its start stopped stays stopped
+        If isProducer AndAlso Not asProducer.CheckCanStart() Then
+            mNotifications.ActionStarted(act)
+            SkipDependants(asProducer)
+            ContinueMainWithout(asProducer)
+            PlaybackStatus.NextAction = act.NextAction
+            mLastStartedMain = act
+
+            Return res
         End If
 
         ' Only add audio-related actions to the internal list
@@ -721,11 +767,19 @@ Public Class AudioPlaybackLibrary
         ' Not playable, ignore
         If Not act.CanExecute Then Return res
 
+        Dim asProducer = TryCast(act, ISoundProducer)
+
+        If asProducer IsNot Nothing AndAlso Not asProducer.CheckCanStart() Then
+            mNotifications.ActionStarted(act)
+            SkipDependants(asProducer)
+
+            Return res
+        End If
+
         If Not mPlayingList.Contains(act) Then
             mPlayingList.Add(act)
         End If
 
-        Dim asProducer = TryCast(act, ISoundProducer)
         If asProducer IsNot Nothing Then
             res.StartingProducers.Add(asProducer)
         Else
@@ -1040,6 +1094,35 @@ Public Class AudioPlaybackLibrary
         SetAnchorState(act, AnchorStates.Stopped)
         mNotifications.ClearDependentNotification(act)
         PlaybackStatus.ForgetAction(act)
+    End Sub
+
+
+    ''' <summary>
+    ''' A producer that could not start gives its dependants no trigger: its anchor (also one of an earlier start) counts
+    ''' as stopped, and their pending triggers are dropped.
+    ''' </summary>
+    Private Sub SkipDependants(producer As ISoundProducer)
+        Logger.Warning($"Action '{producer.Name}' cannot start: passed over with its dependants.")
+        SetAnchorState(producer, AnchorStates.Stopped)
+        mNotifications.ClearDependentNotification(producer)
+    End Sub
+
+
+    ''' <summary>
+    ''' The main line goes on without a producer that could not start: the playlist clock follows the main producer
+    ''' still playing (or runs on its own), "Play again" tries the producer again; "Next" stays as it is.
+    ''' </summary>
+    Private Sub ContinueMainWithout(producer As ISoundProducer)
+        Dim nextAction = PlaybackStatus.NextAction
+        Dim mainLine = mPlayingList.Where(Function(a) a.ExecutionType <> ExecutionTypes.Parallel).ToList()
+
+        If producer Is PlaybackStatus.ActiveMainAction Then
+            PlaybackStatus.SetMainAction(mainLine.LastOrDefault(), True)
+        End If
+
+        PlaybackStatus.SetMainProducer(mainLine.OfType(Of ISoundProducer)().LastOrDefault())
+        PlaybackStatus.LastMainProducer = producer
+        PlaybackStatus.NextAction = nextAction
     End Sub
 
 

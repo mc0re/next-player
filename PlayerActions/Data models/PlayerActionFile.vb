@@ -59,6 +59,14 @@ Public Class PlayerActionFile
 #End Region
 
 
+#Region " ISoundProducer.StartFailed implementation "
+
+    <NonSerialized()>
+    Public Event StartFailed(sender As ISoundProducer) Implements ISoundProducer.StartFailed
+
+#End Region
+
+
 #Region " Persistent properties "
 
 #Region " FileToPlay notifying property "
@@ -954,9 +962,24 @@ Public Class PlayerActionFile
     End Sub
 
 
+    ''' <inheritdoc/>
+    ''' <remarks>
+    ''' Runs on the playback worker. A file with a player (playing or paused) starts again from memory, also when its
+    ''' file has gone from the disk since.
+    ''' </remarks>
+    Public Function CheckCanStart() As Boolean Implements ISoundProducer.CheckCanStart
+        If Volatile.Read(mPlayer) IsNot Nothing OrElse File.Exists(AbsFileToPlay) Then Return True
+
+        ReportMissingFile()
+
+        Return False
+    End Function
+
+
     ''' <summary>
     ''' Start producing the sound.
     ''' </summary>
+    ''' <remarks>Without a player (its file is missing or failed to open) <see cref="StartFailed"/> is raised.</remarks>
     Public Overrides Sub Start()
         MyBase.Start()
 
@@ -967,7 +990,12 @@ Public Class PlayerActionFile
                          End Sub)
 
         ' Can also happen here that the player is stopped due to a loading error
-        mPlayer?.Play()
+        Dim player = mPlayer
+        player?.Play()
+
+        If player Is Nothing Then
+            RaiseEvent StartFailed(Me)
+        End If
     End Sub
 
 
@@ -1003,7 +1031,7 @@ Public Class PlayerActionFile
     ''' </summary>
     Private Function CreatePlayer() As IAudioPlayer
         If Not File.Exists(AbsFileToPlay) Then
-            IsLoadingFailed = True
+            ReportMissingFile()
             Return Nothing
         End If
 
@@ -1024,10 +1052,11 @@ Public Class PlayerActionFile
     ''' Stop the playback, unregister event handlers.
     ''' </summary>
     ''' <param name="asCommand">If not UI command (False), send the EndReached event.</param>
+    ''' <param name="hasFailed">The file could not be opened: send StartFailed instead of EndReached.</param>
     ''' <remarks>
     ''' Runs on the UI thread (a command) or the player thread (the end); the one that takes the player stops it.
     ''' </remarks>
-    Private Sub StopPlayer(asCommand As Boolean)
+    Private Sub StopPlayer(asCommand As Boolean, Optional hasFailed As Boolean = False)
         Dim player = Interlocked.Exchange(mPlayer, Nothing)
         If player Is Nothing Then Return
 
@@ -1038,11 +1067,25 @@ Public Class PlayerActionFile
         player.Stop()
         player.Dispose()
 
-        If Not asCommand Then
-            MyBase.Stop(False)
-            SetPlayPosition(StartPosition)
+        If asCommand Then Return
+
+        MyBase.Stop(False)
+        SetPlayPosition(StartPosition)
+
+        If hasFailed Then
+            RaiseEvent StartFailed(Me)
+        Else
             RaiseEvent EndReached(Me)
         End If
+    End Sub
+
+
+    ''' <summary>
+    ''' Mark the item and tell the operator that its file is missing.
+    ''' </summary>
+    Private Sub ReportMissingFile()
+        IsLoadingFailed = True
+        MessageLog.LogFileError("File not found: {0}", Path.GetFileName(AbsFileToPlay))
     End Sub
 
 
@@ -1130,12 +1173,12 @@ Public Class PlayerActionFile
 
 
     ''' <summary>
-    ''' There was an error.
+    ''' The file could not be opened: the start has failed.
     ''' </summary>
     Private Sub MediaFailedHandler(sender As Object, args As MediaFailedEventArgs)
         MessageLog.LogFileError("{0}: {1}", Path.GetFileName(args.FileName), args.Reason)
         IsLoadingFailed = True
-        StopPlayer(False)
+        StopPlayer(False, True)
     End Sub
 
 

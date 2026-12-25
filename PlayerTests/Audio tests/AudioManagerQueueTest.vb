@@ -269,6 +269,40 @@ Public Class AudioManagerQueueTest
 #End Region
 
 
+#Region " Failed starts "
+
+    <TestMethod>
+    Public Sub Start_SourceMissing_NothingStarted()
+        CreateManager("PA PB")
+        Producer("A").IsSourceMissing = True
+        Play("A")
+
+        RunInTurn()
+
+        Assert.AreEqual(0, Transport().Count)
+        Assert.IsFalse(mManager.IsPlaying)
+        Assert.IsTrue(mManager.IsActive)
+        Assert.AreSame(Of Object)(Item("B"), mLastState.NextAction)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Start_OpenFails_StoppedAndDependantNotStarted()
+        CreateManager("PA PB-E")
+        Producer("A").IsOpenFailing = True
+        Play("A")
+
+        RunInTurn()
+
+        Assert.IsFalse(Item("A").IsPlaying)
+        Assert.IsFalse(Item("B").IsPlaying)
+        Assert.IsFalse(mManager.IsPlaying)
+        CollectionAssert.AreEqual({"Started A", "Ended A"}, Transport())
+    End Sub
+
+#End Region
+
+
 #Region " Late ticks "
 
     <TestMethod>

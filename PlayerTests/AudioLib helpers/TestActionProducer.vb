@@ -11,6 +11,8 @@ Friend Class TestActionProducer
 
     Public Event PositionChanged As ISoundProducer.PositionChangedEventHandler Implements ISoundProducer.PositionChanged
 
+    Public Event StartFailed(sender As ISoundProducer) Implements ISoundProducer.StartFailed
+
 #End Region
 
 
@@ -67,6 +69,11 @@ Friend Class TestActionProducer
 
 
 #Region " API "
+
+
+    Public Function CheckCanStart() As Boolean Implements ISoundProducer.CheckCanStart
+        Return True
+    End Function
 
 
     ''' <inheritdoc/>

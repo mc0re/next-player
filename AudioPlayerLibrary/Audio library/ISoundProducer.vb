@@ -22,6 +22,14 @@ Public Interface ISoundProducer
 
 
     ''' <summary>
+    ''' The sound could not be started (its file is missing or cannot be opened); no end follows.
+    ''' </summary>
+    ''' <remarks>Raised on the UI thread (the start) or on the player's thread (the open).</remarks>
+    <CodeAnalysis.SuppressMessage("Microsoft.Design", "CA1009:DeclareEventHandlersCorrectly")>
+    Event StartFailed(sender As ISoundProducer)
+
+
+    ''' <summary>
     ''' To keep the original volume setting intact.
     ''' </summary>
     Property IsMuted As Boolean
@@ -64,6 +72,16 @@ Public Interface ISoundProducer
     ''' </summary>
     ''' <remarks>Runs on the UI thread, instead of <see cref="IPlayerAction.PrepareStart"/>.</remarks>
     Sub PrepareStartAt(position As TimeSpan)
+
+
+    ''' <summary>
+    ''' Whether the sound can be started now: False when its source is missing.
+    ''' </summary>
+    ''' <remarks>
+    ''' Called by the library on its worker thread before a start; may read the disk. When it returns False the item
+    ''' is marked and the operator is told.
+    ''' </remarks>
+    Function CheckCanStart() As Boolean
 
 
     ''' <summary>

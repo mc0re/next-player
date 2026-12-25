@@ -30,6 +30,13 @@ Friend Class TestPlaybackDriver
     ''' </summary>
     Private mIsChangePending As Boolean
 
+
+    ''' <summary>
+    ''' Producers whose start failed during <see cref="Process"/>; the library hears of them after its tick, as
+    ''' <see cref="AudioManager"/> posts them.
+    ''' </summary>
+    Private ReadOnly mFailedStarts As New List(Of ISoundProducer)()
+
 #End Region
 
 
@@ -228,13 +235,19 @@ Friend Class TestPlaybackDriver
         Process(Library.NotifyEndReached(sender))
     End Sub
 
+
+    Private Sub StartFailedHandler(sender As ISoundProducer)
+        mFailedStarts.Add(sender)
+    End Sub
+
 #End Region
 
 
 #Region " Utility "
 
     ''' <summary>
-    ''' What <see cref="AudioManager"/>.ProcessActions does, followed by its immediate tick.
+    ''' What <see cref="AudioManager"/>.ProcessActions does, followed by its immediate tick; a failed start is passed
+    ''' to the library after that tick.
     ''' </summary>
     Private Sub Process(actions As AudioActions, Optional withTick As Boolean = True)
         For Each act In actions.Pausing
@@ -283,6 +296,13 @@ Friend Class TestPlaybackDriver
         If withTick Then
             Tick(0)
         End If
+
+        Dim failed = mFailedStarts.ToList()
+        mFailedStarts.Clear()
+
+        For Each prod In failed
+            Process(Library.NotifyStartFailed(prod))
+        Next
     End Sub
 
 
@@ -305,7 +325,7 @@ Friend Class TestPlaybackDriver
 
 
     ''' <summary>
-    ''' Listen to a producer's seeks and end, once.
+    ''' Listen to a producer's seeks, end and failed start, once.
     ''' </summary>
     Private Sub Watch(act As ISoundProducer)
         Dim prod = TryCast(act, TestPlayerProducer)
@@ -314,6 +334,7 @@ Friend Class TestPlaybackDriver
         mProducers.Add(prod)
         AddHandler prod.PositionChanged, AddressOf PositionChangedHandler
         AddHandler prod.EndReached, AddressOf EndReachedHandler
+        AddHandler prod.StartFailed, AddressOf StartFailedHandler
     End Sub
 
 #End Region

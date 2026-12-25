@@ -698,13 +698,14 @@ Public Class AudioManager
 
 
     ''' <summary>
-    ''' Listen to the seeks and the end of a starting producer, once however often it is started.
+    ''' Listen to the seeks, the end and a failed start of a starting producer, once however often it is started.
     ''' </summary>
     ''' <remarks>Runs on the UI thread.</remarks>
     Private Sub WatchProducer(act As ISoundProducer)
         UnwatchProducer(act)
         AddHandler act.PositionChanged, AddressOf PositionChangedHandler
         AddHandler act.EndReached, AddressOf EndReachedHandler
+        AddHandler act.StartFailed, AddressOf StartFailedHandler
     End Sub
 
 
@@ -717,6 +718,7 @@ Public Class AudioManager
 
         RemoveHandler producer.PositionChanged, AddressOf PositionChangedHandler
         RemoveHandler producer.EndReached, AddressOf EndReachedHandler
+        RemoveHandler producer.StartFailed, AddressOf StartFailedHandler
     End Sub
 
 
@@ -753,6 +755,32 @@ Public Class AudioManager
         End If
 
         ProcessActions(mAudioLib.NotifyEndReached(act))
+    End Sub
+
+
+    ''' <summary>
+    ''' Event handler for a start that failed: the file is missing or could not be opened.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread (the start) or on the player's thread (the open).</remarks>
+    Private Sub StartFailedHandler(act As ISoundProducer)
+        UnwatchProducer(act)
+
+        Dim run = GetRun(mAppliedRuns, act)
+        StartOperation(Sub() ProcessStartFailed(act, run))
+    End Sub
+
+
+    ''' <summary>
+    ''' Let the library pass over the given run of a producer that could not start, unless it was started again since.
+    ''' </summary>
+    ''' <remarks>Runs on the worker.</remarks>
+    Private Sub ProcessStartFailed(act As ISoundProducer, run As Integer)
+        If GetRun(mIssuedRuns, act) <> run Then
+            Logger?.Information($"Failed start of an earlier run of '{act.Name}' ignored: it was started again.")
+            Return
+        End If
+
+        ProcessActions(mAudioLib.NotifyStartFailed(act))
     End Sub
 
 

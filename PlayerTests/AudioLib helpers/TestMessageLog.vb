@@ -64,6 +64,12 @@ Friend Class TestMessageLog
 
 
     ''' <summary>
+    ''' The file errors shown to the operator.
+    ''' </summary>
+    Public ReadOnly Property FileErrors As New List(Of String)()
+
+
+    ''' <summary>
     ''' The command confirmations: the message and its arguments, "StartedFromMark B 00:00:05".
     ''' </summary>
     Public ReadOnly Property Commands As New List(Of String)()
@@ -82,7 +88,9 @@ Friend Class TestMessageLog
     End Sub
 
     Public Sub LogFileError(format As String, ParamArray args() As Object) Implements IMessageLog.LogFileError
-
+        SyncLock mLock
+            FileErrors.Add(String.Format(format, args))
+        End SyncLock
     End Sub
 
     Public Sub LogAudioError(format As String, ParamArray args() As Object) Implements IMessageLog.LogAudioError

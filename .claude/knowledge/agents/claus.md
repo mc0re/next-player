@@ -105,6 +105,13 @@
 - `PlaybackControlsTest` (driver) covers pause/resume, starts from the list, restarts, seeks seen first by a tick
   and effect resumes; `PlayerActionEffect` lives in `PlayerActionVolumeAutomation.vb` and needs an
   `IVolumeConfiguration` (`TestConfig`).
+- A producer that cannot start: the library asks `ISoundProducer.CheckCanStart` on the worker (`PlayMain` after its
+  stops, `PlayParallel`); False = passed over: `ActionStarted` (its trigger is used up), `SkipDependants` (anchor
+  Stopped, dependants' triggers dropped), on the main line `ContinueMainWithout` (clock follows the main producer
+  still playing, `LastMainProducer` = it for "Play again") and `NextAction` = its follower. An open that fails later
+  raises `StartFailed` (UI or player thread); the manager passes it on run-checked like an end, `NotifyStartFailed`
+  always returns the producer in `Stopping`. `PlayerActionFile.CheckCanStart` = has a player or the file exists
+  (a playing/paused file restarts from memory); it marks `IsLoadingFailed` and logs "File not found: <file>".
 - Keep-awake: `PlaybackKeepAwake.IsAwakeNeeded(isActive, isManuallyPaused)` is the one
   decision (user: held while the clock runs); the window updates it in `StateChangedHandler`. `powercfg /requests`
   needs an elevated prompt (not available to agents): prove it with the log lines "Keep-awake request taken" /
@@ -142,7 +149,8 @@
   of its own mode (`ISoundProducer.PositionMode`: Nothing for a file fixed to channels); the others count in
   `HasUnaffectedTargets` (user's rule: mixed modes are ignored).
 - `PlayerActionFile` can "play" in a test without a player: a path that does not exist, `PrepareStart`, `Start`
-  (IsPlaying True, `mPlayer` Nothing), then move `PlayPosition` by hand.
+  (IsPlaying True, `mPlayer` Nothing, `StartFailed` raised to nobody), then move `PlayPosition` by hand. Through
+  the library (driver, manager) such a file is passed over instead.
 - `ActionType` is the class name minus "PlayerAction" ("Effect", "PanningAutomation"); the report templates
   (`Reports/Templates/*.rdlc`) choose rows by it, and `ReportPlayerAction` mirrors properties by name (a source
   property marked `IgnoreForReport` is skipped).
@@ -182,6 +190,9 @@
   build, run it by name, delete it; `driver.Started` lists non-producers before producers of one call.
 - `TestPlayerCue` is a non-audio item (stands for text / PowerPoint); `Assert.AreSame(Of Object)` when comparing a
   `PlayerAction` with an interface-typed status property (type inference fails otherwise).
+- Missing / failing sources in tests: `TestPlayerProducer.IsSourceMissing` (CheckCanStart False) and `IsOpenFailing`
+  (Start raises StartFailed); the driver passes failed starts to the library after its tick, as the manager does;
+  `TestMessageLog.FileErrors` records `LogFileError`. Tests: `MissingFilePlaybackTest`, `AudioManagerQueueTest`.
 - `TestPlaylistUtility.CreateCollection` names cannot hold spaces; set `ExecutionType = MainCrossFade` before the
   delay type, which it overwrites. Build the list, change it, then create the driver.
 

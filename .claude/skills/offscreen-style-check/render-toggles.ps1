@@ -223,5 +223,3 @@ foreach ($tps in Get-ChildItem "$Src\Tps\*.tps") {
     }
     Save-Png (Render $grid 470 (42 * $rows.Count)) "$Out\$tag-sheet.png"
 }
-
-

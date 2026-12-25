@@ -70,7 +70,7 @@
             {"PrintCommand", "Show print dialog", "Show print"},
             {"ShowAboutCommand", "Show about dialog", "Show about"},
             {"CloseWindowCommand", "Accept changes and close a dialog", "Close dialog"},
-            {"CancelWindowCommand", "Close the settings dialog (changes made stay)", "Cancel dialog"}
+            {"CancelWindowCommand", "Close the settings dialog", "Cancel dialog"}
         }}
     }
 #Enable Warning CC0108 ' You should use nameof instead of the parameter element name string

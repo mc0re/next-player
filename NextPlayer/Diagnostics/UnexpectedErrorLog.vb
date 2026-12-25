@@ -273,7 +273,7 @@ Public Class UnexpectedErrorLog
         If String.IsNullOrWhiteSpace(configuredPath) Then Return configuredPath
 
         Try
-            Dim folder = New DirectoryInfo(Path.GetDirectoryName(configuredPath))
+            Dim folder As New DirectoryInfo(Path.GetDirectoryName(configuredPath))
             Dim pattern = Path.GetFileNameWithoutExtension(configuredPath) & "*" & Path.GetExtension(configuredPath)
             Dim newest = folder.GetFiles(pattern).OrderByDescending(Function(fi) fi.LastWriteTimeUtc).FirstOrDefault()
             Return If(newest?.FullName, configuredPath)

@@ -27,8 +27,8 @@ grab area still reports 1 DIP. The real answer comes from WPF's own hit test on 
    - Stub every brush the template uses: an unresolved `DynamicResource` is null, and a trigger setting a fill from
      it makes the element transparent to hits. Replace a `Cursor="/Resources/....cur"` before parsing.
    - A press can be simulated by raising `UIElement.MouseDownEvent` on a template element (`GetPosition` then
-     returns 0,0). Examples: `C:\Temp\next-player\panning-effect\round3\scripts\hit-check.ps1` (point editor),
-     `select-check.ps1` (selection and removal).
+     returns 0,0). Examples in this folder, both for the panning point editor: `hit-check.ps1` (hit ranges along
+     vertical lines) and `select-check.ps1` (selection by a press and removal; it reuses the set-up of `hit-check.ps1`).
 4. Run the cases that matter: the normal one, both ends (0 and full width: the area must not leave the control),
    and two targets close together (the nearer one must win).
    The loading rules (base styles, `local:` converters, cursors, skin bindings) are in `offscreen-style-check`,

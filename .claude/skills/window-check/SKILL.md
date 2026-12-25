@@ -29,7 +29,7 @@ Win32 calls only: no transport button, no real mouse or keyboard. They work on a
   `MinWidth` (WPF keeps the minimum), selects each row (its editor fills the right pane) and lists the right-most
   elements in DIP, the elements whose right edge passes the client area, and a shot per row.
 
-Expected today (2026-12-25): every secondary window owned (main window for Settings, About, print, export; Settings
+Expected: every secondary window owned (main window for Settings, About, print, export; Settings
 for the editors and "Manage environments"), none with a taskbar button, About / print / export / Manage modal; the
 main window at its minimum is 700 DIP (875 px at 125 %), its right-most elements end at 695 DIP, none passes the edge
 for a file, a volume effect and a panning effect.

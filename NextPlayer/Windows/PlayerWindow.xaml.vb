@@ -1038,10 +1038,9 @@ Class PlayerWindow
         Dim str = String.Format("Delete this action?{0}{0}{1}", vbCrLf, delNames)
 
         ' "No" is the default: Space (the "Next" key) and Enter must not delete during a show
-        If MessageBox.Show(str, AppConfiguration.AppName, MessageBoxButton.YesNo, MessageBoxImage.None,
-                           MessageBoxResult.No) <> MessageBoxResult.Yes Then
-            Return
-        End If
+        Dim result = MessageBox.Show(str, AppConfiguration.AppName, MessageBoxButton.YesNo, MessageBoxImage.None,
+                                     MessageBoxResult.No)
+        If result <> MessageBoxResult.Yes Then Return
 
         For Each delElem In delList
             ActionList.Items.Remove(delElem)

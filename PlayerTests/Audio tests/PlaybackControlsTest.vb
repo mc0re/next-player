@@ -1900,6 +1900,31 @@ Public Class PlaybackControlsTest
 
 
     <TestMethod>
+    Public Sub Resume_EffectOnFile_ChainAppliedAtOnce()
+        Dim file As New PlayerActionFile("C:\Missing\A.wav") With {
+            .Name = "A", .HasDuration = True, .Duration = TimeSpan.FromSeconds(60)
+        }
+        Dim fade = CreateFade()
+        fade.TargetList.Add(file)
+        file.Effects.Add(fade)
+        file.PrepareStart()
+        file.Start()
+        fade.PrepareStart()
+        fade.Start()
+        file.PlayPosition = TimeSpan.FromSeconds(1)
+        fade.UpdatePlayPosition()
+        Assert.AreEqual(0.65, file.EffectiveVolume, 0.001)
+        file.Stop(True)
+        fade.Stop(True)
+
+        file.Start()
+        fade.Start()
+
+        Assert.AreEqual(0.65, file.EffectiveVolume, 0.001)
+    End Sub
+
+
+    <TestMethod>
     Public Sub Effect_ResumeAfterStop_NotStarted()
         Dim target = CreateTarget()
         Dim fade = CreateFade()

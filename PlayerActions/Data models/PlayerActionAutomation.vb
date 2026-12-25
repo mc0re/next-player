@@ -270,7 +270,10 @@ Public MustInherit Class PlayerActionAutomation
     ''' Find main timeline, assign reference point: a prepared start begins where it was prepared to, a resume goes
     ''' on from where the effect was paused.
     ''' </summary>
-    ''' <remarks>An effect stopped for good is not resumed: a finished effect stays finished.</remarks>
+    ''' <remarks>
+    ''' An effect stopped for good is not resumed: a finished effect stays finished. The effect plays before it applies
+    ''' its value: a target composes the chain of its playing effects, so this one must count from its first report.
+    ''' </remarks>
     Public Overrides Sub Start()
         Dim isResume = Not mIsStartPrepared
         mIsStartPrepared = False
@@ -284,8 +287,8 @@ Public MustInherit Class PlayerActionAutomation
                 SetPlayPosition(mStartAt)
             End If
 
-            ApplyEffect(OperationType)
             MyBase.Start()
+            ApplyEffect(OperationType)
         End If
 
         mStartAt = TimeSpan.Zero

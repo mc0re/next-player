@@ -69,6 +69,23 @@ Public Class PanningEffectFileTest
 
 
     <TestMethod>
+    Public Sub File_NewFromFileName_PanningAtCentre()
+        Dim file As New PlayerActionFile("sound.wav")
+
+        Assert.AreEqual(SoundPositionModes.Panning, file.SoundPositionMode)
+        Assert.AreEqual(0.0, file.Balance, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_Deserialized_KeepsFixedDefault()
+        Dim file As New PlayerActionFile()
+
+        Assert.AreEqual(SoundPositionModes.FixedToChannels, file.SoundPositionMode)
+    End Sub
+
+
+    <TestMethod>
     Public Sub File_FixedNoEffect_EffectivePositionIsOwn()
         Dim file = CreateFile(SoundPositionModes.FixedToChannels)
         file.Balance = 0.3

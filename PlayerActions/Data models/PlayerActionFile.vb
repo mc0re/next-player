@@ -880,6 +880,7 @@ Public Class PlayerActionFile
         ' ShortFileName set by FileToPlay setter
         Name = Path.GetFileNameWithoutExtension(ShortFileName)
         DelayType = DelayTypes.Manual
+        SoundPositionMode = SoundPositionModes.Panning
     End Sub
 
 #End Region

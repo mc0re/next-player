@@ -113,8 +113,8 @@ every other action by 0.95; "Decrease" multiplies them by 1.05. The pair does no
    the "Now" panel shows `Flute music`, the next button's tip is `Start next action "Love letters"`, the
    `Playing position` texts change within 2 s, `ClockText` runs. Evidence `S7a-playing.png`.
 2. `invoke "Stop/pause the playback"`. Pass when: `Resume playback (main line only)` becomes enabled; the clock
-   stands still for 2 s; no `Playing position` text is on screen (it shows only while playing); "Now" still shows
-   `Flute music`. Evidence `S7b-paused.png`.
+   stands still for 2 s; the `Playing position` texts of the paused track (row and "Now" panel) stay on screen and
+   do not change; "Now" still shows `Flute music`. Evidence `S7b-paused.png`.
 3. `invoke "Resume playback (main line only)"`. Pass when the clock runs again.
 4. `invoke 'Start next action "Love letters"'`. Pass when the "Now" panel shows `Love letters` and the log says
    `Started main action 'Love letters'`. Evidence `S7c-next.png`.

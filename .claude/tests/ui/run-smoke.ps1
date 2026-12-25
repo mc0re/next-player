@@ -222,10 +222,9 @@ $Scenarios.S7 = @{ Title = 'Playback: next, pause, resume, next, reset (plays so
 
         Invoke-Ui -Tip 'Stop/pause the playback'
         Wait-Pass { Test-Enabled 'Resume playback (main line only)' } 5 'after pause: "Resume" enabled'
-        $c1 = Get-ClockSeconds; Start-Sleep 2; $c2 = Get-ClockSeconds
+        $c1 = Get-ClockSeconds; $q1 = Get-PlayingPositions; Start-Sleep 2; $c2 = Get-ClockSeconds; $q2 = Get-PlayingPositions
         Assert-True ($c1 -eq $c2) "after pause: clock stands ($c1 -> $c2)"
-        $q = Get-PlayingPositions
-        Assert-True ($q.Count -eq 0) "after pause: no playing position shown (it shows only while playing; found $($q -join ','))"
+        Assert-True ($q1.Count -ge 1 -and ($q1 -join ',') -eq ($q2 -join ',')) "after pause: the paused position is shown and stands ($($q1 -join ',') -> $($q2 -join ','))"
         Assert-True ((Get-NowName) -eq 'Flute music') "after pause: Now panel still 'Flute music'"
         Save-Shot "$Out\S7b-paused.png"
 

@@ -172,6 +172,13 @@
   The editor waveform has `MinHeight` 32 (the row waveform is 24).
 - Playlist rows: the time column is a `SharedSizeGroup` (`TimeGroup`): anything wider than "mm:ss" in it widens
   every row and wraps long names. The mark time is text only, as wide as the duration.
+- Paused actions (`PlayerAction.IsPaused`, base class, effects too): the rows' `textPosition` (file, effect, panning)
+  is shown by a `DataTemplate` trigger on `IsPaused` over the `IsPlaying` binding; the mark text
+  (`PlayFromMarkTextStyle`) collapses while paused, since it shares the cell; `PlayPositionWaveformStyle` makes a
+  paused file seekable by a style trigger; effect graphs stay `IsIndicatorMoveable="{Binding IsPlaying}"`. A paused
+  row's status indicator shows no play triangle (only the execution type), like an idle row.
+- The row waveform is enabled only with "Allow click on progress bar in playlist" (`IsPositionChangeEnabled`, per
+  environment, off in a fresh settings file: the `-Copy` runs); the editor waveform is not gated.
 
 - Routed commands: key in `Skins/Commands.xaml`, binding in `PlayerWindow.xaml`, handlers in
   `PlayerWindow.xaml.vb`; voice phrases find the command by its resource key (`CommandList.vb`), nothing else to
@@ -308,6 +315,12 @@
   `C:\Temp\next-player\effect-operations\round4\scripts\run-mark.ps1` (`Shoot-WithPopups`: `PrintWindow` with flag 2
   of the main window and of every other visible window of the process, laid over it; it worked on a locked desktop).
   While a pop-up is open `Process.MainWindowHandle` may name the pop-up: take the main handle from UI Automation.
+- Clicks cannot be faked: `WM_MOUSEMOVE` / `WM_LBUTTONDOWN` / `WM_LBUTTONUP` posted or sent to the main window did
+  not move a waveform even while playing (WPF's mouse handling ignores them). `PlayPositionControl` has no automation
+  peer, so a seek in a run needs the real mouse; check the gate off-screen instead
+  (`C:\Temp\next-player\paused-seek\round1\scripts\moveable-check.ps1`: a `StaticResource` `BasedOn` resolves at parse
+  time only from `New System.Windows.Application`'s resources; a C# `INotifyPropertyChanged` fake as data context;
+  the `local:` converter replaced in the text). The copy's main window sits at 0,0, client = screen coordinates.
 - The log rotates: the current file is the highest-numbered `C:\Temp\NextPlayer_00N.log`; `NextPlayer.log` may be old.
 - Other sessions may edit the tree while I work (audio, manual and wording files changed during this task): check
   `git status` before reporting and name only my own files.

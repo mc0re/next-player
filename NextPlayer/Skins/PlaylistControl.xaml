@@ -21,9 +21,9 @@
 	<res:EnumToBooleanConverter x:Key="EnumToFalseTrueConverter" MatchValue="False" NonMatchValue="True"/>
 
 
-	<!-- "Play from here" mark under the duration, in the place of the position while the file has a mark and is not
-		 playing; not in the "Next" panel. Text only: no wider than the duration, so that the time column and the
-		 rows do not move. -->
+	<!-- "Play from here" mark under the duration, in the place of the position while the file has a mark and is neither
+		 playing nor paused; not in the "Next" panel. Text only: no wider than the duration, so that the time column
+		 and the rows do not move. -->
 	<Style x:Key="PlayFromMarkTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MainTextStyle}">
 		<Setter Property="Foreground" Value="{DynamicResource PlayFromMarkBrush}"/>
 		<Setter Property="HorizontalAlignment" Value="Right"/>
@@ -34,8 +34,11 @@
 				Value="{Binding HasPlayFromPosition, Converter={StaticResource BooleanToVisibleCollapsedConverter}, FallbackValue=Collapsed}"/>
 
 		<Style.Triggers>
-			<!-- While playing, the position is shown here instead -->
+			<!-- While playing or paused, the position is shown here instead -->
 			<DataTrigger Binding="{Binding IsPlaying}" Value="True">
+				<Setter Property="Visibility" Value="Collapsed"/>
+			</DataTrigger>
+			<DataTrigger Binding="{Binding IsPaused}" Value="True">
 				<Setter Property="Visibility" Value="Collapsed"/>
 			</DataTrigger>
 			<DataTrigger Binding="{Binding IsPlayFromPositionUsable, FallbackValue=True}" Value="False">
@@ -169,7 +172,7 @@
 					   Text="{Binding Duration, Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='{}{0:mm\\:ss}'}"
                        ToolTip="Duration (minutes:seconds)" ToolTipService.ShowOnDisabled="True"/>
 			
-			<TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Grid.Column="3" Grid.Row="1"
+			<TextBlock Name="textPosition" HorizontalAlignment="Right" VerticalAlignment="Center" Grid.Column="3" Grid.Row="1"
 					   Style="{DynamicResource MainTextStyle}"
 					   Text="{Binding PlayPosition, Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='{}{0:mm\\:ss}'}"
 					   Visibility="{Binding IsPlaying, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
@@ -183,6 +186,10 @@
 			<DataTrigger Binding="{Binding IsLoadingFailed}" Value="True">
 				<Setter Property="Style" TargetName="textName" Value="{DynamicResource FailedTextStyle}"/>
 				<Setter Property="Visibility" TargetName="textDuration" Value="Collapsed"/>
+			</DataTrigger>
+			<!-- Paused: the position where "Resume" continues -->
+			<DataTrigger Binding="{Binding IsPaused}" Value="True">
+				<Setter Property="Visibility" TargetName="textPosition" Value="Visible"/>
 			</DataTrigger>
 		</DataTemplate.Triggers>
     </DataTemplate>
@@ -245,6 +252,13 @@
 					   Text="{Binding PlayPosition, Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='{}{0:mm\\:ss}'}"
 					   Visibility="{Binding IsPlaying, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"/>
 		</Grid>
+
+		<DataTemplate.Triggers>
+			<!-- Paused: the position where "Resume" continues; not movable while paused -->
+			<DataTrigger Binding="{Binding IsPaused}" Value="True">
+				<Setter Property="Visibility" TargetName="textPosition" Value="Visible"/>
+			</DataTrigger>
+		</DataTemplate.Triggers>
     </DataTemplate>
 
 
@@ -315,6 +329,11 @@
 		</Grid>
 
 		<DataTemplate.Triggers>
+			<!-- Paused: the position where "Resume" continues; not movable while paused -->
+			<DataTrigger Binding="{Binding IsPaused}" Value="True">
+				<Setter Property="Visibility" TargetName="textPosition" Value="Visible"/>
+			</DataTrigger>
+
 			<!-- 3D: the time axis covers all three curves -->
 			<DataTrigger Binding="{Binding PositionMode}" Value="{x:Static audio:PositionAutomationModes.Coordinates}">
 				<Setter Property="Visibility" TargetName="PanReferenceCurves" Value="Visible"/>

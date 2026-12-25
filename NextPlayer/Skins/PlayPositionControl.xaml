@@ -173,6 +173,13 @@
 				</MultiBinding>
 			</Setter.Value>
 		</Setter>
+
+		<Style.Triggers>
+			<!-- A paused file can be moved too: "Resume" continues from there -->
+			<DataTrigger Binding="{Binding IsPaused}" Value="True">
+				<Setter Property="IsIndicatorMoveable" Value="True"/>
+			</DataTrigger>
+		</Style.Triggers>
 	</Style>
-	
+
 </ResourceDictionary>

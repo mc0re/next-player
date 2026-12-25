@@ -80,8 +80,8 @@ triggers ends in the same state as a start from the "play from here" mark at tha
 - Not heard in a run: a seek over a trigger through the waveform needs the mouse (the position indicator is moved
   by a drag; `PlayPositionControl` has no automation peer that sets the value) or a value set through UI Automation
   if one exists.
-- A seek during a pause is not reachable from the UI (`PlayPositionControl.xaml`: `IsIndicatorMoveable` follows
-  `IsPlaying`); the library handles it.
+- A seek during a pause (the waveform of a paused file accepts a click: `IsIndicatorMoveable` follows `IsPlaying` or
+  `IsPaused`) has not been done in a run either, for the same reason; the library handles it.
 
 
 ## Manual

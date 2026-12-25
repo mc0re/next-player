@@ -335,6 +335,138 @@ Public Class PlaybackControlsTest
 #End Region
 
 
+#Region " Seeks while paused "
+
+    <TestMethod>
+    Public Sub Pause_Main_PausedAtPosition()
+        CreatePlaylist("PA:60")
+        Play("A")
+        AdvanceTo(10000)
+
+        mDriver.PauseAll()
+
+        Assert.IsTrue(Item("A").IsPaused)
+        Assert.AreEqual(TimeSpan.FromSeconds(10), Item("A").PlayPosition)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pause_Resume_NotPaused()
+        CreatePlaylist("PA:60")
+        Play("A")
+        AdvanceTo(10000)
+        mDriver.PauseAll()
+
+        mDriver.ResumeMain()
+
+        Assert.IsFalse(Item("A").IsPaused)
+        Assert.IsTrue(Item("A").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pause_StopSingle_NotPaused()
+        CreatePlaylist("PA:60")
+        Play("A")
+        AdvanceTo(10000)
+        mDriver.PauseAll()
+
+        mDriver.StopSingle(Item("A"))
+
+        Assert.IsFalse(Item("A").IsPaused)
+        Assert.IsFalse(Item("A").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PausedSeek_Forward_ClockFollowsNothingStarts()
+        CreatePlaylist("PA:60 pK:10-p30")
+        Play("A")
+        AdvanceTo(10000)
+        mDriver.PauseAll()
+
+        mDriver.Seek(Producer("A"), 35000)
+        AdvanceTo(36000)
+
+        Assert.AreEqual(35000.0, Status.PlaylistTime, 0.001)
+        Assert.IsFalse(Item("K").IsPlaying)
+        Assert.IsTrue(Item("A").IsPaused)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PausedSeek_OverClockItem_CaughtUpAtResume()
+        CreatePlaylist("PA:60 pK:10-p30")
+        Play("A")
+        AdvanceTo(10000)
+        mDriver.PauseAll()
+        mDriver.Seek(Producer("A"), 35000)
+        AdvanceTo(36000)
+
+        mDriver.ResumeMain()
+
+        Assert.IsTrue(Item("K").IsPlaying)
+        Assert.AreEqual(TimeSpan.FromSeconds(5), Producer("K").PlayPosition)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PausedSeek_OverDependant_CaughtUpAtResume()
+        CreatePlaylist("PA:60 PB:20-S20")
+        Play("A")
+        AdvanceTo(10000)
+        mDriver.PauseAll()
+        mDriver.Seek(Producer("A"), 30000)
+        AdvanceTo(31000)
+        Assert.IsFalse(Item("B").IsPlaying)
+
+        mDriver.ResumeMain()
+
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.AreEqual(TimeSpan.FromSeconds(10), Producer("B").PlayPosition)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PausedSeek_Resume_GoesOnFromSeek()
+        CreatePlaylist("PA:60")
+        Play("A")
+        AdvanceTo(10000)
+        mDriver.PauseAll()
+        mDriver.Seek(Producer("A"), 30000)
+        AdvanceTo(31000)
+
+        mDriver.ResumeMain()
+        AdvanceTo(32000)
+
+        Assert.AreEqual(TimeSpan.FromSeconds(31), Producer("A").PlayPosition)
+        Assert.AreEqual(31000.0, Status.PlaylistTime, 0.001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PausedSeek_BackBeforeClockItem_StartsAgainAfterResume()
+        CreatePlaylist("PA:60 pK:10-p20")
+        Play("A")
+        AdvanceTo(25000)
+        Assert.IsTrue(Item("K").IsPlaying)
+        mDriver.PauseAll()
+
+        mDriver.Seek(Producer("A"), 15000)
+        AdvanceTo(16000)
+
+        Assert.IsFalse(Item("K").IsPlaying)
+        Assert.AreEqual("K@20000", Pending())
+
+        mDriver.ResumeMain()
+        AdvanceTo(21100)
+
+        Assert.IsTrue(Item("K").IsPlaying)
+    End Sub
+
+#End Region
+
+
 #Region " Effects "
 
     <TestMethod>

@@ -11,10 +11,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   `NotifyEndReached` makes the one still playing the main producer again, and `SetMainProducer` takes that one's
   `NextAction`, which is the producer that has just ended. `AudioPlaybackLibrary.vb:535-538`,
   `PlaybackStatus.vb:173-175`. Reading, not run, Claus.
-- A seek of a paused track moves the clock at once (`RecalculateNotifications`). Playlist-clock items do not start
-  during the pause (a tick while paused checks only the wall clock); a time-of-day item does, and keeps the pause.
-  Not reachable today (`PlayPositionControl.xaml:140` seeks only while `IsPlaying`; the "play from here" mark is
-  applied only at a start, never to a paused item). Harness V8, V8b, Rene.
 - "Play again" (or going back one track) while a parallel dependant of the item still plays from the previous
   pass: a main start keeps the parallels, so the dependant plays on at its old position and gets no new trigger
   (a main-line dependant is stopped and triggered again, or caught up from the mark). Whether "Play again" should
@@ -168,7 +164,10 @@ built.
   does not bring it into the editor, so a selected row and another action in the editor are shown together. "Reset
   the list" sets the Follow switches back to the default (`PlayerWindow.xaml.vb:1461`). Run, Vibeke.
 - A paused track shows no position (the "Playing position" text is visible only while playing): after "Stop/pause"
-  the operator does not see where "Resume" will continue. Run (smoke S7), Vibeke.
+  the operator does not see where "Resume" will continue, and cannot move it. The model is ready
+  (`PlayerAction.IsPaused`; a seek while paused moves the paused player and the clock, "Resume" goes on from there);
+  the XAML still binds both to `IsPlaying` only (`PlayPositionControl.xaml:153`, `PlaylistControl.xaml:175, 225,
+  246, 285, 314`, `ActionStatusIndicator.xaml:97`). Run (smoke S7), Vibeke; model done, Claus; binding: Wendy.
 - The message list repeats "Voice recognition stopped." and "Presentation is not opened." after the settings
   dialog closes and after a delete: noise for the operator. Run, Vibeke.
 - The automatic save writes no log line: `Saved playlist` is logged only when `IsListModified`, which the

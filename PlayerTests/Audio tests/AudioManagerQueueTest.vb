@@ -358,6 +358,31 @@ Public Class AudioManagerQueueTest
         Assert.AreEqual(TimeSpan.FromSeconds(8), Producer("B").PlayPosition)
     End Sub
 
+
+    <TestMethod>
+    Public Sub Seek_PausedOverTrigger_DependantStartsAtResume()
+        CreateManager("PA:100 PB:20-S2")
+        Play("A")
+        RunInTurn()
+        mManager.PauseAll()
+        RunInTurn()
+
+        Producer("A").PlayPosition = TimeSpan.FromSeconds(10)
+        RunInTurn()
+        mTicks.Fire()
+        RunInTurn()
+
+        Assert.IsFalse(Item("B").IsPlaying)
+        Assert.IsTrue(Item("A").IsPaused)
+
+        mManager.ResumeMain()
+        RunInTurn()
+
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.AreEqual(TimeSpan.FromSeconds(8), Producer("B").PlayPosition)
+        Assert.AreEqual(TimeSpan.FromSeconds(10), Producer("A").PlayPosition)
+    End Sub
+
 #End Region
 
 

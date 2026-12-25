@@ -467,6 +467,33 @@ Public MustInherit Class PlayerAction
 #End Region
 
 
+#Region " IsPaused read-only notifying property "
+
+    Private mIsPaused As Boolean
+
+
+    ''' <summary>
+    ''' Whether this action is paused and waits for "Resume": it keeps its play position, which can be moved meanwhile.
+    ''' </summary>
+    ''' <remarks>Set by a stop meant to be resumed; cleared by a start, a resume or a full stop.</remarks>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    <Description("Whether this action is paused and waits for Resume")>
+    Public Property IsPaused As Boolean
+        Get
+            Return mIsPaused
+        End Get
+        Private Set(value As Boolean)
+            If mIsPaused = value Then Return
+
+            mIsPaused = value
+            RaisePropertyChanged(Function() IsPaused)
+        End Set
+    End Property
+
+#End Region
+
+
 #Region " IsActive property "
 
     Private mIsActive As Boolean
@@ -727,6 +754,7 @@ Public MustInherit Class PlayerAction
     ''' </remarks>
     Public Overridable Sub PrepareStart() Implements IPlayerAction.PrepareStart
         IsPlaying = True
+        IsPaused = False
     End Sub
 
 
@@ -739,6 +767,7 @@ Public MustInherit Class PlayerAction
     ''' </remarks>
     Public Overridable Sub Start() Implements IPlayerAction.Start
         IsPlaying = True
+        IsPaused = False
     End Sub
 
 
@@ -750,6 +779,7 @@ Public MustInherit Class PlayerAction
     ''' </remarks>
     Public Overridable Sub [Stop](intendedResume As Boolean) Implements IPlayerAction.Stop
         IsPlaying = False
+        IsPaused = intendedResume
 
         If Not intendedResume Then
             PlayPosition = TimeSpan.Zero

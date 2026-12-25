@@ -516,7 +516,7 @@ Public Class AudioManager
     Private Sub RequestTick()
         If Interlocked.Increment(mPendingTicks) > 1 Then Return
 
-        StartOperation(AddressOf AdvancePlaylistTime)
+        StartOperation(AddressOf AdvancePlaylistTime, True)
     End Sub
 
 
@@ -537,6 +537,9 @@ Public Class AudioManager
         Dim now = mTickSource.Time
         Dim upd = mAudioLib.AdvancePlaylistTime(Math.Max(0, now - mLastTickTime))
         mLastTickTime = now
+
+        ' A tick that runs through ends a repeating failure: the same failure later is reported again
+        mErrorFilter.Forget()
         RaisePlaybackTimeChanged(TimeSpan.FromMilliseconds(upd.PlaybackTime))
 
         If upd.HasActions Then
@@ -555,9 +558,10 @@ Public Class AudioManager
     ''' <summary>
     ''' Queue a library operation behind those given before.
     ''' </summary>
+    ''' <param name="isTick">Whether it is a tick: a tick that fails as the one before is not reported again</param>
     ''' <remarks>Any thread.</remarks>
-    Private Sub StartOperation(operation As Action)
-        mQueue.Post(Sub() RunOperation(operation))
+    Private Sub StartOperation(operation As Action, Optional isTick As Boolean = False)
+        mQueue.Post(Sub() RunOperation(operation, isTick))
     End Sub
 
 
@@ -569,7 +573,7 @@ Public Class AudioManager
     ''' the library before it threw: its status is stored and reported, so the window shows what the library holds.
     ''' The playlist clock counts the time from the operation that starts it (a start, a resume), not before.
     ''' </remarks>
-    Private Sub RunOperation(operation As Action)
+    Private Sub RunOperation(operation As Action, isTick As Boolean)
         Dim isFailed = False
         Dim wasClockRunning = IsClockRunning()
 
@@ -577,7 +581,7 @@ Public Class AudioManager
             operation()
         Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
             isFailed = True
-            ReportFailure(ex)
+            ReportFailure(ex, isTick)
         End Try
 
         If Not wasClockRunning Then
@@ -591,18 +595,19 @@ Public Class AudioManager
                 StoreStatus()
             End If
         Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
-            ReportFailure(ex)
+            ReportFailure(ex, isTick)
         End Try
     End Sub
 
 
     ''' <summary>
-    ''' Log a failed operation with its stack and show it in the message list; the same failure again (same type,
-    ''' same throw site as the last one) only as a short debug line, so a tick that fails every time floods nothing.
+    ''' Log a failed operation with its stack and show it in the message list; a tick that fails as the tick before
+    ''' it (same type, same throw site) only as a short debug line, so a tick that fails every time floods nothing.
     ''' </summary>
-    ''' <remarks>Runs on the worker.</remarks>
-    Private Sub ReportFailure(ex As Exception)
-        If Not mErrorFilter.IsNew(ex) Then
+    ''' <param name="isTick">Whether a tick failed; the failure of any other operation is always shown</param>
+    ''' <remarks>Runs on the worker. A tick that runs through forgets the failure.</remarks>
+    Private Sub ReportFailure(ex As Exception, isTick As Boolean)
+        If isTick AndAlso Not mErrorFilter.IsNew(ex) Then
             Logger?.Debug("Playback operation failed again: {Message}", ex.Message)
             Return
         End If

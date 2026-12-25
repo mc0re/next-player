@@ -42,6 +42,17 @@ Public Class WorkerErrorTest
 
 
     <TestMethod>
+    Public Sub RepeatedErrorFilter_SameErrorAfterForget_New()
+        Dim filter As New RepeatedErrorFilter()
+        Assert.IsTrue(filter.IsNew(Capture(AddressOf ThrowFirst)))
+
+        filter.Forget()
+
+        Assert.IsTrue(filter.IsNew(Capture(AddressOf ThrowFirst)))
+    End Sub
+
+
+    <TestMethod>
     Public Sub RepeatedErrorFilter_OtherErrorBetween_ReportedAgain()
         Dim filter As New RepeatedErrorFilter()
 
@@ -123,7 +134,7 @@ Public Class WorkerErrorTest
 #Region " Background worker pool at its end "
 
     <TestMethod>
-    Public Sub BackgroundWorkerPool_QueueAfterDispose_NoThrowNothingRuns()
+    Public Sub BackgroundWorkerPool_QueueAfterDispose_Ok()
         Dim done As New ConcurrentBag(Of Integer)()
         Dim pool As New BackgroundWorkerPool(Of Integer)(1, Sub(item, token) done.Add(item))
         pool.Dispose()
@@ -165,7 +176,7 @@ Public Class WorkerErrorTest
 
 
     <TestMethod>
-    Public Sub BackgroundWorkerPool_QueueWhileDisposing_NoThrow()
+    Public Sub BackgroundWorkerPool_QueueWhileDisposing_Ok()
         Dim pool As New BackgroundWorkerPool(Of Integer)(2, Sub(item, token) Thread.SpinWait(10))
         Dim isRunning As New ManualResetEventSlim(False)
         Dim queueing = Task.Run(
@@ -173,7 +184,9 @@ Public Class WorkerErrorTest
                 For i = 1 To 200000
                     pool.QueueWorkItem(i, Function(x) False)
 
-                    If i = 100 Then isRunning.Set()
+                    If i = 100 Then
+                        isRunning.Set()
+                    End If
                 Next
             End Sub)
         Assert.IsTrue(isRunning.Wait(5000))

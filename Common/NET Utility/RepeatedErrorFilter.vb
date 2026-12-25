@@ -39,6 +39,16 @@ Public NotInheritable Class RepeatedErrorFilter
 
 
     ''' <summary>
+    ''' The failure has stopped repeating: the next error is new, even the same one again.
+    ''' </summary>
+    Public Sub Forget()
+        SyncLock mLock
+            mLastKey = Nothing
+        End SyncLock
+    End Sub
+
+
+    ''' <summary>
     ''' Whether an exception must end the process rather than be caught by a worker: out of memory, a stack overflow,
     ''' an aborted thread, a memory access violation.
     ''' </summary>

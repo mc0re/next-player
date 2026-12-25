@@ -328,6 +328,42 @@ Public Class AudioManagerQueueTest
 
 
     <TestMethod>
+    Public Sub Tick_FailsAgainAfterGoodTick_ReportedAgain()
+        CreateManager("PA PB")
+        Dim failing = AddFailingProducer()
+        mManager.Play(failing, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        RunInTurn()
+        failing.IsFailing = True
+        mTicks.Fire()
+        RunInTurn()
+        failing.IsFailing = False
+        mTicks.Fire()
+        RunInTurn()
+        failing.IsFailing = True
+
+        mTicks.Fire()
+        RunInTurn()
+
+        Assert.AreEqual(2, mLog.AudioErrors.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Command_ThrowsTwice_ReportedTwice()
+        CreateManager("PA PB")
+        Dim failing = AddFailingProducer()
+        failing.IsFailing = True
+
+        mManager.Play(failing, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        RunInTurn()
+        mManager.Play(failing, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        RunInTurn()
+
+        Assert.AreEqual(2, mLog.AudioErrors.Count)
+    End Sub
+
+
+    <TestMethod>
     Public Sub Command_Throws_ReportedNextCommandWorks()
         CreateManager("PA PB")
         Dim failing = AddFailingProducer()

@@ -1615,7 +1615,7 @@ Public Class AudioPlaybackLibrary
     ''' A manual restart stops the parallels that still play from the action's previous pass: its dependants and
     ''' theirs, on either line, that are parallel. They are triggered again from the new start.
     ''' </summary>
-    ''' <remarks>The main-line dependants are left to the interrupt type of the start, as before.</remarks>
+    ''' <remarks>The main-line dependants are left to the interrupt type of the start.</remarks>
     Private Sub StopParallelDependants(act As IPlayerAction, res As AudioActions)
         Dim chain As New HashSet(Of IPlayerAction) From {act}
         Dim found = chain.ToList()

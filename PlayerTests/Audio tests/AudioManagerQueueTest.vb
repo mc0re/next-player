@@ -18,6 +18,9 @@ Public Class AudioManagerQueueTest
     Private mLog As TestMessageLog
 
 
+    Private mErrors As TestUnexpectedErrorReport
+
+
     Private mContext As TestSynchronizationContext
 
 
@@ -56,6 +59,8 @@ Public Class AudioManagerQueueTest
         InterfaceMapper.SetInstance(Of ILogger)(New LoggerConfiguration().CreateLogger())
         mLog = New TestMessageLog()
         InterfaceMapper.SetInstance(Of IMessageLog)(mLog)
+        mErrors = New TestUnexpectedErrorReport()
+        InterfaceMapper.SetInstance(Of IUnexpectedErrorReport)(mErrors)
 
         Dim timeService As New TestTimeService()
         InterfaceMapper.SetInstance(Of ITimeService)(timeService)
@@ -300,6 +305,30 @@ Public Class AudioManagerQueueTest
         CollectionAssert.AreEqual({"Started A", "Ended A"}, Transport())
     End Sub
 
+
+    <TestMethod>
+    Public Sub Start_OpenFails_NotCountedAsUnexpected()
+        CreateManager("PA PB-E")
+        Producer("A").IsOpenFailing = True
+        Play("A")
+
+        RunInTurn()
+
+        Assert.AreEqual(0, mErrors.Reports.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Start_SourceMissing_NotCountedAsUnexpected()
+        CreateManager("PA PB")
+        Producer("A").IsSourceMissing = True
+        Play("A")
+
+        RunInTurn()
+
+        Assert.AreEqual(0, mErrors.Reports.Count)
+    End Sub
+
 #End Region
 
 
@@ -434,6 +463,70 @@ Public Class AudioManagerQueueTest
         RunInTurn()
 
         Assert.IsTrue(Item("B").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Command_Throws_CountedAsUnexpected()
+        CreateManager("PA PB")
+        Dim failing = AddFailingProducer()
+        failing.IsFailing = True
+
+        mManager.Play(failing, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        RunInTurn()
+
+        Assert.AreEqual(1, mErrors.Reports.Count)
+        Assert.AreEqual(NameOf(AudioManager), mErrors.Reports.Single().Source)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Tick_ThrowsEveryTime_EveryFailureCounted()
+        CreateManager("PA PB")
+        Dim failing = AddFailingProducer()
+        mManager.Play(failing, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        RunInTurn()
+        failing.IsFailing = True
+
+        For i = 1 To 5
+            mTicks.Fire()
+            RunInTurn()
+        Next
+
+        Assert.AreEqual(5, mErrors.Reports.Count)
+        Assert.AreEqual(1, mLog.AudioErrors.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Batch_StopThrows_CountedAsUnexpected()
+        CreateManager("PA PB")
+        Dim failing = AddFailingProducer()
+        mManager.Play(failing, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        RunInTurn()
+        failing.IsStopFailing = True
+        mEvents.Clear()
+
+        mManager.Restart(failing, ExecutionTypes.MainStopPrev, ManualStarts.PlayAgain)
+        RunInTurn()
+        failing.IsStopFailing = False
+
+        Assert.AreEqual(1, mErrors.Reports.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Command_ThrowsNoReportRegistered_ShownOnly()
+        InterfaceMapper.SetInstance(Of IUnexpectedErrorReport)(Nothing)
+        CreateManager("PA PB")
+        Dim failing = AddFailingProducer()
+        failing.IsFailing = True
+
+        mManager.Play(failing, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        RunInTurn()
+
+        Assert.AreEqual(1, mLog.AudioErrors.Count)
+        Assert.AreEqual(0, mErrors.Reports.Count)
     End Sub
 
 #End Region

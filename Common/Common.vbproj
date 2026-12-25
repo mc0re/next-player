@@ -76,6 +76,7 @@
     <Compile Include="Interfaces\IPlaylistAction.vb" />
     <Compile Include="Interfaces\IPlaylistConfigurationItem.vb" />
     <Compile Include="Interfaces\IPowerRequest.vb" />
+    <Compile Include="Interfaces\IUnexpectedErrorReport.vb" />
     <Compile Include="Interfaces\ISkinConfiguration.vb" />
     <Compile Include="Interfaces\ISpeechSynthesizer.vb" />
     <Compile Include="Interfaces\ITimeService.vb" />

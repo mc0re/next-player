@@ -350,6 +350,7 @@
     <Compile Include="Utility\TestPlaylistUtility.vb" />
     <Compile Include="Utility\TestPowerRequest.vb" />
     <Compile Include="Utility\TestTimeService.vb" />
+    <Compile Include="Utility\TestUnexpectedErrorReport.vb" />
     <Compile Include="AudioLib helpers\TestAudioEnvironmentStorage.vb" />
     <Compile Include="AudioLib helpers\TestConfig.vb" />
     <Compile Include="AudioLib helpers\TestMonoOutputInterface.vb" />

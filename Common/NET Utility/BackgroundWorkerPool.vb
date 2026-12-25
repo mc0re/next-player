@@ -164,11 +164,14 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
 
 
     ''' <summary>
-    ''' Trace a failed item with its stack and show it in the message list, unless it is the same failure as the last
-    ''' one.
+    ''' Count the failure as unexpected; trace it with its stack and show it in the message list, unless it is the same
+    ''' failure as the last one.
     ''' </summary>
     ''' <remarks>Common has no log of its own: the stack goes to the trace listeners.</remarks>
     Private Sub ReportFailure(ex As Exception)
+        InterfaceMapper.GetImplementation(Of IUnexpectedErrorReport)(True)?.Report(
+            ex, NameOf(BackgroundWorkerPool(Of TItem)))
+
         If Not mErrorFilter.IsNew(ex) Then Return
 
         Trace.TraceError("Background work item failed: {0}", ex)

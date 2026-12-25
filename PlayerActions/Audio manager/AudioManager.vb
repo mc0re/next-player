@@ -593,8 +593,9 @@ Public Class AudioManager
 
 
     ''' <summary>
-    ''' Log a failed operation with its stack and show it in the message list; a tick that fails as the tick before
-    ''' it (same type, same throw site) only as a short debug line, so a tick that fails every time floods nothing.
+    ''' Count a failed operation as unexpected, every time; log it with its stack and show it in the message list; a
+    ''' tick that fails as the tick before it (same type, same throw site) is only counted and written as a short debug
+    ''' line, so a tick that fails every time floods nothing.
     ''' </summary>
     ''' <param name="isTick">Whether a tick failed; the failure of any other operation is always shown</param>
     ''' <remarks>
@@ -602,6 +603,8 @@ Public Class AudioManager
     ''' forgets the failure.
     ''' </remarks>
     Private Sub ReportFailure(ex As Exception, isTick As Boolean)
+        InterfaceMapper.GetImplementation(Of IUnexpectedErrorReport)(True)?.Report(ex, NameOf(AudioManager))
+
         If isTick AndAlso Not mErrorFilter.IsNew(ex) Then
             Logger?.Debug("Playback operation failed again: {Message}", ex.Message)
             Return

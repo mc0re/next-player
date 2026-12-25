@@ -16,6 +16,9 @@ Public Class WorkerErrorTest
 
     Private mLog As TestMessageLog
 
+
+    Private mErrors As TestUnexpectedErrorReport
+
 #End Region
 
 
@@ -25,6 +28,8 @@ Public Class WorkerErrorTest
     Public Sub Initialize()
         mLog = New TestMessageLog()
         InterfaceMapper.SetInstance(Of IMessageLog)(mLog)
+        mErrors = New TestUnexpectedErrorReport()
+        InterfaceMapper.SetInstance(Of IUnexpectedErrorReport)(mErrors)
     End Sub
 
 #End Region
@@ -83,6 +88,21 @@ Public Class WorkerErrorTest
         Assert.IsFalse(RepeatedErrorFilter.IsFatal(New InvalidOperationException()))
     End Sub
 
+
+    <TestMethod>
+    Public Sub IsFatal_WrappedOutOfMemory_True()
+        Assert.IsTrue(RepeatedErrorFilter.IsFatal(New Reflection.TargetInvocationException(New OutOfMemoryException())))
+        Assert.IsTrue(RepeatedErrorFilter.IsFatal(
+            New AggregateException(New InvalidOperationException("Outer.", New OutOfMemoryException()))))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub IsFatal_WrappedInvalidOperation_False()
+        Assert.IsFalse(RepeatedErrorFilter.IsFatal(
+            New Reflection.TargetInvocationException(New InvalidOperationException())))
+    End Sub
+
 #End Region
 
 
@@ -126,6 +146,39 @@ Public Class WorkerErrorTest
 
             Assert.IsTrue(SpinWait.SpinUntil(Function() done.Count = 1, 5000))
         End Using
+    End Sub
+
+
+    <TestMethod>
+    Public Sub BackgroundWorkerPool_ItemThrows_CountedAsUnexpected()
+        Using pool As New BackgroundWorkerPool(Of Integer)(
+            1, Sub(item, token) Work(item, New ConcurrentBag(Of Integer)()))
+            pool.QueueWorkItem(1, Function(i) i = 1)
+
+            Assert.IsTrue(SpinWait.SpinUntil(Function() mErrors.Reports.Count = 1, 5000))
+        End Using
+
+        StringAssert.StartsWith(mErrors.Reports.Single().Source, "BackgroundWorkerPool")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub BackgroundWorkerPool_ItemThrowsNoReportRegistered_NextItemsRun()
+        InterfaceMapper.SetInstance(Of IUnexpectedErrorReport)(Nothing)
+        Dim done As New ConcurrentBag(Of Integer)()
+
+        Using pool As New BackgroundWorkerPool(Of Integer)(1, Sub(item, token) Work(item, done))
+            For Each item In {1, 2, 3}
+                Dim current = item
+                pool.QueueWorkItem(item, Function(i) i = current)
+            Next
+
+            Assert.IsTrue(SpinWait.SpinUntil(Function() done.Count = 2, 5000))
+        End Using
+
+        CollectionAssert.AreEquivalent({2, 3}, done.ToList())
+        Assert.AreEqual(1, mLog.FileErrors.Count)
+        Assert.AreEqual(0, mErrors.Reports.Count)
     End Sub
 
 #End Region

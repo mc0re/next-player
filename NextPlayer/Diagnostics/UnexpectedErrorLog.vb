@@ -6,7 +6,8 @@ Imports Common
 ''' The unexpected errors of a session: the first occurrence of an error is reported, its repeats are only counted.
 ''' </summary>
 ''' <remarks>
-''' Thread-safe: dispatcher errors come on the UI thread, unobserved task errors on the finalizer thread.
+''' Thread-safe: dispatcher errors come on the UI thread, unobserved task errors on the finalizer thread, the failures
+''' the workers report (<see cref="IUnexpectedErrorReport"/>) on their own threads.
 ''' </remarks>
 Public Class UnexpectedErrorLog
 
@@ -229,11 +230,11 @@ Public Class UnexpectedErrorLog
 
 
     ''' <summary>
-    ''' Whether the error or the innermost of its inner errors must end the process
+    ''' Whether the error or one of its inner errors must end the process
     ''' (see <see cref="RepeatedErrorFilter.IsFatal"/>).
     ''' </summary>
     Public Shared Function IsFatal(ex As Exception) As Boolean
-        Return RepeatedErrorFilter.IsFatal(ex) OrElse RepeatedErrorFilter.IsFatal(ex.GetBaseException())
+        Return RepeatedErrorFilter.IsFatal(ex)
     End Function
 
 

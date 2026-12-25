@@ -238,14 +238,16 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' An operation on the player thread failed: report it (once while the same failure repeats) and keep the thread,
-    ''' so later calls do not block. What must end the process is left unhandled.
+    ''' An operation on the player thread failed: report it (once while the same failure repeats, and counted every
+    ''' time) and keep the thread, so later calls do not block. What must end the process is left unhandled.
     ''' </summary>
     Private Sub DispatcherUnhandledExceptionHandler(sender As Object, args As DispatcherUnhandledExceptionEventArgs) _
     Handles mDispatcher.UnhandledException
         If RepeatedErrorFilter.IsFatal(args.Exception) Then Return
 
         args.Handled = True
+
+        InterfaceMapper.GetImplementation(Of IUnexpectedErrorReport)(True)?.Report(args.Exception, NameOf(NAudioPlayer))
 
         If Not mErrorFilter.IsNew(args.Exception) Then Return
 
@@ -472,7 +474,7 @@ Public NotInheritable Class NAudioPlayer
     ''' </summary>
     ''' <remarks>
     ''' Returns at once when the player thread has ended; a failing action is logged (once while the same failure
-    ''' repeats).
+    ''' repeats) and counted every time.
     ''' </remarks>
     Public Sub Execute(action As Action) Implements IAudioPlayer.Execute
         Dim disp = mDispatcher
@@ -482,6 +484,8 @@ Public NotInheritable Class NAudioPlayer
         Try
             disp.Invoke(action)
         Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
+            InterfaceMapper.GetImplementation(Of IUnexpectedErrorReport)(True)?.Report(ex, NameOf(NAudioPlayer))
+
             If mErrorFilter.IsNew(ex) Then
                 Logger?.Error(ex, "Operation of the player of {File} failed", mFileName)
             End If

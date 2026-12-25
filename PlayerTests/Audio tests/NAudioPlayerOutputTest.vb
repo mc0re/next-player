@@ -160,6 +160,20 @@ Public Class NAudioPlayerOutputTest
 
 
     <TestMethod>
+    Public Sub NAudioPlayer_ExecuteThrows_CountedAsUnexpected()
+        Dim errors As New TestUnexpectedErrorReport()
+        InterfaceMapper.SetInstance(Of IUnexpectedErrorReport)(errors)
+        CreateStorage(New TestFailingOutputInterface())
+        Dim pl As New NAudioPlayer()
+
+        pl.Execute(Sub() Throw New InvalidOperationException("Test failure."))
+
+        Assert.AreEqual(NameOf(NAudioPlayer), errors.Reports.Single().Source)
+        pl.Dispose()
+    End Sub
+
+
+    <TestMethod>
     Public Sub NAudioPlayer_PlayThrowsOnOneOutput_OtherPlays()
         Dim failing As New TestFailingOutputInterface With {.ThrowOnPlay = True}
         Dim working As New TestFailingOutputInterface()

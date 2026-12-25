@@ -6,6 +6,7 @@ Imports WpfResources
 
 
 Class Application
+    Implements IUnexpectedErrorReport
 
 #Region " Constants "
 
@@ -56,6 +57,7 @@ Class Application
         mLogPath = System.Configuration.ConfigurationManager.AppSettings(LogPathSetting)
         mLogger.Information("Starting NextPlayer")
         InterfaceMapper.SetInstance(mLogger)
+        InterfaceMapper.SetInstance(Of IUnexpectedErrorReport)(Me)
         EventManager.RegisterClassHandler(GetType(PlayerWindow), FrameworkElement.LoadedEvent,
                                           New RoutedEventHandler(Sub() mIsStarted = True))
         MyBase.OnStartup(e)
@@ -71,6 +73,19 @@ Class Application
         End If
 
         MyBase.OnExit(e)
+    End Sub
+
+#End Region
+
+
+#Region " IUnexpectedErrorReport implementation "
+
+    ''' <summary>
+    ''' Count a failure a worker caught; log it the first time only.
+    ''' </summary>
+    ''' <remarks>Any thread. Adds no line to the message list: the worker shows its own message.</remarks>
+    Public Sub Report(ex As Exception, source As String) Implements IUnexpectedErrorReport.Report
+        AddUnexpectedError(ex, source)
     End Sub
 
 #End Region
@@ -96,9 +111,7 @@ Class Application
     ''' </remarks>
     ''' <param name="source">Where it was caught, for the log.</param>
     Public Sub ReportUnexpectedError(ex As Exception, source As String)
-        If Not UnexpectedErrors.Add(ex) Then Return
-
-        mLogger.Error(ex, "{Source:l}; repeats of this error are counted, not logged", source)
+        If Not AddUnexpectedError(ex, source) Then Return
 
         Dim messageList = TryCast(InterfaceMapper.GetImplementation(Of IMessageLog)(True), MessageLogControl)
         messageList?.LogUnexpectedError(UnexpectedErrorLog.GetMessageLine(ex))
@@ -150,6 +163,23 @@ Class Application
         e.SetObserved()
         If Debugger.IsAttached Then Debugger.Break()
     End Sub
+
+#End Region
+
+
+#Region " Utility "
+
+    ''' <summary>
+    ''' Count an error and log it the first time.
+    ''' </summary>
+    ''' <returns>Whether it is the first of its kind</returns>
+    ''' <remarks>Any thread.</remarks>
+    Private Function AddUnexpectedError(ex As Exception, source As String) As Boolean
+        If Not UnexpectedErrors.Add(ex) Then Return False
+
+        mLogger.Error(ex, "{Source:l}; repeats of this error are counted, not logged", source)
+        Return True
+    End Function
 
 #End Region
 

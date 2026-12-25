@@ -106,6 +106,7 @@ Public NotInheritable Class OperationQueue
                 operation()
             Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
                 InterfaceMapper.GetImplementation(Of ILogger)(True)?.Error(ex, "Queued operation failed")
+                InterfaceMapper.GetImplementation(Of IUnexpectedErrorReport)(True)?.Report(ex, NameOf(OperationQueue))
             End Try
         Loop
     End Sub

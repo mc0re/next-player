@@ -50,19 +50,35 @@ Public NotInheritable Class RepeatedErrorFilter
 
     ''' <summary>
     ''' Whether an exception must end the process rather than be caught by a worker: out of memory, a stack overflow,
-    ''' an aborted thread, a memory access violation.
+    ''' an aborted thread, a memory access violation, also as an inner exception of the one caught.
     ''' </summary>
     Public Shared Function IsFatal(ex As Exception) As Boolean
-        Return TypeOf ex Is OutOfMemoryException OrElse
-               TypeOf ex Is StackOverflowException OrElse
-               TypeOf ex Is ThreadAbortException OrElse
-               TypeOf ex Is AccessViolationException
+        Dim current = ex
+
+        While current IsNot Nothing
+            If IsFatalType(current) Then Return True
+
+            current = current.InnerException
+        End While
+
+        Return False
     End Function
 
 #End Region
 
 
 #Region " Utility "
+
+    ''' <summary>
+    ''' Whether the exception itself, not its inner ones, is of a fatal type (see <see cref="IsFatal"/>).
+    ''' </summary>
+    Private Shared Function IsFatalType(ex As Exception) As Boolean
+        Return TypeOf ex Is OutOfMemoryException OrElse
+               TypeOf ex Is StackOverflowException OrElse
+               TypeOf ex Is ThreadAbortException OrElse
+               TypeOf ex Is AccessViolationException
+    End Function
+
 
     ''' <summary>
     ''' The type of the error and where it was thrown: the method and the place in it.

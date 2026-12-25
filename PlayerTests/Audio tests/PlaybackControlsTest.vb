@@ -415,6 +415,130 @@ Public Class PlaybackControlsTest
 #End Region
 
 
+#Region " Parallel effects "
+
+    <TestMethod>
+    Public Sub ParallelEffect_TargetEnded_TriggeredAgain()
+        Dim fade = CreateListWithParallelFade("X")
+        Play("A")
+        AdvanceTo(2000)
+        AdvanceTo(3000)
+        Assert.IsTrue(fade.IsPlaying)
+        AdvanceTo(12000)
+        mDriver.ReachEnd(Producer("X"))
+        AdvanceTo(12100)
+
+        PlayParallel("X")
+        AdvanceTo(13000)
+        AdvanceTo(13200)
+
+        Assert.AreEqual(2, mDriver.Started.Where(Function(n) n = "F").Count())
+        Assert.IsTrue(fade.IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub ParallelEffect_TargetEnded_Stopped()
+        Dim fade = CreateListWithParallelFade("X")
+        Play("A")
+        AdvanceTo(2000)
+        AdvanceTo(3000)
+        AdvanceTo(12000)
+
+        mDriver.ReachEnd(Producer("X"))
+        AdvanceTo(12100)
+
+        CollectionAssert.Contains(mDriver.Stopped, "F")
+        Assert.IsFalse(fade.IsPlaying)
+        Assert.IsFalse(fade.IsPaused)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub ParallelEffect_TargetPlaying_HoldsOn()
+        Dim fade = CreateListWithParallelFade("X")
+        Play("A")
+        AdvanceTo(2000)
+        AdvanceTo(3000)
+
+        AdvanceTo(11000)
+
+        Assert.IsTrue(fade.IsPlaying)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "F")
+        Assert.AreEqual(0.3, Producer("X").LastEffectiveVolume.Value, 0.001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Effect_StartedTargetPlaying_NotFinished()
+        Dim fade = CreateFade()
+        fade.TargetList.Add(CreateTarget())
+
+        fade.PrepareStart()
+        fade.Start()
+
+        Assert.IsFalse(fade.IsFinished())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Effect_StartedTargetEnded_Finished()
+        Dim target = CreateTarget()
+        Dim fade = CreateFade()
+        fade.TargetList.Add(target)
+        fade.PrepareStart()
+        fade.Start()
+
+        target.ReachEnd()
+
+        Assert.IsTrue(fade.IsFinished())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Effect_StartedNoTargetPlaying_Finished()
+        Dim target = CreateTarget()
+        target.Stop(False)
+        Dim fade = CreateFade()
+        fade.TargetList.Add(target)
+
+        fade.PrepareStart()
+        fade.Start()
+
+        Assert.IsTrue(fade.IsFinished())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Effect_PreparedNotStarted_NotFinished()
+        Dim target = CreateTarget()
+        target.Stop(False)
+        Dim fade = CreateFade()
+        fade.TargetList.Add(target)
+
+        fade.PrepareStart()
+
+        Assert.IsFalse(fade.IsFinished())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Effect_Stopped_NotFinished()
+        Dim target = CreateTarget()
+        Dim fade = CreateFade()
+        fade.TargetList.Add(target)
+        fade.PrepareStart()
+        fade.Start()
+        target.ReachEnd()
+
+        fade.Stop(False)
+
+        Assert.IsFalse(fade.IsFinished())
+    End Sub
+
+#End Region
+
+
 #Region " Starts by the operator "
 
     <TestMethod>
@@ -927,6 +1051,25 @@ Public Class PlaybackControlsTest
 
         mDriver = New TestPlaybackDriver(mList)
     End Sub
+
+
+    ''' <summary>
+    ''' A file A, a parallel X of ten seconds two seconds after A's start, and the fade F as a parallel effect one
+    ''' second after X's start, acting on the given producer.
+    ''' </summary>
+    Private Function CreateListWithParallelFade(targetName As String) As PlayerActionEffect
+        mList = TestPlaylistUtility.CreateCollection("PA:60 pX:10-S2")
+        Dim fade = CreateFade()
+        fade.ExecutionType = ExecutionTypes.Parallel
+        fade.DelayReference = DelayReferences.LastAction
+        fade.DelayBefore = TimeSpan.FromSeconds(1)
+        mList.Items.Add(fade)
+        fade.TargetList.Clear()
+        fade.TargetList.Add(Producer(targetName))
+        mDriver = New TestPlaybackDriver(mList)
+
+        Return fade
+    End Function
 
 
     ''' <summary>

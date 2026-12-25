@@ -30,9 +30,20 @@ Friend Class TestPlayerEffect
     End Sub
 
 
+    ''' <summary>
+    ''' What <see cref="IsFinished"/> answers: False unless a test says the effect has done its work.
+    ''' </summary>
+    Public Property IsDone As Boolean
+
+
     Public Sub PrepareStartAt(position As TimeSpan) Implements ISoundAutomation.PrepareStartAt
         MyBase.PrepareStart()
         StartedAt = position
     End Sub
+
+
+    Public Function IsFinished() As Boolean Implements ISoundAutomation.IsFinished
+        Return IsDone
+    End Function
 
 End Class

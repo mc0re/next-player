@@ -14,8 +14,11 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 - A parallel that plays during a pause (started by the operator or by a time-of-day trigger; the pause stays) plays
   without the keep-awake request, which follows the running clock (`PlaybackKeepAwake.IsAwakeNeeded`). Reading,
   Claus.
-- An automation with execution type Parallel that has finished stays in `mPlayingList` and `IsActive` (no end is
-  reported for automations): not triggered again until a stop-all. `AudioPlaybackLibrary.vb:582`. Reading, Rene.
+- A main-line effect whose targets have ended stays in `mPlayingList` until a main start that stops the previous ones
+  (with `MainContinuePrev` "Next" it stays): not triggered again meanwhile. Parallel effects now end when their
+  targets stop (`ISoundAutomation.IsFinished`); the main line was left out because a pause stops its targets too.
+  It also shows `IsPaused` True meanwhile: `PlayerActionAutomation.UpdatePlayPosition` calls `PlayerAction.Stop(True)`
+  when its timeline stops. Reading, Claus.
 - `Play` accepts an item that is no longer in the list: B deleted, "Next" before the snapshot is applied, B starts
   and stops A, the snapshot then stops B: silence. Needs "Next" within milliseconds of the delete; guard: ignore a
   `Play` of an action neither in `mActionList` nor generated. Harness V12, Rene.

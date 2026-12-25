@@ -15,4 +15,8 @@ Friend Class TestActionEffect
         PrepareStart()
     End Sub
 
+    Public Function IsFinished() As Boolean Implements ISoundAutomation.IsFinished
+        Return False
+    End Function
+
 End Class

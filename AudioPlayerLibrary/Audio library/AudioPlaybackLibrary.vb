@@ -535,8 +535,9 @@ Public Class AudioPlaybackLibrary
         Dim advance = PlaybackStatus.PlaylistTime - timeBefore
         mTickStep = Math.Max(tickTime, Math.Min(advance, tickTime + TickInterval))
 
-        ' Check what actions shall be performed now
-        Dim actions = GetTriggeredActions(mTickStep)
+        ' End the parallel effects that are done, then check what actions shall be performed now
+        Dim actions = EndFinishedEffects()
+        actions.Merge(GetTriggeredActions(mTickStep))
         VerifyPlayingStatus()
 
         Return New TimerTickResult With {
@@ -1136,6 +1137,32 @@ Public Class AudioPlaybackLibrary
             mGeneratedList.Remove(act)
         Next
     End Sub
+
+
+    ''' <summary>
+    ''' A parallel effect that has done its work (<see cref="ISoundAutomation.IsFinished"/>: for a volume or panning
+    ''' effect, none of its targets plays any more) ends: it leaves the playing list and can be triggered again.
+    ''' </summary>
+    ''' <returns>The effects to stop</returns>
+    ''' <remarks>
+    ''' A main-line effect is left to the main line: the next main start that stops the previous ones stops it, and
+    ''' during a pause its targets do not play either.
+    ''' </remarks>
+    Private Function EndFinishedEffects() As AudioActions
+        Dim res As New AudioActions()
+        Dim finished = mPlayingList.OfType(Of ISoundAutomation)().
+                       Where(Function(e) e.ExecutionType = ExecutionTypes.Parallel AndAlso e.IsFinished()).
+                       ToList()
+
+        For Each effect In finished
+            Logger.Information($"Parallel effect '{effect.Name}' ended: its targets have stopped.")
+            res.Stopping.Add(effect)
+            mPlayingList.Remove(effect)
+            SetAnchorState(effect, AnchorStates.Ended)
+        Next
+
+        Return res
+    End Function
 
 
     ''' <summary>

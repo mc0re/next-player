@@ -35,6 +35,13 @@ Public MustInherit Class PlayerActionAutomation
     ''' </summary>
     Private mIsStopped As Boolean
 
+
+    ''' <summary>
+    ''' Whether the effect has been started or resumed since it was last prepared, paused or stopped.
+    ''' </summary>
+    ''' <remarks>Written on the UI thread, read by the library's worker (<see cref="IsFinished"/>).</remarks>
+    Private mIsStarted As Boolean
+
 #End Region
 
 
@@ -255,6 +262,7 @@ Public MustInherit Class PlayerActionAutomation
         mStartAt = TimeSpan.Zero
         mIsStartPrepared = True
         mIsStopped = False
+        mIsStarted = False
     End Sub
 
 
@@ -266,8 +274,9 @@ Public MustInherit Class PlayerActionAutomation
     Public Overrides Sub Start()
         Dim isResume = Not mIsStartPrepared
         mIsStartPrepared = False
+        mIsStarted = Not (isResume AndAlso mIsStopped)
 
-        If Not (isResume AndAlso mIsStopped) AndAlso AssignTimeline() Then
+        If mIsStarted AndAlso AssignTimeline() Then
             If isResume Then
                 TimelineStart = TimelineTarget.PlayPosition - PlayPosition
             Else
@@ -288,6 +297,7 @@ Public MustInherit Class PlayerActionAutomation
     ''' </summary>
     Public Overrides Sub [Stop](intendedResume As Boolean)
         MyBase.Stop(intendedResume)
+        mIsStarted = False
 
         If Not intendedResume Then
             mIsStopped = True
@@ -306,7 +316,19 @@ Public MustInherit Class PlayerActionAutomation
         mStartAt = position
         mIsStartPrepared = True
         mIsStopped = False
+        mIsStarted = False
     End Sub
+
+
+    ''' <inheritdoc/>
+    ''' <remarks>
+    ''' A volume or panning effect is finished once it has started and none of its targets plays: it holds its last
+    ''' value while they play. One whose targets do not play at its start is finished at once.
+    ''' Runs on the library's worker thread.
+    ''' </remarks>
+    Public Overridable Function IsFinished() As Boolean Implements ISoundAutomation.IsFinished
+        Return mIsStarted AndAlso Not TargetList.ToList().Any(Function(t) t.IsPlaying)
+    End Function
 
 #End Region
 

@@ -200,6 +200,64 @@ Public Class WorkerErrorTest
 #End Region
 
 
+#Region " Bounded file check "
+
+    <TestMethod>
+    Public Sub BoundedFileCheck_Answers_Ok()
+        Dim check As New BoundedFileCheck(Function(p) p = "here", TimeSpan.FromSeconds(5))
+
+        Assert.AreEqual(True, check.Exists("here"))
+        Assert.AreEqual(False, check.Exists("gone"))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub BoundedFileCheck_NoAnswerInTime_NotKnown()
+        Using release As New ManualResetEventSlim(False)
+            Dim check As New BoundedFileCheck(Function(p) release.Wait(5000), TimeSpan.FromMilliseconds(50))
+
+            Assert.IsNull(check.Exists("share"))
+            release.Set()
+        End Using
+    End Sub
+
+
+    <TestMethod>
+    Public Sub BoundedFileCheck_AskedAgainWhileRunning_OneCheck()
+        Dim calls = 0
+
+        Using release As New ManualResetEventSlim(False)
+            Dim check As New BoundedFileCheck(Function(p)
+                                                   Interlocked.Increment(calls)
+                                                   Return release.Wait(5000)
+                                               End Function, TimeSpan.FromMilliseconds(50))
+
+            check.Exists("share")
+            check.Exists("share")
+            release.Set()
+        End Using
+
+        Assert.AreEqual(1, calls)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub BoundedFileCheck_AskedAgainAfterAnswer_CheckedAgain()
+        Dim calls = 0
+        Dim check As New BoundedFileCheck(Function(p)
+                                               Interlocked.Increment(calls)
+                                               Return True
+                                           End Function, TimeSpan.FromSeconds(5))
+
+        check.Exists("stick")
+        check.Exists("stick")
+
+        Assert.AreEqual(2, calls)
+    End Sub
+
+#End Region
+
+
 #Region " Utility "
 
     Private Shared Sub Work(item As Integer, done As ConcurrentBag(Of Integer))

@@ -961,13 +961,22 @@ Public Class PlayerActionFile
 
     ''' <inheritdoc/>
     ''' <remarks>
-    ''' Runs on the playback worker. A file with a player (playing or paused) starts again from memory, also when its
-    ''' file has gone from the disk since.
+    ''' Runs on the playback worker. A file that still has its player (started again while it plays) needs no check;
+    ''' any other start (also a restart: the stop has closed the player) asks the disk, for no longer than
+    ''' <see cref="BoundedFileCheck"/> waits: a path that does not answer by then (a network share that is gone)
+    ''' counts as not reachable.
     ''' </remarks>
     Public Function CheckCanStart() As Boolean Implements ISoundProducer.CheckCanStart
-        If Volatile.Read(mPlayer) IsNot Nothing OrElse File.Exists(AbsFileToPlay) Then Return True
+        If Volatile.Read(mPlayer) IsNot Nothing Then Return True
 
-        ReportMissingFile()
+        Dim exists = BoundedFileCheck.Default.Exists(AbsFileToPlay)
+        If exists.GetValueOrDefault() Then Return True
+
+        If exists.HasValue Then
+            ReportMissingFile()
+        Else
+            ReportUnreachableFile()
+        End If
 
         Return False
     End Function
@@ -1023,9 +1032,20 @@ Public Class PlayerActionFile
     ''' <summary>
     ''' Create a player and start the playback.
     ''' </summary>
+    ''' <remarks>
+    ''' Runs on the UI thread: the file is checked once more, bounded as on the worker (<see cref="BoundedFileCheck"/>),
+    ''' so a share that has gone since the library's check holds the UI thread no longer than that.
+    ''' </remarks>
     Private Function CreatePlayer() As IAudioPlayer
-        If Not File.Exists(AbsFileToPlay) Then
-            ReportMissingFile()
+        Dim exists = BoundedFileCheck.Default.Exists(AbsFileToPlay)
+
+        If Not exists.GetValueOrDefault() Then
+            If exists.HasValue Then
+                ReportMissingFile()
+            Else
+                ReportUnreachableFile()
+            End If
+
             Return Nothing
         End If
 
@@ -1080,6 +1100,15 @@ Public Class PlayerActionFile
     Private Sub ReportMissingFile()
         IsLoadingFailed = True
         MessageLog.LogFileError("File not found: {0}", Path.GetFileName(AbsFileToPlay))
+    End Sub
+
+
+    ''' <summary>
+    ''' Tell the operator that the file's place did not answer in time; the item is not marked, the next start asks
+    ''' again.
+    ''' </summary>
+    Private Sub ReportUnreachableFile()
+        MessageLog.LogFileError("File not reachable: {0}", Path.GetFileName(AbsFileToPlay))
     End Sub
 
 

@@ -182,6 +182,7 @@
     <Compile Include="NET Utility\SingleItemStorage.vb" />
     <Compile Include="NET Utility\TypeImplementationInfo.vb" />
     <Compile Include="NET Utility\BackgroundWorkerPool.vb" />
+    <Compile Include="NET Utility\BoundedFileCheck.vb" />
     <Compile Include="NET Utility\RepeatedErrorFilter.vb" />
     <Compile Include="NET Utility\ColorModelHsl.vb" />
     <Compile Include="NET Utility\ColorUtility.vb" />

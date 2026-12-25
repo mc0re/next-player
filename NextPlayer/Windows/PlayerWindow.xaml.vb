@@ -1061,24 +1061,36 @@ Class PlayerWindow
     Private Sub ListItemUpCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim curIdx = Playlist.SelectedIndex
         If curIdx > 0 Then
-            Dim elem = ActionList.Items(curIdx)
-            ActionList.Items.RemoveAt(curIdx)
-            ActionList.Items.Insert(curIdx - 1, elem)
-            Playlist.SelectedIndex = curIdx - 1
-            mLogger.Information($"Moved item '{elem.Name}' from index {curIdx} to {curIdx - 1}.")
+            MoveListItem(curIdx, curIdx - 1)
         End If
     End Sub
 
 
     Private Sub ListItemDownCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim curIdx = Playlist.SelectedIndex
-        If curIdx < ActionList.Items.Count - 1 Then
-            Dim elem = ActionList.Items(curIdx)
-            ActionList.Items.RemoveAt(curIdx)
-            ActionList.Items.Insert(curIdx + 1, elem)
-            Playlist.SelectedIndex = curIdx + 1
-            mLogger.Information($"Moved item '{elem.Name}' from index {curIdx} to {curIdx + 1}.")
+        If curIdx >= 0 AndAlso curIdx < ActionList.Items.Count - 1 Then
+            MoveListItem(curIdx, curIdx + 1)
         End If
+    End Sub
+
+
+    ''' <summary>
+    ''' Move an action of the playlist and select it. The action is put back even when a listener of the removal fails,
+    ''' so that the automatic save cannot write the list without it.
+    ''' </summary>
+    Private Sub MoveListItem(fromIdx As Integer, toIdx As Integer)
+        Dim elem = ActionList.Items(fromIdx)
+
+        Try
+            ActionList.Items.RemoveAt(fromIdx)
+        Finally
+            If Not ActionList.Items.Contains(elem) Then
+                ActionList.Items.Insert(toIdx, elem)
+            End If
+        End Try
+
+        Playlist.SelectedIndex = toIdx
+        mLogger.Information($"Moved item '{elem.Name}' from index {fromIdx} to {toIdx}.")
     End Sub
 
 
@@ -1544,23 +1556,29 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Handle inserts from drag-and-drop.
+    ''' Handle inserts from drag-and-drop. A moved action is put back even when a listener of its removal fails, so that
+    ''' the automatic save cannot write the list without it.
     ''' </summary>
     Private Sub InsertItemHandler(sender As Object, args As InsertItemsEventArgs) Handles Playlist.InsertItems
         Dim idx = args.InsertIndex
 
         For Each item In args.ItemList
-            If ActionList.Items.Contains(item) Then
-                ' Move - delete it first
-                Dim fromIdx = ActionList.Items.IndexOf(item)
-                ActionList.Items.RemoveAt(fromIdx)
-
-                If fromIdx < idx Then
-                    idx -= 1
-                End If
+            Dim fromIdx = ActionList.Items.IndexOf(item)
+            If fromIdx >= 0 AndAlso fromIdx < idx Then
+                idx -= 1
             End If
 
-            AddItemToList(idx, item)
+            Try
+                If fromIdx >= 0 Then
+                    ' Move - delete it first
+                    ActionList.Items.RemoveAt(fromIdx)
+                End If
+            Finally
+                If Not ActionList.Items.Contains(item) Then
+                    AddItemToList(idx, item)
+                End If
+            End Try
+
             ' Index -1 shall stay -1
             If idx >= 0 Then idx += 1
         Next

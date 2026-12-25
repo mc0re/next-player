@@ -25,8 +25,21 @@
   `C:\Temp\next-player\playback-threading\round1\harness` (csc of VS 18, `-platform:x86`); its exe config needs the
   runtime section of `NextPlayer.exe.config` (the old one has pre-upgrade redirects). `Verify2.exe mgr M5` runs one
   scenario.
-- The library works on a copy of the list (`SetPlaylist`, `PlaylistChanged(snapshot)`); item properties are still
-  read live from the items.
+- The library works on a `PlaylistSnapshot` taken on the UI thread (items + `ActionValues` per item); it reads values
+  only through `ValuesOf` (deleted items keep their last values, generated effects are taken when made). Still live:
+  `IsPlaying`, `IsActive`, `PlayPosition`, `GeneratedEffects`, and item code (`UpdatePlayPosition`, `CheckCanStart`).
+  A test that edits an item must give the edit (`mDriver.EditsDone()`; the driver flushes before `Play`); targets
+  set by hand need `mDriver.TargetsChanged()`. `TestAction.Guard()` + `PlaybackSnapshotThreadTest` prove no owned
+  value is read on another thread. The mark travels with the command (`Play(act, interrupt, command, mark)`).
+- Starts are numbered (`AudioActions.StartNumbers`); the UI batch reports them (`ActionsStarted`); the clock and a
+  seek follow a producer only after that (`mApplied`). `TestPlaybackDriver.IsTickFirst` runs the tick before the
+  batch, as the real worker often does: use it for any rule that reads item state in a tick.
+- Effects end when `EndsWithTargets` and none of their snapshot targets is in `mPlayingList` (`EndFinishedEffects`);
+  test effects (`TestPlayerEffect`, `TestActionEffect`) answer False, so they play until stopped.
+- `AudioManager.ApplyActions` applies each item of a batch guarded (`ApplySafely`); only tick failures are
+  deduplicated (`RepeatedErrorFilter.Forget` after a tick that runs through). "Next" for `mLastStartedMain` that is
+  no longer `NextAction` is dropped (a double press). Patch series without commits: a private index
+  (`GIT_INDEX_FILE=<scratch>/idx git read-tree HEAD`, `git add` the state, `git diff` = the next step).
 - Anchors: `mAnchors` holds one `TriggerReference` per action started since the reset, with `State`
   (`AnchorStates`: Running, Paused, Ended, Stopped). Only Running and Ended anchors trigger dependants
   (`GetAnchor`, passed to `NotificationCollection` as its anchor resolver). The end time comes from a base
@@ -127,10 +140,9 @@
 - An end cut short (`NotifyEndReached` more than `mTickStep` before the anchor's predicted end, or a target of a
   caught-up stopping effect): `TriggerReference.EndAt(now)` and `ReconcileTriggers(True)`, so "after end" counts
   from the real end and a passed "before end" is caught up as after a seek. A stopped or skipped item keeps its rules.
-- Effects (parallel and main-line) end when `ISoundAutomation.IsFinished` (checked each tick in
-  `EndFinishedEffects`); in `PlayerActionAutomation` = stopped itself ("Stop after"), or started (flag set in `Start`,
-  cleared by prepare, pause and stop) and no target plays or is paused (`PlayerAction.IsPaused`), so a pause keeps
-  it for "Resume". An effect that was the active main action hands that on; "Next" stays.
+- Effects (parallel and main-line) end by the library's record (see above), checked each tick; a paused target
+  stays in `mPlayingList`, so a pause keeps the effect for "Resume". An effect that was the active main action hands
+  that on; "Next" stays. `PlayerActionAutomation.Start` plays (`MyBase.Start`) before it applies its value.
 - A start of an item no longer in `mActionList`: "Next" starts `GetMainAfter` (its old followers), anything else
   nothing. `AudioManager.Play`/`Restart` flush a posted snapshot first (`FlushPlaylistSnapshot`), or the library would
   not know of the delete yet.
@@ -169,6 +181,9 @@
   `OperationQueue` (backstop), `NAudioPlayer` (dispatcher `UnhandledException`, `Execute`) and
   `BackgroundWorkerPool` (per item; Common has no Serilog, so its stack goes to `Trace`). Catches use
   `When Not RepeatedErrorFilter.IsFatal(ex)`. The UI-thread side (Wendy, `NextPlayer/Diagnostics`) has its own.
+  `BackgroundWorkerPool.Dispose` (any thread, no wait) sets the closed flag and `CompleteAdding` under one lock
+  that `QueueWorkItem` also takes (a later request is dropped), cancels, and releases the queue and the token source
+  only when all workers have ended (`ContinueWhenAll`); `ShutdownToken` is a cached token, readable afterwards.
   `System.Timers.Timer` swallows exceptions of `Elapsed` handlers; NAudio's WaveOut / WASAPI / DirectSound playback
   loops catch `Read` exceptions and stop with `PlaybackStopped`.
 
@@ -221,8 +236,6 @@
 - `AudioManager.ActionListChangedHandler` only posts `TakePlaylistSnapshot` once per burst; the snapshot is taken on
   the UI thread when the post runs and travels in its operation with a number; an older one is skipped when a newer
   one is queued. `SetPlaylist` must not clear anything of a later snapshot (Rene's M6).
-- The library's copies of `Parallels` (`act.Parallels.ToList()`) taken on the worker while `ArrangeStructure`
-  rebuilds the list can hold `Nothing`: anything enumerating `ActiveParallels` must skip it until step 2.
 - `PlayerActions` references Serilog (since playback-threading step 1).
 - `PlaylistStructureLibrary.ArrangeStructure` clears `ReferenceAction` and `NextAction` of skipped (disabled) items
   and the `NextAction` of the last main item.

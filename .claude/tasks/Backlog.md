@@ -7,6 +7,17 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 
 ## Playback and triggers
 
+- `BackgroundWorkerPool` keeps its duplicate list in a `ConcurrentBag` and removes with `TryTake(workItem)`, which
+  takes any item (and overwrites the variable): a finished waveform request may stay "queued" for good and never be
+  asked again, while another one is forgotten. `Common/NET Utility/BackgroundWorkerPool.vb` (`Worker`). Reading,
+  Claus.
+- A `System.Timers.Timer` swallows every exception of its `Elapsed` handler without a trace: the PowerPoint refresh
+  (`PlayerActionPowerPoint.RefreshTimerElapsed`, COM calls) and the automatic save
+  (`PlayerWindow.SaveTimerElapsedHandler`) can fail unnoticed. Reading, Claus.
+- With ASIO outputs an exception in the sample chain after `VolumeProvider.Read`'s own try block (for example its
+  "Read samples must be a multiple of channels") reaches NAudio's `AsioOut` buffer callback on the driver's thread;
+  whether NAudio catches it there (WaveOut, WASAPI and DirectSound do, and stop with `PlaybackStopped`) is not
+  verified: it may end the process. `AudioChannelLibrary/Sample providers/VolumeProvider.vb:279-282`. Reading, Claus.
 - The smoke start waits only 10 s for the tool bar after the "Loaded playlist" log line: on a slow first start of a
   fresh copy (S1 took 78.7 s, S2 42.5 s in that run) S1 failed with "Timed out after 10 s waiting for the tool
   bar", alone and in the next whole run it passed in 28 s. `.claude/tests/ui/smoke-lib.ps1:392`. Run
@@ -21,6 +32,9 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 - After an aborted scenario `run-smoke.ps1` goes on without a reset: S8 after the aborted S7 failed because
   "Big Ben chime" had already played in S7 and the playlist was still active (in Steve's run S8 passed, although the
   log holds only S7's start of "Big Ben chime" at 16:52:03). `.claude/tests/ui/run-smoke.ps1:288-329`. Run, Vibeke.
+- Smoke S1 "no error in the message list" matches the error pattern against the whole line, so the "--- Loading
+  <path>" line fails it when the `-Out` folder's name contains "error" (`ui-thread-errors\round1\smoke` failed S1,
+  the same build passed under `ui-thread-faults`). `.claude/tests/ui/run-smoke.ps1:109`. Run 2026-12-25, Wendy.
 - The log has `UnhandledAppDomainException NAudio.MmException: InvalidParameter calling acmStreamClose at
   NAudio.Wave.Compression.AcmStream.Finalize()` (2026-12-23 15:22:46): an MP3 reader or ACM stream is left to the
   finalizer instead of being disposed. Log, Vibeke.
@@ -63,16 +77,6 @@ built.
   (`MediaPlayerWrapper.Execute`, a `Dispatcher.Invoke`, `MediaPlayerWrapper.vb:104-106`). The deadlock with
   `IAudioManager.IsPlaying` is gone with step 1 (harness M8), the blocking call is not. Reading, Rene; open question
   of `playback-threading.md`.
-- Item properties (`ReferenceAction`, `NextAction`, `Parallels`, the delay properties, `IsEnabled`) are read on
-  the playback worker while the UI thread rearranges them; `PlaylistStructureLibrary.GetGlobalParallels`
-  (`:52-64`) writes `HasParallelIndex`, `ParallelIndex` and `IsGlobalParallel` from the worker on every call.
-  Harness M5, V3, reading; Rene and Claus. Step 2.
-- The parallel lists copied by the library while `ArrangeStructure` rebuilds them on the UI thread can hold
-  `Nothing` (`AudioPlaybackLibrary.SetParallelActions` / `SetActiveActions`, `act.Parallels.ToList()`):
-  `PlaybackStatus.ActiveParallels` then has empty entries. `AudioManager.CreateState` skips them; the library
-  itself does not. Harness M5 (2026-12-24, 4 to 14 per 4 s run before the skip), Claus. Step 2.
-- An exception on the UI thread ends the application: `DispatcherUnhandledException` is not marked handled
-  (`Application.xaml.vb:24-27`). Reading, Rene.
 - A late end of the previous run can remove the handlers of a restarted item (removed on the player's thread,
   `AudioManager.EndReachedHandler`; added on the UI thread, `WatchProducer`): its end is never reported and it
   stays active. Only when restarted in the instant it ends by itself. Reading, Rene.
@@ -101,9 +105,12 @@ built.
 - The editor command handlers take `Playlist.SelectedItem` instead of the command parameter (only
   `ReplaceFileCommandExecuted` reads `args.Parameter`). Reading, Anna.
 - A modal dialog blocks a normal close of the main window. Seen with `player.ps1 stop`.
-- Delete during a show: the confirmation ("Delete this action?", a message box) opens with "Yes" focused, so Space
-  (the "Next" key) or Enter confirms it, and a playing item is deleted and stopped at once; while the box is open
-  "Next" is blocked. `NextPlayer/Windows/PlayerWindow.xaml.vb:846`. Run, Vibeke.
+- The voice command "Cancel dialog" (`CancelWindowCommand`) is passed by the main window to the dialog opened last,
+  but only the settings window handles it: with About or print open it does nothing ("Close dialog" closes them).
+  `NextPlayer/Windows/AboutWindow.xaml:25`, `PrintListWindow.xaml:21`. Reading, Wendy.
+- Closing the player with a playlist that has no file and unexpected errors in the session: the queued "Save As"
+  dialog (`SaveSilentlyOrAsk`) opens inside the message loop of the closing note, over it. Both work; the order is
+  odd. `NextPlayer/Windows/PlayerWindow.xaml.vb` (`OnWindowClosing`). Reading, Wendy.
 - "Increase / Decrease relative volume of the selected action" multiply the saved volume of every other action
   (and the points of volume automations) by 0.95 / 1.05: the pair leaves 0.9975, so repeated use drifts, and the
   whole playlist file changes. `PlayerWindow.xaml.vb:1031-1051`, `PlayerActionFile.ModifyVolume`. Run (smoke S6),
@@ -150,17 +157,6 @@ built.
   Windows may mark it "Not responding"); the window now shows the empty player in the skin's colours meanwhile.
   `NextPlayer/Windows/PlayerWindow.xaml.vb` (`LoadStartPlaylist`, `LoadPlaylist`). Start-up capture of task
   window-frame-and-startup, Wendy.
-- The voice command "Accept and close dialog" (`CloseWindowCommand`) with the settings window open sets
-  `DialogResult` on a window shown with `Show()`, which throws `InvalidOperationException`: the main window passes
-  the command to the last dialog, and the settings window's handler sets `DialogResult = True` (its Ok and Cancel
-  buttons are commented out). `NextPlayer/Windows/PlayerWindow.xaml.vb` (`CloseWindowCommandExecuted`),
-  `NextPlayer/Windows/SettingsWindow.xaml.vb` (`CloseSettingsWindowCommandExecuted`,
-  `CancelSettingsWindowCommandExecuted`). Reading, not run (needs voice control), Wendy.
-- Closing the player a few seconds after the playlist is loaded logs `UnhandledDispatcherException` and
-  `UnhandledAppDomainException` (`ObjectDisposedException` of the `BlockingCollection`): a waveform binding still
-  asks for a geometry after the worker pool is disposed, and the process ends with an error code.
-  `NextPlayer/Waveform/WaveformStorage.vb:148, 210`, `Common/NET Utility/BackgroundWorkerPool.vb:180`. Seen on the
-  build before the window frame change (log 2026-12-25 02:34:19), Wendy.
 - The volume effect's graph (row and editor) draws a slope from 0 up to a first point that is not at time 0, while
   the engine holds the first point's value from the start. The panning graph holds it
   (`PointsToPathConverter.HoldsFirstValue`); the volume graph was left as it was.

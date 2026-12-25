@@ -1,10 +1,8 @@
 # Playback threading
 
-Status: STEP 1 BUILT 2026-12-24 (the ordered worker, the coalesced tick, failures logged and shown, the cached
-status, `Restart` and `CreateState` off the UI thread; Rene's M1 to M8 run again); on `feature/review-fixes`
-(2026-12-25) the clock without a playing file follows the measured time and a late end of an earlier run is
-ignored. Next: steps 2 and 3 and the questions under Open wait for the user. Step 0 is built within
-`triggers-survive-edits`.
+Status: 2026-12-25: steps 0 to 2 built, step 3 in part (the "started" report; effects end by the library's own
+record). Next: the rest of step 3 (the library's own running set instead of `IsPlaying` / `IsActive`, see "Step 3:
+what is left"), moving the last worker writes (see "Step 2 as built"), then the questions under Open.
 
 
 ## Goal
@@ -181,6 +179,53 @@ thread owns; failures are caught, logged and shown as a message.
   event; S7 alone takes 43 to 44 s, the build before step 1 45 to 46 s on the same machine.
 
 
+### Step 2 as built
+
+- `ActionValues` (per item: name, text, enabled, executable, execution type, the delay type, reference and delay,
+  duration, start and stop position, the arranged `ReferenceAction` and `NextAction`, copies of `Parallels` and of an
+  effect's targets) and `PlaylistSnapshot` (the items in order, their values, the global parallels), both in
+  `AudioPlayerLibrary/Audio library`, taken on the UI thread: `AudioManager.SetPlaylist` and `TakePlaylistSnapshot`
+  (after `ArrangeStructure`, which runs inside the edit). `SetPlaylist` / `PlaylistChanged` take a snapshot; the
+  list overload of `SetPlaylist` takes one on the calling thread (tests).
+- The library reads values only through `ValuesOf` (`mValues`: the last snapshot, the last values of a deleted
+  item, the values of each generated effect taken when it is made). `NotificationCollection`, `PlaybackStatus` and
+  `TriggerReference` read through the same resolver; on their own (old tests) they read the item at once.
+  `GetGlobalParallels` / `GetFirstAction` have overloads on values. The copies of the parallel lists at the top of
+  `PlaylistChanged` are gone (the snapshot holds them). Messages pass the item's text, not the item.
+- The "play from here" mark travels with the command: `AudioManager.Play` reads `UsablePlayFromPosition` on the UI
+  thread, `AudioPlaybackLibrary.Play(act, interrupt, command, mark)`. `SetNextAction` flushes a pending snapshot too.
+- Writes onto items by the worker: `StartTime` is gone (the anchor holds the start time, `TriggerReference(values,
+  startTime)`; `IPlayerAction.StartTime` stays for the old single-thread tests); `GeneratedEffects` is a list
+  never changed once set (`IReadOnlyList`, set whole by the worker, read whole by anyone). Still written on the
+  worker: `GeneratedEffects` (the reference), `IsLoadingFailed` and the "File not found" message
+  (`PlayerActionFile.CheckCanStart`), and everything the position update does (`UpdatePlayPosition`: play
+  positions, an effect's value, an effect pausing itself when its timeline stops).
+- Still read on the worker from items: `IsPlaying`, `IsActive`, `PlayPosition` (step 3 and the position updates),
+  `UpdatePlayPosition` (effects read their `TargetList` there), `CheckCanStart` (the disk), `GeneratedEffects`.
+- Tests: `PlaybackSnapshotThreadTest` (`TestAction.Guard()` records a read of an owned value from another thread;
+  every library operation on a pool thread reads none), `ChangeDelayBefore_NotYetGiven_TickUsesSnapshot`,
+  `..._GivenBetweenTicks_NextTickUsesIt`, `AudioManagerQueueTest.Edit_DuringTick_SeenAfterIt`. The driver gives
+  pending edits before `Play` / `Restart` (as the manager does) and has `TargetsChanged()` for targets set by hand.
+  Harness M5 (`round2\harness`, rebuilt for the current API): 0 failures in 4 runs; M1 to M8 as before.
+
+
+### Step 3: what is built, what is left
+
+- Built: the "started" report. Every anchored start gets a number (`AudioActions.StartNumbers`); the UI batch
+  reports them back (`AudioPlaybackLibrary.ActionsStarted`, an operation of its own); until then the clock and a
+  seek do not follow the producer (`mApplied`, `HasPlayPosition`, `AdjustPlaybackTime`). Without it a restart read
+  the old run's position with the new anchor (the clock jumped, dependants fired early).
+- Built: effects end by the library's record: an effect that `EndsWithTargets` ends once none of its targets (the
+  snapshot's) is in `mPlayingList` (Rene's R1, R2, R5); `PlayerActionAutomation.IsFinished` is gone.
+- Left: the library still reads `IsPlaying` (status, `IsRunning`, the end of a main producer, `FadedOut`, stop-all of
+  text and slides) and `IsActive` (`IsTriggerUsable`). A running set fed only by reports changes timing (a start is
+  seen one operation later) and needs reports the code does not raise: a text or slide cue that stops itself (its
+  timer, UI thread), an effect that pauses itself in `UpdatePlayPosition` (worker). Proposal: the manager watches
+  `IsPlaying` of the items it started and posts each change as an operation; the library keeps the set from these.
+- The driver runs the tick before the batch on demand (`TestPlaybackDriver.IsTickFirst`), as the real worker often
+  does. With every driver test in that order only two status-report tests differ ("Playing" one tick later).
+
+
 ### Tests for step 1 (Telma)
 
 All on one thread with `TestOperationQueue`, `TestTickSource` and a queueing context:
@@ -204,3 +249,6 @@ All on one thread with `TestOperationQueue`, `TestTickSource` and a queueing con
   no longer waits for the library), but every tick still blocks on the UI thread through `MediaPlayerWrapper`.
 - Should an exception on the UI thread be marked handled during a show (logged and shown) instead of ending the
   application?
+- `DurationLibrary` (its own thread, unprotected state) and the position updates (two list events per update from
+  the player thread; `UpdatePlayPosition` on the worker writes item state) are not part of steps 2 and 3.
+- `CheckCanStart` on the worker: `File.Exists` on an unreachable network path holds the worker until the time-out.

@@ -247,6 +247,15 @@
 - `ActionType` is the class name minus "PlayerAction" ("Effect", "PanningAutomation"); the report templates
   (`Reports/Templates/*.rdlc`) choose rows by it, and `ReportPlayerAction` mirrors properties by name (a source
   property marked `IgnoreForReport` is skipped).
+- Relative volume ("Emphasize up / down"): `RelativeVolume` (PlayerActions/Helper classes) is the rule, the window
+  handlers only call it. A step raises one side (x (1 + VolumeStep)); only what would pass full volume lowers the
+  other side; the others share one factor. Levels: `PlayerAction.VolumeTop` / `ScaleVolume` (file `Volume`, "Set"
+  effect points; Apply effects, panning and text have none). Saved volumes are rounded to 4 decimals
+  (`RoundVolume`): on that grid x k then / k is exact, / k then x k may move one unit once, then cycles exactly.
+  `PlayerActionFile.Volume` compares exactly (it used to drop changes below VolumePrecision, also on load).
+- Playlist save decision: `PlayerActionCollection.CanAffectXml` (item args and list-property args) on the one rule
+  `ActionPropertyInfo.IsSavedProperty`; `PropertyInfo.CustomAttributes` holds `CustomAttributeData`, never the
+  attribute: use `GetCustomAttribute(Of T)()`.
 - `Enumerable.ToList` on an `ICollection` uses `CopyTo`, and not even that for an empty one: a failing test list
   must throw there too and must not be empty.
 

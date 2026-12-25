@@ -44,8 +44,8 @@
 - Keys: activate the player window first, then focus the target element (a focus set before the activation is
   lost), check that the foreground window belongs to the player, then send (`keybd_event` and `SendKeys` both work).
   Enter on a row is "play this": a key meant for a dialog that lands on the list starts playback.
-- Settings dialog (`Settings`, top level): tabs `Playlist settings` (check box `Use NAudio (Media Player if
-  unchecked)`, environment combo `Dropdown`), `Audio output` (combos per physical channel: interface, device with
+- Settings dialog (`Settings`, top level): tabs `Playlist settings` (no `Use NAudio` check box since 2026-12-25;
+  environment combo `Dropdown`), `Audio output` (combos per physical channel: interface, device with
   tip `Default windows device`; buttons `Test channel`, `Setup channel`, `Define channel locations`). Print:
   window `Print playlist`, report viewer tool bar (WinForms) with `Print`, `Current Page`. Export: `Export playlist`.
   About: `About NexT Player`, document `AboutText`.
@@ -54,7 +54,33 @@
 - Delay field of an action in the editor: an Edit without tip (cross-fade items: tip `Cross fade duration`); it
   commits on losing the focus (send Tab).
 
+## Sampling during playback
+
+- Find the elements once before the start (clock `ClockText`, the rows, the editor pane `ActionScroller`), then per
+  sample read `.Current.Name` and `row.FindFirst(Descendants, tip = 'Playing position (minutes:seconds)')`: about
+  100 ms a sample. `Get-Texts`, `Get-Snap`-style whole-window queries take 10 s while waveforms move. Helpers:
+  `C:\Temp\next-player\live-run\round1\scripts\vibeke-fast.ps1` (`New-FastProbe`, `Read-Fast`).
+- Each `Save-FreshShot` costs about 1.2 s: plan shots between samples, not instead of them.
+- The example's cross-fade item starts by itself 7 s after the track before it: keep a scenario on "Love letters" or
+  "Flute music" under 7 s, or watch the cross-fade on purpose.
+
+## Scripting traps
+
+- A function named like a built-in alias (`Group`, `Select`, `Sort`, `Where`, ...) is never called: the alias wins
+  silently. Name helpers `Open-Flyout`, `Read-Fast`.
+- `shot-lib.ps1` compiles only in Windows PowerShell 5.1; in 5.1 the add bar's flyouts closed again at once. While
+  the desktop is unlocked a screen capture (`Graphics.CopyFromScreen` of the window rectangle) in PowerShell 7 shows
+  flyouts; check the lock first (a capture of the lock screen holds private data: delete it).
+- Another agent may rebuild during a run: `player.ps1 status` shows the build time of each start.
+
 ## Locked desktop (check first: foreground process `LockApp`)
+
+- The desktop locks by itself about 27 minutes after an unlock when nobody works at the machine: re-check the lock
+  before every step that needs it (Winlogon event 811 `<Sens>`, 4 = lock, 5 = unlock).
+- While locked every UI Automation pattern call into the player (Invoke, Select, Expand, Collapse) takes about
+  2.0 s; property reads and `FindAll` stay fast. That is why smoke S2 takes 33 to 45 s locked and 7 to 13 s unlocked.
+- While locked the add bar's flyouts do not open by UI Automation at all; use the keys (`;` `.` `,`,
+  Ctrl+Shift+Up / Down / End) by posted messages.
 
 - Lock times: Winlogon/Operational event 811 from `<Sens>`, notification 4 = lock, 5 = unlock.
 - While locked: no hardware input reaches the player, `SetForegroundWindow` and UIA `SetFocus` on the window fail,
@@ -74,16 +100,43 @@
 
 ## Player facts learned by trial
 
-- Command buttons show `CanExecute` from the last re-query; after a "Next" through UIA, "Stop/pause" stays disabled
-  until some focus change or input (see `Backlog.md`). Read `IsEnabled` after a focus change when it matters.
-- Selecting a row unchecks the "Follow" switches; to show the active file with another row selected, select the
-  row first, then check "Active". "Reset the list" checks "Producer" again.
+- Command buttons show `CanExecute` from the last re-query (on 2026-12-26 "Stop/pause" was enabled right after a
+  UIA "Next"). Invoking a disabled button throws "Unrecognized error".
+- Transport tips change with the state: `Restart "<name>"` once something played (not "Restart the last action"),
+  `No next action` on the next button, which stays enabled and then starts the passive mode (during a pause that
+  stops the paused track). Editor buttons `Start "<name>"` (disabled while that item plays), `Stop "<name>"`,
+  `Set "<name>" as next`. The editor of a cross-fade item has no start-type radios (`radioManual` is absent).
+- Parallel numbers (since "globals, then the locals of the current track"): 1 Laughter, 2 Chime, 3 Chime 2, stable
+  through start, "Next" and reset; timed parallels carry "(0)" in their row name and have no button. 2 and 3 are
+  never enabled in the example (effect rows above them, see `Backlog.md`).
+- Effective values: the row's status icon has a vertical volume bar (`EffectiveVolume`); a panning effect's row
+  shows its balance; the editor's "90%" / "70%" (raw-view texts) are the stored values. Effect rows show a position
+  but not with the tip "Playing position (minutes:seconds)".
+- Useful log lines: `Main action 'X' fades out for the cross-fade of 'Y'`, `... was fading out: stopped by a new main
+  start`, `Parallel 'X' of the previous pass of 'Y' stopped by the restart`, `Paused action 'X' stopped: a main start
+  ended the pause`, `[WRN] Action 'X' cannot start: passed over with its dependants`, `Effect 'X' ended: its targets
+  have stopped`, `New actions go to place Before|After|End`, `Added item 'X' at index n`, `Deleted item 'X'`,
+  `Keep-awake request taken|released`. Trigger lines give playlist-clock ms even where they name a track.
+- Missing files: red name, no waveform; at load "Cannot open as audio file '<path>'", at start "File not found:
+  <name>". Edit the copy's `FileToPlay` to a path that does not exist.
+- Add bar (ids): `AddFilesItem`, `AddTextItem`, `AddPowerPointItem`, `AddAutoVolumeItem`, `AddAutoPanningItem`,
+  `AddCommentItem`, each plus `Before` / `After` / `End`; the default place carries ItemStatus `default`. The flyout
+  is in the main window's UIA tree; invoking a group button toggles its flyout, and UIA can leave two open. Keys on a
+  row: `;` comment, `.` volume effect (named "Auto fade out"), `,` panning effect, Ctrl+Shift+Up / Down / End set the
+  default (posted with `Post-KeyMod`).
+- Delete box: a Win32 `#32770` titled "NexT Player" ("Delete this action?\n\n<name>"); `No` is id 7 and
+  `BS_DEFPUSHBUTTON` (`DM_GETDEFID` = 7), `Yes` id 6. Enter posted to the box answers No, `BM_CLICK` on 6 deletes.
+  `player.ps1 shot -Window 'NexT Player'` fails there (two windows match).
+- Closing by `WindowPattern.Close`: the process ends in under a second; nothing is logged about the close. The copy
+  run's settings are `%LOCALAPPDATA%\MC\NextPlayer.exe_Url_jktqk5m0rvx4bltoqxsnfbytihevuhhv\2.1.2.0\user.config`
+  (`LastPlaylistFile`, `AddPlace`), written at the load and at the close and shared by every agent's `-Copy` run
+  (the default place may be another run's).
+- A selection through `SelectionItemPattern` does not uncheck "Follow: Producer" (a click does): uncheck it with
+  `Set-Check 'Producer' $false` before selecting a row for the editor. "Reset the list" checks "Producer" again.
 - "Play from here" lane: automation id `PlayFromMarkLane` (Slider, RangeValue in ms; Max = duration). The peer
   refuses values outside the played part ("out of range"); a mark outside it arises by moving "Start at" / "Stop by"
   afterwards (the fields have no tool tip: find them by their value).
 - The message list drops a line equal to the previous one; read the log (`starts from its mark`) to count starts.
-- Local parallels are numbered 1.. right after loading and 2.. after a reset or a start; key 2 starts "Chime" only
-  while its section is active.
 - The settings dialog's tab "Appearance" has "Set default skin" and "Load skin from file" (the `.tps` files are in
   `NextPlayer\Resources\Skins\`).
 

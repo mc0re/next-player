@@ -29,6 +29,10 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 - Smoke S7 failed once on a loaded machine (all scenarios took twice their usual time) with "after next: Now panel
   'Love letters' (not within 5 s)"; two reruns passed. Whether the wait is too short or the start was really late
   was not found out. Run (`backlog\round5\smoke` against `smoke-s7`, `smoke-s7b`), top-level agent.
+- One test of the full run failed once (1241 of 1242) while another player was being driven on the machine; the next
+  two full runs passed. `player.ps1 test` printed only the totals and no `.trx` was kept, so the test is not known:
+  the script should list the failed tests with their messages and keep the result file. Run 2026-12-26, top-level
+  agent.
 - After an aborted scenario `run-smoke.ps1` goes on without a reset: S8 after the aborted S7 failed because
   "Big Ben chime" had already played in S7 and the playlist was still active (in Steve's run S8 passed, although the
   log holds only S7's start of "Big Ben chime" at 16:52:03). `.claude/tests/ui/run-smoke.ps1:288-329`. Run, Vibeke.
@@ -52,6 +56,32 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 - `PlayerActionCollection.CanAffectStructure` and `CanAffectTriggers` answer False for a change without a property
   (an item replaced with `Items(i) = x`, `ResetItem`): the structure is not arranged and no snapshot is taken. No
   code replaces items today. `PlayerActionCollection.vb` (`Notifications checkers`). Reading, Claus.
+- A cross-fade cuts the previous track at once when effect rows sit between the two: in the example "Love letters"
+  (its "Fade effect" and "Pan effect" below it) stops the instant "Undiscovered creature" starts, by its trigger or
+  by "Next"; the log has no "fades out" line. With the two effects disabled, "Flute music" before the same item
+  fades out over 7 s as decided (both positions shown, "Auto fade out ended" 7.2 s later). Probable cause:
+  `AddFadeOutEffects` takes `ValuesOf(producer).NextAction`, which for "Love letters" is its own effect row, not a
+  producer (`AudioPlayerLibrary/Audio library/AudioPlaybackLibrary.vb:1760`). Run 2026-12-26
+  (`C:\Temp\next-player\live-run\round1\journal.txt`, S1, S4, S4d), Vibeke.
+- "Next" after a file that cannot start points at that file's own effect rows: with "Love letters" missing the
+  "Next" panel says "Fade effect"; "Next" starts it, it ends at once ("Effect 'Fade effect' ended: its targets have
+  stopped"), then "Pan effect": three presses in silence before "Undiscovered creature". Probably the same
+  `NextAction` (`AudioPlaybackLibrary.vb:1008`, the pass-over branch of `PlayMain`). Run 2026-12-26 (live-run S3),
+  Vibeke.
+- Local parallels below a main-line effect row are never offered: "Chime" (2) and "Chime 2" (3) of the example
+  ("Press 2 to play...") stay disabled while "Love letters" plays, as before any start and after "Next". The
+  structure makes the effect row their owner (`PlaylistStructureLibrary.vb:258, 271`), but an effect start never
+  becomes `mParallelOwner` (`AudioPlaybackLibrary.vb:1048-1050`). With the effects disabled the two are offered
+  (also before the start) and "2" plays "Chime". Run 2026-12-26 (live-run S5, S5b), Vibeke.
+- Two "Next" 0.1 to 0.2 s apart start two items: from idle "Flute music" and 213 ms later "Love letters"; on
+  "Love letters" the second press started the cross-fade item 120 ms later (and cut "Love letters"). The guard of
+  "'Next' twice on the item just started is ignored" only catches a second press that still names the started
+  item; a nervous double press skips a cue. Needs a decision (a short lock-out after a "Next" start?). Run
+  2026-12-26 (UI Automation invokes, live-run S4b), Vibeke.
+- "Next" with no next action during a pause stops the paused track: the button stays enabled (tip "No next
+  action"), runs `StartWaiting` (`NextPlayer/Windows/PlayerWindow.xaml.vb:1771`), which ends the pause and stops
+  "Undiscovered creature" and its effects; the message list shows nothing. At the end of a show a habitual "Next"
+  in a pause kills the last cue. Run 2026-12-26 (live-run S4b), Vibeke.
 
 
 ## Audio output, channels and 3D
@@ -71,9 +101,6 @@ three entries below are design notes that stay, by design, not changed:
   on top of the speaker factor) emulates moving the sound to the sides from a central output; a stereo file loses
   the same level, its image moves as a whole. `AudioChannelLibrary/Panning/PanningCoefficientGenerator.vb:46-49`.
   Throw-away measurement test, Claus.
-- The keyboard commands "pan left / right" add a step to `Balance` without a limit
-  (`NextPlayer/Windows/PlayerWindow.xaml.vb:1155, 1168`): the saved balance can pass -1..1 and the opposite key
-  needs extra presses to come back. The output limits it (`PlayerActionFile.SetPlaybackInfo`). Reading, Claus.
 
 
 ## Threading
@@ -98,12 +125,6 @@ built.
 - A late end of the previous run can remove the handlers of a restarted item (removed on the player's thread,
   `AudioManager.EndReachedHandler`; added on the UI thread, `WatchProducer`): its end is never reported and it
   stays active. Only when restarted in the instant it ends by itself. Reading, Rene.
-- `PlayerWindow.ActionListPropertyChangedHandler` means to skip `XmlIgnore` properties of the playlist, but
-  `PropInfo.CustomAttributes.OfType(Of XmlIgnoreAttribute)()` never matches (`CustomAttributes` holds
-  `CustomAttributeData`): every property change of the playlist posts a save or "modified", also `IsSaveNeeded`
-  turning False after a save (with "save on change" a second save follows each save) and `GlobalParallelList` /
-  `MaxActions` after every structure change. `GetCustomAttribute(Of XmlIgnoreAttribute)() IsNot Nothing` would.
-  `NextPlayer/Windows/PlayerWindow.xaml.vb:829`. Reading, Claus.
 - `AppConfiguration.CurrentPlaylistPropertyChanged` posts `InvalidateProperty(CurrentActionCollectionProperty)` for
   every property change of the playlist; the value is the same instance, so it raises nothing (the playlist
   bindings follow the playlist's own `PropertyChanged`). Its list events no longer reach it.
@@ -137,17 +158,14 @@ built.
 - Closing the player with a playlist that has no file and unexpected errors in the session: the queued "Save As"
   dialog (`SaveSilentlyOrAsk`) opens inside the message loop of the closing note, over it. Both work; the order is
   odd. `NextPlayer/Windows/PlayerWindow.xaml.vb` (`OnWindowClosing`). Reading, Wendy.
-- "Increase / Decrease relative volume of the selected action" multiply the saved volume of every other action
-  (and the points of volume automations) by 0.95 / 1.05: the pair leaves 0.9975, so repeated use drifts, and the
-  whole playlist file changes. `PlayerWindow.xaml.vb:1031-1051`, `PlayerActionFile.ModifyVolume`. Run (smoke S6),
-  Vibeke.
+- The volume keys ("Volume up / down", `VolumeUpCommandExecuted` / `VolumeDownCommandExecuted`) add or subtract
+  `VolumeStep` (0.05) without limits: "down" at 0.02 saves -0.03, "up" goes past 1; the bar shows 0..1 only.
+  `NextPlayer/Windows/PlayerWindow.xaml.vb:1327-1345`. Reading, Claus.
 - After "Follow: Producer" is unchecked the editor keeps the producer; clicking the row that is already selected
   does not bring it into the editor, so a selected row and another action in the editor are shown together. "Reset
   the list" sets the Follow switches back to the default (`PlayerWindow.xaml.vb:1461`). Run, Vibeke.
 - The message list repeats "Voice recognition stopped." and "Presentation is not opened." after the settings
   dialog closes and after a delete: noise for the operator. Run, Vibeke.
-- The automatic save writes no log line: `Saved playlist` is logged only when `IsListModified`, which the
-  save-on-change path never sets. `PlayerWindow.xaml.vb:658-661`. Run (smoke S6), Vibeke.
 - Image buttons without `AutomationProperties.Name` are named `System.Windows.Media.DrawingImage` in the UI
   Automation tree (what a screen reader says): the toolbar above the playlist, "Move selected action up / down",
   "Remove selected action", the transport buttons. Their tool tips (help text) are right; the add bar's group
@@ -203,6 +221,30 @@ built.
   `C:\Temp\next-player\bw-toggles\round1\after\dark-04-volume-effect.png`.
 - The export window opens at 300 x 300 DIP with a large empty area above the "Export..." button
   (`NextPlayer/Windows/ExportListWindow.xaml:9`); the manual's picture (6.2) shows it so. Donald.
+- A paused track is not marked as paused: its row and the "Now" panel lose the play triangle and look like an idle
+  row with a position; only the frozen clock and the enabled "Resume" tell. The status bar says "Triggers: 0" during
+  the pause although a trigger waits ("Triggers: 1 Next: ..." again after "Resume"). Run 2026-12-26 (live-run
+  `S2a-paused.png`), Vibeke.
+- The editor shows the stored volume and balance (90 % / 70 % for "Love letters") while its effects drive the
+  sound; the effective volume is only in the row's small bar, the effective balance of a file nowhere (only the
+  panning effect's own row shows its value). Run 2026-12-26 (live-run S1, `S1b-indicators.png`), Vibeke.
+- The editor of a cross-fade item shows no start type: "Undiscovered creature" in the example keeps
+  `TimedFromStart` and starts by itself 7 s after the track before it, and neither its editor nor a control lets
+  the operator see or change that (its delay field doubles as the fade length). Run 2026-12-26, Vibeke.
+- A missing file is reported in two wordings: at load "Cannot open as audio file '<full path>'" (cut off at the
+  message list's width), at the start "File not found: <name>". Its round parallel button stays enabled. Run
+  2026-12-26 (live-run S3), Vibeke.
+- A volume effect added by the operator is named "Auto fade out", the name of the generated cross-fade fade-outs
+  (`PlayerActions/Data models/PlayerActionVolumeAutomation.vb:103`): the log line "Effect 'Auto fade out' ended" can
+  mean either. Run 2026-12-26 (key `.`), Vibeke.
+- The add bar's flyouts do not open by UI Automation while the desktop is locked (invoking the group buttons does
+  nothing after the lock); unlocked they open. Whether an inactive, unlocked window refuses too is not known. Opened
+  by UI Automation, two flyouts can be open at once (nothing closes the first). Run 2026-12-25 23:58, Vibeke.
+- The round button beside the editor's volume bar (set to maximum) has no help text in UI Automation; the duration
+  text of an effect row ("Bounce") has no tool tip while those of the files have. Run (`tree`), Vibeke.
+- Log wording: "Trigger 'X' activated because 'Love letters' position is between 1650 and 1650" gives the playlist
+  clock, not the named track's position; "Started main action 'Love letters'" is logged for a file that then
+  cannot start (`NotificationCollection.vb:210`, `AudioPlaybackLibrary.vb:550`). Run 2026-12-26, Vibeke.
 
 
 - A file dropped on the middle band of a playlist row, before either drop mark appears, is inserted before that row
@@ -272,3 +314,8 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   installed; `Speak_Mix` needs a Russian voice for its Cyrillic words (a hosted runner has none: 199718 bytes
   instead of 415274). They could report inconclusive when a voice is missing. CI leaves `Speak_Mix` out.
   `VoiceControlLibraryTests/SpeechSynthesizerTests.cs:52, 77`. CI run 2026-12-24, Steve.
+- Smoke S2 takes 33 to 45 s only while the desktop is locked: every UI Automation pattern call into the player
+  (Invoke, Select, Expand, Collapse) then takes about 2.0 s (0.1 to 0.4 s unlocked; property reads and `FindAll`
+  stay fast), and S2 makes about 14 of them. All S2 times since 2026-12-23 follow the lock state (7 to 13 s while
+  unlocked, 33 to 45 s while locked); not a regression of the player. The timeouts of S1 and S7 above may have the
+  same cause. Timed step by step, run 2026-12-26 (live-run S10b, S10d), Vibeke.

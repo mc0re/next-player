@@ -94,16 +94,19 @@ are in `smoke-lib.ps1` (dot-source it to drive the player by hand: `Get-NowName`
 The player saves a changed playlist by itself one second after the change (setting `SavePlaylistOnChange`, on by
 default); it writes into the copy under `C:\Temp`, never into the repository.
 
-"Increase relative volume of the selected action" leaves the selected action alone and multiplies the volume of
-every other action by 0.95; "Decrease" multiplies them by 1.05. The pair does not restore the old values (x 0.9975).
+"Increase relative volume of the selected action" raises the selected action by one step (x 1.05); only what it
+cannot take at full volume lowers all the others. "Decrease" raises all the others by the step; only what the
+loudest of them cannot take at full volume lowers the selected action. Every save writes the log line
+`Saved playlist '<file>', <n> items.`
 
 1. Select the row `Flute music` (UI Automation selection; `player.ps1` cannot do this).
 2. `invoke "Increase relative volume of the selected action"`.
-3. Pass when: within 10 s the copy's `.tpl` is newer and a `.tpl.bak` exists (the automatic save writes no log
-   line), the file parses with 22 items, `Big Ben chime, 5 sec after start` has `Volume` 0.361 (0.38 x 0.95) and
-   `Flute music` still 0.24.
-4. `invoke "Decrease relative volume of the selected action"`; pass when the file is saved again with `Big Ben`
-   at 0.37905 (x 1.05).
+3. Pass when: within 10 s the copy's `.tpl` is newer, a `.tpl.bak` exists and the log has `Saved playlist '...', 22
+   items.`; the file parses with 22 items, `Flute music` has `Volume` 0.252 (0.24 x 1.05) and `Big Ben chime, 5 sec
+   after start` still 0.38.
+4. `invoke "Decrease relative volume of the selected action"`; other actions are at full volume, so `Flute music`
+   is lowered back. Pass when the file is saved again with `Flute music` at 0.24 and `Big Ben` at 0.38, and a second
+   `Saved playlist` line is logged.
 5. Evidence: `S6-saved.png`.
 
 ### S7 Playback: next, pause, resume, next, reset (21 s, plays sound)

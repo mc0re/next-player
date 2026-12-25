@@ -187,27 +187,32 @@ $Scenarios.S5 = @{ Title = 'Export dialog (counts only, nothing written)'; Body 
 }
 
 $Scenarios.S6 = @{ Title = 'Edit and automatic save (XML round trip)'; Body = {
-        # "Increase relative volume" lowers every other action by 5 % (multiplied by 0.95); "Decrease" raises them by
-        # 5 % (1.05): the pair leaves 0.9975 of the volume, so the file is not byte-identical afterwards.
+        # "Increase relative volume" raises the selected action by one step (x 1.05); only what it cannot take at full
+        # volume lowers the others. "Decrease" raises the others by the step; only what the loudest of them cannot take
+        # at full volume lowers the selected action. 'Flute music' (0.24) takes the raise; other actions are at full
+        # volume, so "Decrease" lowers it back: the file holds the old values again. Every save writes a log line.
         $before = (Get-Item $PlaylistFile).LastWriteTime
         $volume = { param($n) (Read-Playlist).PlayerActionCollection.Items.ChildNodes | Where-Object { $_.Name -eq $n } | ForEach-Object { [double]$_.Volume } }
+        $saves = { @(Get-LogSince $script:ScenarioStart | Where-Object { $_ -match "Saved playlist '.*', 22 items\." }).Count }
         $flute0 = & $volume 'Flute music'
         $ben0 = & $volume 'Big Ben chime, 5 sec after start'
         Select-PlaylistRow 'Flute music*' | Out-Null
         Wait-Pass { Test-Enabled 'Increase relative volume of the selected action' } 5 'volume buttons enabled for the selected file'
         Invoke-Ui -Tip 'Increase relative volume of the selected action'
-        Wait-Pass { (Get-Item $PlaylistFile).LastWriteTime -gt $before } 10 'playlist saved to its file within 10 s of the change (no log line: the automatic save does not log)'
+        Wait-Pass { (Get-Item $PlaylistFile).LastWriteTime -gt $before } 10 'playlist saved to its file within 10 s of the change'
+        Wait-Pass { (& $saves) -ge 1 } 5 'log: "Saved playlist ''...'', 22 items."'
         $x = Read-Playlist
         Assert-True ($x.PlayerActionCollection.Items.ChildNodes.Count -eq 22) 'saved file parses, 22 items'
         Assert-True (Test-Path "$PlaylistFile.bak") 'previous version kept as .tpl.bak'
         $ben1 = & $volume 'Big Ben chime, 5 sec after start'
         $flute1 = & $volume 'Flute music'
-        Assert-True ([math]::Abs($ben1 - $ben0 * 0.95) -lt 0.0001) "other action lowered: 'Big Ben' $ben0 -> $ben1 (x 0.95)"
-        Assert-True ($flute1 -eq $flute0) "selected action unchanged: 'Flute music' $flute0 -> $flute1"
+        Assert-True ([math]::Abs($flute1 - $flute0 * 1.05) -lt 0.0001) "selected action raised: 'Flute music' $flute0 -> $flute1 (x 1.05)"
+        Assert-True ($ben1 -eq $ben0) "other action unchanged: 'Big Ben' $ben0 -> $ben1"
         Save-Shot "$Out\S6-saved.png"
         $mid = (Get-Item $PlaylistFile).LastWriteTime
         Invoke-Ui -Tip 'Decrease relative volume of the selected action'
-        Wait-Pass { (Get-Item $PlaylistFile).LastWriteTime -gt $mid -and [math]::Abs((& $volume 'Big Ben chime, 5 sec after start') - $ben0 * 0.9975) -lt 0.0001 } 10 "after 'Decrease': saved again, 'Big Ben' $($ben0 * 0.9975) (x 1.05)"
+        Wait-Pass { (Get-Item $PlaylistFile).LastWriteTime -gt $mid -and (& $volume 'Flute music') -eq $flute0 -and (& $volume 'Big Ben chime, 5 sec after start') -eq $ben0 } 10 "after 'Decrease': saved again, 'Flute music' back to $flute0, 'Big Ben' still $ben0"
+        Wait-Pass { (& $saves) -ge 2 } 5 'log: a second "Saved playlist" line for the second change'
     }
 }
 

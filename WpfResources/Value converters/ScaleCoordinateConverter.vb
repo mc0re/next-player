@@ -4,6 +4,7 @@
 ''' - Maximum value for that coordinate
 ''' - Maximum value for the result
 ''' - Twice the offset (to center)
+''' - Optional: minimum value for that coordinate (0 if not given)
 ''' </summary>
 ''' <remarks></remarks>
 <ValueConversion(GetType(Double), GetType(Double), ParameterType:=GetType(String))>
@@ -31,12 +32,13 @@ Public Class ScaleCoordinateConverter
 
 		Dim maxOut = CDbl(values(2))
 		Dim offset = CDbl(values(3))
+		Dim minIn = If(values.Length > 4, CDbl(values(4)), 0.0)
 
-		If maxIn = 0 Then
+		If maxIn - minIn = 0 Then
 			Return c
 		End If
 
-		Return c / maxIn * maxOut - offset / 2
+		Return (c - minIn) / (maxIn - minIn) * maxOut - offset / 2
 	End Function
 
 

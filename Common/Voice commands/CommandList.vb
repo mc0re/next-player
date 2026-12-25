@@ -48,6 +48,7 @@
             {"NewPlaylistCommand", "Create a new playlist", "New list", CommandFlags.Confirm},
             {"AddFilesCommand", "Add file(s) to playlist", "Add file"},
             {"AddAutoVolumeCommand", "Add a volume automation to playlist", "Add volume automation"},
+            {"AddAutoPanningCommand", "Add a panning automation to playlist", "Add panning automation"},
             {"AddCommentCommand", "Add command to playlist", "Add comment"},
             {"AddPowerPointCommand", "Add slide control to playlist", "Add slide"},
             {"AddTextCommand", "Add text control to playlist", "Add text"},

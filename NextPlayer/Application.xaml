@@ -35,6 +35,7 @@ ShutdownMode="OnMainWindowClose">
 				<ResourceDictionary Source="Skins/SetSlideControl.xaml"/>
 				<ResourceDictionary Source="Skins/ScrollModeControl.xaml"/>
 				<ResourceDictionary Source="Skins/SoundPositionModeControl.xaml"/>
+				<ResourceDictionary Source="Skins/CoordinateAxisSelector.xaml"/>
 				<ResourceDictionary Source="Skins/CoordinatesEditorControl.xaml"/>
 				
 				<!-- Larger controls with sliders and editors -->

@@ -5,6 +5,11 @@
 - Main window: `NextPlayer/Windows/PlayerWindow.xaml`. Left pane (min 288 px): tool bar, playlist, add / move /
   delete buttons - 8 round buttons of 36 px, the bar is full. Right pane (min 358 px; window min 700 px): clock,
   "Now" / "Next" panels, transport bar, action editor, "Follow" check boxes, message list.
+- Width at the window minimum with the own frame (`Skins/Window.xaml`: 1 px outline + 4 px inset per side):
+  700 = 10 frame + 288 + 5 splitter + 358 + 39 spare. A left pane of up to 327 px still fits 700.
+- The add bar is not in `PlayerWindow.xaml`: it is a `DockPanel` at the end of `PlaylistControlTemplate`
+  (`Skins/PlaylistControl.xaml`), i.e. inside the template of a `ListBox`. Consequences: its buttons are not in the
+  UI Automation tree (`Backlog.md`), and probably not reachable with Tab (read, not run).
 - Transport bar: 6 round buttons at the left (36 px, "Next" 56 px) and 2 volume buttons at the right = 308 px;
   one more 36 px button still fits the 358 px minimum, two do not.
 - Playlist row: `PlaylistItemFileTemplate` in `NextPlayer/Skins/PlaylistControl.xaml`. The "Now" and "Next" panels
@@ -67,6 +72,21 @@
   Taken: Space, X, Z, S, D, R, Enter, Delete, Ctrl+Up, Ctrl+Down, `.`, `;`, 0-9, Shift+0-9. Window level: Ctrl+O,
   Ctrl+S, MediaNextTrack, MediaPlayPause, MediaStop. Taken by the "play from here" mark: Ctrl+M (set; a bare
   M was judged too easy to hit during a show), Shift+M (remove), Ctrl+Shift+M (remove all).
+- Free and reserved: `,` (`OemComma`) for "add panning effect". `PlaylistControl.TextInputHandler`
+  (`WpfResources/Controls`) turns typed characters into key events for those bindings: space, Enter, `.`, `,`, `+`,
+  `-`, letters and digits; `+` and `-` are mapped but bound to nothing; any other character logs a key error.
+  `;` is bound as `OemSemicolon` (the US position) and has no case there: on a Danish layout (`;` = Shift+comma)
+  it probably does nothing but log (read, not tried).
+- Adding: `Add...CommandExecuted` in `PlayerWindow.xaml.vb` can always execute (also during playback), insert
+  before the selected row (at the end without a selection), select the new row and leave the focus on the pressed
+  button (no `SetPlaylistInFocus`; Space then presses the button again). Other ways in: files dropped from Explorer
+  (`PlaylistControl.DropHandler`; a dropped text becomes a comment; Ctrl+drag copies a row), allowed by the
+  environment setting "Allow drag-and-drop on playlist" (`IsEditEnabled`, default on), which does not lock the
+  buttons.
+- `player.ps1 invoke <text>` matches tool tip, name or automation id exactly, in every window of the process,
+  and needs the invoke pattern: a `ToggleButton` is not found, a `Button` and a leaf `MenuItem` are. `Invoke-Ui` of
+  `tests/ui/smoke-lib.ps1` looks for `Button`s inside one window. An image button needs a tool tip, an element with
+  image and text an `AutomationProperties.Name`.
 - Voice phrases: `Common/Voice commands/CommandList.vb` (groups, description, default phrase, `Confirm` flag).
   Reserved by the same design: "Mark here", "Remove mark", "Remove all marks".
 - `IMessageLog.LogCommandExecuted` ("Playing <name>.", "Volume 0.80.") is spoken only. Text in the message list
@@ -74,6 +94,46 @@
   "--- <reason>" and does not clear. Identical consecutive lines are written once.
 - A change of a property marked `<XmlIgnore>` does not make the playlist "modified"; `Clone` (copy of an action)
   copies only the saved properties.
+
+## Effects (volume, panning)
+
+- Classes (`PlayerActions/Data models`): `PlayerActionAutomation` (base), `PlayerActionEffect` = the volume effect
+  (its file is `PlayerActionVolumeAutomation.vb`), `PlayerActionPanningAutomation`. A new volume effect is
+  `New PlayerActionEffect(GeneratedVolumeAutomationTypes.FadeOut)`. `EffectOperationTypes`: `Bypass`, `Assign`,
+  `Multiply` (ignores previous effects), `ChainMultiply` (after previous effects, the default).
+- `res:TypedTemplateSelector` matches the exact type, never a base class: a new action class needs its own entry in
+  `PlaylistTemplateSelector` (rows, "Now", "Next"), `ActionTemplateSelector` (editor,
+  `Skins/PlayerActionControl.xaml`), `VolumeBarSelector` (the bar of the status indicator,
+  `Skins/ActionStatusIndicator.xaml`) and `EffectListTemplateSelector` (the small round buttons on file rows).
+- Graph: `res:PointListEditor` (`WpfResources/Controls`, `Skins/PointListEditor.xaml`). Click on empty area adds a
+  point that follows the pointer, drag moves, the drag ends when the pointer leaves (no capture), right click on a
+  point removes it - the only way, nothing on screen says so. The tool tip follows while dragging; its format is
+  fixed in `PointControlTemplate`. The value range 0..1 is built in ("1 - y / height"). The row shows the curve with
+  `res:PointListProgressVisualizer`, 14 px high; the editor graph is half as long again as the last point unless
+  "Stop after" is checked (`NoDurationFactor="1.5"`).
+- Editor widths: 358 px right pane = 347 px inside an expander. A `ToggleImageSettingButtonStyle` button takes
+  34 px (32 + margin), a `ToggleTextButtonStyle` one 26, a `SquareImageButtonStyle` at `Height="22"` 24.
+- Precedents in the position editor (`Windows/AudioPositionEditorWindow.xaml`): the view switch "X-Y / Z-Y / X-Z" is
+  three `RadioButton`s in `ToggleTextButtonStyle`; the directions are worded "In front (+Y)", "Behind (-Y)",
+  "Above (+Z)", "Below (-Z)". The file's panning switch (`SoundPositionModeControl`) has the images
+  `PositionPanningImage` and `PositionCoordinatesImage`.
+- Designs: `C:\Temp\next-player\panning-effect\round1\panning-effect-design.md` (editor, row) and
+  `round2\add-bar-design.md` (add bar with flyouts); the user's decisions are in `.claude/tasks/panning-effect.md`.
+
+
+## Pop-ups and lists
+
+- The only pop-up of the player is the drop-down of the combo boxes (`Skins/ComboBox.xaml`): 1 px `FrameBrush` on
+  `BackgroundBrush`, `SystemDropShadowChrome`; the highlighted item (`ComboBoxItemContainerStyle`) takes
+  `SelectedBackgroundBrush`, a border of `SelectedFrameBrush` in the skin's `NextBorder` thickness (2 in all three
+  skins) and `SelectedForegroundBrush` - the look of the selected playlist row. There is no `ContextMenu` or
+  `MenuItem` style. Playlist rows have no hover look.
+- Commands inside a list: `EnvironmentSelector` (`Settings/EnvironmentSelector.xaml`) puts `res:NamedCommand` items
+  ("Make a copy", "Manage...") after a separator into a combo box. "..." (three dots) marks an item that opens a
+  dialog.
+- "Black and white": the selected colours are the background colours, so a selection or highlight shows only by
+  its white border; a pressed round button is light grey (lightness -0.2 of white) instead of white.
+
 
 ## Skins and brushes
 
@@ -131,6 +191,17 @@
   the scratchpad and crop with a few lines of `System.Drawing` (the Read tool scales a large picture down).
 - The geometry of every button image is in `Skins/Graphics.xaml` (`PathGeometry Figures`, 100 x 100 grid, pen 20):
   paste it into an SVG `path` and scale by content size / 120 (the pen counts into the bounds).
+- A generator exists, reuse it before drawing by hand: `C:\Temp\next-player\panning-effect\round2\src\` (`lib.js`:
+  the three skins' colours, the images of `Graphics.xaml`, round / square / toggle buttons, check box, text box,
+  expander, playlist rows, status indicator, effect graphs; `bar.js`: group button, flyout, the bottom of the left
+  pane; `build.js <folder>` writes the pages, `render.sh <name> <width> <height>` renders one). `C:\Temp` is not
+  kept for ever: if the folder is gone, the description here is what to rebuild.
+- Scale: the mock-ups are rendered at 2x (1 DIP = 2 image pixels); screenshots of the player on this machine are at
+  125 % (875 px = 700 DIP). The Read tool shrinks a picture wider or higher than about 2000 px: keep a page at or
+  below 1010 x 1100 CSS pixels, or crop the part to look at.
+- The manual as plain text: `powershell.exe -STA -File .claude\skills\rtf-check\rtf-text.ps1 -Path
+  NextPlayer\Resources\LocalHelp.rtf -Out <scratchpad>\manual.txt` (the `rtf-check` skill); section 3.3 lists the
+  add bar and its keys.
 - `node` is installed: contrast ratios (WCAG relative luminance) and hue distances for a colour proposal take a
   ten-line script; give the figures per skin in the spec.
 - Manual text without Word: strip the RTF of `NextPlayer/Resources/LocalHelp.rtf` with a few regular expressions

@@ -980,6 +980,20 @@ Class PlayerWindow
     End Sub
 
 
+    Private Sub AddAutoPanningCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
+        args.CanExecute = True
+    End Sub
+
+
+    Private Sub AddAutoPanningCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        AddActionToPlaylist(PlayerActionPanningAutomation.CreateDefault())
+
+        If Not My.Settings.SavePlaylistOnChange Then
+            IsListModified = True
+        End If
+    End Sub
+
+
     Private Sub AddPowerPointCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
         args.CanExecute = True
     End Sub

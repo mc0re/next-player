@@ -319,7 +319,7 @@
 				<RowDefinition/>
 			</Grid.RowDefinitions>
 
-			<res:ActionHeaderControl Template="{DynamicResource ActionHeaderTemplate}" HeaderText="Effect"/>
+			<res:ActionHeaderControl Template="{DynamicResource ActionHeaderTemplate}" HeaderText="Volume effect"/>
 
 			<Expander Grid.Row="1" Style="{DynamicResource ExpanderStyle}" Header="Common">
 				<ContentControl Content="{Binding}" ContentTemplate="{DynamicResource CommonPropertiesTemplate}"/>
@@ -338,18 +338,25 @@
 						<res:EffectTargetControl HorizontalAlignment="Right" Style="{DynamicResource EffectTargetControlStyle}"/>
 					</Grid>
 
-					<res:PointListEditor Grid.Row="1" Style="{DynamicResource PointListEditorStyle}"
+					<res:PointListEditor x:Name="PointEditor" Grid.Row="1" Style="{DynamicResource PointListEditorStyle}"
 										 Margin="0,10,0,0"
 										 NoDurationFactor="1.5"
 										 ItemsSource="{Binding AutomationPointList}"
 										 HasDuration="{Binding HasDuration}"
-										 Duration="{Binding Duration}"/>
+										 Duration="{Binding Duration}"
+										 Position="{Binding PlayPosition}"/>
 
 					<DockPanel Grid.Row="2">
 						<CheckBox x:Name="hasDuration" Style="{DynamicResource CheckBoxWithTextStyle}"
 								  IsChecked="{Binding HasDuration}"
 								  ToolTip="Whether the affected targets should be stopped"
 								  Content="Stop after"/>
+
+						<Button DockPanel.Dock="Right" Style="{DynamicResource SquareImageButtonStyle}" Height="22" Margin="6,0,0,0"
+								Content="{DynamicResource RemovePointImage}"
+								Command="{Binding RemoveSelectedPointCommand, ElementName=PointEditor}"
+								ToolTipService.ShowOnDisabled="True"
+								ToolTip="Remove selected point"/>
 
 						<TextBox Style="{DynamicResource TextBoxStyle}"
 								 IsEnabled="{Binding IsChecked, ElementName=hasDuration}"
@@ -358,6 +365,140 @@
 				</Grid>
 			</Expander>
 		</Grid>
+	</DataTemplate>
+
+
+	<!-- Panning effect action: in 3D one graph edits the selected axis, the other two are thin lines -->
+	<DataTemplate x:Key="PlayerActionPanningEffectTemplate" DataType="{x:Type act:PlayerActionPanningAutomation}">
+		<Grid>
+			<Grid.RowDefinitions>
+				<RowDefinition Height="Auto"/>
+				<RowDefinition Height="Auto"/>
+				<RowDefinition/>
+			</Grid.RowDefinitions>
+
+			<res:ActionHeaderControl Template="{DynamicResource ActionHeaderTemplate}" HeaderText="Panning effect"/>
+
+			<Expander Grid.Row="1" Style="{DynamicResource ExpanderStyle}" Header="Common">
+				<ContentControl Content="{Binding}" ContentTemplate="{DynamicResource CommonPropertiesTemplate}"/>
+			</Expander>
+
+			<Expander Grid.Row="2" Style="{DynamicResource ExpanderStyle}" Header="Effect settings">
+				<Grid>
+					<Grid.RowDefinitions>
+						<RowDefinition Height="Auto"/>
+						<RowDefinition Height="Auto"/>
+						<RowDefinition/>
+						<RowDefinition Height="Auto"/>
+					</Grid.RowDefinitions>
+
+					<Grid>
+						<StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+							<res:EffectTypeControl Style="{DynamicResource PanningEffectTypeControlStyle}"/>
+							<res:SoundPositionModeControl Style="{DynamicResource EffectPositionModeControlStyle}" Margin="8,0,0,0"/>
+						</StackPanel>
+
+						<res:EffectTargetControl HorizontalAlignment="Right" Style="{DynamicResource EffectTargetControlStyle}"/>
+					</Grid>
+
+					<!-- Appears and goes with an edit of the playlist, not with playback -->
+					<TextBlock x:Name="UnaffectedTargetsHint" Grid.Row="1" Style="{DynamicResource MainTextStyle}"
+							   TextWrapping="Wrap" Margin="0,4,0,0"
+							   Visibility="{Binding HasUnaffectedTargets, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
+							   Text="Targets in 3D or fixed to channels are not moved by this effect."/>
+
+					<Grid Grid.Row="2" Margin="0,10,0,0">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition/>
+						</Grid.ColumnDefinitions>
+
+						<TextBlock x:Name="TopLabel" Style="{DynamicResource MainTextStyle}"
+								   HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,6,0"
+								   Text="R"/>
+
+						<TextBlock x:Name="CentreLabel" Style="{DynamicResource MainTextStyle}"
+								   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0"
+								   Text="C"/>
+
+						<TextBlock x:Name="BottomLabel" Style="{DynamicResource MainTextStyle}"
+								   HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,6,0"
+								   Text="L"/>
+
+						<res:PointListEditor x:Name="PointEditor" Grid.Column="1" Style="{DynamicResource PanPointListEditorStyle}"
+											 NoDurationFactor="1.5"
+											 ItemsSource="{Binding AutomationPointList}"
+											 HasDuration="{Binding HasDuration}"
+											 Duration="{Binding Duration}"
+											 Position="{Binding PlayPosition}"/>
+					</Grid>
+
+					<DockPanel Grid.Row="3">
+						<CheckBox x:Name="hasDuration" Style="{DynamicResource CheckBoxWithTextStyle}"
+								  IsChecked="{Binding HasDuration}"
+								  ToolTip="Whether the affected targets should be stopped"
+								  Content="Stop after"/>
+
+						<Button DockPanel.Dock="Right" Style="{DynamicResource SquareImageButtonStyle}" Height="22" Margin="6,0,0,0"
+								Content="{DynamicResource RemovePointImage}"
+								Command="{Binding RemoveSelectedPointCommand, ElementName=PointEditor}"
+								ToolTipService.ShowOnDisabled="True"
+								ToolTip="Remove selected point"/>
+
+						<res:CoordinateAxisSelector x:Name="AxisSelector" DockPanel.Dock="Right" Margin="6,0,0,0"
+													Style="{DynamicResource CoordinateAxisSelectorStyle}"
+													Visibility="Collapsed"/>
+
+						<TextBox Style="{DynamicResource TextBoxStyle}"
+								 IsEnabled="{Binding IsChecked, ElementName=hasDuration}"
+								 Text="{Binding Duration}"/>
+					</DockPanel>
+				</Grid>
+			</Expander>
+		</Grid>
+
+		<DataTemplate.Triggers>
+			<!-- 3D: X is edited, Y and Z are reference lines -->
+			<DataTrigger Binding="{Binding PositionMode}" Value="{x:Static audio:PositionAutomationModes.Coordinates}">
+				<Setter Property="Text" TargetName="TopLabel" Value="1"/>
+				<Setter Property="Text" TargetName="CentreLabel" Value="0"/>
+				<Setter Property="Text" TargetName="BottomLabel" Value="-1"/>
+				<Setter Property="Text" TargetName="UnaffectedTargetsHint"
+						Value="Targets using panning or fixed to channels are not moved by this effect."/>
+				<Setter Property="Visibility" TargetName="AxisSelector" Value="Visible"/>
+				<Setter Property="PointToolTipFormat" TargetName="PointEditor" Value="Time {0:f0} ms, X {1:f2}"/>
+				<Setter Property="ReferencePoints" TargetName="PointEditor" Value="{Binding YPointList}"/>
+				<Setter Property="ReferenceLabel" TargetName="PointEditor" Value="Y"/>
+				<Setter Property="SecondReferencePoints" TargetName="PointEditor" Value="{Binding ZPointList}"/>
+				<Setter Property="SecondReferenceLabel" TargetName="PointEditor" Value="Z"/>
+			</DataTrigger>
+
+			<MultiDataTrigger>
+				<MultiDataTrigger.Conditions>
+					<Condition Binding="{Binding PositionMode}" Value="{x:Static audio:PositionAutomationModes.Coordinates}"/>
+					<Condition Binding="{Binding SelectedAxis, ElementName=AxisSelector}" Value="{x:Static res:CoordinateAxes.Y}"/>
+				</MultiDataTrigger.Conditions>
+
+				<Setter Property="ItemsSource" TargetName="PointEditor" Value="{Binding YPointList}"/>
+				<Setter Property="PointToolTipFormat" TargetName="PointEditor" Value="Time {0:f0} ms, Y {1:f2}"/>
+				<Setter Property="ReferencePoints" TargetName="PointEditor" Value="{Binding AutomationPointList}"/>
+				<Setter Property="ReferenceLabel" TargetName="PointEditor" Value="X"/>
+			</MultiDataTrigger>
+
+			<MultiDataTrigger>
+				<MultiDataTrigger.Conditions>
+					<Condition Binding="{Binding PositionMode}" Value="{x:Static audio:PositionAutomationModes.Coordinates}"/>
+					<Condition Binding="{Binding SelectedAxis, ElementName=AxisSelector}" Value="{x:Static res:CoordinateAxes.Z}"/>
+				</MultiDataTrigger.Conditions>
+
+				<Setter Property="ItemsSource" TargetName="PointEditor" Value="{Binding ZPointList}"/>
+				<Setter Property="PointToolTipFormat" TargetName="PointEditor" Value="Time {0:f0} ms, Z {1:f2}"/>
+				<Setter Property="ReferencePoints" TargetName="PointEditor" Value="{Binding AutomationPointList}"/>
+				<Setter Property="ReferenceLabel" TargetName="PointEditor" Value="X"/>
+				<Setter Property="SecondReferencePoints" TargetName="PointEditor" Value="{Binding YPointList}"/>
+				<Setter Property="SecondReferenceLabel" TargetName="PointEditor" Value="Y"/>
+			</MultiDataTrigger>
+		</DataTemplate.Triggers>
 	</DataTemplate>
 
 	
@@ -522,6 +663,7 @@
 	<res:TypedTemplateSelector x:Key="ActionTemplateSelector" DefaultTemplate="{StaticResource PlayerActionUnsupportedTemplate}">
 		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionFile}" Template="{StaticResource PlayerActionFileTemplate}" />
 		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionEffect}" Template="{StaticResource PlayerActionEffectTemplate}" />
+		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionPanningAutomation}" Template="{StaticResource PlayerActionPanningEffectTemplate}" />
 		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionPowerPoint}" Template="{StaticResource PlayerActionPptCommandTemplate}" />
 		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionText}" Template="{StaticResource PlayerActionTextTemplate}" />
 		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionComment}" Template="{StaticResource PlayerActionCommentTemplate}" />

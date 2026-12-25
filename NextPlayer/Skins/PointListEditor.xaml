@@ -8,6 +8,7 @@
     
 	<res:MaxPositionConverter x:Key="MaxPositionConverter"/>
 	<res:PointsToPathConverter x:Key="PointsToPathConverter"/>
+	<res:PointsToPathConverter x:Key="PanPointsToPathConverter" MinimumY="-1" HoldsFirstValue="True" EmptyValue="0"/>
 	<res:ClipRectConverter x:Key="ClipRectConverter"/>
 	<res:BooleanToVisibilityConverter x:Key="BooleanToVisibleCollapsedConverter"/>
 	<common:StringFormatConverter x:Key="StringFormatConverter"/>
@@ -74,7 +75,80 @@
 		</Grid>
 	</ControlTemplate>
 
-	
+
+	<!-- Panning effect: the area grows from the centre line (BorderBrush) to both sides; a line marks the position -->
+	<ControlTemplate x:Key="PanPointListProgressVisualizerTemplate" TargetType="{x:Type res:PlayPositionControl}">
+		<Grid>
+			<Grid.LayoutTransform>
+				<ScaleTransform ScaleY="-1"/>
+			</Grid.LayoutTransform>
+
+			<Border Name="PART_Track" HorizontalAlignment="Left" Background="Transparent">
+				<Image Stretch="Fill">
+					<Image.Source>
+						<DrawingImage>
+							<DrawingImage.Drawing>
+								<DrawingGroup>
+									<DrawingGroup.Children>
+										<!-- Make sure the Ymax is 1 -->
+										<GeometryDrawing Brush="Transparent" Geometry="M0,0 V1 H1 V0 Z"/>
+										<!-- The diagram itself -->
+										<GeometryDrawing Brush="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}"
+														 Geometry="{Binding TrackGeometry, RelativeSource={RelativeSource TemplatedParent}}">
+											<GeometryDrawing.Pen>
+												<Pen Brush="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}" Thickness="0"/>
+											</GeometryDrawing.Pen>
+										</GeometryDrawing>
+									</DrawingGroup.Children>
+								</DrawingGroup>
+							</DrawingImage.Drawing>
+						</DrawingImage>
+					</Image.Source>
+				</Image>
+			</Border>
+
+			<!-- The played part, its right edge is the position line -->
+			<Border Name="PART_Indicator" HorizontalAlignment="Left"
+					BorderThickness="0,0,1,0" BorderBrush="{TemplateBinding Foreground}">
+				<Image Stretch="Fill">
+					<Image.Source>
+						<DrawingImage>
+							<DrawingImage.Drawing>
+								<DrawingGroup ClipGeometry="{Binding Position, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ClipRectConverter}}">
+									<DrawingGroup.Children>
+										<!-- Make sure the Ymax is 1 -->
+										<GeometryDrawing Brush="Transparent" Geometry="M0,0 V1 H1 V0 Z"/>
+										<!-- The diagram itself -->
+										<GeometryDrawing Brush="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"
+														 Geometry="{Binding TrackGeometry, RelativeSource={RelativeSource TemplatedParent}}">
+											<GeometryDrawing.Pen>
+												<Pen Brush="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" Thickness="0"/>
+											</GeometryDrawing.Pen>
+										</GeometryDrawing>
+									</DrawingGroup.Children>
+								</DrawingGroup>
+							</DrawingImage.Drawing>
+						</DrawingImage>
+					</Image.Source>
+				</Image>
+			</Border>
+
+			<Rectangle Height="1" VerticalAlignment="Center" IsHitTestVisible="False" SnapsToDevicePixels="True"
+					   Fill="{TemplateBinding BorderBrush}"/>
+
+			<ContentPresenter Content="{Binding}"
+							  ContentTemplate="{Binding TrackOverlay, RelativeSource={RelativeSource TemplatedParent}}"/>
+		</Grid>
+
+		<ControlTemplate.Triggers>
+			<!-- No position line before the start -->
+			<Trigger Property="Position" Value="00:00:00">
+				<Setter Property="BorderThickness" TargetName="PART_Indicator" Value="0"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
 	<DataTemplate x:Key="StopBarTemplate" DataType="{x:Type act:AutomationPointCollection}">
 		<Border Name="StopLine"
 				HorizontalAlignment="Right" Width="2"
@@ -89,12 +163,13 @@
 		<Setter Property="Foreground" Value="{DynamicResource EffectPlainBrush}"/>
 		<Setter Property="TrackOverlay" Value="{DynamicResource StopBarTemplate}"/>
 		<Setter Property="Margin" Value="2"/>
+		<!-- The graph's own duration, as the points layer and the played part use it -->
 		<Setter Property="Maximum">
 			<Setter.Value>
 				<MultiBinding Converter="{StaticResource MaxPositionConverter}">
 					<Binding Path="Points" RelativeSource="{RelativeSource Self}"/>
-					<Binding Path="HasDuration"/>
-					<Binding Path="Duration"/>
+					<Binding Path="HasDuration" RelativeSource="{RelativeSource Self}"/>
+					<Binding Path="Duration" RelativeSource="{RelativeSource Self}"/>
 					<Binding Path="NoDurationFactor" RelativeSource="{RelativeSource Self}"/>
 					<Binding Path="PointsVersion" RelativeSource="{RelativeSource Self}"/>
 				</MultiBinding>
@@ -104,8 +179,8 @@
 			<Setter.Value>
 				<MultiBinding Converter="{StaticResource PointsToPathConverter}">
 					<Binding Path="Points" RelativeSource="{RelativeSource Self}"/>
-					<Binding Path="HasDuration"/>
-					<Binding Path="Duration"/>
+					<Binding Path="HasDuration" RelativeSource="{RelativeSource Self}"/>
+					<Binding Path="Duration" RelativeSource="{RelativeSource Self}"/>
 					<Binding Path="NoDurationFactor" RelativeSource="{RelativeSource Self}"/>
 					<Binding Path="PointsVersion" RelativeSource="{RelativeSource Self}"/>
 				</MultiBinding>
@@ -114,29 +189,73 @@
 	</Style>
 
 
+	<Style x:Key="PanPointListVisualizerStyle" TargetType="{x:Type res:PointListProgressVisualizer}"
+		   BasedOn="{StaticResource PointListVisualizerStyle}">
+		<Setter Property="Template" Value="{DynamicResource PanPointListProgressVisualizerTemplate}"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource GraphicsMarkBrush}"/>
+		<Setter Property="TrackGeometry">
+			<Setter.Value>
+				<MultiBinding Converter="{StaticResource PanPointsToPathConverter}">
+					<Binding Path="Points" RelativeSource="{RelativeSource Self}"/>
+					<Binding Path="HasDuration" RelativeSource="{RelativeSource Self}"/>
+					<Binding Path="Duration" RelativeSource="{RelativeSource Self}"/>
+					<Binding Path="NoDurationFactor" RelativeSource="{RelativeSource Self}"/>
+					<Binding Path="PointsVersion" RelativeSource="{RelativeSource Self}"/>
+				</MultiBinding>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+
+	<!-- Curves of a 3D panning effect that are not edited: thin lines with an edge, named at their right end -->
+	<Style x:Key="PointListReferenceCurvesStyle" TargetType="{x:Type res:PointListReferenceCurves}">
+		<Setter Property="Stroke" Value="{DynamicResource GraphicsMarkBrush}"/>
+		<Setter Property="OutlineBrush" Value="{DynamicResource ButtonTextBrush}"/>
+		<Setter Property="Foreground" Value="{DynamicResource MainTextBrush}"/>
+		<Setter Property="FontSize" Value="{res:SkinBinding MainFontSize}"/>
+		<Setter Property="FontWeight" Value="Bold"/>
+		<Setter Property="IsHitTestVisible" Value="False"/>
+		<Setter Property="Focusable" Value="False"/>
+		<Setter Property="ClipToBounds" Value="True"/>
+		<Setter Property="SnapsToDevicePixels" Value="True"/>
+	</Style>
+
+
+	<!-- The same in a playlist row: 1 px lines only -->
+	<Style x:Key="RowReferenceCurvesStyle" TargetType="{x:Type res:PointListReferenceCurves}"
+		   BasedOn="{StaticResource PointListReferenceCurvesStyle}">
+		<Setter Property="OutlineBrush" Value="{x:Null}"/>
+		<Setter Property="DotSize" Value="0"/>
+	</Style>
+
+
 	<ControlTemplate x:Key="PointControlTemplate" TargetType="{x:Type res:PointListEditorPoint}">
 		<Grid>
+			<!-- The editor fills the tool tip in the format of PointListEditor.PointToolTipFormat -->
 			<Ellipse Width="16" Height="16"
 					 HorizontalAlignment="Center" VerticalAlignment="Center"
 					 Fill="Transparent"
 					 ToolTipService.InitialShowDelay="0" ToolTipService.BetweenShowDelay="0" ToolTipService.ShowDuration="120000">
 
 				<Ellipse.ToolTip>
-					<ToolTip>
-						<MultiBinding Converter="{StaticResource StringFormatConverter}" ConverterParameter="Time {0:f0} ms, value {1:f2}">
-							<Binding Path="X"/>
-							<Binding Path="Y"/>
-						</MultiBinding>
-					</ToolTip>
+					<ToolTip/>
 				</Ellipse.ToolTip>
 			</Ellipse>
 
-			<Ellipse Width="8" Height="8"
+			<Ellipse Name="Ring" Width="8" Height="8"
 					 IsHitTestVisible="False"
 					 HorizontalAlignment="Center" VerticalAlignment="Center"
 					 Stroke="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}"
 					 StrokeThickness="2"/>
 		</Grid>
+
+		<ControlTemplate.Triggers>
+			<!-- The selected point (pressed last) is filled -->
+			<DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type res:RelativePositionContainer}}}" Value="True">
+				<Setter Property="Fill" TargetName="Ring"
+						Value="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}"/>
+			</DataTrigger>
+		</ControlTemplate.Triggers>
 	</ControlTemplate>
 	
 	
@@ -168,6 +287,7 @@
 					<Binding Path="MaxInputY" RelativeSource="{RelativeSource Self}"/>
 					<Binding Path="MaxOutputY" RelativeSource="{RelativeSource Self}"/>
 					<Binding Path="ActualHeight" RelativeSource="{RelativeSource Self}"/>
+					<Binding Path="MinInputY" RelativeSource="{RelativeSource Self}"/>
 				</MultiBinding>
 			</Setter.Value>
 		</Setter>
@@ -181,39 +301,63 @@
 	
 	<ControlTemplate x:Key="PointListEditorTemplate" TargetType="{x:Type res:PointListEditor}">
 		<Grid Cursor="/Resources/AddCursor.cur">
-			<res:PointListProgressVisualizer x:Name="bg"
-											   Style="{DynamicResource PointListVisualizerStyle}"
+			<!-- The graph: the points are placed and the mouse is measured on its area -->
+			<res:PointListProgressVisualizer x:Name="PART_Graph"
+											   Style="{TemplateBinding GraphStyle}"
 											   Points="{Binding ItemsSource, RelativeSource={RelativeSource TemplatedParent}}"
 											   HasDuration="True"
 											   Duration="{Binding DrawingDuration, RelativeSource={RelativeSource TemplatedParent},
 														  Converter={StaticResource MillisecondsToTimeSpanConverter}}"
+											   Position="{TemplateBinding Position}"
 											   ShowEndBar="{Binding HasDuration, RelativeSource={RelativeSource TemplatedParent}}"
 											   NoDurationFactor="1"
 											   IsIndicatorMoveable="False"/>
-			
+
+			<res:PointListReferenceCurves Style="{DynamicResource PointListReferenceCurvesStyle}"
+										  Margin="{Binding Margin, ElementName=PART_Graph}"
+										  Points="{TemplateBinding ReferencePoints}"
+										  Label="{TemplateBinding ReferenceLabel}"
+										  SecondPoints="{TemplateBinding SecondReferencePoints}"
+										  SecondLabel="{TemplateBinding SecondReferenceLabel}"
+										  MinimumY="{TemplateBinding MinimumY}"
+										  Duration="{Binding DrawingDuration, RelativeSource={RelativeSource TemplatedParent}}"/>
+
 			<Grid Background="{x:Null}" Visibility="{TemplateBinding IsEnabled, Converter={StaticResource BooleanToVisibleCollapsedConverter}}">
 				<Grid.LayoutTransform>
 					<ScaleTransform ScaleY="-1"/>
 				</Grid.LayoutTransform>
-				
-				<ItemsPresenter Margin="{Binding Margin, ElementName=bg}"
+
+				<ItemsPresenter Margin="{Binding Margin, ElementName=PART_Graph}"
 								res:RelativePositionContainer.MaxInputX="{Binding DrawingDuration, RelativeSource={RelativeSource TemplatedParent}}"
 								res:RelativePositionContainer.MaxOutputX="{Binding ActualWidth, RelativeSource={RelativeSource Self}}"
+								res:RelativePositionContainer.MinInputY="{Binding MinimumY, RelativeSource={RelativeSource TemplatedParent}}"
 								res:RelativePositionContainer.MaxOutputY="{Binding ActualHeight, RelativeSource={RelativeSource Self}}"/>
 
 			</Grid>
 		</Grid>
 	</ControlTemplate>
-	
-	
+
+
 	<Style x:Key="PointListEditorStyle" TargetType="{x:Type res:PointListEditor}">
 		<Setter Property="Template" Value="{DynamicResource PointListEditorTemplate}"/>
+		<Setter Property="GraphStyle" Value="{DynamicResource PointListVisualizerStyle}"/>
 		<Setter Property="MinHeight" Value="10"/>
 		<Setter Property="ItemsPanel" Value="{DynamicResource PointListEditorPanel}"/>
 		<Setter Property="ItemContainerStyle" Value="{DynamicResource PointContainerStyle}"/>
 		<Setter Property="ItemTemplate" Value="{DynamicResource PointListItemTemplate}"/>
 		<Setter Property="BorderBrush" Value="{DynamicResource EffectPlainBrush}"/>
 		<Setter Property="Foreground" Value="{DynamicResource MainTextBrush}"/>
+	</Style>
+
+
+	<!-- Panning effect: values -1 (left, bottom) to 1 (right, top), a point near the centre line snaps to it;
+		 the graph keeps room for both halves (the action editor scrolls instead of squeezing it) -->
+	<Style x:Key="PanPointListEditorStyle" TargetType="{x:Type res:PointListEditor}" BasedOn="{StaticResource PointListEditorStyle}">
+		<Setter Property="GraphStyle" Value="{DynamicResource PanPointListVisualizerStyle}"/>
+		<Setter Property="MinHeight" Value="64"/>
+		<Setter Property="MinimumY" Value="-1"/>
+		<Setter Property="ZeroSnapDistance" Value="3"/>
+		<Setter Property="PointToolTipFormat" Value="Time {0:f0} ms, panning {1:p0}"/>
 	</Style>
 	
 </ResourceDictionary>

@@ -70,7 +70,14 @@
 - Hit areas can be checked without the player and without the mouse: Windows PowerShell 5.1 (STA), load
   `WpfResources.dll`, `XamlReader.Parse` the skin file and a reduced template, `Measure` / `Arrange` / `UpdateLayout`
   the control, then `VisualTreeHelper.HitTest` along a line. UI Automation `FromPoint` cannot: it answers by the
-  peers' bounding rectangles (a splitter reports its 1 DIP), and rows expose no children.
+  peers' bounding rectangles (a splitter reports its 1 DIP), and rows expose no children. The simple
+  `HitTest(visual, point)` ignores `IsHitTestVisible`: use the overload with a `HitTestFilterCallback` that skips
+  such elements (`ContinueSkipSelfAndChildren`); `InputHitTest` answers nothing off-screen (no presentation source).
+  Unresolved `DynamicResource` brushes are null (a trigger setting a fill from them shows nothing): stub every
+  brush the template uses; a `Cursor="/Resources/....cur"` fails off-screen, replace it before parsing. A press can
+  be simulated by raising `UIElement.MouseDownEvent` on a template element (`GetPosition` returns 0,0 then).
+  Example with point editor, selection and removal: `C:\Temp\next-player\panning-effect\round3\scripts\hit-check.ps1`,
+  `select-check.ps1`. In PowerShell `$p` and `$P` are the same variable.
 - Layout clip: an element arranged larger than its slot (slot = cell plus the negative margins) is clipped to it,
   and a render transform applies after the clip. A mark element placed right of the mark in a narrow end column
   lost its pennant that way; place overflow on the wide side of the mark.
@@ -104,14 +111,30 @@
 - Converters shared by name across skin files (`EnumToFalseTrueConverter`, `BooleanNotConverter`) are declared
   per file; declare them locally rather than rely on another dictionary.
 
+## Effect graphs
+
+- `PointListEditor` (`WpfResources/Controls`, template in `Skins/PointListEditor.xaml`): the graph is `PART_Graph`
+  with `Style="{TemplateBinding GraphStyle}"`; mouse positions are measured against it (not the editor, whose
+  2 DIP margin shifted them). Value range: `MinimumY` (0 volume, -1 panning) on the editor, `MinInputY` inherited by
+  the point containers, `PointsToPathConverter.MinimumY` for the area; the geometry is normalised to 0..1, so the
+  clip and the "Ymax is 1" rectangle are the same for both. `AutomationPointCollection.MinimumY` clamps added values.
+- Selection: `SelectedPoint` (read-only DP) set on a left press, cleared when the list is replaced or the point
+  removed; containers get `RelativePositionContainer.IsSelected`; the ring fills by a `DataTrigger` on it.
+- Point tool tips are filled in code (`ToolTipOpening`, never handled: a handled event cancels the tool tip), since
+  the format is an editor property (`PointToolTipFormat`).
+- Other curves on the same time axis: `PointListReferenceCurves` (not hit-testable, drawn between graph and
+  points); include them in `MaxPositionConverter` (values after index 3) so the time axis covers them.
+- `PointListVisualizerStyle` must bind `HasDuration` / `Duration` to the control itself: the rows set them (row
+  duration already computed, `HasDuration="True"`), the editor passes its `DrawingDuration`.
+
 ## Window, commands
 
 - Default window of a fresh settings file: 875 x 1000 px = 700 x 800 DIP at 125 % (the machine's scaling); 700 DIP
   is also `MinWidth`; there is no `MinHeight`. Measure UI Automation rectangles in px and divide by 1.25.
 - Editor height: `ActionControl` sits in `ActionScroller` (`PlayerActionScrollViewerStyle`, own template without
   the shared corner row, which would take 1 px of viewport) with `MinHeight` bound to the viewport, so star rows
-  still fill. Only a file action scrolls (`KeepsContentHeight` switches the style to `Auto`; others keep
-  `Disabled` and size as before). `PlayerActionControl.RequiredHeight` is the content height measured under the
+  still fill. Only a file action and a panning effect scroll (`KeepsContentHeight` switches the style to `Auto`;
+  others keep `Disabled` and size as before; a squeezed panning graph was 30 DIP for both halves). `PlayerActionControl.RequiredHeight` is the content height measured under the
   infinite constraint of the scroll viewer (`MinHeight` is applied in `MeasureCore`, outside `MeasureOverride`, so it
   does not pollute it); the message list row's `MaxHeight` = panel - splitter - "Follow" row - required height,
   at least 80 (`RemainingLengthConverter`), so the list gives way first and the editor scrolls only below that.
@@ -173,6 +196,14 @@
   dialogs closed by their own close button, the three skins). Rectangles need a DPI-aware process
   (`SetProcessDpiAwarenessContext(-4)` first). Monitors here: primary 1920 x 1080 at 125 %, second at 100 %.
 - In PowerShell `@($null).Count` is 1: count hash table entries with `ContainsKey`.
+- A playlist key without real input: post `WM_CHAR` (0x0102) with the character to the player's main window
+  (`PostMessage`, after selecting a row by UI Automation): WPF turns it into text input for the focused playlist
+  (`,` added a panning effect). Radio-like toggle buttons (operation, mode, axis) take
+  `SelectionItemPattern.Select` and report `IsSelected`. Scripts:
+  `C:\Temp\next-player\panning-effect\round3\scripts\pan-lib.ps1`, `phase-a.ps1`, `phase-b.ps1`.
+- Runs that edit: copy the example to `C:\Temp\next-player\<task>\round<N>\work\Playlists\` with a junction
+  `work\Source files` to `Examples\Source files` (the relative paths hold, the repository's file stays untouched).
+  A row's UI Automation name starts with the action type: `PanningAutomation 'Pan left to right'`, `Effect 'Bounce'`.
 - The log rotates: the current file is the highest-numbered `C:\Temp\NextPlayer_00N.log`; `NextPlayer.log` may be old.
 - Other sessions may edit the tree while I work (audio, manual and wording files changed during this task): check
   `git status` before reporting and name only my own files.

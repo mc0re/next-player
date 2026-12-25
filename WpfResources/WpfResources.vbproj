@@ -87,6 +87,8 @@
     <Compile Include="Controls\BooleanStatusIndicator.vb" />
     <Compile Include="Controls\ChannelEditorControlBase.vb" />
     <Compile Include="Controls\ChannelLinkCell.vb" />
+    <Compile Include="Controls\CoordinateAxes.vb" />
+    <Compile Include="Controls\CoordinateAxisSelector.vb" />
     <Compile Include="Controls\CoordinatesEditorControl.vb" />
     <Compile Include="Controls\CustomizableGrid.vb" />
     <Compile Include="Controls\ColorEditorControl.vb" />
@@ -109,6 +111,7 @@
     <Compile Include="Controls\PointListEditor.vb" />
     <Compile Include="Controls\PointListEditorPoint.vb" />
     <Compile Include="Controls\PointListProgressVisualizer.vb" />
+    <Compile Include="Controls\PointListReferenceCurves.vb" />
     <Compile Include="Controls\PositionedRangeBase.vb" />
     <Compile Include="Controls\RelativePositionContainer.vb" />
     <Compile Include="Controls\SetParallelControl.vb" />

@@ -46,11 +46,11 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   track may be cut instead of faded. Harness S13b, Rene; not heard. Confirmed with `TestPlaybackDriver` ("PA:20
   PB:30-B5", B cross-fades): at 15 s B, its fade-in and A's fade-out start, and A is stopped in the same tick
   (`AudioPlaybackLibrary.PlayMain`, `MainCrossFade` is in `StopMainKeepParTypes`). Claus.
-- `PlayerActionPanningAutomation` computes its balance (`EffectiveBalance`) but does not apply it: a producer has no
-  effective balance, only the saved `Balance`. It passes the target's volume on unchanged (it used to overwrite the
-  volume with the balance and compound it every tick). Applying it needs an effective balance in `ISoundProducer`
-  and `PlayerActionFile.SetPlaybackInfo`, and a meaning for its operation types on a balance. Reachable only from a
-  hand-edited `.tpl`. `PlayerActionPanningAutomation.vb` `ApplyEffect`. Reading, Rene; Claus.
+- A volume effect with `ChainMultiply` after an `Assign` effect on the same target starts from the saved volume, not
+  from the assigned one. `PlayerActions/Data models/PlayerActionVolumeAutomation.vb:151`. Reading, Claus.
+- With two volume effects on one target, the first one's intermediate value is stored in `mEffectiveVolume` and can
+  be applied for a moment before the second one of the same tick has run.
+  `PlayerActions/Data models/PlayerActionFile.vb:469-470` (`SetEffectiveVolume`). Reading, Claus.
 - When the later of two overlapping main tracks ends first, `NextAction` goes back to that track
   (`PlaybackStatus.SetMainAction`). Harness S20, Rene.
 - When the main producer changes after another main producer was seeked, the playlist clock
@@ -209,6 +209,10 @@ built.
   asks for a geometry after the worker pool is disposed, and the process ends with an error code.
   `NextPlayer/Waveform/WaveformStorage.vb:148, 210`, `Common/NET Utility/BackgroundWorkerPool.vb:180`. Seen on the
   build before the window frame change (log 2026-12-25 02:34:19), Wendy.
+- The volume effect's graph (row and editor) draws a slope from 0 up to a first point that is not at time 0, while
+  the engine holds the first point's value from the start. The panning graph holds it
+  (`PointsToPathConverter.HoldsFirstValue`); the volume graph was left as it was.
+  `WpfResources/Value converters/PointsToPathConverter.vb:88`. Reading, Anna; Wendy.
 
 
 ## Manual

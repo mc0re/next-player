@@ -6,6 +6,7 @@
 	<RoutedUICommand x:Key="NewPlaylistCommand" Text="New" />
 	<RoutedUICommand x:Key="AddFilesCommand" Text="Add" />
 	<RoutedUICommand x:Key="AddAutoVolumeCommand" Text="Effect" />
+	<RoutedUICommand x:Key="AddAutoPanningCommand" Text="Panning effect" />
 	<RoutedUICommand x:Key="AddCommentCommand" Text="Comment" />
 	<RoutedUICommand x:Key="AddPowerPointCommand" Text="Slide" />
 	<RoutedUICommand x:Key="AddTextCommand" Text="Text" />

@@ -1,0 +1,40 @@
+﻿<ResourceDictionary
+		xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+		xmlns:res="http://nextplayer.nikitins.dk/Resources">
+
+	<res:EnumToBooleanConverter x:Key="EnumToTrueFalseConverter"/>
+
+
+	<!-- Axis of a 3D panning effect graph -->
+	<ControlTemplate x:Key="CoordinateAxisSelectorTemplate" TargetType="{x:Type res:CoordinateAxisSelector}">
+		<StackPanel Orientation="Horizontal">
+			<RadioButton Style="{DynamicResource ToggleTextButtonStyle}" VerticalContentAlignment="Center" Padding="2,2"
+						 GroupName="PanningAxis"
+						 Content="X"
+						 IsChecked="{Binding SelectedAxis, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter={x:Static res:CoordinateAxes.X}}"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Edit X: left (-1) to right (1)"/>
+
+			<RadioButton Style="{DynamicResource ToggleTextButtonStyle}" VerticalContentAlignment="Center" Padding="2,2"
+						 GroupName="PanningAxis"
+						 Content="Y"
+						 IsChecked="{Binding SelectedAxis, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter={x:Static res:CoordinateAxes.Y}}"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Edit Y: behind (-1) to in front (1)"/>
+
+			<RadioButton Style="{DynamicResource ToggleTextButtonStyle}" VerticalContentAlignment="Center" Padding="2,2"
+						 GroupName="PanningAxis"
+						 Content="Z"
+						 IsChecked="{Binding SelectedAxis, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter={x:Static res:CoordinateAxes.Z}}"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Edit Z: below (-1) to above (1)"/>
+		</StackPanel>
+	</ControlTemplate>
+
+
+	<Style x:Key="CoordinateAxisSelectorStyle" TargetType="{x:Type res:CoordinateAxisSelector}">
+		<Setter Property="Template" Value="{DynamicResource CoordinateAxisSelectorTemplate}"/>
+	</Style>
+
+</ResourceDictionary>

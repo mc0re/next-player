@@ -36,6 +36,7 @@
 	<res:TypedTemplateSelector x:Key="EffectListTemplateSelector">
 		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionFile}" Template="{StaticResource EffectListFileItemTemplate}" />
 		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionEffect}" Template="{StaticResource EffectListEffectItemTemplate}" />
+		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionPanningAutomation}" Template="{StaticResource EffectListEffectItemTemplate}" />
 	</res:TypedTemplateSelector>
 
 

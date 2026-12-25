@@ -40,4 +40,36 @@
 		<Setter Property="Template" Value="{StaticResource EffectTypeControlTemplate}"/>
 	</Style>
 
+
+	<!-- Panning effect: no "multiply" (a saved Multiply shows no button pressed) -->
+	<ControlTemplate x:Key="PanningEffectTypeControlTemplate" TargetType="{x:Type res:EffectTypeControl}">
+		<DockPanel LastChildFill="False">
+			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+						 GroupName="OperationType"
+						 Content="{DynamicResource EffectAssignImage}"
+						 IsChecked="{Binding OperationType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Assign}"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Set the position; previous panning effects are ignored"/>
+
+			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+						 GroupName="OperationType"
+						 Content="{DynamicResource EffectShiftImage}"
+						 IsChecked="{Binding OperationType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=ChainMultiply}"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Shift the position reached by the previous panning effects"/>
+
+			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+						 GroupName="OperationType"
+						 Content="{DynamicResource EffectBypassImage}"
+						 IsChecked="{Binding OperationType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Bypass}"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Effect is bypassed (no change to the position)"/>
+		</DockPanel>
+	</ControlTemplate>
+
+
+	<Style x:Key="PanningEffectTypeControlStyle" TargetType="{x:Type res:EffectTypeControl}">
+		<Setter Property="Template" Value="{StaticResource PanningEffectTypeControlTemplate}"/>
+	</Style>
+
 </ResourceDictionary>

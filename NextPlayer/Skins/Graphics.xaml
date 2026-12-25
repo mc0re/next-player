@@ -109,6 +109,22 @@
 	</DrawingImage>
 
 
+	<!-- Panning effect: a value axis and a curve swinging around the centre; not on the add bar yet -->
+	<DrawingImage x:Key="AddPanningEffectButtonImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<DrawingGroup.Children>
+					<GeometryDrawing Pen="{DynamicResource RoundButtonImageRoundPen}">
+						<GeometryDrawing.Geometry>
+							<PathGeometry Figures="M 0,0 V 100  M 0,50 H 16 L 40,12 L 72,88 L 100,50"/>
+						</GeometryDrawing.Geometry>
+					</GeometryDrawing>
+				</DrawingGroup.Children>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
+
 	<DrawingImage x:Key="AddCommentButtonImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
@@ -426,6 +442,20 @@
 
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M -50,-50 L 50,50 M 50,-50 L -50,50"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
+
+	<!-- Remove the selected point of an effect graph: a ring, struck through -->
+	<DrawingImage x:Key="RemovePointImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<GeometryDrawing Pen="{DynamicResource ActionButtonImagePen}">
+					<GeometryDrawing.Geometry>
+						<PathGeometry Figures="M -36,0 A 36,36,180,1,1,36,0 A 36,36,180,1,1,-36,0  M -60,60 L 60,-60"/>
 					</GeometryDrawing.Geometry>
 				</GeometryDrawing>
 			</DrawingGroup>
@@ -902,6 +932,20 @@
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 0,-50 V 50  M -33,25 L 33,-25  M -33,-25 L 33,25
 											   M 100,-50 V 50  M 67,25 L 133,-25  M 67,-25 L 133,25"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
+
+	<!-- Panning effect: shift the position reached by the previous effects -->
+	<DrawingImage x:Key="EffectShiftImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<GeometryDrawing Pen="{DynamicResource PlaylistIconPen}">
+					<GeometryDrawing.Geometry>
+						<PathGeometry Figures="M 0,-50 V 50  M -50,0 H 50"/>
 					</GeometryDrawing.Geometry>
 				</GeometryDrawing>
 			</DrawingGroup>

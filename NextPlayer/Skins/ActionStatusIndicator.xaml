@@ -32,13 +32,24 @@
 
 	</DataTemplate>
 
-	
+
+	<!-- Panning effect: its balance (in 3D its X) as a vertical bar, right at the top -->
+	<DataTemplate x:Key="BalanceBarPanningEffectTemplate" DataType="{x:Type act:PlayerActionPanningAutomation}">
+		<res:BalanceControl Style="{DynamicResource BalanceControlStyle}" Orientation="Vertical" Padding="0"
+							Value="{Binding EffectivePosition.X, Mode=OneWay}"
+							MouseOverToolTip="{Binding EffectivePosition.X, Converter={StaticResource StringFormatConverter}, ConverterParameter='{}{0:p0}'}"
+							Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}"
+							Visibility="{Binding OperationType, Converter={StaticResource EnumToCollapsedVisibleConverter}, ConverterParameter=Bypass}" />
+	</DataTemplate>
+
+
 	<DataTemplate x:Key="NoVolumeBarTemplate"></DataTemplate>
 
 	
 	<res:TypedTemplateSelector x:Key="VolumeBarSelector" DefaultTemplate="{StaticResource NoVolumeBarTemplate}">
 		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionFile}" Template="{StaticResource VolumeBarFileTemplate}"/>
 		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionEffect}" Template="{StaticResource VolumeBarEffectTemplate}"/>
+		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionPanningAutomation}" Template="{StaticResource BalanceBarPanningEffectTemplate}"/>
 	</res:TypedTemplateSelector>
 
 	

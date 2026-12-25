@@ -1,5 +1,6 @@
-Status: 2026-12-25 STARTED. Claus builds the engine part in a worktree, Anna designs the editor; next: Wendy builds
-the editor after the window frame task.
+Status: 2026-12-25 engine and editor DONE (build clean, 814 tests, smoke 8/8). Next: the add bar sub-menus (Anna
+designs, the command exists already), the manual (new section, the volume editor picture), a run with sound on
+two outputs.
 
 # Panning effect: automate the balance like the volume
 
@@ -11,12 +12,30 @@ start it.
 
 ## Known
 
-- `PlayerActions/Data models/PlayerActionPanningAutomation.vb` exists and computes `EffectiveBalance` from its
-  points, but the value goes nowhere: a producer has an effective volume, no effective balance. Nothing in the UI
-  creates the action; it can only come from a hand-edited `.tpl`.
-- The volume effect is the model: `PlayerActionVolumeAutomation` / `PlayerActionEffect`, its editor and its row in
-  the playlist, the generated fades, `EffectOperationTypes`.
-- The saved `Balance` of a file must not be written by an effect: it would change the playlist and ask for a save.
+- Engine: `PlayerActions/Data models/PlayerActionPanningAutomation.vb`. `PositionMode` (`Balance` / `Coordinates`),
+  the curves `AutomationPointList` (balance or X), `YPointList`, `ZPointList` (values -1..1; the collections are
+  never replaced, so the editor binds them directly), `EffectivePosition`, `HasUnaffectedTargets`. A file applies
+  the effective position without writing its saved `Balance` / coordinates (no save question).
+- The volume effect is the model: same targets, operation buttons, start types, duration and "Stop after".
+- Editor (`PlayerActionPanningEffectTemplate` in `NextPlayer/Skins/PlayerActionControl.xaml`): header "Panning
+  effect"; row of operation (`PanningEffectTypeControlStyle`: Assign, Shift, Bypass) and mode
+  (`EffectPositionModeControlStyle`: 2D, 3D) beside the targets; a hint line when a target is in the other mode;
+  the graph `PanPointListEditorStyle` with the labels R / C / L (1 / 0 / -1 in 3D), the centre line and the
+  playing position; tool row: "Stop after", "Remove selected point", the axis selector (3D only), the duration.
+  In 3D one graph edits the selected axis, the other two are drawn as thin labelled lines
+  (`PointListReferenceCurves`). The selected axis is editor state (X after another action is shown), not saved.
+- The graph: `PointsToPathConverter` with `MinimumY = -1`, `HoldsFirstValue` (flat before the first point, as the
+  engine holds it), `EmptyValue = 0`; the area grows from the centre line. A point within 3 px of the centre line
+  snaps to 0 (`ZeroSnapDistance`). The graph keeps at least 64 DIP; the action editor scrolls instead of squeezing
+  it (`PlayerActionControl.KeepsContentHeight`).
+- Both effect editors: the last pressed point is selected (filled ring) and "Remove selected point" removes it;
+  the right click still removes the point under the mouse. Point tool tips give time and value
+  (`PointToolTipFormat`: "Time {0:f0} ms, panning {1:p0}" in 2D, "... X / Y / Z {1:f2}" in 3D).
+- Playlist row `PlaylistItemPanningEffectTemplate`: the curve, in 3D with the Y and Z curves as thin lines; status
+  cell: a vertical `BalanceControl` with `EffectivePosition.X`, hidden when bypassed.
+- Adding: routed command `AddAutoPanningCommand` ("Panning effect", key `,`, voice "Add panning automation");
+  a new effect is a left-to-right sweep (`PlayerActionPanningAutomation.CreateDefault()`). No button on the add
+  bar yet; `AddPanningEffectButtonImage` in `Graphics.xaml` is ready for it.
 
 ## Decisions
 
@@ -39,8 +58,12 @@ start it.
 - The add bar: instead of a ninth button, the user proposes sub-menus ("Source -> Audio, Text, PPT", "Effect ->
   Volume, Panning"); Anna designs it.
 
+- Not seen yet: dragging and adding points with the real mouse (hit areas, snapping, selection and removal are
+  checked off-screen and in `EffectGraphTest`), the sound of the effect on real outputs, the "Black and white"
+  skin's pressed buttons (see `black-and-white-toggle-buttons.md`: the pressed operation, mode and axis buttons
+  cannot be told apart there either).
+
 Settled by the user (2026-12-25): right at the top; "Remove selected point" in both effect editors, the right
 click stays; a new effect is a left-to-right sweep; one graph with an axis selector in 3D; the volume editor gets
-the header "Volume effect" and the position line; an axis without points is not moved; add image D.
-- Whether an existing `.tpl` with a hand-written panning action must keep loading unchanged (the format must not
-  break either way).
+the header "Volume effect" and the position line; an axis without points is not moved; add image D. A saved
+`Multiply` (from a hand-written file) shows no operation button pressed.

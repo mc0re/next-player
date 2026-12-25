@@ -14,6 +14,10 @@ the other two skins.
   white in this skin, under a white image, so the image of every checked setting toggle disappears
   (`NextPlayer/Skins/Buttons.xaml:248`). The other toggle styles (`ToggleTextButtonStyle`, the round toggles) are
   not checked yet.
+- Seen in the panning effect editor (`C:\Temp\next-player\panning-effect\round3\bw-*.png`, Wendy): the pressed
+  operation and mode buttons and the targets buttons are plain white squares (the image is gone, so which one is
+  pressed is readable only by elimination); in the axis selector (`ToggleTextButtonStyle`, X / Y / Z) the pressed
+  letter looks exactly like the other two.
 
 ## Open questions
 

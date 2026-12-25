@@ -377,6 +377,7 @@
     <Compile Include="Layout tests\Room3DLayoutStepsTests.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />
     <Compile Include="Common tests\ConverterTest.vb" />
+    <Compile Include="Common tests\EffectGraphTest.vb" />
     <Compile Include="Common tests\SkinConfigurationTest.vb" />
     <Compile Include="Common tests\WindowFrameTest.vb" />
     <None Include="Audio tests\AudioLibraryTest.vb" />

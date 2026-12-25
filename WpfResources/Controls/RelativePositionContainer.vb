@@ -142,6 +142,60 @@ Public Class RelativePositionContainer
 #End Region
 
 
+#Region " MinInputY attached dependency property "
+
+    Public Shared ReadOnly MinInputYProperty As DependencyProperty = DependencyProperty.RegisterAttached(
+        NameOf(MinInputY), GetType(Double), GetType(RelativePositionContainer),
+        New FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.Inherits))
+
+
+    Public Shared Sub SetMinInputY(element As UIElement, value As Double)
+        element.SetValue(MinInputYProperty, value)
+    End Sub
+
+
+    Public Shared Function GetMinInputY(element As UIElement) As Double
+        Return CDbl(element.GetValue(MinInputYProperty))
+    End Function
+
+
+    ''' <summary>
+    ''' The value at the bottom; <see cref="MaxInputY"/> is at the top.
+    ''' </summary>
+    Public Property MinInputY As Double
+        Get
+            Return CDbl(GetValue(MinInputYProperty))
+        End Get
+        Set(value As Double)
+            SetValue(MinInputYProperty, value)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " IsSelected dependency property "
+
+    Public Shared ReadOnly IsSelectedProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(IsSelected), GetType(Boolean), GetType(RelativePositionContainer),
+        New PropertyMetadata(False))
+
+
+    ''' <summary>
+    ''' Whether the point is the selected point of its editor; set by the editor.
+    ''' </summary>
+    Public Property IsSelected As Boolean
+        Get
+            Return CBool(GetValue(IsSelectedProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(IsSelectedProperty, value)
+        End Set
+    End Property
+
+#End Region
+
+
 #Region " MaxOutputY dependency property "
 
     Public Shared ReadOnly MaxOutputYProperty As DependencyProperty = DependencyProperty.RegisterAttached(

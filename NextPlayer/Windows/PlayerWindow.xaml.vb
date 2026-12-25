@@ -1037,7 +1037,9 @@ Class PlayerWindow
         Dim delNames = String.Join(vbCrLf, From di In delList Select di.Name)
         Dim str = String.Format("Delete this action?{0}{0}{1}", vbCrLf, delNames)
 
-        If MessageBox.Show(str, AppConfiguration.AppName, MessageBoxButton.YesNo) <> MessageBoxResult.Yes Then
+        ' "No" is the default: Space (the "Next" key) and Enter must not delete during a show
+        If MessageBox.Show(str, AppConfiguration.AppName, MessageBoxButton.YesNo, MessageBoxImage.None,
+                           MessageBoxResult.No) <> MessageBoxResult.Yes Then
             Return
         End If
 

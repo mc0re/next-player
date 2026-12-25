@@ -17,6 +17,7 @@
 		DataContext="{Binding RelativeSource={RelativeSource Self}}"
 		Background="{DynamicResource BackgroundBrush}"
 		Foreground="{DynamicResource MainTextBrush}"
+		Style="{DynamicResource SkinWindowStyle}"
 		Icon="../Resources/Logo.ico">
 
 	<Window.Resources>

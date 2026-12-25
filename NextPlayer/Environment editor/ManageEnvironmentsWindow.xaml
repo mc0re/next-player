@@ -13,6 +13,7 @@
 		MinHeight="78" MinWidth="200"
 		Background="{DynamicResource BackgroundBrush}"
 		Foreground="{DynamicResource MainTextBrush}"
+		Style="{DynamicResource SkinWindowStyle}"
 		Icon="../Resources/Logo.ico"
 		local:ManageEnvironmentsWindow.GeneratedHeaderTemplate="{DynamicResource PlaylistHeaderTemplate}"
 		local:ManageEnvironmentsWindow.GeneratedCellTemplate="{DynamicResource PlaylistCellTemplate}">

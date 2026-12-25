@@ -12,6 +12,7 @@
 		Height="{local:SettingBinding PrintWindowHeight}"
 		Background="{DynamicResource BackgroundBrush}"
 		Foreground="{DynamicResource MainTextBrush}"
+		Style="{DynamicResource SkinWindowStyle}"
 		DataContext="{Binding RelativeSource={RelativeSource Self}}"
 		Icon="../Resources/Logo.ico">
 

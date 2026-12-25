@@ -193,6 +193,7 @@
     <Compile Include="WPF Utility\ParseException.vb" />
     <Compile Include="WPF Utility\TypedTemplateSelector.vb" />
     <Compile Include="WPF Utility\WaitCursor.vb" />
+    <Compile Include="WPF Utility\WindowFrame.vb" />
     <Compile Include="WPF Utility\WpfUtility.vb" />
   </ItemGroup>
   <ItemGroup>

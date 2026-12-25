@@ -14,6 +14,7 @@ ShutdownMode="OnMainWindowClose">
 				<ResourceDictionary Source="Skins/NumberEditor.xaml"/>
                 <ResourceDictionary Source="Skins/Graphics.xaml"/>
                 <ResourceDictionary Source="Skins/Buttons.xaml"/>
+                <ResourceDictionary Source="Skins/Window.xaml"/>
                 <ResourceDictionary Source="Skins/ScrollViewer.xaml"/>
                 <ResourceDictionary Source="Skins/Expander.xaml"/>
                 <ResourceDictionary Source="Skins/GridSplitter.xaml"/>

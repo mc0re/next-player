@@ -139,6 +139,44 @@
 - A transport button whose colour shows a state: style based on `RoundImageButtonStyle` with an `IsEnabled`
   trigger (`RemoveAllMarksButtonStyle` in `Skins/Buttons.xaml`).
 
+## Window frame and start-up
+
+- Every application window sets `Style="{DynamicResource SkinWindowStyle}"` (`Skins/Window.xaml`); a new window must
+  too. The behaviour is `WindowFrame` (`WpfResources/WPF Utility`): it creates the `WindowChrome` in code (one per
+  window, adjusted on state changes), binds the `SystemCommands`, pads a maximized window by its overhang
+  (`MaximizedPadding`) and cloaks the window until `ContentRendered`. Template sizes match its constants
+  (`CaptionHeight` 30 = bar 29 + outline 1, `ResizeBorderWidth` 5 = inset 4 + outline 1).
+- WindowChrome hit testing: an element with `WindowChrome.IsHitTestVisibleInChrome` (inherited) is client and wins
+  over the resize border, so caption buttons need resize grips laid over them (`WindowChrome.ResizeGripDirection`
+  on sibling elements, not children). The chrome's caption area counts from the window top below the resize
+  border: `CaptionHeight` = bar height - resize border, + overhang when maximized.
+- Heavy work in `Loaded` delays the first frame (Loaded is raised before rendering); queue it from `Loaded` with
+  `Dispatcher.BeginInvoke(DispatcherPriority.Background)`: it runs after the render and `ContentRendered` (the
+  uncloak), and also when a minimized window renders nothing (`ContentRendered` alone would never come).
+- The smoke's S1 waits only 10 s for the tool bar after the "Loaded playlist" log line; on this busy machine it
+  timed out twice (CPU 40-60 % from other programs) and passed on rerun; S1 takes 20 to 120 s depending on load.
+- The free Extended.Wpf.Toolkit has no styleable window (only `ChildWindow`).
+- A style dictionary with a `pack://application:` image cannot be parsed in a test without
+  `Application.ResourceAssembly` set (`WindowFrameTest` sets it to the NextPlayer assembly); WPF tests run on an
+  STA thread started by the test (`RunOnSta` there).
+
+## Desktop, captures, scripts
+
+- Locked desktop: a `LogonUI` process runs. WPF then renders nothing (a fresh window stays white in `PrintWindow`
+  shots, a screen grab shows the wallpaper); UI Automation, rectangles and state changes still work. The user locks
+  and unlocks during a session: check before any picture is trusted.
+- Start-up capture: `C:\Temp\next-player\window-frame\round1\flash-capture.ps1` (run with `powershell.exe`: its
+  C# with `List<>` does not compile under PowerShell 7's Add-Type). A screen grab shows what lies on top (the user's
+  windows); `PrintWindow` shows the window itself but blocks while the player's UI thread is busy.
+- Frame checks: `C:\Temp\next-player\window-frame\round1\frame-check.ps1` (caption buttons, WindowPattern,
+  TransformPattern, maximize on both monitors, system menu opened by the icon and closed with `WM_CANCELMODE`,
+  dialogs closed by their own close button, the three skins). Rectangles need a DPI-aware process
+  (`SetProcessDpiAwarenessContext(-4)` first). Monitors here: primary 1920 x 1080 at 125 %, second at 100 %.
+- In PowerShell `@($null).Count` is 1: count hash table entries with `ContainsKey`.
+- The log rotates: the current file is the highest-numbered `C:\Temp\NextPlayer_00N.log`; `NextPlayer.log` may be old.
+- Other sessions may edit the tree while I work (audio, manual and wording files changed during this task): check
+  `git status` before reporting and name only my own files.
+
 ## Files and checks
 
 - The Write tool creates files without BOM and with LF: convert new files to UTF-8 with BOM and CRLF with a

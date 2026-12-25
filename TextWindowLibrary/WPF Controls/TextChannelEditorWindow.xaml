@@ -12,7 +12,8 @@
 		MinHeight="50"
 		SizeToContent="Height"
 		Background="{DynamicResource BackgroundBrush}"
-		Foreground="{DynamicResource MainTextBrush}">
+		Foreground="{DynamicResource MainTextBrush}"
+		Style="{DynamicResource SkinWindowStyle}">
 
     <Window.Resources>
         <DataTemplate x:Key="PositionSettingsTemplate" DataType="local:RenderTextInterface">

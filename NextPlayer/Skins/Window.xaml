@@ -1,0 +1,199 @@
+﻿<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:system="clr-namespace:System;assembly=mscorlib"
+    xmlns:res="http://nextplayer.nikitins.dk/Resources">
+
+    <!-- Frame of the application windows in the skin's colours, drawn by the window itself (WindowChrome, set up by
+         res:WindowFrame). The sizes here belong together with the constants of WindowFrame: caption bar 29 + outline 1
+         = WindowFrame.CaptionHeight, resize grips and content inset 4 + outline 1 = WindowFrame.ResizeBorderWidth. -->
+
+    <system:Double x:Key="CaptionButtonHoverOpacity">0.15</system:Double>
+    <system:Double x:Key="CaptionButtonPressedOpacity">0.3</system:Double>
+
+
+    <!-- In the caption of a window without an icon of its own; the taskbar shows the application's icon then. -->
+    <BitmapImage x:Key="ApplicationIconImage" UriSource="pack://application:,,,/Resources/Logo.ico"/>
+
+
+    <Geometry x:Key="WindowMinimizeGeometry">M 0,5.5 H 10</Geometry>
+    <Geometry x:Key="WindowMaximizeGeometry">M 0.5,0.5 H 9.5 V 9.5 H 0.5 Z</Geometry>
+    <Geometry x:Key="WindowRestoreGeometry">M 0.5,2.5 H 7.5 V 9.5 H 0.5 Z M 2.5,2.5 V 0.5 H 9.5 V 7.5 H 7.5</Geometry>
+    <Geometry x:Key="WindowCloseGeometry">M 0,0 L 10,10 M 10,0 L 0,10</Geometry>
+
+
+    <!-- Caption button: the glyph is the button's Content (a geometry), drawn in the foreground colour. -->
+    <ControlTemplate x:Key="WindowCaptionButtonTemplate" TargetType="{x:Type Button}">
+        <Grid Background="Transparent">
+            <Rectangle x:Name="HoverFill" Fill="{TemplateBinding Foreground}" Opacity="0"/>
+
+            <Path Data="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                  Stroke="{TemplateBinding Foreground}"
+                  StrokeThickness="1"
+                  Width="10" Height="10"
+                  Stretch="None"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  SnapsToDevicePixels="True"/>
+        </Grid>
+
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="HoverFill" Property="Opacity" Value="{StaticResource CaptionButtonHoverOpacity}"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="HoverFill" Property="Opacity" Value="{StaticResource CaptionButtonPressedOpacity}"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+
+    <!-- Caption buttons never take the focus: the playlist keeps it. -->
+    <Style x:Key="WindowCaptionButtonStyle" TargetType="{x:Type Button}">
+        <Setter Property="Template" Value="{DynamicResource WindowCaptionButtonTemplate}"/>
+        <Setter Property="Foreground" Value="{DynamicResource MainTextBrush}"/>
+        <Setter Property="Width" Value="46"/>
+        <Setter Property="Height" Value="29"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+        <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+    </Style>
+
+
+    <!-- The window icon: opens the system menu. -->
+    <ControlTemplate x:Key="WindowIconButtonTemplate" TargetType="{x:Type Button}">
+        <Grid Background="Transparent">
+            <Image Source="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                   Width="16" Height="16"
+                   RenderOptions.BitmapScalingMode="HighQuality"/>
+        </Grid>
+    </ControlTemplate>
+
+
+    <Style x:Key="WindowIconButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource WindowCaptionButtonStyle}">
+        <Setter Property="Template" Value="{DynamicResource WindowIconButtonTemplate}"/>
+        <Setter Property="Width" Value="32"/>
+    </Style>
+
+
+    <ControlTemplate x:Key="SkinWindowTemplate" TargetType="{x:Type Window}">
+        <Border x:Name="WindowBorder"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{DynamicResource FrameBrush}"
+                BorderThickness="1"
+                Padding="{Binding (res:WindowFrame.MaximizedPadding), RelativeSource={RelativeSource TemplatedParent}}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <DockPanel x:Name="CaptionBar" Height="29">
+                    <Button x:Name="WindowMenuButton" DockPanel.Dock="Left"
+                            Style="{DynamicResource WindowIconButtonStyle}"
+                            Content="{TemplateBinding Icon}"
+                            Command="{x:Static SystemCommands.ShowSystemMenuCommand}"
+                            AutomationProperties.Name="Window menu"
+                            ToolTip="Window menu"/>
+
+                    <StackPanel x:Name="CaptionButtons" DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="MinimizeButton"
+                                Style="{DynamicResource WindowCaptionButtonStyle}"
+                                Content="{StaticResource WindowMinimizeGeometry}"
+                                Command="{x:Static SystemCommands.MinimizeWindowCommand}"
+                                AutomationProperties.Name="Minimize window"
+                                ToolTip="Minimize window"/>
+
+                        <Button x:Name="MaximizeButton"
+                                Style="{DynamicResource WindowCaptionButtonStyle}"
+                                Content="{StaticResource WindowMaximizeGeometry}"
+                                Command="{x:Static SystemCommands.MaximizeWindowCommand}"
+                                AutomationProperties.Name="Maximize window"
+                                ToolTip="Maximize window"/>
+
+                        <Button x:Name="RestoreButton"
+                                Style="{DynamicResource WindowCaptionButtonStyle}"
+                                Content="{StaticResource WindowRestoreGeometry}"
+                                Command="{x:Static SystemCommands.RestoreWindowCommand}"
+                                AutomationProperties.Name="Restore window"
+                                ToolTip="Restore window"
+                                Visibility="Collapsed"/>
+
+                        <Button x:Name="CloseButton"
+                                Style="{DynamicResource WindowCaptionButtonStyle}"
+                                Content="{StaticResource WindowCloseGeometry}"
+                                Command="{x:Static SystemCommands.CloseWindowCommand}"
+                                AutomationProperties.Name="Close window"
+                                ToolTip="Close window"/>
+                    </StackPanel>
+
+                    <TextBlock x:Name="CaptionText"
+                               Text="{TemplateBinding Title}"
+                               Foreground="{TemplateBinding Foreground}"
+                               FontSize="12"
+                               Margin="2,0,8,0"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+
+                <!-- Resize areas along the caption, which the buttons would take otherwise. -->
+                <Grid x:Name="CaptionResizeGrips">
+                    <Border Height="4" VerticalAlignment="Top" Background="Transparent"
+                            WindowChrome.ResizeGripDirection="Top"/>
+                    <Border Width="4" HorizontalAlignment="Left" Background="Transparent"
+                            WindowChrome.ResizeGripDirection="Left"/>
+                    <Border Width="4" HorizontalAlignment="Right" Background="Transparent"
+                            WindowChrome.ResizeGripDirection="Right"/>
+                    <Border Width="4" Height="4" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent"
+                            WindowChrome.ResizeGripDirection="TopLeft"/>
+                    <Border Width="4" Height="4" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent"
+                            WindowChrome.ResizeGripDirection="TopRight"/>
+                </Grid>
+
+                <AdornerDecorator x:Name="ContentArea" Grid.Row="1" Margin="4,0,4,4">
+                    <ContentPresenter/>
+                </AdornerDecorator>
+            </Grid>
+        </Border>
+
+        <!-- The ResizeMode triggers follow the WindowState trigger: they win over it. -->
+        <ControlTemplate.Triggers>
+            <Trigger Property="Icon" Value="{x:Null}">
+                <Setter TargetName="WindowMenuButton" Property="Content" Value="{DynamicResource ApplicationIconImage}"/>
+            </Trigger>
+            <Trigger Property="WindowState" Value="Maximized">
+                <Setter TargetName="WindowBorder" Property="BorderThickness" Value="0"/>
+                <Setter TargetName="ContentArea" Property="Margin" Value="0"/>
+                <Setter TargetName="CaptionResizeGrips" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="MaximizeButton" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="RestoreButton" Property="Visibility" Value="Visible"/>
+            </Trigger>
+            <Trigger Property="ResizeMode" Value="CanMinimize">
+                <Setter TargetName="CaptionResizeGrips" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="MaximizeButton" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="RestoreButton" Property="Visibility" Value="Collapsed"/>
+            </Trigger>
+            <Trigger Property="ResizeMode" Value="NoResize">
+                <Setter TargetName="CaptionResizeGrips" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="MinimizeButton" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="MaximizeButton" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="RestoreButton" Property="Visibility" Value="Collapsed"/>
+            </Trigger>
+            <Trigger Property="IsActive" Value="False">
+                <Setter TargetName="CaptionText" Property="Opacity" Value="{DynamicResource DisabledElementOpacity}"/>
+                <Setter TargetName="CaptionButtons" Property="Opacity" Value="{DynamicResource DisabledElementOpacity}"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+
+    <!-- Every application window: Style="{DynamicResource SkinWindowStyle}". Not the text windows of the audience. -->
+    <Style x:Key="SkinWindowStyle" TargetType="{x:Type Window}">
+        <Setter Property="res:WindowFrame.IsEnabled" Value="True"/>
+        <Setter Property="Template" Value="{DynamicResource SkinWindowTemplate}"/>
+        <Setter Property="Background" Value="{DynamicResource BackgroundBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource MainTextBrush}"/>
+    </Style>
+
+</ResourceDictionary>

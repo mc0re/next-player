@@ -5,6 +5,7 @@ Imports System.IO
 Imports System.Reflection
 Imports System.Threading
 Imports System.Windows.Controls.Primitives
+Imports System.Windows.Threading
 Imports System.Xml.Serialization
 Imports AudioChannelLibrary
 Imports AudioPlayerLibrary
@@ -462,13 +463,25 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Start speech recognition engine.
-    ''' Load last file.
+    ''' Set the culture of the speech recognition; load the last playlist after the first frame.
     ''' </summary>
+    ''' <remarks>
+    ''' <c>Loaded</c> is raised before the first frame is rendered. At Background priority the loading follows the
+    ''' rendering and <c>ContentRendered</c> (<c>WindowFrame</c> shows the window there), and it also runs when the
+    ''' window starts minimized and renders nothing.
+    ''' </remarks>
     Private Sub LoadedHandler() Handles Me.Loaded
         Thread.CurrentThread.CurrentCulture = mVoiceRecognitionCulture
         Thread.CurrentThread.CurrentUICulture = mVoiceRecognitionCulture
 
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, New Action(AddressOf LoadStartPlaylist))
+    End Sub
+
+
+    ''' <summary>
+    ''' Load the last file or the one on the command line, and start the speech recognition engine.
+    ''' </summary>
+    Private Sub LoadStartPlaylist()
         Dim fileToOpen = AppConfiguration.Instance.LastPlaylistFile
 
         Dim cmdArgs = Environment.GetCommandLineArgs().Skip(1).ToList()

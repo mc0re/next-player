@@ -195,6 +195,20 @@ built.
   / "down" for the phrases "Position down" / "Position up", and the Y pair reads "forward" for `YDown` while the
   position editor calls +Y "In front". `Common/Voice commands/CommandList.vb:36-41, 51`. Which direction is meant
   needs Claus; the phrases (third column) are recognised and stay. Reading, Donald.
+- Loading the playlist at start-up blocks the UI thread for 5 to 20 s on this machine (the window does not answer,
+  Windows may mark it "Not responding"); the window now shows the empty player in the skin's colours meanwhile.
+  `NextPlayer/Windows/PlayerWindow.xaml.vb` (`LoadStartPlaylist`, `LoadPlaylist`). Start-up capture of task
+  window-frame-and-startup, Wendy.
+- The settings, print, export and About windows are created without an `Owner` (only `ContentModifiedWindow` has
+  one): they get taskbar entries of their own and do not follow the main window when it is minimized; a modal
+  one (About, print, export) can end up behind the disabled main window.
+  `NextPlayer/Windows/PlayerWindow.xaml.vb:1774-1836` (`ShowSettingsCommandExecuted` .. `ShowAboutCommandExecuted`).
+  Reading, Wendy.
+- Closing the player a few seconds after the playlist is loaded logs `UnhandledDispatcherException` and
+  `UnhandledAppDomainException` (`ObjectDisposedException` of the `BlockingCollection`): a waveform binding still
+  asks for a geometry after the worker pool is disposed, and the process ends with an error code.
+  `NextPlayer/Waveform/WaveformStorage.vb:148, 210`, `Common/NET Utility/BackgroundWorkerPool.vb:180`. Seen on the
+  build before the window frame change (log 2026-12-25 02:34:19), Wendy.
 
 
 ## Manual
@@ -212,6 +226,9 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - 6.3.6: the microphone set-up path "Control Panel, Sound, Recording" on current Windows.
 - Pictures kept without a check of the expanded state: the environment drop-down (6.3.1, could not be opened by UI
   Automation), the print and export windows (6.1, 6.2: same layout, other numbers in the example).
+- Since the own window frame (task window-frame-and-startup), three pictures show the old white system title bar:
+  pic006 (the main window, section 2), pic109 (print window, 6.1), pic111 (export window, 6.2). New shots of the
+  same windows: `C:\Temp\next-player\window-frame\round1\`. Wendy.
 
 
 ## Tests and code hygiene

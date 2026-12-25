@@ -378,6 +378,7 @@
     <Compile Include="My Project\AssemblyInfo.vb" />
     <Compile Include="Common tests\ConverterTest.vb" />
     <Compile Include="Common tests\SkinConfigurationTest.vb" />
+    <Compile Include="Common tests\WindowFrameTest.vb" />
     <None Include="Audio tests\AudioLibraryTest.vb" />
     <Compile Include="Audio tests\DurationLibraryTest.vb" />
     <Compile Include="AudioLib helpers\TestAction.vb" />

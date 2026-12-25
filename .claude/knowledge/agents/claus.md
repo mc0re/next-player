@@ -91,9 +91,19 @@
   a state built on `IsPlaying` and the pending triggers flickers there (an `IsStarting` counter bridged it; removed
   with the keep-awake rule). `IsActive` stays True after the last sound until a reset.
 - The playlist clock runs while `IsActive AndAlso Not IsManuallyPaused` (`AdjustPlaybackTime`; a manual pause
-  pauses the main file too). Only an operator start on the main line (or waiting) ends a pause; a trigger or a
-  parallel start keeps it (`Play(..., isByOperator)`). `ResumeMain` does nothing unless paused, resumes only
-  anchors in state Paused and lowers `mLastPlayTick` to the clock before reconciling.
+  pauses the main file too, parallels are stopped). Any start on the main line (or waiting) ends a pause, by the
+  operator or by a time-of-day trigger (no other trigger fires while the clock stands): `StopPaused` stops what is
+  paused, so "Resume" has nothing left. A parallel start keeps the pause. `ResumeMain` does nothing unless paused,
+  resumes only anchors in state Paused and lowers `mLastPlayTick` to the clock before reconciling.
+- Pause and seek: `PlayerAction.IsPaused` (base, XmlIgnore) is set by `Stop(True)`, cleared by `PrepareStart`,
+  `Start`, `Stop(False)`. A seek of a paused file moves its paused player (`OnPlayPositionChanged`) and, through
+  `RecalculateNotifications`, the clock; a paused tick fires no playlist-time trigger, and `ResumeMain` + its tick
+  catch up what the seek passed. The library needed no change for it; only the views bind to `IsPlaying`.
+- Manual restart (`IsRestartBy`: PlaySelected, PlayAgain = double-click, "set active", replay): `Play` stops the
+  playing parallels in the item's dependant chain (`StopParallelDependants`, before the anchor and `AddTriggers`),
+  so they are triggered again or caught up from the mark. Main-line dependants follow the interrupt type.
+- Driver tests: one `AdvanceTo` over a trigger starts the item at that tick, anchored there: step through the
+  trigger time (`AdvanceTo(5000)`, `AdvanceTo(8000)`) when a dependant of the dependant must fire at its own time.
 - `IsRunning(act, playActions)`: an item the current call stops (still `IsPlaying` until the UI thread stops it)
   is not running, so "Play again" re-triggers or catches up its main-line dependants. `GetTriggerInfo` no longer
   checks `IsPlaying`: its callers filter (`SetNotification` with `isStopping`, `IsRunning`).

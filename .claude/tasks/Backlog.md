@@ -9,12 +9,10 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 
 - A main producer started over a playing one (`MainContinuePrev`) that ends first sets "Next" back to itself:
   `NotifyEndReached` makes the one still playing the main producer again, and `SetMainProducer` takes that one's
-  `NextAction`, which is the producer that has just ended. `AudioPlaybackLibrary.vb:535-538`,
+  `NextAction`, which is the producer that has just ended. `AudioPlaybackLibrary.NotifyEndReached`,
   `PlaybackStatus.vb:173-175`. Reading, not run, Claus.
-- "Next" (`MainContinuePrev`) during a pause starts the next main item and ends the pause; the paused main item
-  stays paused in the library with "Resume" disabled, until a "Stop" and "Resume" resume it along with the new one.
-  A time-of-day main item that starts during a pause keeps the pause, plays and drives the playlist clock, and the
-  keep-awake request stays released while it plays. `AudioPlaybackLibrary.Play`, `AdjustPlaybackTime`. Reading,
+- A parallel that plays during a pause (started by the operator or by a time-of-day trigger; the pause stays) plays
+  without the keep-awake request, which follows the running clock (`PlaybackKeepAwake.IsAwakeNeeded`). Reading,
   Claus.
 - A main action that stays `IsPlaying` after its start (PowerPoint: only the next slide action or "stop this item"
   stops it; `Reset` stops only `mPlayingList`) is not triggered again, also after a reset: the last slide action

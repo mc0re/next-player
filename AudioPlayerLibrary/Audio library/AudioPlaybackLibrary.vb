@@ -301,7 +301,7 @@ Public Class AudioPlaybackLibrary
     ''' </param>
     ''' <returns>A list of individual start/stop actions to perform</returns>
     Public Function Play(act As IPlayerAction) As AudioActions
-        Return Play(act, act.ExecutionType, False, False, False)
+        Return Play(act, act.ExecutionType, False, False)
     End Function
 
 
@@ -330,12 +330,12 @@ Public Class AudioPlaybackLibrary
     ''' <remarks>
     ''' When the command uses the mark (<see cref="IsMarkUsedBy"/>), a sound producer with a usable "play from here"
     ''' mark starts at the mark, and what its triggers would have started by then is caught up.
-    ''' A start on the main line (or waiting) ends a pause; a parallel start does not.
+    ''' A start on the main line (or waiting) ends a pause, what is paused stops; a parallel start does not.
     ''' A manual restart (<see cref="IsRestartBy"/>) stops the parallels the item's previous pass started that still
     ''' play: they are triggered again from the new start.
     ''' </remarks>
     Public Function Play(act As IPlayerAction, interruptType As ExecutionTypes, command As ManualStarts) As AudioActions
-        Return Play(act, interruptType, IsMarkUsedBy(command), True, IsRestartBy(command))
+        Return Play(act, interruptType, IsMarkUsedBy(command), IsRestartBy(command))
     End Function
 
 
@@ -361,20 +361,19 @@ Public Class AudioPlaybackLibrary
     ''' Start playback of the given item in the given way.
     ''' </summary>
     ''' <param name="useMark">Whether a usable mark of the item is where it starts</param>
-    ''' <param name="isByOperator">
-    ''' Whether the operator started it; a start by a trigger, as a parallel start, leaves a pause as it is: the paused
-    ''' main line waits for "Resume" and the playlist clock stands
-    ''' </param>
     ''' <param name="isRestart">Whether it is a manual restart: the parallels of its previous pass are stopped</param>
+    ''' <remarks>
+    ''' A start on the main line during a pause (the operator's, or a time-of-day trigger's: no other trigger fires
+    ''' while the clock stands) ends the pause: what is paused stops, the clock runs. A parallel start keeps the pause.
+    ''' </remarks>
     Private Function Play(
-        act As IPlayerAction,
-        interruptType As ExecutionTypes,
-        useMark As Boolean,
-        isByOperator As Boolean,
-        isRestart As Boolean) As AudioActions
+        act As IPlayerAction, interruptType As ExecutionTypes, useMark As Boolean, isRestart As Boolean) As AudioActions
 
-        If isByOperator AndAlso (act Is Nothing OrElse act.ExecutionType <> ExecutionTypes.Parallel) Then
+        Dim pauseEnd As New AudioActions()
+
+        If PlaybackStatus.IsManuallyPaused AndAlso (act Is Nothing OrElse act.ExecutionType <> ExecutionTypes.Parallel) Then
             PlaybackStatus.IsManuallyPaused = False
+            StopPaused(pauseEnd)
         End If
 
         Dim playActions As AudioActions
@@ -400,6 +399,9 @@ Public Class AudioPlaybackLibrary
             playActions = PlayMain(act, interruptType)
             act.StartTime = PlaybackStatus.PlaylistTime
         End If
+
+        pauseEnd.Merge(playActions)
+        playActions = pauseEnd
 
         Dim mark As TimeSpan? = Nothing
 
@@ -1092,6 +1094,28 @@ Public Class AudioPlaybackLibrary
         For Each act In mGeneratedList.ToList()
             mGeneratedList.Remove(act)
         Next
+    End Sub
+
+
+    ''' <summary>
+    ''' A start on the main line during a pause ends it: what is paused is finished with and stops, so "Resume" has
+    ''' nothing left; its dependants get no more triggers from it.
+    ''' </summary>
+    Private Sub StopPaused(res As AudioActions)
+        For Each act In mPlayingList.Where(AddressOf IsPaused).ToList()
+            Logger.Information($"Paused action '{act.Name}' stopped: a main start ended the pause.")
+            res.Stopping.Add(act)
+            SetAnchorState(act, AnchorStates.Stopped)
+            mNotifications.ClearDependentNotification(act)
+            mPlayingList.Remove(act)
+            mGeneratedList.Remove(act)
+        Next
+
+        Dim producer = PlaybackStatus.ActiveMainProducer
+
+        If producer IsNot Nothing AndAlso Not mPlayingList.Contains(producer) Then
+            PlaybackStatus.SetMainProducer(Nothing)
+        End If
     End Sub
 
 

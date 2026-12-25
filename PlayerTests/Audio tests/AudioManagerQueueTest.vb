@@ -383,6 +383,26 @@ Public Class AudioManagerQueueTest
         Assert.AreEqual(TimeSpan.FromSeconds(10), Producer("A").PlayPosition)
     End Sub
 
+
+    <TestMethod>
+    Public Sub Pause_TimeOfDayMainStart_PauseEndedAndPlaying()
+        CreateManager("PA:60 PW:20-w43210")
+        Play("A")
+        RunInTurn()
+        mManager.PauseAll()
+        RunInTurn()
+
+        TestTimeService.CurrentTime += 11000
+        mTicks.Fire()
+        RunInTurn()
+
+        Assert.IsTrue(Item("W").IsPlaying)
+        Assert.IsFalse(Item("A").IsPaused)
+        Assert.IsFalse(mManager.IsManuallyPaused)
+        Assert.IsTrue(mManager.IsPlaying)
+        Assert.IsTrue(mManager.IsActive)
+    End Sub
+
 #End Region
 
 

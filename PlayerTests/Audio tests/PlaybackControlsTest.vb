@@ -112,8 +112,42 @@ Public Class PlaybackControlsTest
 
 
     <TestMethod>
-    Public Sub Pause_TimeOfDayStart_StaysPaused()
-        CreatePlaylist("PA:60 PW:5-w43210")
+    Public Sub Pause_TimeOfDayMainStart_PauseEnded()
+        CreatePlaylist("PA:60 PW:20-w43210")
+        Play("A")
+        AdvanceTo(5000)
+        mDriver.PauseAll()
+
+        AdvanceTo(11000)
+
+        Assert.IsTrue(Item("W").IsPlaying)
+        Assert.IsFalse(Status.IsManuallyPaused)
+        Assert.IsFalse(Item("A").IsPlaying)
+        Assert.IsFalse(Item("A").IsPaused)
+        CollectionAssert.Contains(mDriver.Stopped, "A")
+        Assert.AreEqual("Active Playing", mDriver.StatusReports.Last())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pause_TimeOfDayMainStart_ClockRuns()
+        CreatePlaylist("PA:60 PW:20-w43210")
+        Play("A")
+        AdvanceTo(5000)
+        mDriver.PauseAll()
+        AdvanceTo(11000)
+
+        AdvanceTo(13000)
+
+        Assert.AreSame(Of Object)(Item("W"), Status.ActiveMainProducer)
+        Assert.AreEqual(7000.0, Status.PlaylistTime, 0.001)
+        Assert.AreEqual(0, mDriver.Library.ResumeMain().Resuming.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pause_TimeOfDayParallelStart_StaysPaused()
+        CreatePlaylist("PA:60 pW:20-w43210")
         Play("A")
         AdvanceTo(5000)
         mDriver.PauseAll()
@@ -122,11 +156,90 @@ Public Class PlaybackControlsTest
 
         Assert.IsTrue(Item("W").IsPlaying)
         Assert.IsTrue(Status.IsManuallyPaused)
-        Assert.IsFalse(Item("A").IsPlaying)
+        Assert.IsTrue(Item("A").IsPaused)
 
         mDriver.ResumeMain()
 
         Assert.IsTrue(Item("A").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Next_DuringPause_PausedMainStopped()
+        CreatePlaylist("PA:60 PB:30")
+        Play("A")
+        AdvanceTo(10000)
+        mDriver.PauseAll()
+
+        Play("B")
+
+        CollectionAssert.Contains(mDriver.Stopped, "A")
+        Assert.IsFalse(Item("A").IsPaused)
+        Assert.IsFalse(Item("A").IsPlaying)
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.IsFalse(Status.IsManuallyPaused)
+        Assert.AreEqual(0, mDriver.Library.ResumeMain().Resuming.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Next_DuringPause_ClockFollowsNewItem()
+        CreatePlaylist("PA:60 PB:30")
+        Play("A")
+        AdvanceTo(10000)
+        mDriver.PauseAll()
+        AdvanceTo(12000)
+
+        Play("B")
+        AdvanceTo(15000)
+
+        Assert.AreEqual(13000.0, Status.PlaylistTime, 0.001)
+        Assert.AreSame(Of Object)(Item("B"), Status.ActiveMainProducer)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Next_DuringPause_PausedMainDependantDropped()
+        CreatePlaylist("PA:60 pX:5-S30 PB:30")
+        Play("A")
+        AdvanceTo(10000)
+        mDriver.PauseAll()
+
+        Play("B")
+        AdvanceTo(40000)
+
+        Assert.IsFalse(Item("X").IsPlaying)
+        CollectionAssert.DoesNotContain(mDriver.Started, "X")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Next_DuringPause_ParallelStartedDuringPausePlaysOn()
+        CreatePlaylist("pX:30 PA:60 PB:30")
+        Play("A")
+        AdvanceTo(10000)
+        mDriver.PauseAll()
+        PlayParallel("X")
+
+        Play("B")
+
+        Assert.IsTrue(Item("X").IsPlaying)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "X")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartWaiting_DuringPause_PausedMainStopped()
+        CreatePlaylist("PA:60")
+        Play("A")
+        AdvanceTo(10000)
+        mDriver.PauseAll()
+
+        mDriver.Play(Nothing, ExecutionTypes.MainStopAll)
+
+        Assert.IsFalse(Item("A").IsPaused)
+        Assert.IsFalse(Status.IsManuallyPaused)
+        CollectionAssert.Contains(mDriver.Stopped, "A")
     End Sub
 
 

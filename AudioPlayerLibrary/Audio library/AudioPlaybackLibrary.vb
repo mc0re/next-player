@@ -552,10 +552,8 @@ Public Class AudioPlaybackLibrary
             Logger.Information("Playlist started in waiting mode.")
             playActions = StartWaiting()
         ElseIf IsParallel(act) Then
-            Logger.Information($"Started parallel action '{GetName(act)}'.")
             playActions = PlayParallel(act)
         Else
-            Logger.Information($"Started main action '{GetName(act)}'.")
             playActions = PlayMain(act, interruptType)
         End If
 
@@ -564,7 +562,10 @@ Public Class AudioPlaybackLibrary
 
         Dim mark As TimeSpan? = Nothing
 
+        ' An action that could not start is logged as passed over, not as started
         If act IsNot Nothing AndAlso playActions.GetStartingActions().Contains(act) Then
+            Logger.Information($"Started {If(IsParallel(act), "parallel", "main")} action '{GetName(act)}'.")
+
             If isRestart Then
                 StopParallelDependants(act, playActions)
             End If

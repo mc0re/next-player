@@ -781,6 +781,27 @@ Public Class PlaybackControlsTest
         Assert.AreEqual(0.5, file.EffectiveVolume, 0.001)
     End Sub
 
+
+    <TestMethod>
+    Public Sub VolumeEffect_AddedByHand_NamedAfterItsShape()
+        Dim effect As New PlayerActionEffect(GeneratedVolumeAutomationTypes.FadeOut)
+
+        Assert.AreEqual("Fade out", effect.Name)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeEffect_Generated_NamedAuto()
+        Dim target = CreateTarget()
+        Dim generator As New EffectGenerator()
+
+        Dim fadeOut = generator.Generate(GeneratedVolumeAutomationTypes.FadeOut, target, TimeSpan.FromSeconds(2))
+        Dim fadeIn = generator.Generate(GeneratedVolumeAutomationTypes.FadeIn, target, TimeSpan.FromSeconds(2))
+
+        Assert.AreEqual("Auto fade out", fadeOut.Name)
+        Assert.AreEqual("Auto fade in", fadeIn.Name)
+    End Sub
+
 #End Region
 
 

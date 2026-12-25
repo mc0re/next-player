@@ -3,6 +3,7 @@ Imports AudioPlayerLibrary
 Imports Common
 Imports PlayerActions
 Imports Serilog
+Imports Serilog.Sinks.InMemory
 
 
 ''' <summary>
@@ -137,6 +138,37 @@ Public Class MissingFilePlaybackTest
 
         Assert.AreEqual(5000.0, Status.PlaylistTime, 0.001)
         Assert.IsFalse(Status.IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub MissingMain_Started_LoggedAsPassedOverOnly()
+        Dim sink As New InMemorySink()
+        InterfaceMapper.SetInstance(Of ILogger)(New LoggerConfiguration().WriteTo.Sink(sink).CreateLogger())
+        CreatePlaylist("PA:10 PB")
+        Producer("A").IsSourceMissing = True
+
+        Play("A")
+
+        Dim lines = sink.LogEvents.Select(Function(e) e.RenderMessage()).ToList()
+        CollectionAssert.DoesNotContain(lines, "Started main action 'A'.")
+        CollectionAssert.Contains(lines, "Action 'A' cannot start: passed over with its dependants.")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub MissingParallel_Started_LoggedAsPassedOverOnly()
+        Dim sink As New InMemorySink()
+        InterfaceMapper.SetInstance(Of ILogger)(New LoggerConfiguration().WriteTo.Sink(sink).CreateLogger())
+        CreatePlaylist("PA:10 pX:5")
+        Producer("X").IsSourceMissing = True
+        Play("A")
+
+        mDriver.Play(Item("X"), ExecutionTypes.Parallel, ManualStarts.PlayParallel)
+
+        Dim lines = sink.LogEvents.Select(Function(e) e.RenderMessage()).ToList()
+        CollectionAssert.Contains(lines, "Started main action 'A'.")
+        CollectionAssert.DoesNotContain(lines, "Started parallel action 'X'.")
     End Sub
 
 

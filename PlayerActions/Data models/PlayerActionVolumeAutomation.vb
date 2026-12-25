@@ -98,14 +98,15 @@ Public Class PlayerActionEffect
     ''' <summary>
     ''' Set default values.
     ''' </summary>
+    ''' <remarks>The name is that of an effect added by hand; the generated fades are named by their generator.</remarks>
     Private Sub SetDefaults(genType As GeneratedVolumeAutomationTypes, dur As TimeSpan)
         If genType = GeneratedVolumeAutomationTypes.FadeOut Then
-            Name = "Auto fade out"
+            Name = "Fade out"
             mAutomationPointList.Add(New AutomationPoint(0, 1))
             mAutomationPointList.Add(New AutomationPoint(dur.TotalMilliseconds, 0))
             HasDuration = True
         Else
-            Name = "Auto fade in"
+            Name = "Fade in"
             mAutomationPointList.Add(New AutomationPoint(0, 0))
             mAutomationPointList.Add(New AutomationPoint(dur.TotalMilliseconds, 1))
         End If

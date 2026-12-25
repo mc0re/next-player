@@ -139,12 +139,6 @@ Public Class AudioManager
 
 
     ''' <summary>
-    ''' The number of the newest snapshot of the list; an older one still queued is skipped.
-    ''' </summary>
-    Private mSnapshotNumber As Integer
-
-
-    ''' <summary>
     ''' The status flags (<see cref="ActiveFlag"/>, ...) the worker stored after its last operation.
     ''' </summary>
     Private mStatusFlags As Integer
@@ -445,16 +439,16 @@ Public Class AudioManager
     ''' </summary>
     ''' <remarks>
     ''' Runs on the UI thread after the command that edited the list has finished, so after the structure was
-    ''' arranged; the newest snapshot wins. Does nothing when a start has taken the snapshot already
-    ''' (<see cref="FlushPlaylistSnapshot"/>).
+    ''' arranged. Every snapshot is applied, in the order taken: an operation queued between two of them (a start
+    ''' that flushed the first) sees the list as it was when it was given. Does nothing when a start has taken the
+    ''' snapshot already (<see cref="FlushPlaylistSnapshot"/>).
     ''' </remarks>
     Private Sub TakePlaylistSnapshot()
         If Interlocked.Exchange(mIsSnapshotPosted, 0) = 0 Then Return
 
         Dim snapshot = PlaylistSnapshot.Take(mActionList.Items.Cast(Of IPlayerAction)())
-        Dim number = Interlocked.Increment(mSnapshotNumber)
 
-        StartOperation(Sub() ApplyPlaylistSnapshot(snapshot, number))
+        StartOperation(Sub() ApplyPlaylistSnapshot(snapshot))
     End Sub
 
 
@@ -470,12 +464,10 @@ Public Class AudioManager
 
 
     ''' <summary>
-    ''' Reconcile the library with a snapshot, unless a newer one is queued behind it.
+    ''' Reconcile the library with a snapshot.
     ''' </summary>
     ''' <remarks>Runs on the worker.</remarks>
-    Private Sub ApplyPlaylistSnapshot(snapshot As PlaylistSnapshot, number As Integer)
-        If number <> Volatile.Read(mSnapshotNumber) Then Return
-
+    Private Sub ApplyPlaylistSnapshot(snapshot As PlaylistSnapshot)
         ProcessActions(mAudioLib.PlaylistChanged(snapshot), False)
         ReportState()
     End Sub

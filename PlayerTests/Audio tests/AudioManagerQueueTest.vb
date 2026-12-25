@@ -735,6 +735,21 @@ Public Class AudioManagerQueueTest
 
 
     <TestMethod>
+    Public Sub Play_NewItemNewerSnapshotTakenFirst_Started()
+        CreateManager("PA")
+        Dim x = TestPlaylistUtility.CreatePlayerAction("PX", TimeSpan.FromSeconds(10))
+        mList.Items.Add(x)
+
+        mManager.Play(x, ExecutionTypes.MainContinuePrev, ManualStarts.PlaySelected)
+        x.Duration = TimeSpan.FromSeconds(20)
+        mContext.RunAll()
+        RunInTurn()
+
+        Assert.IsTrue(x.IsPlaying)
+    End Sub
+
+
+    <TestMethod>
     Public Sub Edit_DuringTick_SeenAfterIt()
         CreateManager("PA:60 PB-S5")
         Play("A")

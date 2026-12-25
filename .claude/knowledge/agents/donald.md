@@ -39,12 +39,16 @@
 - Seeks and the mark share one catch-up rule: the manual states it in full in 5.3 ("A start from the mark brings the
   show to where it would be ..."); 5.2 (waveform bar) gives the short form and refers to 5.3. "Moving the playback
   position" is the manual's term for a seek.
-- Effects: "volume effect" and "panning effect" (manual, editor headers, playlist reports); the panning effect has
-  "2D" / "3D" modes (the hint line says "in 3D"; the mode buttons are images with tool tips "Effect moves the sound
-  by panning (left - right)" / "... by coordinates (X, Y, Z)"), operations Assign / Shift / Bypass (only tool tips:
-  "Set the position; previous panning effects are ignored", "Shift the position reached by the previous panning
-  effects", "Effect is bypassed (no change to the position)"). Code and voice still say "automation" (`AddAutoPanningCommand`,
-  voice "Add panning automation", add bar tool tip "Add automation" for the volume effect).
+- Effects: "volume effect" and "panning effect" everywhere the user looks (manual, editor headers, reports, add bar
+  tool tip "Add volume effect", voice "Add volume effect" / "Add panning effect"; a saved voice configuration keeps
+  its old phrase). Only identifiers say "automation" (`AddAutoPanningCommand`, `PlayerActionPanningAutomation`). The
+  panning effect has "2D" / "3D" modes (mode tool tips "Effect moves the sound by panning (left - right)" / "... by
+  coordinates (X, Y, Z)"). Operations: four buttons per editor, names in `AutomationProperties.Name` and tool tips in
+  `NextPlayer/Skins/EffectTypeControl.xaml` (2026-12-25: Set / Multiply / Chain multiply / Bypass, Set / Shift /
+  Chain shift / Bypass). The user wants one "apply"-based term and the same icons for buttons 2 and 3 of both
+  effects, and the 2D / 3D hint line behind a "?" icon with "affected": read the XAML before quoting them.
+- The manual describes the player as it is: no "yet", "now", "new feature"; an unbuilt button is simply not
+  mentioned (3.3 says the key and the voice command).
 - Messages of the message list: `<name>: <what happened>.`; voice texts are short sentences ("Playing <name>.").
   `MessageLogControl.LogCommandExecuted` holds the texts of `CommandMessages`; `AddVoiceMessage` only speaks,
   `AddTextMessage` only writes.
@@ -69,8 +73,11 @@
   section means renumbering the following headings and every `\fldrslt` / plain reference by hand: grep the number.
   Since 2026-12-25: 3.2.4 Panning effect, 3.2.5 Slide output, 3.2.6 Text output, 3.2.7 Status icons; 4.6 Panning
   effect, 4.7 Slide, 4.8 Text outputs, 4.9 Comment action, 4.10 Auto follow.
-- The sentence to change when the add bar gets a panning button: 3.3, after `[,]`: "There is no button for it yet:
-  use the key or the voice command “Add panning automation”."
+- The sentence to change when the add bar gets a panning button: 3.3, after `[,]`: "The voice command “Add panning
+  effect” does the same." (add the button picture as for `[.]`).
+- Pictures and text of the effect operations: 4.5 pic070 (the four volume buttons, `*` pressed) and pic071-pic074
+  (one icon per bullet), 4.6 pic082 (2D editor) and pic083 (3D, Y selected); crops of a 1000 x 940 shot at
+  (409, 390, 984, 698) still fit after the right pane's `MinWidth` change.
 - No key list; keys are written inline as `[Ctrl+M]` at the start of an item. Cross references read
   `(section 4.4 Audio file)`. Quotes are `\'93` / `\'94`, apostrophes `\rquote`, dashes `\endash`.
 - Section 5.1 is a run of picture-plus-key paragraphs; a plain body paragraph after `[Z]` (before the 5.2 heading)
@@ -103,6 +110,9 @@
   named "Common"); the 3D axis buttons are radio buttons found by tool tip (`SelectionItemPattern.Select`). Crops at
   the 1000 x 940 px window: effect settings box (409, 390, 984, 698), volume graph (408, 432, 982, 668), tool row
   (409, 670, 984, 697); scale 7.06 twips per px like pic066.
+- `C:\Temp\next-player\manual-panning\round3\scripts\shots.ps1` takes the 2D, 3D (axis Y) and volume editor shots in
+  one run (about a minute with the player started on round1's `Panning example.tpl`); round3's `embed_pictures.py`
+  replaces pictures by name (`REPLACE`), checking each against a fresh extraction in `round3\old`.
 - Effects cannot be added without keys: write them into the playlist copy as XML
   (`C:\Temp\next-player\manual-panning\round1\scripts\make_playlists.py`: a 2D and a 3D panning effect after "Love
   letters" and "Flute music"; the `Source files` folder is copied beside `Playlists` so the relative paths work).

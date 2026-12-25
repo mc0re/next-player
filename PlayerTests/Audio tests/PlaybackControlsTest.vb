@@ -1961,6 +1961,56 @@ Public Class PlaybackControlsTest
 
 
     <TestMethod>
+    Public Sub Effect_NoTargetPlayingAtTick_StaysPlaying()
+        Dim target = CreateTarget()
+        Dim fade = CreateFade()
+        fade.TargetList.Add(target)
+        fade.PrepareStart()
+        fade.Start()
+        target.Stop(True)
+
+        fade.UpdatePlayPosition()
+
+        Assert.IsTrue(fade.IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Arrange_Unchanged_TargetAndEffectListsKept()
+        mList = TestPlaylistUtility.CreateCollection("PA:60")
+        Dim fade = CreateFade()
+        mList.Items.Add(fade)
+        mList.ArrangeStructure()
+        Dim targets = fade.TargetList
+        Dim effects = Producer("A").Effects
+        Dim changes = 0
+        AddHandler CType(targets, Specialized.INotifyCollectionChanged).CollectionChanged, Sub(s, e) changes += 1
+        Assert.AreEqual(1, targets.Count)
+
+        mList.ArrangeStructure()
+
+        Assert.AreEqual(0, changes)
+        Assert.AreSame(targets, fade.TargetList)
+        Assert.AreSame(effects, Producer("A").Effects)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Arrange_TargetAdded_ListReplacedOldKeptWhole()
+        mList = TestPlaylistUtility.CreateCollection("PA:60")
+        Dim fade = CreateFade()
+        mList.Items.Add(fade)
+        mList.ArrangeStructure()
+        Dim targets = fade.TargetList
+
+        mList.Items.Insert(1, TestPlaylistUtility.CreatePlayerAction("PB:60", TimeSpan.FromSeconds(60)))
+
+        Assert.AreEqual(1, targets.Count)
+        Assert.AreEqual(2, fade.TargetList.Count)
+    End Sub
+
+
+    <TestMethod>
     Public Sub Effect_ResumeAfterStop_NotStarted()
         Dim target = CreateTarget()
         Dim fade = CreateFade()

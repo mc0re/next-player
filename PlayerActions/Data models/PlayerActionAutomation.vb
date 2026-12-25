@@ -113,6 +113,10 @@ Public MustInherit Class PlayerActionAutomation
     Private WithEvents mTargetList As New ObservableCollection(Of ISoundProducer)
 
 
+    ''' <remarks>
+    ''' Set replaces the list as a whole: the playback worker, which reads it in a tick, sees the old list or the new
+    ''' one, never one cleared and half refilled.
+    ''' </remarks>
     <Description("Which actions this effect is applied for. Regulated by EffectTargetMain / Parallel.")>
     <XmlIgnore()>
     Public Property TargetList As IList(Of ISoundProducer) Implements ISoundAutomation.TargetList
@@ -120,12 +124,10 @@ Public MustInherit Class PlayerActionAutomation
             Return mTargetList
         End Get
         Set(value As IList(Of ISoundProducer))
-            mTargetList.Clear()
+            mTargetList = New ObservableCollection(Of ISoundProducer)(If(value, New List(Of ISoundProducer)()))
 
-            If value IsNot Nothing Then
-                For Each item In value
-                    mTargetList.Add(item)
-                Next
+            If IsPlaying Then
+                AssignTimeline()
             End If
 
             RaisePropertyChanged(Function() TargetList)
@@ -203,16 +205,17 @@ Public MustInherit Class PlayerActionAutomation
     ''' <summary>
     ''' Calculate current position and apply the effect.
     ''' </summary>
-    ''' <remarks>While the timeline does not play (paused with the effect), the effect keeps its position.</remarks>
+    ''' <remarks>
+    ''' Runs on the playback worker. While no target plays (paused with the effect, or not yet started), the effect
+    ''' keeps its position and its state: the library decides when it ends or pauses. When the timeline stops, a
+    ''' target still playing takes over.
+    ''' </remarks>
     Public Overrides Sub UpdatePlayPosition()
-        If TimelineTarget Is Nothing Then
+        If TimelineTarget Is Nothing OrElse Not TimelineTarget.IsPlaying Then
             AssignTimeline()
         End If
 
-        If TimelineTarget Is Nothing OrElse Not TimelineTarget.IsPlaying Then
-            MyBase.Stop(True)
-            Return
-        End If
+        If TimelineTarget Is Nothing OrElse Not TimelineTarget.IsPlaying Then Return
 
         Dim relPos = TimelineTarget.PlayPosition - TimelineStart
         SetPlayPosition(relPos)

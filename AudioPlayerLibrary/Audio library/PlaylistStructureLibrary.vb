@@ -18,6 +18,27 @@
 
         Public Property LastParallelAction As IPlayerAction
 
+        Public Property EffectsOf As New Dictionary(Of ISoundProducer, List(Of ISoundAutomation))()
+
+        Public Property TargetsOf As New Dictionary(Of ISoundAutomation, List(Of ISoundProducer))()
+
+
+        ''' <summary>
+        ''' The effect acts on the producer.
+        ''' </summary>
+        Public Sub Link(effect As ISoundAutomation, producer As ISoundProducer)
+            If Not EffectsOf.ContainsKey(producer) Then
+                EffectsOf(producer) = New List(Of ISoundAutomation)()
+            End If
+
+            If Not TargetsOf.ContainsKey(effect) Then
+                TargetsOf(effect) = New List(Of ISoundProducer)()
+            End If
+
+            EffectsOf(producer).Add(effect)
+            TargetsOf(effect).Add(producer)
+        End Sub
+
     End Class
 
 #End Region
@@ -129,6 +150,8 @@
             cache.LastMainAction.NextAction = Nothing
         End If
 
+        ApplyEffectLinks(list, cache)
+
         Dim data As New PlaylistStructureData With {
             .MaxActions = list.Count,
             .GlobalParallelList = parallels,
@@ -148,22 +171,48 @@
     ''' Clear up items, in <see cref="ArrangeStructure"/> they are only added to.
     ''' </summary>
     ''' <remarks>
-    ''' The generated effects of a producer (cross-fade) belong to the playback, which drops them when the producer is
-    ''' at rest: a running or pending fade keeps acting on its producer through an edit.
+    ''' The effects of a producer and the targets of an effect are not cleared: <see cref="ApplyEffectLinks"/> replaces
+    ''' them when they change. The generated effects of a producer (cross-fade) belong to the playback, which drops them
+    ''' when the producer is at rest: a running or pending fade keeps acting on its producer through an edit.
     ''' </remarks>
     Private Shared Sub ClearStructureInfo(list As IEnumerable(Of IPlayerAction))
+        For Each act In list
+            act.IsGlobalParallel = False
+            act.ParallelParent = Nothing
+            act.Parallels.Clear()
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' Give every producer its effects and every effect its targets as arranged: a list that stays the same keeps its
+    ''' instance, one that differs is replaced as a whole.
+    ''' </summary>
+    ''' <remarks>
+    ''' The playback worker reads these lists in a tick (the position update): it never sees one cleared and half
+    ''' refilled, and an edit that does not change them does not touch them.
+    ''' </remarks>
+    Private Shared Sub ApplyEffectLinks(list As IEnumerable(Of IPlayerAction), cache As StructureDataDuringCalc)
         For Each act In list
             Dim asProducer = TryCast(act, ISoundProducer)
             Dim asEffect = TryCast(act, ISoundAutomation)
 
-            act.IsGlobalParallel = False
-            act.ParallelParent = Nothing
-            act.Parallels.Clear()
-
             If asProducer IsNot Nothing Then
-                asProducer.Effects.Clear()
+                Dim effects = If(cache.EffectsOf.ContainsKey(asProducer),
+                                 cache.EffectsOf(asProducer),
+                                 New List(Of ISoundAutomation)())
+
+                If Not asProducer.Effects.SequenceEqual(effects) Then
+                    asProducer.Effects = effects
+                End If
             ElseIf asEffect IsNot Nothing Then
-                asEffect.TargetList.Clear()
+                Dim targets = If(cache.TargetsOf.ContainsKey(asEffect),
+                                 cache.TargetsOf(asEffect),
+                                 New List(Of ISoundProducer)())
+
+                If Not asEffect.TargetList.SequenceEqual(targets) Then
+                    asEffect.TargetList = targets
+                End If
             End If
         Next
     End Sub
@@ -285,25 +334,21 @@
 
         ' Set up effect targets for main line
         If act.EffectTargetMain = EffectTargets.Last AndAlso cache.LastMainProducer IsNot Nothing Then
-            cache.LastMainProducer.Effects.Add(act)
-            act.TargetList.Add(cache.LastMainProducer)
+            cache.Link(act, cache.LastMainProducer)
 
         ElseIf act.EffectTargetMain = EffectTargets.All Then
             For Each main In cache.MainProducerLine
-                main.Effects.Add(act)
-                act.TargetList.Add(main)
+                cache.Link(act, main)
             Next
         End If
 
         ' Set up effect targets for parallel line
         If act.EffectTargetParallel = EffectTargets.Last AndAlso cache.LastParallelProducer IsNot Nothing Then
-            cache.LastParallelProducer.Effects.Add(act)
-            act.TargetList.Add(cache.LastParallelProducer)
+            cache.Link(act, cache.LastParallelProducer)
 
         ElseIf act.EffectTargetParallel = EffectTargets.All Then
             For Each parProducer In cache.LastMainAction.Parallels.OfType(Of ISoundProducer)()
-                parProducer.Effects.Add(act)
-                act.TargetList.Add(parProducer)
+                cache.Link(act, parProducer)
             Next
         End If
     End Sub

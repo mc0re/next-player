@@ -589,18 +589,17 @@ Public Class PlayerActionFile
     Private WithEvents mEffects As New ObservableCollection(Of ISoundAutomation)()
 
 
+    ''' <remarks>
+    ''' Set replaces the list as a whole: the playback worker, which reads it in a tick, sees the old list or the new
+    ''' one, never one cleared and half refilled.
+    ''' </remarks>
     <XmlIgnore()>
     Public Property Effects As IList(Of ISoundAutomation) Implements ISoundProducer.Effects
         Get
             Return mEffects
         End Get
         Set(value As IList(Of ISoundAutomation))
-            mEffects.Clear()
-
-            For Each item In value
-                mEffects.Add(item)
-            Next
-
+            mEffects = New ObservableCollection(Of ISoundAutomation)(If(value, New List(Of ISoundAutomation)()))
             RaisePropertyChanged(Function() Effects)
         End Set
     End Property

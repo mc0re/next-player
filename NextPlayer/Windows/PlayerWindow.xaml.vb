@@ -2151,17 +2151,23 @@ Class PlayerWindow
     ''' The playback state is changed: the transport buttons may change their enabled state, the keep-awake request
     ''' is taken or released.
     ''' </summary>
-    ''' <remarks>To be called on UI thread</remarks>
+    ''' <remarks>
+    ''' To be called on UI thread. The action of "Next" is taken first, and the commands and the keep-awake request are
+    ''' updated even when a listener of the other properties fails.
+    ''' </remarks>
     Private Sub StateChangedHandler(sender As IAudioManager, state As PlaylistState) Handles mAudioMgr.StateChanged
-        ManualParallels = state.ManualParallels
-        ActiveMainAction = state.ActiveMainAction
-        ActiveMainProducer = state.ActiveMainProducer
-        ReplayAction = If(state.ActiveMainProducer, state.LastMainProducer)
         NextAction = state.NextAction
 
-        AssignFollowedAction()
-        CommandManager.InvalidateRequerySuggested()
-        mKeepAwake.Update(sender)
+        Try
+            ManualParallels = state.ManualParallels
+            ActiveMainAction = state.ActiveMainAction
+            ActiveMainProducer = state.ActiveMainProducer
+            ReplayAction = If(state.ActiveMainProducer, state.LastMainProducer)
+            AssignFollowedAction()
+        Finally
+            CommandManager.InvalidateRequerySuggested()
+            mKeepAwake.Update(sender)
+        End Try
     End Sub
 
 

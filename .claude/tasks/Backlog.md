@@ -19,10 +19,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   targets stop (`ISoundAutomation.IsFinished`); the main line was left out because a pause stops its targets too.
   It also shows `IsPaused` True meanwhile: `PlayerActionAutomation.UpdatePlayPosition` calls `PlayerAction.Stop(True)`
   when its timeline stops. Reading, Claus.
-- A cross-fade start returns the previous track in `Stopping` together with the fade-out for it, so the previous
-  track may be cut instead of faded. Harness S13b, Rene; not heard. Confirmed with `TestPlaybackDriver` ("PA:20
-  PB:30-B5", B cross-fades): at 15 s B, its fade-in and A's fade-out start, and A is stopped in the same tick
-  (`AudioPlaybackLibrary.PlayMain`, `MainCrossFade` is in `StopMainKeepParTypes`). Claus.
 - A volume effect with `ChainMultiply` after an `Assign` effect on the same target starts from the saved volume, not
   from the assigned one. `PlayerActions/Data models/PlayerActionVolumeAutomation.vb:151`. Reading, Claus.
 - With two volume effects on one target, the first one's intermediate value is stored in `mEffectiveVolume` and can

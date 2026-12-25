@@ -523,15 +523,30 @@ Public Class PlaybackControlsTest
 
 
     <TestMethod>
-    Public Sub Effect_Stopped_NotFinished()
+    Public Sub Effect_StoppedTargetPlaying_Finished()
         Dim target = CreateTarget()
         Dim fade = CreateFade()
         fade.TargetList.Add(target)
         fade.PrepareStart()
         fade.Start()
-        target.ReachEnd()
 
         fade.Stop(False)
+
+        Assert.IsTrue(fade.IsFinished())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Effect_PreparedAgainAfterStop_NotFinished()
+        Dim target = CreateTarget()
+        Dim fade = CreateFade()
+        fade.TargetList.Add(target)
+        fade.PrepareStart()
+        fade.Start()
+        fade.Stop(False)
+        target.Stop(False)
+
+        fade.PrepareStart()
 
         Assert.IsFalse(fade.IsFinished())
     End Sub
@@ -735,6 +750,199 @@ Public Class PlaybackControlsTest
         mList.ArrangeStructure()
 
         Assert.AreEqual(0.5, file.EffectiveVolume, 0.001)
+    End Sub
+
+#End Region
+
+
+#Region " Cross-fade "
+
+    <TestMethod>
+    Public Sub CrossFade_Start_PreviousFadesOn()
+        CreateCrossFadeList()
+        Play("A")
+        AdvanceTo(10000)
+
+        AdvanceTo(15000)
+        AdvanceTo(17500)
+
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.IsTrue(Item("A").IsPlaying)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "A")
+        Assert.AreEqual(0.5, Producer("A").LastEffectiveVolume.Value, 0.001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFade_FadeOutEnds_PreviousStopped()
+        CreateCrossFadeList()
+        Play("A")
+        AdvanceTo(10000)
+        AdvanceTo(15000)
+        AdvanceTo(17500)
+
+        AdvanceTo(20000)
+
+        Assert.IsFalse(Item("A").IsPlaying)
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.IsFalse(Status.IsManuallyPaused)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFade_PreviousAfterEndDependant_StartsAtFadeEnd()
+        mList = TestPlaylistUtility.CreateCollection("PA:20 pX:5-E PB:30-B5")
+        Item("B").ExecutionType = ExecutionTypes.MainCrossFade
+        Item("B").DelayType = DelayTypes.TimedBeforeEnd
+        Item("B").DelayBefore = TimeSpan.FromSeconds(5)
+        mDriver = New TestPlaybackDriver(mList)
+        Play("A")
+        AdvanceTo(10000)
+        AdvanceTo(15000)
+
+        AdvanceTo(20000)
+        AdvanceTo(20100)
+
+        Assert.IsTrue(Item("X").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFade_TriggeredWithFadeOut_FadeOutStartedOnce()
+        CreateCrossFadeList()
+        Play("A")
+        AdvanceTo(10000)
+
+        AdvanceTo(15000)
+
+        Assert.AreEqual(1, mDriver.Started.Where(Function(n) n = "Auto fade out").Count())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFade_NextDuringFade_PreviousStoppedAtOnce()
+        mList = TestPlaylistUtility.CreateCollection("PA:20 PB:30-B5 PC:10")
+        Item("B").ExecutionType = ExecutionTypes.MainCrossFade
+        Item("B").DelayType = DelayTypes.TimedBeforeEnd
+        Item("B").DelayBefore = TimeSpan.FromSeconds(5)
+        mDriver = New TestPlaybackDriver(mList)
+        Play("A")
+        AdvanceTo(10000)
+        AdvanceTo(15000)
+        AdvanceTo(16000)
+
+        Play("C")
+
+        Assert.IsFalse(Item("A").IsPlaying)
+        CollectionAssert.Contains(mDriver.Stopped, "A")
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.IsTrue(Item("C").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFade_PauseDuringFade_BothPausedFadeKept()
+        CreateCrossFadeList()
+        Play("A")
+        AdvanceTo(10000)
+        AdvanceTo(15000)
+        AdvanceTo(16000)
+
+        mDriver.PauseAll()
+
+        Assert.IsTrue(Item("A").IsPaused)
+        Assert.IsTrue(Item("B").IsPaused)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "Auto fade out")
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "Auto fade in")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFade_ResumeAfterPause_FadeEndsPrevious()
+        CreateCrossFadeList()
+        Play("A")
+        AdvanceTo(10000)
+        AdvanceTo(15000)
+        AdvanceTo(16000)
+        mDriver.PauseAll()
+        AdvanceTo(17000)
+
+        mDriver.ResumeMain()
+        AdvanceTo(19000)
+
+        Assert.IsTrue(Item("A").IsPlaying)
+
+        AdvanceTo(21000)
+
+        Assert.IsFalse(Item("A").IsPlaying)
+        Assert.IsTrue(Item("B").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFade_StartedEarlyByNext_FadeStartsNow()
+        CreateCrossFadeList()
+        Play("A")
+        AdvanceTo(5000)
+
+        Play("B")
+
+        Assert.IsTrue(Item("A").IsPlaying)
+        CollectionAssert.Contains(mDriver.Started, "Auto fade out")
+
+        AdvanceTo(7000)
+        AdvanceTo(10000)
+
+        Assert.IsFalse(Item("A").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFade_DoubleClick_PreviousStoppedAtOnce()
+        CreateCrossFadeList()
+        Play("A")
+        AdvanceTo(5000)
+
+        mDriver.Play(Item("B"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+
+        Assert.IsFalse(Item("A").IsPlaying)
+        CollectionAssert.Contains(mDriver.Stopped, "A")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFade_EffectRowBetween_PreviousStoppedAtOnce()
+        mList = TestPlaylistUtility.CreateCollection("PA:20 EF PB:30-B5")
+        Effect("F").HasDuration = False
+        Item("B").ExecutionType = ExecutionTypes.MainCrossFade
+        Item("B").DelayType = DelayTypes.TimedBeforeEnd
+        Item("B").DelayBefore = TimeSpan.FromSeconds(5)
+        mDriver = New TestPlaybackDriver(mList)
+        Play("A")
+        AdvanceTo(10000)
+
+        AdvanceTo(15000)
+
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.IsFalse(Item("A").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFade_NextTrackCrossFadesToo_OneFadeOutEach()
+        mList = TestPlaylistUtility.CreateCollection("PA:20 PB:30-B5 PC:10-B5")
+        For Each name In {"B", "C"}
+            Item(name).ExecutionType = ExecutionTypes.MainCrossFade
+            Item(name).DelayType = DelayTypes.TimedBeforeEnd
+            Item(name).DelayBefore = TimeSpan.FromSeconds(5)
+        Next
+        mDriver = New TestPlaybackDriver(mList)
+        Play("A")
+        AdvanceTo(10000)
+
+        AdvanceTo(15000)
+
+        Assert.AreEqual(1, Producer("B").GeneratedEffects.Where(Function(g) g.DelayType = DelayTypes.TimedBeforeEnd).Count())
     End Sub
 
 #End Region

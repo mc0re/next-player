@@ -746,9 +746,23 @@ Public Class PlayFromMarkPlaybackTest
 
         Assert.IsTrue(Item("B").IsPlaying)
         Assert.AreEqual(TimeSpan.FromSeconds(3), Producer("B").PlayPosition)
-        Assert.IsFalse(Item("A").IsPlaying)
-        CollectionAssert.AreEquivalent({"B", "Auto fade in"}, mDriver.Started)
+        Assert.IsTrue(Item("A").IsPlaying)
+        CollectionAssert.AreEquivalent({"A", "B", "Auto fade in", "Auto fade out"}, mDriver.Started)
         Assert.AreEqual("", Pending())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_MarkInBeforeEndCrossFadeWindow_PreviousEndsWithFade()
+        CreatePlaylist("PA:60 PB:30-B5")
+        Item("B").ExecutionType = ExecutionTypes.MainCrossFade
+        SetMark("A", 58)
+        Play("A")
+
+        AdvanceTo(2000)
+
+        Assert.IsFalse(Item("A").IsPlaying)
+        Assert.IsTrue(Item("B").IsPlaying)
     End Sub
 
 #End Region

@@ -323,11 +323,12 @@ Public MustInherit Class PlayerActionAutomation
     ''' <inheritdoc/>
     ''' <remarks>
     ''' A volume or panning effect is finished once it has started and none of its targets plays: it holds its last
-    ''' value while they play. One whose targets do not play at its start is finished at once.
+    ''' value while they play. One whose targets do not play at its start is finished at once, as is one that has
+    ''' stopped itself at the end of its duration ("Stop after").
     ''' Runs on the library's worker thread.
     ''' </remarks>
     Public Overridable Function IsFinished() As Boolean Implements ISoundAutomation.IsFinished
-        Return mIsStarted AndAlso Not TargetList.ToList().Any(Function(t) t.IsPlaying)
+        Return mIsStopped OrElse (mIsStarted AndAlso Not TargetList.ToList().Any(Function(t) t.IsPlaying))
     End Function
 
 #End Region

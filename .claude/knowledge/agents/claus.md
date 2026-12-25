@@ -43,14 +43,21 @@
   stays at the first main item. `SetActiveActions` alone gives a wrong "Next" after an edit; `PlaylistChanged`
   uses `mLastStartedMain` and the position in the list instead.
 - Generated fades (`EffectGenerator`): `ReferenceAction` is the target, fade-in from start, fade-out before end with
-  `DelayBefore` = fade length; they live in `mGeneratedList`, not in the playlist. `CreateFadeOutEffects` makes one
-  copy per playing main producer, all on the same target.
+  `DelayBefore` = fade length, `ExecutionType` Parallel (a pause pauses them with their track, `PauseAll`); they live
+  in `mGeneratedList` and in the producer's `GeneratedEffects`. The structure no longer clears `GeneratedEffects`:
+  the library drops them for producers at rest (`DropGeneratedAtRest` in `PlaylistChanged` / `Reset`, pending =
+  `NotificationCollection.IsPending`) and stale ones at the producer's next start. A fade-out keeps its length
+  through an edit; `UpdateFadeOuts` only adds or drops one when the follower becomes / stops being a cross-fade.
 - Cross-fade (`MainCrossFade`): `DelayBefore` is both the start delay and the fade length (fade-in of the item,
   fade-out of the producer before it). Setting the execution type forces `TimedBeforeEnd` / `LastProducer`
   (`PlayerAction.ExecutionType`), but a loaded file applies its own `DelayType` afterwards, so a `.tpl` can hold a
   "from start" cross-fade (the example's "Undiscovered creature"). A fade-out is generated only when the producer's
-  `NextAction` is the cross-fade item: an effect between them means no fade-out. Any cross-fade start stops the
-  playing main items at once (`StopMainSounds`).
+  `NextAction` is the cross-fade item: an effect between them means no fade-out. A cross-fade start by its trigger or
+  "Next" (`FadeOutPrevious`) keeps a previous track with a fade-out playing (`mFadingOut`; a waiting fade-out starts
+  now, in a catch-up from the cross-fade's time); the fade-out's "Stop after" ends it (`SimulateEndReached`). A track
+  without a fade-out and the other main rows stop at once, except effects on a fading track (`mFadeCompanions`, stop
+  when it has ended). Any later main producer start ends a running fade at once (`EndFadingOut`); a double-click or
+  "Play again" (`MainStopPrev`) cuts as before. `GetTriggeredActions` skips an action of the batch already playing.
 - `SetNotification` sets no trigger before the last tick; a start from the mark catches those up itself
   (`CatchUpSkipped` with the marked action as the chain: skipped triggers in time order via the Friend
   `NotificationCollection.GetTriggerInfo`, each started by its own start path anchored at its trigger time).
@@ -195,7 +202,13 @@
 ## Tests
 
 - `TestPlaybackDriver` mirrors `AudioManager`: list changes set a flag, `EditsDone()` calls `PlaylistChanged`
-  without a tick, `PositionChanged` calls `RecalculateNotifications`.
+  without a tick, `PositionChanged` calls `RecalculateNotifications`. Ends and failed starts are queued and given to
+  the library after the current tick or `Process` (an effect's `SimulateEndReached` inside `AdvancePlaylistTime`
+  must not re-enter the library before the clock moved). `Reset()` mirrors `AudioManager.Reset`.
+- Parallel offer: `OfferParallels` sets `ActiveParallels` = globals (`mGlobalParallels`) + parallels of
+  `mParallelOwner` (last main track or cue started, not an effect row; before any start / when deleted: `NextAction`);
+  `AudioManager.CreateState` keeps the manual, enabled, executable ones, so key N = `ParallelIndex` N.
+  `PlaylistStructureLibrary.GetGlobalParallels` is pure (the worker calls it); `ArrangeStructure` numbers globals.
 - To show that a test catches a fault: comment out the one call, `player.ps1 build`, run the named tests, restore.
 - `TestPlaybackDriver.Restart` mirrors "Again"; `TestMessageLog.Commands` records `LogCommandExecuted` as
   "Message arg1 arg2"; `TestFailingList` throws on enumeration on demand.

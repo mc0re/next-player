@@ -51,6 +51,18 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
+    ''' The main tracks a cross-fade start left playing: each fades out and is ended by its generated fade-out.
+    ''' </summary>
+    Private ReadOnly mFadingOut As New HashSet(Of IPlayerAction)()
+
+
+    ''' <summary>
+    ''' The main-line effects on a track that fades out: they run until it has ended, then they stop.
+    ''' </summary>
+    Private ReadOnly mFadeCompanions As New HashSet(Of IPlayerAction)()
+
+
+    ''' <summary>
     ''' A list of currently active (playing or paused) actions.
     ''' </summary>
     Private ReadOnly mPlayingList As New List(Of IPlayerAction)()
@@ -289,6 +301,8 @@ Public Class AudioPlaybackLibrary
         mAnchors.Clear()
         mLastStartedMain = Nothing
         mParallelOwner = Nothing
+        mFadingOut.Clear()
+        mFadeCompanions.Clear()
         DropGeneratedAtRest()
 
         PlaybackStatus.Reset()
@@ -463,6 +477,7 @@ Public Class AudioPlaybackLibrary
         SetAnchorState(act, AnchorStates.Stopped)
         mNotifications.ClearDependentNotification(act)
         mPlayingList.Remove(act)
+        FadedOut(act, res)
         VerifyPlayingStatus()
 
         Return res
@@ -481,7 +496,8 @@ Public Class AudioPlaybackLibrary
         For Each act In mPlayingList.ToList()
             mNotifications.ClearDependentNotification(act)
 
-            If act.ExecutionType = ExecutionTypes.Parallel Then
+            ' A generated fade (cross-fade) pauses with its track
+            If act.ExecutionType = ExecutionTypes.Parallel AndAlso Not mGeneratedList.Contains(act) Then
                 res.Stopping.Add(act)
                 SetAnchorState(act, AnchorStates.Stopped)
                 mPlayingList.Remove(act)
@@ -607,6 +623,7 @@ Public Class AudioPlaybackLibrary
             isCut = EndIfCutShort(anchor, PlaybackStatus.PlaylistTime, mTickStep)
         End If
 
+        FadedOut(act, res)
         VerifyPlayingStatus()
 
         If isCut Then
@@ -741,8 +758,17 @@ Public Class AudioPlaybackLibrary
     '''
     ''' A producer that cannot start (<see cref="ISoundProducer.CheckCanStart"/>) still stops what its start stops; then
     ''' it is passed over with its dependants and "Next" plays the action after it.
+    '''
+    ''' A cross-fade start by its trigger or by "Next" does not stop the previous main tracks: each fades out by its
+    ''' generated fade-out, which ends it (<see cref="FadeOutPrevious"/>); a double-click or "Play again" stops them at
+    ''' once. Any later main track start ends a fade still running at once.
     ''' </remarks>
-    Private Function PlayMain(act As IPlayerAction, interruptType As ExecutionTypes) As AudioActions
+    ''' <param name="catchUpFrom">
+    ''' When a catch-up starts it: the trigger time it is caught up from [playlist ms]; Nothing for a start now
+    ''' </param>
+    Private Function PlayMain(
+        act As IPlayerAction, interruptType As ExecutionTypes, Optional catchUpFrom As Double? = Nothing) As AudioActions
+
         Dim res = New AudioActions()
 
         If Not act.CanExecute Then Return res
@@ -750,9 +776,17 @@ Public Class AudioPlaybackLibrary
         Dim asProducer = TryCast(act, ISoundProducer)
         Dim isProducer = asProducer IsNot Nothing
         Dim interrupt = If(isProducer, interruptType, act.ExecutionType)
+        Dim isCrossFade = isProducer AndAlso
+                          act.ExecutionType = ExecutionTypes.MainCrossFade AndAlso
+                          (interrupt = ExecutionTypes.MainContinuePrev OrElse interrupt = ExecutionTypes.MainCrossFade)
+
+        ' A new main track ends a cross-fade that still runs: the track fading out stops at once
+        If isProducer Then
+            EndFadingOut(res)
+        End If
 
         ' Check what to stop.
-        ' If a cross-fade action is started before time, stop the previous mains.
+        ' A cross-fade start (by its trigger or by "Next") lets the previous main tracks fade out.
         ' The parallels that keep playing keep their dependants.
         Dim StopAllSoundsTypes = {ExecutionTypes.MainStopAll}
         Dim StopMainKeepParTypes = {ExecutionTypes.MainStopPrev, ExecutionTypes.MainCrossFade}
@@ -760,6 +794,9 @@ Public Class AudioPlaybackLibrary
         If StopAllSoundsTypes.Contains(interrupt) OrElse StopAllSoundsTypes.Contains(act.ExecutionType) Then
             StopAllSounds(res)
             mNotifications.Clear()
+
+        ElseIf isCrossFade Then
+            FadeOutPrevious(asProducer, res, catchUpFrom)
 
         ElseIf StopMainKeepParTypes.Contains(interrupt) OrElse StopMainKeepParTypes.Contains(act.ExecutionType) Then
             StopMainSounds(res)
@@ -972,7 +1009,7 @@ Public Class AudioPlaybackLibrary
     Private Function CatchUp(
         act As IPlayerAction, startTime As Double, playActions As AudioActions) As IEnumerable(Of IPlayerAction)
         Dim ended As New List(Of IPlayerAction)()
-        Dim res = If(act.ExecutionType = ExecutionTypes.Parallel, PlayParallel(act), PlayMain(act, act.ExecutionType))
+        Dim res = If(act.ExecutionType = ExecutionTypes.Parallel, PlayParallel(act), PlayMain(act, act.ExecutionType, startTime))
         playActions.Merge(res)
 
         If Not res.GetStartingActions().Contains(act) Then Return ended
@@ -1221,6 +1258,143 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
+    ''' A cross-fade start lets the main tracks before it fade out: a track with a fade-out toward this start keeps
+    ''' playing until the fade-out has ended it (a fade-out still waiting starts now); a track without one stops at once.
+    ''' The main-line effects on a fading track run until it has ended; the other main-line rows stop at once.
+    ''' </summary>
+    ''' <param name="catchUpFrom">
+    ''' For a catch-up, the time the cross-fade is caught up from: a waiting fade-out whose own time has passed is
+    ''' caught up by itself; one still in the future is caught up from that time, as it would have started with the
+    ''' cross-fade [playlist ms]
+    ''' </param>
+    Private Sub FadeOutPrevious(producer As ISoundProducer, res As AudioActions, catchUpFrom As Double?)
+        Dim previous = mPlayingList.OfType(Of ISoundProducer)().
+                       Where(Function(p) p IsNot producer AndAlso p.ExecutionType <> ExecutionTypes.Parallel).
+                       ToList()
+
+        For Each prev In previous
+            Dim fadeOuts = GetFadeOuts(prev)
+
+            If fadeOuts.Any() Then
+                Logger.Information($"Main action '{prev.Name}' fades out for the cross-fade of '{producer.Name}'.")
+                mFadingOut.Add(prev)
+
+                For Each fadeOut In fadeOuts.Where(Function(f) Not mPlayingList.Contains(f))
+                    StartFadeOut(fadeOut, res, catchUpFrom)
+                Next
+            Else
+                StopMainAction(prev, res)
+            End If
+        Next
+
+        Dim rows = mPlayingList.Where(Function(a) a.ExecutionType <> ExecutionTypes.Parallel AndAlso
+                                                  TryCast(a, ISoundProducer) Is Nothing).ToList()
+
+        For Each row In rows
+            Dim effect = TryCast(row, ISoundAutomation)
+
+            If effect IsNot Nothing AndAlso effect.TargetList.ToList().Any(Function(t) mFadingOut.Contains(t)) Then
+                mFadeCompanions.Add(row)
+            Else
+                StopMainAction(row, res)
+            End If
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' A new main track ends a cross-fade still running at once: the tracks fading out, their fade-outs and the
+    ''' effects on them stop.
+    ''' </summary>
+    Private Sub EndFadingOut(res As AudioActions)
+        For Each prev In mFadingOut.Where(Function(p) mPlayingList.Contains(p)).ToList()
+            Logger.Information($"Main action '{prev.Name}' was fading out: stopped by a new main start.")
+            StopMainAction(prev, res)
+
+            For Each fadeOut In GetFadeOuts(prev).Where(Function(f) mPlayingList.Contains(f))
+                StopMainAction(fadeOut, res)
+            Next
+        Next
+
+        For Each companion In mFadeCompanions.Where(Function(c) mPlayingList.Contains(c)).ToList()
+            StopMainAction(companion, res)
+        Next
+
+        mFadingOut.Clear()
+        mFadeCompanions.Clear()
+    End Sub
+
+
+    ''' <summary>
+    ''' A track that was fading out has ended or was stopped: the effects that ran on it stop once none of their targets
+    ''' plays.
+    ''' </summary>
+    Private Sub FadedOut(act As IPlayerAction, res As AudioActions)
+        If Not mFadingOut.Remove(act) Then Return
+
+        For Each companion In mFadeCompanions.ToList()
+            Dim effect = TryCast(companion, ISoundAutomation)
+            If effect.TargetList.ToList().Any(Function(t) t IsNot act AndAlso t.IsPlaying) Then Continue For
+
+            mFadeCompanions.Remove(companion)
+
+            If mPlayingList.Contains(companion) Then
+                StopMainAction(companion, res)
+            End If
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' The generated fade-outs of a main producer, waiting or running.
+    ''' </summary>
+    Private Function GetFadeOuts(producer As IPlayerAction) As List(Of ISoundAutomation)
+        Return mGeneratedList.OfType(Of ISoundAutomation)().
+                              Where(Function(g) g.ReferenceAction Is producer AndAlso g.DelayType = DelayTypes.TimedBeforeEnd).
+                              ToList()
+    End Function
+
+
+    ''' <summary>
+    ''' Start a waiting fade-out with the cross-fade: now, or for a catch-up as far along as it would be (one whose own
+    ''' time has passed is left to the catch-up).
+    ''' </summary>
+    Private Sub StartFadeOut(fadeOut As ISoundAutomation, res As AudioActions, catchUpFrom As Double?)
+        If Not catchUpFrom.HasValue Then
+            StartGenerated(fadeOut, res)
+            Return
+        End If
+
+        Dim trigger = mNotifications.GetTriggerInfo(fadeOut, False)
+        If trigger Is Nothing OrElse trigger.Position < PlaybackStatus.PlaylistTime Then Return
+
+        CatchUp(fadeOut, catchUpFrom.Value, res)
+    End Sub
+
+
+    ''' <summary>
+    ''' Start a generated effect now, ahead of its trigger.
+    ''' </summary>
+    Private Sub StartGenerated(effect As ISoundAutomation, res As AudioActions)
+        res.Merge(PlayParallel(effect))
+        effect.StartTime = PlaybackStatus.PlaylistTime
+        mAnchors(effect) = New TriggerReference(effect)
+        mNotifications.ActionStarted(effect)
+    End Sub
+
+
+    ''' <summary>
+    ''' Stop one playing action at once; its dependants get no more triggers from it.
+    ''' </summary>
+    Private Sub StopMainAction(act As IPlayerAction, res As AudioActions)
+        res.Stopping.Add(act)
+        SetAnchorState(act, AnchorStates.Stopped)
+        mPlayingList.Remove(act)
+        mNotifications.ClearDependentNotification(act)
+    End Sub
+
+
+    ''' <summary>
     ''' A manual restart stops the parallels that still play from the action's previous pass: its dependants and
     ''' theirs, on either line, that are parallel. They are triggered again from the new start.
     ''' </summary>
@@ -1441,16 +1615,11 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' Create fade-out effects for all main-line producers.
+    ''' Create the fade-out of a main-line producer toward the cross-fade that follows it.
     ''' </summary>
+    ''' <remarks>One fade-out: a track still fading out from an earlier cross-fade gets none from this start.</remarks>
     Private Function CreateFadeOutEffects(ref As ISoundProducer, duration As TimeSpan) As IEnumerable(Of IPlayerAction)
-        Dim fadeOutList = (
-            From mainAct In mPlayingList.OfType(Of ISoundProducer)()
-            Where mainAct.ExecutionType <> ExecutionTypes.Parallel
-            Select mEffectGenerator.Generate(GeneratedVolumeAutomationTypes.FadeOut, ref, duration)
-            ).ToList()
-
-        Return fadeOutList
+        Return {mEffectGenerator.Generate(GeneratedVolumeAutomationTypes.FadeOut, ref, duration)}
     End Function
 
 #End Region
@@ -1597,7 +1766,8 @@ Public Class AudioPlaybackLibrary
             Dim notif = mNotifications.CheckNotifications(mLastWallTick, curTime, mLastPlayTick, playTime)
             If Not notif.Any() Then Exit Do
 
-            For Each newAction In notif.Where(AddressOf IsTriggerUsable)
+            ' One fired before it in this batch may have started it already (a cross-fade starts its fade-out)
+            For Each newAction In notif.Where(Function(a) Not mPlayingList.Contains(a) AndAlso IsTriggerUsable(a))
                 actions.Merge(Play(newAction))
             Next
         Loop

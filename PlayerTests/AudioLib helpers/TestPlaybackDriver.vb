@@ -37,6 +37,13 @@ Friend Class TestPlaybackDriver
     ''' </summary>
     Private ReadOnly mFailedStarts As New List(Of ISoundProducer)()
 
+
+    ''' <summary>
+    ''' Producers that ended during a library call or a <see cref="Process"/>; the library hears of them afterwards, as
+    ''' <see cref="AudioManager"/> gives an end to the library as an operation of its own.
+    ''' </summary>
+    Private ReadOnly mEnded As New List(Of ISoundProducer)()
+
 #End Region
 
 
@@ -160,6 +167,7 @@ Friend Class TestPlaybackDriver
     ''' </summary>
     Public Sub ReachEnd(prod As TestPlayerProducer)
         prod.ReachEnd()
+        ProcessEnds()
     End Sub
 
 
@@ -181,6 +189,7 @@ Friend Class TestPlaybackDriver
     ''' <summary>
     ''' A tick of the playback timer.
     ''' </summary>
+    ''' <remarks>An end raised meanwhile (an effect that stops its targets) is passed to the library after the tick.</remarks>
     Public Sub Tick(stepMs As Double)
         Dim res = Library.AdvancePlaylistTime(stepMs)
 
@@ -188,9 +197,11 @@ Friend Class TestPlaybackDriver
             StatusReports.Add(DescribeStatus())
         End If
 
-        If Not res.HasActions Then Return
+        If res.HasActions Then
+            Process(res.Actions)
+        End If
 
-        Process(res.Actions)
+        ProcessEnds()
     End Sub
 
 #End Region
@@ -240,7 +251,7 @@ Friend Class TestPlaybackDriver
 
 
     Private Sub EndReachedHandler(sender As ISoundProducer)
-        Process(Library.NotifyEndReached(sender))
+        mEnded.Add(sender)
     End Sub
 
 
@@ -254,8 +265,8 @@ Friend Class TestPlaybackDriver
 #Region " Utility "
 
     ''' <summary>
-    ''' What <see cref="AudioManager"/>.ProcessActions does, followed by its immediate tick; a failed start is passed
-    ''' to the library after that tick.
+    ''' What <see cref="AudioManager"/>.ProcessActions does, followed by its immediate tick; a failed start and an end
+    ''' raised meanwhile are passed to the library after that tick.
     ''' </summary>
     Private Sub Process(actions As AudioActions, Optional withTick As Boolean = True)
         For Each act In actions.Pausing
@@ -310,6 +321,21 @@ Friend Class TestPlaybackDriver
 
         For Each prod In failed
             Process(Library.NotifyStartFailed(prod))
+        Next
+
+        ProcessEnds()
+    End Sub
+
+
+    ''' <summary>
+    ''' Give the ends noted meanwhile to the library, one after the other.
+    ''' </summary>
+    Private Sub ProcessEnds()
+        Dim ended = mEnded.ToList()
+        mEnded.Clear()
+
+        For Each prod In ended
+            Process(Library.NotifyEndReached(prod))
         Next
     End Sub
 

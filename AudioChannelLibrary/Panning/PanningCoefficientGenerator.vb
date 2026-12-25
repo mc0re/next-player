@@ -45,6 +45,8 @@ Public Class PanningCoefficientGenerator
             If pan.IsEnabled AndAlso Not volumeControl.IsMuted Then
                 ' Two displacements: virtual mono source vs source channels (playback panning)
                 ' and speaker vs virtual mono source (position).
+                ' The first emulates moving the sound to the sides from a central output, so the level falls
+                ' away from the centre by design; a stereo file's image moves as a whole and loses the same level.
                 Dim displ = GetModelValue(panControl.PanningModel, Math.Abs(panControl.Panning) / 2) *
                             GetModelValue(PanningModels.ConstantPower, Math.Abs(pan.SpeakerPosition - panControl.Panning / 2))
 

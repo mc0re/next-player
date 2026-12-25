@@ -213,6 +213,122 @@ Public Class MissingFilePlaybackTest
 #End Region
 
 
+#Region " Effect rows of a track that cannot start "
+
+    <TestMethod>
+    Public Sub MissingMain_OwnEffectRowsWithIt_NextPassesThem()
+        CreateEffectRowsPlaylist("PF:60 PL:20 EA-S EB-S PU:30", "A", "B")
+        Producer("L").IsSourceMissing = True
+        Play("F")
+        AdvanceTo(2000)
+
+        mDriver.Play(Item("L"), ExecutionTypes.MainStopPrev)
+
+        Assert.AreSame(Of Object)(Item("U"), Status.NextAction)
+        CollectionAssert.AreEqual({"F"}, mDriver.Started)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub MissingMain_OwnManualEffectRows_NextPassesThem()
+        CreateEffectRowsPlaylist("PF:60 PL:20 EA EB PU:30", "A", "B")
+        Producer("L").IsSourceMissing = True
+        Play("F")
+
+        Play("L")
+
+        Assert.AreSame(Of Object)(Item("U"), Status.NextAction)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub MissingMain_EffectRowOnPlayingTrackToo_NextIsThatRow()
+        mList = TestPlaylistUtility.CreateCollection("PF:60 PL:20 EA PU:30")
+        Effect("A").HasDuration = False
+        Effect("A").EffectTargetMain = EffectTargets.All
+        mList.ArrangeStructure()
+        mDriver = New TestPlaybackDriver(mList)
+        Producer("L").IsSourceMissing = True
+        Play("F")
+
+        Play("L")
+
+        Assert.AreSame(Of Object)(Item("A"), Status.NextAction)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub MissingMain_EditAfterPassOver_NextStillPastEffectRows()
+        CreateEffectRowsPlaylist("PF:60 PL:20 EA EB PU:30", "A", "B")
+        Producer("L").IsSourceMissing = True
+        Play("F")
+        Play("L")
+
+        AddParallelAtEnd()
+
+        Assert.AreSame(Of Object)(Item("U"), Status.NextAction)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub MissingMain_FoundAndRestartedThenEdit_EffectRowsNextAgain()
+        CreateEffectRowsPlaylist("PF:60 PL:20 EA EB PU:30", "A", "B")
+        Producer("L").IsSourceMissing = True
+        Play("F")
+        Play("L")
+        Producer("L").IsSourceMissing = False
+        mDriver.Play(Item("L"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+
+        AddParallelAtEnd()
+
+        Assert.IsTrue(Item("L").IsPlaying)
+        Assert.AreSame(Of Object)(Item("A"), Status.NextAction)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub FailedOpen_OwnManualEffectRows_NextPassesThem()
+        CreateEffectRowsPlaylist("PF:60 PL:20 EA EB PU:30", "A", "B")
+        Producer("L").IsOpenFailing = True
+        Play("F")
+
+        Play("L")
+
+        Assert.IsFalse(Item("L").IsPlaying)
+        Assert.AreSame(Of Object)(Item("U"), Status.NextAction)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DisabledTrack_EffectRowsBelow_ActOnTrackAboveAndAreNext()
+        CreateEffectRowsPlaylist("PF:60 PL:20 EA EB PU:30", "A", "B")
+        Item("L").IsEnabled = False
+        mDriver.EditsDone()
+
+        Play("F")
+
+        Assert.AreSame(Of Object)(Item("A"), Status.NextAction)
+        CollectionAssert.AreEqual({Item("F")}, Effect("A").TargetList.ToList())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DeletedTrack_NextGivenForIt_StartsTheNextTheEditShows()
+        CreateEffectRowsPlaylist("PF:60 PL:20 EA EB PU:30", "A", "B")
+        Play("F")
+        Dim deleted = Item("L")
+        mList.Items.Remove(deleted)
+        mDriver.EditsDone()
+        Dim shown = Status.NextAction
+
+        mDriver.Play(deleted, ExecutionTypes.MainContinuePrev)
+
+        CollectionAssert.AreEqual({"F", shown.Name}, mDriver.Started)
+    End Sub
+
+#End Region
+
+
 #Region " Failed open "
 
     <TestMethod>
@@ -288,6 +404,32 @@ Public Class MissingFilePlaybackTest
     End Sub
 
 
+    ''' <summary>
+    ''' The example's shape: the given effects are effect rows without a duration, acting on the main producer above
+    ''' them.
+    ''' </summary>
+    Private Sub CreateEffectRowsPlaylist(def As String, ParamArray effects() As String)
+        mList = TestPlaylistUtility.CreateCollection(def)
+
+        For Each name In effects
+            Effect(name).HasDuration = False
+            Effect(name).EffectTargetMain = EffectTargets.Last
+        Next
+
+        mList.ArrangeStructure()
+        mDriver = New TestPlaybackDriver(mList)
+    End Sub
+
+
+    ''' <summary>
+    ''' A structure edit that changes nothing for the others: a manual parallel added at the end.
+    ''' </summary>
+    Private Sub AddParallelAtEnd()
+        mList.Items.Add(TestPlaylistUtility.CreatePlayerAction("pZ", TimeSpan.FromSeconds(10)))
+        mDriver.EditsDone()
+    End Sub
+
+
     Private Function CreateMissingFile() As PlayerActionFile
         Return New PlayerActionFile() With {
             .Name = "Rain", .ExecutionType = ExecutionTypes.MainContinuePrev,
@@ -304,6 +446,11 @@ Public Class MissingFilePlaybackTest
 
     Private Function Producer(name As String) As TestPlayerProducer
         Return CType(Item(name), TestPlayerProducer)
+    End Function
+
+
+    Private Function Effect(name As String) As TestPlayerEffect
+        Return CType(Item(name), TestPlayerEffect)
     End Function
 
 

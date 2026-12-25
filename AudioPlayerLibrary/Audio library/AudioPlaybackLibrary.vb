@@ -77,6 +77,13 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
+    ''' The producers that could not start since the last reset and have not started since: "Next" passes over the
+    ''' effect rows that act only on them.
+    ''' </summary>
+    Private ReadOnly mPassedOver As New HashSet(Of IPlayerAction)()
+
+
+    ''' <summary>
     ''' The main tracks a cross-fade start left playing: each fades out and is ended by its generated fade-out.
     ''' </summary>
     Private ReadOnly mFadingOut As New HashSet(Of IPlayerAction)()
@@ -401,6 +408,7 @@ Public Class AudioPlaybackLibrary
         mApplied.Clear()
         mLastStartedMain = Nothing
         mParallelOwner = Nothing
+        mPassedOver.Clear()
         mFadingOut.Clear()
         mFadeCompanions.Clear()
         mIsNextChosen = False
@@ -776,7 +784,8 @@ Public Class AudioPlaybackLibrary
 
     ''' <summary>
     ''' A started producer could not start after all (its file could not be opened): it stops with the effects generated
-    ''' for it, its dependants get no triggers from it, and the main line goes on without it.
+    ''' for it, its dependants get no triggers from it, and the main line goes on without it. "Next" passes over the
+    ''' effect rows that act only on it, unless the operator has set "Next".
     ''' </summary>
     ''' <returns>The producer to stop (also when it is no longer playing here), with its generated effects</returns>
     ''' <remarks>Runs on the worker. A dependant its start has started already (without a delay) plays on.</remarks>
@@ -794,10 +803,15 @@ Public Class AudioPlaybackLibrary
             End If
         Next
 
+        mPassedOver.Add(act)
         SkipDependants(act)
 
         If act Is PlaybackStatus.ActiveMainProducer OrElse act Is PlaybackStatus.ActiveMainAction Then
             ContinueMainWithout(act)
+        End If
+
+        If Not mIsNextChosen Then
+            PlaybackStatus.NextAction = PassOverIdleRows(PlaybackStatus.NextAction)
         End If
 
         VerifyPlayingStatus()
@@ -950,7 +964,8 @@ Public Class AudioPlaybackLibrary
     ''' Any other item (an effect, text, PowerPoint) stops only what its own execution type says.
     '''
     ''' A producer that cannot start (<see cref="ISoundProducer.CheckCanStart"/>) still stops what its start stops; then
-    ''' it is passed over with its dependants and "Next" plays the action after it.
+    ''' it is passed over with its dependants and "Next" plays the first action after it that is not an effect row acting
+    ''' only on it.
     '''
     ''' A cross-fade start by its trigger or by "Next" does not stop the previous main tracks: each fades out by its
     ''' generated fade-out, which ends it (<see cref="FadeOutPrevious"/>); a double-click or "Play again" stops them at
@@ -1003,9 +1018,10 @@ Public Class AudioPlaybackLibrary
         ' A producer that cannot start is passed over; what its start stopped stays stopped
         If isProducer AndAlso Not asProducer.CheckCanStart() Then
             mNotifications.ActionStarted(act)
+            mPassedOver.Add(act)
             SkipDependants(asProducer)
             ContinueMainWithout(asProducer)
-            PlaybackStatus.NextAction = values.NextAction
+            PlaybackStatus.NextAction = PassOverIdleRows(values.NextAction)
             mLastStartedMain = act
             mIsNextChosen = False
             mParallelOwner = act
@@ -1013,6 +1029,8 @@ Public Class AudioPlaybackLibrary
 
             Return res
         End If
+
+        mPassedOver.Remove(act)
 
         ' Only add audio-related actions to the internal list
         Dim isAudio = isProducer OrElse TryCast(act, ISoundAutomation) IsNot Nothing
@@ -1070,10 +1088,13 @@ Public Class AudioPlaybackLibrary
 
         If asProducer IsNot Nothing AndAlso Not asProducer.CheckCanStart() Then
             mNotifications.ActionStarted(act)
+            mPassedOver.Add(act)
             SkipDependants(asProducer)
 
             Return res
         End If
+
+        mPassedOver.Remove(act)
 
         If Not mPlayingList.Contains(act) Then
             mPlayingList.Add(act)
@@ -1724,12 +1745,15 @@ Public Class AudioPlaybackLibrary
 
     ''' <summary>
     ''' The first enabled main action after the given one; if that one was deleted, from the first of its old followers
-    ''' still in the list.
+    ''' still in the list. Effect rows that act only on producers passed over are passed over too.
     ''' </summary>
     ''' <param name="list">The list as it is now</param>
     ''' <param name="kept">The same items, for a fast look-up</param>
     ''' <returns>Nothing when no main action follows</returns>
-    ''' <remarks>A deleted action keeps the values it had in the last snapshot that held it.</remarks>
+    ''' <remarks>
+    ''' A deleted action keeps the values it had in the last snapshot that held it. The effect rows below a deleted (or
+    ''' disabled) track act on the track above it, as the structure arranges them.
+    ''' </remarks>
     Private Function GetMainAfter(
         act As IPlayerAction, list As List(Of IPlayerAction), kept As HashSet(Of IPlayerAction)) As IPlayerAction
 
@@ -1747,8 +1771,34 @@ Public Class AudioPlaybackLibrary
             fromIndex = If(follower Is Nothing, list.Count, list.IndexOf(follower))
         End If
 
-        Return list.Skip(fromIndex).FirstOrDefault(
-            Function(a) Not IsParallel(a) AndAlso ValuesOf(a).IsEnabled AndAlso ValuesOf(a).CanExecute)
+        Return PassOverIdleRows(list.Skip(fromIndex).FirstOrDefault(
+            Function(a) Not IsParallel(a) AndAlso ValuesOf(a).IsEnabled AndAlso ValuesOf(a).CanExecute))
+    End Function
+
+
+    ''' <summary>
+    ''' From the given main action on, the first one that is not an effect row acting only on producers that could not
+    ''' start (<see cref="mPassedOver"/>); Nothing for none.
+    ''' </summary>
+    Private Function PassOverIdleRows(act As IPlayerAction) As IPlayerAction
+        While act IsNot Nothing AndAlso ActsOnPassedOverOnly(act)
+            act = ValuesOf(act).NextAction
+        End While
+
+        Return act
+    End Function
+
+
+    ''' <summary>
+    ''' Whether the action is a main-line effect row with targets, none of which could start.
+    ''' </summary>
+    Private Function ActsOnPassedOverOnly(act As IPlayerAction) As Boolean
+        Dim values = ValuesOf(act)
+
+        Return TypeOf act Is ISoundAutomation AndAlso
+               values.ExecutionType <> ExecutionTypes.Parallel AndAlso
+               values.Targets.Count > 0 AndAlso
+               values.Targets.All(Function(t) mPassedOver.Contains(t))
     End Function
 
 

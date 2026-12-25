@@ -59,9 +59,8 @@ are in `smoke-lib.ps1` (dot-source it to drive the player by hand: `Get-NowName`
 
 ### S2 Settings dialog: audio channels and output devices (8 s)
 
-1. `invoke "Open settings dialog"`; window `Settings`; on the tab `Playlist settings` the check box
-   `Use NAudio (Media Player if unchecked)` is checked (otherwise S7 and S8 would not test NAudio); select the tab
-   `Audio output`.
+1. `invoke "Open settings dialog"`; window `Settings`; on the tab `Playlist settings` there is no check box
+   `Use NAudio ...` (NAudio is the only player since the Media Player mode was removed); select the tab `Audio output`.
 2. Pass when: the environment selector (combo box `Dropdown`) shows `Default` and lists `Headset` (environments of
    the playlist); two physical channels whose interface selector shows `Wave Out: WaveOutAudioInterface` and lists
    `ASIO`, `Direct Sound`, `WASAPI`, `Wave Out`; the device selectors (tip `Default windows device`) list at least one

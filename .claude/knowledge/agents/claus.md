@@ -199,10 +199,10 @@
   must set it after the base call (`PlayerActionFile` puts it at the start position, also at the natural end).
 - `PlayerActionFile.StopPlayer` claims the player with `Interlocked.Exchange`; the UI, the tick and the player
   thread all reach it.
-- A property change of a derived class reaches the list with `ChangedProperty = Nothing`: not a trigger or
-  structure change, and `IsSaveNeeded` stays False when the property is `<XmlIgnore>` (the item flag is set in
-  `PlayerAction.RaisePropertyChanged`). The collection's `IsSaveNeeded` setter is private; `Save(stream, path)`
-  clears it in a test.
+- The item flag `IsSaveNeeded` is set in `PlayerAction.RaisePropertyChanged` for saved properties (no `XmlIgnore`,
+  or `SerializedAs`); the collection only ORs in the changed item's flag. The collection's `IsSaveNeeded` setter is
+  private; `Save(stream, path)` clears it in a test (only with real action types: the test doubles are not public,
+  the serializer refuses them).
 - "Play from here" on `PlayerActionFile`: `CanSetPlayFromPosition` (not `IsLoadingFailed`, `HasDuration`,
   `Duration > 0`) gates `IsPlayFromPositionUsable` / `UsablePlayFromPosition`. A file missing at load gets
   `IsLoadingFailed = True` and `HasDuration = False` from `DurationLibrary` at once (the saved `Duration` stays).
@@ -236,9 +236,17 @@
 
 ## Playlist change events
 
-- `BindingList(Of PlayerAction)` only sees base-class properties: a derived property must be relayed under a base
-  name (`StartPositionReadOnly`, `StopPositionReadOnly` from `PlayerActionFile`), whose attributes
-  (`<AffectsTriggers>`, `<AffectsStructure>`) then count.
+- `BindingList(Of PlayerAction)` names only base-class properties (descriptor from `typeof(PlayerAction)`); the
+  collection takes a derived one from `PlayerAction.RaisedProperty` (`<ThreadStatic>`, set around the raise; the
+  binding list relays synchronously on the raising thread). `ActionPropertyInfo` (cached per type and name) says
+  `IsSaved` and `IsReported`; the collection raises an item change only when reported: saved, or
+  `<AffectsStructure>` / `<AffectsTriggers>` / `<AffectsCommands>` (`HasPlayFromPosition`, which the window's
+  command re-query needs). Play state (position, effective volume / position, `IsPlaying`, `IsNext`, ...) raises no
+  list event; rows bind to the items directly. A property with its attribute on a base name is still relayed under it
+  (`StartPositionReadOnly`). Each list change is raised once (one `ListChanged` handler).
+- Measured (500 items, 4 playing files with a volume effect, 100 ms tick): before 240 list events/s, 480 UI posts/s,
+  3.3 ms/s on the raising thread, 3.7 ms/s on the UI; after 0, 0, 0.33 ms/s, 0 (throw-away MSTest with a real
+  `Dispatcher` and a `DispatcherFrame` to run the posts).
 - `AudioManager.ActionListChangedHandler` only posts `TakePlaylistSnapshot` once per burst; the snapshot is taken on
   the UI thread when the post runs and travels in its operation with a number; an older one is skipped when a newer
   one is queued. `SetPlaylist` must not clear anything of a later snapshot (Rene's M6).
@@ -277,7 +285,23 @@
 - `TestPlaylistUtility.CreateCollection` names cannot hold spaces; set `ExecutionType = MainCrossFade` before the
   delay type, which it overwrites. Build the list, change it, then create the driver.
 
+## Durations (`AudioPlayerLibrary/Duration library`)
+
+- `DurationLibrary` has one measuring thread ("Duration measuring"): requests are queued (`BlockingCollection`) and
+  measured one at a time; each result is applied on the request's `SynchronizationContext` and dropped when the
+  item's file was replaced meanwhile. `Shutdown` completes the queue (pending requests are skipped) and cannot be
+  undone, so no test calls it.
+
 ## Window, settings and commands (`NextPlayer`)
+
+- NAudio is the only player (`MediaPlayerWrapper` and the environment option `UseNAudio` are gone).
+  `EnvironmentConfigurationElement.UseNAudio` stays as an `<Obsolete>` `ConfigurationProperty`: `user.config`
+  (`EnvironmentSection`, `<Environment ... UseNAudio="true">`) of older versions carries it, and an unknown attribute
+  throws `ConfigurationErrorsException`. An element property never set is not written (Modified save). Test a
+  configuration section without the user's files: `OpenMappedExeConfiguration` on a temp file that declares the
+  section (`EnvironmentConfigurationTest`; `ConfigurationManager` is ambiguous with `NextPlayer.ConfigurationManager`).
+  `.tpl` files never held the option (`PlaylistEnvironmentConfiguration`).
+- `InvalidateProperty` of a dependency property whose value is the same instance raises nothing.
 
 - A per-computer setting needs four places: `My Project/Settings.settings`, `Settings.Designer.vb` (generated, edit
   by hand in its style), `app.config` `<userSettings>`, and `AppConfiguration` (`LoadSettings` / `SaveSettings`

@@ -33,13 +33,12 @@ Source: `C:\Temp\next-player\triggers-survive-edits\round2\rene-review.md`, part
 - **Player thread, one per playing file** (`NAudioPlayer.vb:153-171`): open, play, pause, position; `MediaOpened`,
   `MediaEnded`, `MediaFailed`, so `HasDuration`, `Duration`, `IsPlaying`, `PlayPosition`, `EndReached` and their
   list events. `Execute` is a blocking `Dispatcher.Invoke` that swallows exceptions (`:269-277`); every tick uses
-  it for every file (`PlayerActionFile.vb:617-626`). With the environment option `UseNAudio` off
-  (`AppConfiguration.vb:870-877`, default on, only in the configuration file) the player is `MediaPlayerWrapper`,
-  whose `Execute` invokes into the UI thread (`MediaPlayerWrapper.vb:104-106`).
+  it for every file (`PlayerActionFile.vb:617-626`). NAudio is the only player (the Media Player mode, whose
+  `Execute` invoked into the UI thread, is removed).
 - **NAudio audio threads:** `VolumeProvider.Read`, with its own Try/Catch and log. **Duration player thread:**
   `DurationLibrary.OnMediaOpened` sets `HasDuration` and `Duration` after a load.
 - **Back to the UI:** `mCallbackSc.Post`; the window and the message log use `BeginInvoke`. With NAudio no blocking
-  call into the UI thread on the playback path; with `MediaPlayerWrapper` one per tick.
+  call into the UI thread on the playback path.
 
 ### Shared without protection
 
@@ -122,14 +121,14 @@ thread owns; failures are caught, logged and shown as a message.
   `Interlocked.Exchange`, so only one thread stops it, and `UpdatePlayPosition` reads it once (the candidate of
   case 5). Case 5 itself (the unhandled UI exception ends the application) stays.
 - **Step 1, built:** see "Step 1 as built" below. Removed `mSnapshotLock`, the lost snapshot after `SetPlaylist`
-  (M6), cases 1 (the UI part and the pile-up), 2, 3 (for the manager's operations) and 7 (the deadlock; every tick
-  still blocks on the UI thread with `UseNAudio` off).
+  (M6), cases 1 (the UI part and the pile-up), 2, 3 (for the manager's operations) and 7 (the deadlock; the Media
+  Player mode, whose ticks blocked on the UI thread, is removed since).
 - **Step 2, one to two days:** the snapshot with values. Touches `AudioPlaybackLibrary`, `NotificationCollection`
   (`GetTriggerInfo`, `GetStartTime`), `PlaybackStatus` (the two setters), `TestPlaybackDriver`; Telma's 110 tests are
   the net. Removes the M5 failure and the writes to the items from the worker.
 - **Step 3, a day:** the library's own running set and the "started" operation.
 - **Later:** remove `<Synchronization>` and `ContextBoundObject` (dead weight with one caller thread); let
-  `ArrangeStructure` replace its lists instead of clearing them; one thread for `DurationLibrary`.
+  `ArrangeStructure` replace its lists instead of clearing them. (`DurationLibrary` has one thread of its own: done.)
 
 ### Step 1 as built
 
@@ -253,12 +252,14 @@ All on one thread with `TestOperationQueue`, `TestTickSource` and a queueing con
 ## Open
 
 - Which of steps 1 to 3 to build, and when.
-- `UseNAudio` off: remove it as an option, or keep it and make it safe? Step 1 removes the deadlock (the UI thread
-  no longer waits for the library), but every tick still blocks on the UI thread through `MediaPlayerWrapper`.
 - Should an exception on the UI thread be marked handled during a show (logged and shown) instead of ending the
   application?
-- `DurationLibrary` (its own thread, unprotected state) and the position updates (two list events per update from
-  the player thread; `UpdatePlayPosition` on the worker writes item state) are not part of steps 2 and 3.
+- Not part of steps 2 and 3, and done: `DurationLibrary` measures on one thread of its own ("Duration measuring",
+  requests queued and measured one at a time, each result applied on the request's context); a position update
+  raises no list event any more (the playlist reports only saved properties and those that affect the structure,
+  the triggers or the commands), so the player thread no longer walks the list or posts to the UI. Still open:
+  `UpdatePlayPosition` on the worker writes item state. The Media Player mode (`UseNAudio` off, a UI-thread call
+  per tick) is removed: NAudio is the only player.
 - `CheckCanStart` and `PlayerActionFile.CreatePlayer` check the file through `BoundedFileCheck`: the worker and the
   UI thread wait at most 250 ms. The UI-thread check was kept (bounded), not dropped: without it a missing file
   creates a player (or none, when no `IAudioPlayer` is mapped) and the "no player" path that tests and the

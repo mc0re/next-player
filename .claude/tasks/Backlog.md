@@ -40,12 +40,11 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   finalizer instead of being disposed. Log, Vibeke.
 - `PlayerActionFile.Stop(True)` without a player takes the stop branch and resets the play position
   (`If intendedResume And mPlayer IsNot Nothing ... Else`). `PlayerActionFile.vb:740-745`. Reading, Rene.
-- `PlayerActionCollection` raises every list change twice (two handlers on `mItems.ListChanged`). Test, Telma.
 - `PlayerActionCollection.sIsUpdateEventEnabled` is Shared: while a playlist loads, the change events of the
   current playlist are suppressed too. `PlayerActionCollection.vb:160, 924, 948`. Reading, Rene.
-- `BindingList(Of PlayerAction)` reports a change of a derived-class property without the property
-  (`ChangedProperty = Nothing`), so `CanAffectXml` treats it as "may be saved" and attributes on derived
-  properties are not seen. Harness, Rene.
+- `PlayerActionCollection.CanAffectStructure` and `CanAffectTriggers` answer False for a change without a property
+  (an item replaced with `Items(i) = x`, `ResetItem`): the structure is not arranged and no snapshot is taken. No
+  code replaces items today. `PlayerActionCollection.vb` (`Notifications checkers`). Reading, Claus.
 
 
 ## Audio output, channels and 3D
@@ -87,19 +86,19 @@ built.
 - `PlayerTests/AudioLib helpers/TestAction.vb`: the guarded properties have backing fields but no property regions
   (conventions). Karen.
 
-- With the environment option `UseNAudio` off, every tick blocks the playback worker on the UI thread
-  (`MediaPlayerWrapper.Execute`, a `Dispatcher.Invoke`, `MediaPlayerWrapper.vb:104-106`). The deadlock with
-  `IAudioManager.IsPlaying` is gone with step 1 (harness M8), the blocking call is not. Reading, Rene; open question
-  of `playback-threading.md`.
 - A late end of the previous run can remove the handlers of a restarted item (removed on the player's thread,
   `AudioManager.EndReachedHandler`; added on the UI thread, `WatchProducer`): its end is never reported and it
   stays active. Only when restarted in the instant it ends by itself. Reading, Rene.
-- `DurationLibrary`: `sCurrentInfo` and `ProcessNext` are used by the UI thread and the duration player's thread
-  without protection; two requests can run at once and a duration lands on the wrong item and is saved.
-  `DurationLibrary.vb:90-100, 116-130`. Reading, Rene.
-- Every position update of a playing item raises two list events from the player thread; each walks all items
-  (`IsItemSaveNeeded`) and posts dispatcher operations in the window and in `AppConfiguration`.
-  `PlayerActionCollection.vb:90-94`, `AppConfiguration.vb:581-582`. Reading, Rene.
+- `PlayerWindow.ActionListPropertyChangedHandler` means to skip `XmlIgnore` properties of the playlist, but
+  `PropInfo.CustomAttributes.OfType(Of XmlIgnoreAttribute)()` never matches (`CustomAttributes` holds
+  `CustomAttributeData`): every property change of the playlist posts a save or "modified", also `IsSaveNeeded`
+  turning False after a save (with "save on change" a second save follows each save) and `GlobalParallelList` /
+  `MaxActions` after every structure change. `GetCustomAttribute(Of XmlIgnoreAttribute)() IsNot Nothing` would.
+  `NextPlayer/Windows/PlayerWindow.xaml.vb:829`. Reading, Claus.
+- `AppConfiguration.CurrentPlaylistPropertyChanged` posts `InvalidateProperty(CurrentActionCollectionProperty)` for
+  every property change of the playlist; the value is the same instance, so it raises nothing (the playlist
+  bindings follow the playlist's own `PropertyChanged`). Its list events no longer reach it.
+  `NextPlayer/Configuration/AppConfiguration.vb:602`. Reading, Claus.
 - `RepeatedErrorFilter.IsFatal` looks at the exception itself only: a wrapped `OutOfMemoryException` (in a
   `TargetInvocationException` or `AggregateException`) is caught as not fatal by `BackgroundWorkerPool` and the
   closing steps (`RunClosingStep`). The dispatcher handler checks the innermost exception as well
@@ -209,7 +208,8 @@ built.
   4.5 / 4.6 name the operations Multiply, Shift, Chain shift and show their pictures (now Apply to original / Apply
   on top with the layer images), the quoted hint sentences in 4.6 (now a warning mark beside "Effect settings" whose
   text says "not affected"), 4.4 has no "(Default)" on the panning bullet,
-  3.3 does not describe the add bar's groups and places.
+  3.3 does not describe the add bar's groups and places, 6.3.2 "Audio libraries" describes the removed Media Player
+  mode and its switch (NAudio is the only player).
 
 ## Manual
 

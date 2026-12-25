@@ -539,6 +539,76 @@ Public Class PlaybackControlsTest
 #End Region
 
 
+#Region " Deleted items "
+
+    <TestMethod>
+    Public Sub PlayNext_DeletedItem_FollowerStarts()
+        CreatePlaylist("PA:60 PB:30 PC:30")
+        Play("A")
+        AdvanceTo(5000)
+        Dim deleted = Item("B")
+        mList.Items.Remove(deleted)
+        mDriver.EditsDone()
+
+        mDriver.Play(deleted, ExecutionTypes.MainContinuePrev)
+
+        Assert.IsFalse(deleted.IsPlaying)
+        Assert.IsTrue(Item("C").IsPlaying)
+        Assert.IsTrue(Item("A").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayNext_DeletedLastItem_NothingStarts()
+        CreatePlaylist("PA:60 PB:30")
+        Play("A")
+        AdvanceTo(5000)
+        Dim deleted = Item("B")
+        mList.Items.Remove(deleted)
+        mDriver.EditsDone()
+
+        mDriver.Play(deleted, ExecutionTypes.MainContinuePrev)
+
+        CollectionAssert.AreEqual({"A"}, mDriver.Started)
+        Assert.IsTrue(Item("A").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaySelected_DeletedItem_NothingStarts()
+        CreatePlaylist("PA:60 PB:30 PC:30")
+        Play("A")
+        AdvanceTo(5000)
+        Dim deleted = Item("B")
+        mList.Items.Remove(deleted)
+        mDriver.EditsDone()
+
+        mDriver.Play(deleted, ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+
+        CollectionAssert.AreEqual({"A"}, mDriver.Started)
+        Assert.AreEqual(0, mDriver.Stopped.Count)
+        Assert.IsTrue(Item("A").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayParallel_DeletedItem_NothingStarts()
+        CreatePlaylist("PA:60 pX:30")
+        Play("A")
+        AdvanceTo(5000)
+        Dim deleted = Item("X")
+        mList.Items.Remove(deleted)
+        mDriver.EditsDone()
+
+        mDriver.Play(deleted, ExecutionTypes.Parallel, ManualStarts.PlayParallel)
+
+        Assert.IsFalse(deleted.IsPlaying)
+        CollectionAssert.AreEqual({"A"}, mDriver.Started)
+    End Sub
+
+#End Region
+
+
 #Region " Starts by the operator "
 
     <TestMethod>

@@ -303,6 +303,28 @@ Public Class AudioManagerQueueTest
 #End Region
 
 
+#Region " Deleted items "
+
+    <TestMethod>
+    Public Sub PlayNext_DeletedBeforeSnapshot_FollowerStarts()
+        CreateManager("PA PB PC")
+        Play("A")
+        RunInTurn()
+        Dim deleted = Item("B")
+
+        mList.Items.Remove(deleted)
+        mManager.Play(deleted, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        RunInTurn()
+
+        Assert.IsFalse(deleted.IsPlaying)
+        Assert.IsTrue(Item("C").IsPlaying)
+        Assert.IsTrue(Item("A").IsPlaying)
+        CollectionAssert.DoesNotContain(Transport(), "Started B")
+    End Sub
+
+#End Region
+
+
 #Region " Late ticks "
 
     <TestMethod>

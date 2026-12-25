@@ -102,6 +102,17 @@
 - Manual restart (`IsRestartBy`: PlaySelected, PlayAgain = double-click, "set active", replay): `Play` stops the
   playing parallels in the item's dependant chain (`StopParallelDependants`, before the anchor and `AddTriggers`),
   so they are triggered again or caught up from the mark. Main-line dependants follow the interrupt type.
+- Stop-all and reset (`StopAllSounds`) also stop every action of `mActionList` still `IsPlaying` (slide and text
+  actions stay playing after their start and are never in `mPlayingList`); nothing is sent to PowerPoint.
+- An end cut short (`NotifyEndReached` more than `mTickStep` before the anchor's predicted end, or a target of a
+  caught-up stopping effect): `TriggerReference.EndAt(now)` and `ReconcileTriggers(True)`, so "after end" counts
+  from the real end and a passed "before end" is caught up as after a seek. A stopped or skipped item keeps its rules.
+- Parallel effects end when `ISoundAutomation.IsFinished` (checked each tick in `EndFinishedEffects`); in
+  `PlayerActionAutomation` = started (flag set in `Start`, cleared by prepare, pause and stop) and no target plays.
+  Main-line effects are not checked (a pause stops their targets too).
+- A start of an item no longer in `mActionList`: "Next" starts `GetMainAfter` (its old followers), anything else
+  nothing. `AudioManager.Play`/`Restart` flush a posted snapshot first (`FlushPlaylistSnapshot`), or the library would
+  not know of the delete yet.
 - Driver tests: one `AdvanceTo` over a trigger starts the item at that tick, anchored there: step through the
   trigger time (`AdvanceTo(5000)`, `AdvanceTo(8000)`) when a dependant of the dependant must fire at its own time.
 - `IsRunning(act, playActions)`: an item the current call stops (still `IsPlaying` until the UI thread stops it)

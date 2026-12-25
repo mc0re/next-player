@@ -333,8 +333,21 @@ Public Class AudioPlaybackLibrary
     ''' A start on the main line (or waiting) ends a pause, what is paused stops; a parallel start does not.
     ''' A manual restart (<see cref="IsRestartBy"/>) stops the parallels the item's previous pass started that still
     ''' play: they are triggered again from the new start.
+    ''' An item no longer in the list (deleted after the command was given): "Next" starts the main item that now
+    ''' follows its old place instead; any other command starts nothing. Either way what plays goes on.
     ''' </remarks>
     Public Function Play(act As IPlayerAction, interruptType As ExecutionTypes, command As ManualStarts) As AudioActions
+        If act IsNot Nothing AndAlso Not mActionList.Contains(act) AndAlso Not mGeneratedList.Contains(act) Then
+            Dim follower = If(command = ManualStarts.PlayNext,
+                              GetMainAfter(act, mActionList.ToList(), New HashSet(Of IPlayerAction)(mActionList)),
+                              Nothing)
+            Logger.Information($"Action '{act.Name}' is no longer in the list: started '{If(follower?.Name, "nothing")}'.")
+
+            If follower Is Nothing Then Return New AudioActions()
+
+            act = follower
+        End If
+
         Return Play(act, interruptType, IsMarkUsedBy(command), IsRestartBy(command))
     End Function
 
@@ -1277,13 +1290,27 @@ Public Class AudioPlaybackLibrary
     Private Sub SetNextAfterLastStarted(list As List(Of IPlayerAction), kept As HashSet(Of IPlayerAction))
         If mLastStartedMain Is Nothing Then Return
 
+        PlaybackStatus.NextAction = GetMainAfter(mLastStartedMain, list, kept)
+    End Sub
+
+
+    ''' <summary>
+    ''' The first enabled main action after the given one; if that one was deleted, from the first of its old followers
+    ''' still in the list.
+    ''' </summary>
+    ''' <param name="list">The list as it is now</param>
+    ''' <param name="kept">The same items, for a fast look-up</param>
+    ''' <returns>Nothing when no main action follows</returns>
+    Private Shared Function GetMainAfter(
+        act As IPlayerAction, list As List(Of IPlayerAction), kept As HashSet(Of IPlayerAction)) As IPlayerAction
+
         Dim fromIndex As Integer
 
-        If kept.Contains(mLastStartedMain) Then
-            fromIndex = list.IndexOf(mLastStartedMain) + 1
+        If kept.Contains(act) Then
+            fromIndex = list.IndexOf(act) + 1
         Else
             ' A deleted action still refers to its old followers
-            Dim follower = mLastStartedMain.NextAction
+            Dim follower = act.NextAction
             While follower IsNot Nothing AndAlso Not kept.Contains(follower)
                 follower = follower.NextAction
             End While
@@ -1291,9 +1318,9 @@ Public Class AudioPlaybackLibrary
             fromIndex = If(follower Is Nothing, list.Count, list.IndexOf(follower))
         End If
 
-        PlaybackStatus.NextAction = list.Skip(fromIndex).FirstOrDefault(
+        Return list.Skip(fromIndex).FirstOrDefault(
             Function(a) a.ExecutionType <> ExecutionTypes.Parallel AndAlso a.IsEnabled AndAlso a.CanExecute)
-    End Sub
+    End Function
 
 
     ''' <summary>

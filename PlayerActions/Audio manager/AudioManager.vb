@@ -327,8 +327,13 @@ Public Class AudioManager
 
 
     ''' <inheritdoc/>
+    ''' <remarks>
+    ''' Call it on the UI thread: an edit not yet given to the library is given first, so the start sees the list as
+    ''' the operator does (a deleted item is not started).
+    ''' </remarks>
     Public Sub Play(
         item As IPlayerAction, interrupt As ExecutionTypes, command As ManualStarts) Implements IAudioManager.Play
+        FlushPlaylistSnapshot()
         StartOperation(Sub()
                            ProcessActions(mAudioLib.Play(item, interrupt, command))
                            ReportState()
@@ -339,10 +344,11 @@ Public Class AudioManager
     ''' <inheritdoc/>
     ''' <remarks>
     ''' The start is given as a new operation once the creator's thread has stopped the item: operations given in
-    ''' between run before it.
+    ''' between run before it. Call it on the UI thread: an edit not yet given to the library is given first.
     ''' </remarks>
     Public Sub Restart(
         item As IPlayerAction, interrupt As ExecutionTypes, command As ManualStarts) Implements IAudioManager.Restart
+        FlushPlaylistSnapshot()
         StartOperation(Sub()
                            ' Must stop the playback to calculate the correct time
                            ProcessActions(mAudioLib.StopSingle(item), postAction:=Sub() Play(item, interrupt, command))
@@ -405,14 +411,27 @@ Public Class AudioManager
     ''' Copy the edited list and give it to the library.
     ''' </summary>
     ''' <remarks>
-    ''' Runs on the UI thread after the command that edited the list has finished; the newest snapshot wins.
+    ''' Runs on the UI thread after the command that edited the list has finished; the newest snapshot wins. Does
+    ''' nothing when a start has taken the snapshot already (<see cref="FlushPlaylistSnapshot"/>).
     ''' </remarks>
     Private Sub TakePlaylistSnapshot()
-        Interlocked.Exchange(mIsSnapshotPosted, 0)
+        If Interlocked.Exchange(mIsSnapshotPosted, 0) = 0 Then Return
+
         Dim snapshot = mActionList.Items.Cast(Of IPlayerAction)().ToList()
         Dim number = Interlocked.Increment(mSnapshotNumber)
 
         StartOperation(Sub() ApplyPlaylistSnapshot(snapshot, number))
+    End Sub
+
+
+    ''' <summary>
+    ''' Give an edit whose snapshot is posted but not yet taken to the library now, ahead of the operation that follows.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread; the posted call then finds nothing to do.</remarks>
+    Private Sub FlushPlaylistSnapshot()
+        If Volatile.Read(mIsSnapshotPosted) = 0 Then Return
+
+        TakePlaylistSnapshot()
     End Sub
 
 

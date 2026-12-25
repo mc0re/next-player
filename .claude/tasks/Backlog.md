@@ -19,9 +19,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   targets stop (`ISoundAutomation.IsFinished`); the main line was left out because a pause stops its targets too.
   It also shows `IsPaused` True meanwhile: `PlayerActionAutomation.UpdatePlayPosition` calls `PlayerAction.Stop(True)`
   when its timeline stops. Reading, Claus.
-- `Play` accepts an item that is no longer in the list: B deleted, "Next" before the snapshot is applied, B starts
-  and stops A, the snapshot then stops B: silence. Needs "Next" within milliseconds of the delete; guard: ignore a
-  `Play` of an action neither in `mActionList` nor generated. Harness V12, Rene.
 - `ActiveParallels` is set only by `SetActiveActions`, and `ActiveMainAction` stays at the first main item started:
   in normal flow only the global parallels are offered; after an edit the parallels of that first item come first,
   so parallel key 1 starts another item than the one numbered 1. `AudioPlaybackLibrary.vb:194-216`,

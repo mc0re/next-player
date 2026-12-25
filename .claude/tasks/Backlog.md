@@ -10,11 +10,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 - A parallel that plays during a pause (started by the operator or by a time-of-day trigger; the pause stays) plays
   without the keep-awake request, which follows the running clock (`PlaybackKeepAwake.IsAwakeNeeded`). Reading,
   Claus.
-- A main-line effect whose targets have ended stays in `mPlayingList` until a main start that stops the previous ones
-  (with `MainContinuePrev` "Next" it stays): not triggered again meanwhile. Parallel effects now end when their
-  targets stop (`ISoundAutomation.IsFinished`); the main line was left out because a pause stops its targets too.
-  It also shows `IsPaused` True meanwhile: `PlayerActionAutomation.UpdatePlayPosition` calls `PlayerAction.Stop(True)`
-  when its timeline stops. Reading, Claus.
 - The smoke start waits only 10 s for the tool bar after the "Loaded playlist" log line: on a slow first start of a
   fresh copy (S1 took 78.7 s, S2 42.5 s in that run) S1 failed with "Timed out after 10 s waiting for the tool
   bar", alone and in the next whole run it passed in 28 s. `.claude/tests/ui/smoke-lib.ps1:392`. Run

@@ -127,9 +127,10 @@
 - An end cut short (`NotifyEndReached` more than `mTickStep` before the anchor's predicted end, or a target of a
   caught-up stopping effect): `TriggerReference.EndAt(now)` and `ReconcileTriggers(True)`, so "after end" counts
   from the real end and a passed "before end" is caught up as after a seek. A stopped or skipped item keeps its rules.
-- Parallel effects end when `ISoundAutomation.IsFinished` (checked each tick in `EndFinishedEffects`); in
-  `PlayerActionAutomation` = started (flag set in `Start`, cleared by prepare, pause and stop) and no target plays.
-  Main-line effects are not checked (a pause stops their targets too).
+- Effects (parallel and main-line) end when `ISoundAutomation.IsFinished` (checked each tick in
+  `EndFinishedEffects`); in `PlayerActionAutomation` = stopped itself ("Stop after"), or started (flag set in `Start`,
+  cleared by prepare, pause and stop) and no target plays or is paused (`PlayerAction.IsPaused`), so a pause keeps
+  it for "Resume". An effect that was the active main action hands that on; "Next" stays.
 - A start of an item no longer in `mActionList`: "Next" starts `GetMainAfter` (its old followers), anything else
   nothing. `AudioManager.Play`/`Restart` flush a posted snapshot first (`FlushPlaylistSnapshot`), or the library would
   not know of the delete yet.

@@ -1040,6 +1040,112 @@ Public Class PlaybackControlsTest
 #End Region
 
 
+#Region " Main-line effects "
+
+    <TestMethod>
+    Public Sub MainEffect_TargetEnded_EndsNotPaused()
+        CreatePlaylist("PA:20", withFade:=True)
+        Play("A")
+        AdvanceTo(5000)
+        AdvanceTo(6000)
+        Assert.IsTrue(mFade.IsPlaying)
+        AdvanceTo(20000)
+
+        mDriver.ReachEnd(Producer("A"))
+        AdvanceTo(20100)
+
+        CollectionAssert.Contains(mDriver.Stopped, "F")
+        Assert.IsFalse(mFade.IsPlaying)
+        Assert.IsFalse(mFade.IsPaused)
+        Assert.AreEqual(TimeSpan.Zero, mFade.PlayPosition)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub MainEffect_TargetEnded_TriggeredAgain()
+        CreatePlaylist("PA:20", withFade:=True)
+        Play("A")
+        AdvanceTo(5000)
+        AdvanceTo(20000)
+        mDriver.ReachEnd(Producer("A"))
+        AdvanceTo(20100)
+
+        mDriver.Play(Item("A"), ExecutionTypes.MainContinuePrev)
+        AdvanceTo(25100)
+
+        Assert.AreEqual(2, mDriver.Started.Where(Function(n) n = "F").Count())
+        Assert.IsTrue(mFade.IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub MainEffect_PausedWithTarget_ResumesWhereItWas()
+        CreatePlaylist("PA:20", withFade:=True)
+        Play("A")
+        AdvanceTo(5000)
+        AdvanceTo(6000)
+        mDriver.PauseAll()
+        AdvanceTo(8000)
+
+        Assert.IsTrue(mFade.IsPaused)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "F")
+
+        mDriver.ResumeMain()
+        AdvanceTo(8500)
+
+        Assert.IsTrue(mFade.IsPlaying)
+        Assert.AreEqual(TimeSpan.FromSeconds(1.5), mFade.PlayPosition)
+        Assert.AreEqual(0.475, mFade.EffectiveVolume, 0.001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub MainEffect_PausedThenNextDuringPause_Ends()
+        mList = TestPlaylistUtility.CreateCollection("PA:20")
+        AddFade()
+        mList.Items.Add(TestPlaylistUtility.CreatePlayerAction("PB:10", TimeSpan.FromSeconds(10)))
+        mDriver = New TestPlaybackDriver(mList)
+        Play("A")
+        AdvanceTo(5000)
+        AdvanceTo(6000)
+        mDriver.PauseAll()
+
+        Play("B")
+
+        CollectionAssert.Contains(mDriver.Stopped, "F")
+        Assert.IsFalse(mFade.IsPaused)
+        Assert.IsFalse(mFade.IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub MainEffect_OneOfTwoTargetsStillPlaying_HoldsOn()
+        CreatePlaylist("PA:20 PB:10", withFade:=True)
+        CollectionAssert.AreEquivalent({Item("A"), Item("B")}, mFade.TargetList.Cast(Of PlayerAction)().ToList())
+        Play("A")
+        AdvanceTo(1000)
+        Play("B")
+        AdvanceTo(5000)
+        AdvanceTo(6000)
+        Assert.IsTrue(mFade.IsPlaying)
+        AdvanceTo(11000)
+
+        mDriver.ReachEnd(Producer("B"))
+        AdvanceTo(11100)
+
+        Assert.IsTrue(mFade.IsPlaying)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "F")
+
+        AdvanceTo(20000)
+        mDriver.ReachEnd(Producer("A"))
+        AdvanceTo(20100)
+
+        CollectionAssert.Contains(mDriver.Stopped, "F")
+    End Sub
+
+#End Region
+
+
 #Region " Time of day "
 
     <TestMethod>

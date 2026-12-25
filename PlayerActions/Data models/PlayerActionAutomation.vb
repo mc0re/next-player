@@ -322,13 +322,13 @@ Public MustInherit Class PlayerActionAutomation
 
     ''' <inheritdoc/>
     ''' <remarks>
-    ''' A volume or panning effect is finished once it has started and none of its targets plays: it holds its last
-    ''' value while they play. One whose targets do not play at its start is finished at once, as is one that has
-    ''' stopped itself at the end of its duration ("Stop after").
-    ''' Runs on the library's worker thread.
+    ''' A volume or panning effect is finished once it has started and none of its targets plays or is paused: it holds
+    ''' its last value while they play, and a paused target keeps it for "Resume". One whose targets neither play nor
+    ''' are paused at its start is finished at once, as is one that has stopped itself at the end of its duration
+    ''' ("Stop after"). Runs on the library's worker thread.
     ''' </remarks>
     Public Overridable Function IsFinished() As Boolean Implements ISoundAutomation.IsFinished
-        Return mIsStopped OrElse (mIsStarted AndAlso Not TargetList.ToList().Any(Function(t) t.IsPlaying))
+        Return mIsStopped OrElse (mIsStarted AndAlso Not TargetList.ToList().Any(AddressOf IsTargetActive))
     End Function
 
 #End Region
@@ -345,6 +345,14 @@ Public MustInherit Class PlayerActionAutomation
 
 
 #Region " Utility "
+
+    ''' <summary>
+    ''' Whether a target keeps the effect alive: it plays, or it is paused and waits for "Resume".
+    ''' </summary>
+    Private Shared Function IsTargetActive(target As ISoundProducer) As Boolean
+        Return target.IsPlaying OrElse If(TryCast(target, PlayerAction)?.IsPaused, False)
+    End Function
+
 
     ''' <summary>
     ''' Get interpolated value.

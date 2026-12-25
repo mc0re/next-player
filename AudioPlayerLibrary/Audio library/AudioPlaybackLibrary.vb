@@ -1284,25 +1284,31 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' A parallel effect that has done its work (<see cref="ISoundAutomation.IsFinished"/>: for a volume or panning
-    ''' effect, none of its targets plays any more) ends: it leaves the playing list and can be triggered again.
+    ''' An effect that has done its work (<see cref="ISoundAutomation.IsFinished"/>: for a volume or panning effect,
+    ''' none of its targets plays or is paused any more) ends: it leaves the playing list and can be triggered again.
     ''' </summary>
     ''' <returns>The effects to stop</returns>
     ''' <remarks>
-    ''' A main-line effect is left to the main line: the next main start that stops the previous ones stops it, and
-    ''' during a pause its targets do not play either.
+    ''' Parallel and main-line effects alike; a paused target keeps its effect for "Resume". A main-line effect that
+    ''' was the active main action hands that on to the main action still playing; "Next" stays.
     ''' </remarks>
     Private Function EndFinishedEffects() As AudioActions
         Dim res As New AudioActions()
-        Dim finished = mPlayingList.OfType(Of ISoundAutomation)().
-                       Where(Function(e) e.ExecutionType = ExecutionTypes.Parallel AndAlso e.IsFinished()).
-                       ToList()
+        Dim finished = mPlayingList.OfType(Of ISoundAutomation)().Where(Function(e) e.IsFinished()).ToList()
 
         For Each effect In finished
-            Logger.Information($"Parallel effect '{effect.Name}' ended: its targets have stopped.")
+            Logger.Information($"Effect '{effect.Name}' ended: its targets have stopped.")
             res.Stopping.Add(effect)
             mPlayingList.Remove(effect)
+            mFadeCompanions.Remove(effect)
             SetAnchorState(effect, AnchorStates.Ended)
+
+            If effect Is PlaybackStatus.ActiveMainAction Then
+                Dim nextAction = PlaybackStatus.NextAction
+                PlaybackStatus.SetMainAction(
+                    mPlayingList.LastOrDefault(Function(a) a.ExecutionType <> ExecutionTypes.Parallel), True)
+                PlaybackStatus.NextAction = nextAction
+            End If
         Next
 
         Return res

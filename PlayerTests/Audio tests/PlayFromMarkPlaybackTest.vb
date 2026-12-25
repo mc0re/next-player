@@ -634,12 +634,13 @@ Public Class PlayFromMarkPlaybackTest
         CreateCrossFadeExample()
 
         Play("Love")
-        Assert.AreEqual("Creature@7000", Pending())
+        Assert.AreEqual("Creature@7000 Auto fade out@36228", Pending())
         AdvanceTo(7500)
 
         CollectionAssert.Contains(mDriver.Started, "Fade")
         Assert.IsTrue(Item("Creature").IsPlaying)
-        CollectionAssert.Contains(mDriver.Stopped, "Love")
+        Assert.IsTrue(Item("Love").IsPlaying)
+        CollectionAssert.Contains(mDriver.Started, "Auto fade out")
     End Sub
 
 
@@ -715,14 +716,15 @@ Public Class PlayFromMarkPlaybackTest
         SetMark("Love", 5)
 
         Play("Love")
-        Assert.AreEqual("Creature@2000", Pending())
+        Assert.AreEqual("Creature@2000 Auto fade out@31228", Pending())
         AdvanceTo(1500)
         Assert.IsFalse(Item("Creature").IsPlaying)
         AdvanceTo(2500)
 
         Assert.IsTrue(Item("Creature").IsPlaying)
         Assert.AreEqual(TimeSpan.FromMilliseconds(36775), Producer("Creature").PlayPosition)
-        CollectionAssert.Contains(mDriver.Stopped, "Love")
+        Assert.IsTrue(Item("Love").IsPlaying)
+        CollectionAssert.Contains(mDriver.Started, "Auto fade out")
     End Sub
 
 

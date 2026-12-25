@@ -1753,14 +1753,43 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' Generate the fade-outs of a main producer if the item after it cross-fades.
+    ''' The first main producer after the given main action, Nothing for none.
+    ''' </summary>
+    ''' <remarks>
+    ''' The main-line rows between them (effect rows, text and PowerPoint cues) are passed; comments, disabled rows and
+    ''' parallels are never on the main line (<see cref="IPlayerAction.NextAction"/>).
+    ''' </remarks>
+    Private Function GetNextMainProducer(act As IPlayerAction) As ISoundProducer
+        Dim follower = ValuesOf(act).NextAction
+
+        While follower IsNot Nothing AndAlso TypeOf follower IsNot ISoundProducer
+            follower = ValuesOf(follower).NextAction
+        End While
+
+        Return TryCast(follower, ISoundProducer)
+    End Function
+
+
+    ''' <summary>
+    ''' The next main producer after the given one when it cross-fades into it, otherwise Nothing.
+    ''' </summary>
+    Private Function GetCrossFadeAfter(producer As ISoundProducer) As ISoundProducer
+        Dim nextProducer = GetNextMainProducer(producer)
+        If nextProducer Is Nothing OrElse ValuesOf(nextProducer).ExecutionType <> ExecutionTypes.MainCrossFade Then Return Nothing
+
+        Return nextProducer
+    End Function
+
+
+    ''' <summary>
+    ''' Generate the fade-outs of a main producer if the next main producer after it cross-fades.
     ''' </summary>
     ''' <returns>Whether fade-outs were generated</returns>
     Private Function AddFadeOutEffects(producer As ISoundProducer) As Boolean
-        Dim nextProducer = TryCast(ValuesOf(producer).NextAction, ISoundProducer)
-        If nextProducer Is Nothing OrElse ValuesOf(nextProducer).ExecutionType <> ExecutionTypes.MainCrossFade Then Return False
+        Dim crossFade = GetCrossFadeAfter(producer)
+        If crossFade Is Nothing Then Return False
 
-        For Each fadeOut In CreateFadeOutEffects(producer, ValuesOf(nextProducer).DelayBefore)
+        For Each fadeOut In CreateFadeOutEffects(producer, ValuesOf(crossFade).DelayBefore)
             AddGenerated(fadeOut)
         Next
 
@@ -1778,7 +1807,7 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' After an edit, add or drop the fade-outs not yet started where the item that now follows a playing main
+    ''' After an edit, add or drop the fade-outs not yet started where the main producer that now follows a playing main
     ''' producer has become or has stopped being a cross-fade.
     ''' </summary>
     ''' <remarks>A fade-out keeps its length: a cross-fade length changed by the edit applies from the next start.</remarks>
@@ -1791,9 +1820,7 @@ Public Class AudioPlaybackLibrary
             Dim fadeOuts = GetFadeOuts(producer)
             If fadeOuts.Any(Function(f) mPlayingList.Contains(f)) Then Continue For
 
-            Dim nextProducer = TryCast(ValuesOf(producer).NextAction, ISoundProducer)
-            Dim isFadeWanted = nextProducer IsNot Nothing AndAlso
-                               ValuesOf(nextProducer).ExecutionType = ExecutionTypes.MainCrossFade
+            Dim isFadeWanted = GetCrossFadeAfter(producer) IsNot Nothing
             If isFadeWanted = fadeOuts.Any() Then Continue For
 
             DropGenerated(producer, fadeOuts)

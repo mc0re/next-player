@@ -39,7 +39,7 @@ Public Class PlayerActionCollection
         If Not sIsUpdateEventEnabled Then Return
 
         Dim pi = GetType(PlayerActionCollection).GetProperty(propName)
-        If pi.GetCustomAttribute(Of XmlIgnoreAttribute)() Is Nothing Then
+        If ActionPropertyInfo.IsSavedProperty(pi) Then
             IsSaveNeeded = True
         End If
 
@@ -1021,6 +1021,15 @@ Public Class PlayerActionCollection
         ' Marked properties are not saved, unless they are saved by other means.
         Return args.ChangedProperty.Attributes.OfType(Of XmlIgnoreAttribute)().IsEmpty() OrElse
                args.ChangedProperty.Attributes.OfType(Of SerializedAsAttribute)().Any()
+    End Function
+
+
+    ''' <summary>
+    ''' Check whether a change of a property of the playlist itself can affect data saving.
+    ''' </summary>
+    ''' <returns>True if the property is saved (see <see cref="ActionPropertyInfo.IsSavedProperty"/>)</returns>
+    Public Shared Function CanAffectXml(args As PlayerNotifyPropertyChangedEventArgs) As Boolean
+        Return args.PropInfo Is Nothing OrElse ActionPropertyInfo.IsSavedProperty(args.PropInfo)
     End Function
 
 

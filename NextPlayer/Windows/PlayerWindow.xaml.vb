@@ -6,7 +6,6 @@ Imports System.Reflection
 Imports System.Threading
 Imports System.Windows.Controls.Primitives
 Imports System.Windows.Threading
-Imports System.Xml.Serialization
 Imports AudioChannelLibrary
 Imports AudioPlayerLibrary
 Imports Common
@@ -748,11 +747,8 @@ Class PlayerWindow
 
             Using writer = File.Open(fileName, FileMode.Create, FileAccess.Write)
                 ActionList.Save(writer, fileName)
-
-                If IsListModified Then
-                    IsListModified = False
-                    mLogger.Information($"Saved playlist '{fileName}'.")
-                End If
+                IsListModified = False
+                mLogger.Information($"Saved playlist '{fileName}', {ActionList.Items.Count} items.")
 
                 Return True
             End Using
@@ -826,7 +822,7 @@ Class PlayerWindow
     ''' </remarks>
     Private Sub ActionListPropertyChangedHandler(sender As Object, args As PropertyChangedEventArgs) Handles mActionList.PropertyChanged
         Dim pargs = CType(args, PlayerNotifyPropertyChangedEventArgs)
-        If pargs.PropInfo.CustomAttributes.OfType(Of XmlIgnoreAttribute)().Any() Then Return
+        If Not PlayerActionCollection.CanAffectXml(pargs) Then Return
 
         Dispatcher.BeginInvoke(Sub()
                                    If My.Settings.SavePlaylistOnChange Then

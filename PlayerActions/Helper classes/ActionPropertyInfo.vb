@@ -55,8 +55,7 @@ Friend NotInheritable Class ActionPropertyInfo
             Return
         End If
 
-        IsSaved = pi.GetCustomAttribute(Of XmlIgnoreAttribute)() Is Nothing OrElse
-                  pi.GetCustomAttribute(Of SerializedAsAttribute)() IsNot Nothing
+        IsSaved = IsSavedProperty(pi)
         IsReported = IsSaved OrElse
                      Descriptor.Attributes.OfType(Of AffectsStructureAttribute)().Any() OrElse
                      Descriptor.Attributes.OfType(Of AffectsTriggersAttribute)().Any() OrElse
@@ -73,6 +72,16 @@ Friend NotInheritable Class ActionPropertyInfo
     ''' </summary>
     Public Shared Function [Get](actionType As Type, name As String) As ActionPropertyInfo
         Return sCache.GetOrAdd(Tuple.Create(actionType, name), Function(key) New ActionPropertyInfo(key.Item1, key.Item2))
+    End Function
+
+
+    ''' <summary>
+    ''' Whether the property is written to the playlist file: not <c>XmlIgnore</c>, or saved by another property
+    ''' (<see cref="SerializedAsAttribute"/>). The one rule for actions and for the playlist itself.
+    ''' </summary>
+    Public Shared Function IsSavedProperty(pi As PropertyInfo) As Boolean
+        Return pi.GetCustomAttribute(Of XmlIgnoreAttribute)() Is Nothing OrElse
+               pi.GetCustomAttribute(Of SerializedAsAttribute)() IsNot Nothing
     End Function
 
 #End Region

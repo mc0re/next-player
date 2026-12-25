@@ -261,6 +261,52 @@ Public Class ActionCollectionTest
 
     <TestMethod()>
     <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_OneEditAndSave_OneSaveRequest()
+        Dim coll As New PlayerActionCollection()
+        coll.Items.Add(New PlayerActionFile() With {.Name = "Storm", .HasDuration = True, .Duration = TimeSpan.FromSeconds(60)})
+        coll.Save(New MemoryStream(), "C:\Temp\next-player\saved.tpl")
+        Dim requests = 0
+
+        ' The window's rules: each request posts a save (or marks the list modified)
+        AddHandler coll.PropertyChanged,
+            Sub(sender, args)
+                If PlayerActionCollection.CanAffectXml(CType(args, PlayerNotifyPropertyChangedEventArgs)) Then requests += 1
+            End Sub
+        AddHandler coll.CollectionChanged,
+            Sub(sender, args)
+                If coll.IsSaveNeeded AndAlso PlayerActionCollection.CanAffectXml(CType(args, PlayerNotifyCollectionChangedEventArgs)) Then requests += 1
+            End Sub
+
+        coll.Items(0).Name = "Renamed"
+        coll.Save(New MemoryStream(), "C:\Temp\next-player\saved.tpl")
+
+        Assert.AreEqual(1, requests)
+        Assert.IsFalse(coll.IsSaveNeeded)
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_ListPropertyChange_SavedOnlyWhenWritten()
+        Dim coll As New PlayerActionCollection()
+        coll.Items.Add(New PlayerActionFile() With {.Name = "Storm", .HasDuration = True, .Duration = TimeSpan.FromSeconds(60)})
+        coll.Save(New MemoryStream(), "C:\Temp\next-player\saved.tpl")
+        Dim changes As New Dictionary(Of String, Boolean)()
+
+        AddHandler coll.PropertyChanged,
+            Sub(sender, args)
+                changes(args.PropertyName) = PlayerActionCollection.CanAffectXml(CType(args, PlayerNotifyPropertyChangedEventArgs))
+            End Sub
+
+        coll.UseSettingsForManual = False
+
+        Assert.IsTrue(changes(NameOf(PlayerActionCollection.UseSettingsForManual)))
+        Assert.IsFalse(changes(NameOf(PlayerActionCollection.IsSaveNeeded)))
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
     Public Sub ActionCollection_DerivedPropertyChange_PropertyKnown()
         InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig())
         Dim file As New PlayerActionFile() With {.Name = "Storm"}

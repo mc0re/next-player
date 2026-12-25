@@ -192,6 +192,12 @@ Public Class AudioManager
     ''' </summary>
     Private ReadOnly mAppliedRuns As New ConcurrentDictionary(Of IPlayerAction, Integer)()
 
+
+    ''' <summary>
+    ''' Reports a failed operation once while the same failure repeats.
+    ''' </summary>
+    Private ReadOnly mErrorFilter As New RepeatedErrorFilter()
+
 #End Region
 
 
@@ -564,7 +570,7 @@ Public Class AudioManager
 
         Try
             operation()
-        Catch ex As Exception
+        Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
             isFailed = True
             ReportFailure(ex)
         End Try
@@ -579,17 +585,23 @@ Public Class AudioManager
             Else
                 StoreStatus()
             End If
-        Catch ex As Exception
+        Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
             ReportFailure(ex)
         End Try
     End Sub
 
 
     ''' <summary>
-    ''' Log a failed operation with its stack and show it in the message list.
+    ''' Log a failed operation with its stack and show it in the message list; the same failure again (same type,
+    ''' same throw site as the last one) only as a short debug line, so a tick that fails every time floods nothing.
     ''' </summary>
     ''' <remarks>Runs on the worker.</remarks>
     Private Sub ReportFailure(ex As Exception)
+        If Not mErrorFilter.IsNew(ex) Then
+            Logger?.Debug("Playback operation failed again: {Message}", ex.Message)
+            Return
+        End If
+
         Logger?.Error(ex, "Playback operation failed")
         InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
             "Playback operation failed: {0}", ex.Message)

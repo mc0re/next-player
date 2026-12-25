@@ -101,9 +101,10 @@ Public NotInheritable Class OperationQueue
                 operation = mOperations.Dequeue()
             End SyncLock
 
+            ' A backstop: the manager reports the failures of its operations itself; what must end the process does
             Try
                 operation()
-            Catch ex As Exception
+            Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
                 InterfaceMapper.GetImplementation(Of ILogger)(True)?.Error(ex, "Queued operation failed")
             End Try
         Loop

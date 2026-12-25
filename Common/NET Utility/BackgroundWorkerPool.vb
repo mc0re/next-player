@@ -40,6 +40,12 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
     ''' </summary>
     Private mDisposed As Boolean
 
+
+    ''' <summary>
+    ''' Reports a failed item once while the same failure repeats.
+    ''' </summary>
+    Private ReadOnly mErrorFilter As New RepeatedErrorFilter()
+
 #End Region
 
 
@@ -110,10 +116,13 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
 #Region " Utility "
 
     ''' <summary>
-    ''' The main function of each worker.
+    ''' The main function of each worker: one item after the other until the shutdown.
     ''' </summary>
+    ''' <remarks>
+    ''' An item that fails is reported (once while the same failure repeats) and the worker goes on with the next one;
+    ''' the failed item can be queued again. What must end the process is not caught.
+    ''' </remarks>
     <SuppressMessage("Microsoft.Design", "CA1031:DoNotCatchGeneralExceptionTypes")>
-    <SuppressMessage("Design", "CC0004:Catch block cannot be empty", Justification:="Swallow exceptions in a thread")>
     Private Sub Worker()
         Dim workItem As TItem
 
@@ -121,21 +130,36 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
             While mWorkQueue.TryTake(workItem, Timeout.Infinite, mShutdownToken.Token)
                 Try
                     mWorkerMethod(workItem, mShutdownToken.Token)
-                    mWorkItemList.TryTake(workItem)
 
-                Catch ex As Exception
-                    ' Probably already logged
+                Catch ex As OperationCanceledException When mShutdownToken.IsCancellationRequested
                     Throw
+
+                Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
+                    mWorkItemList.TryTake(workItem)
+                    ReportFailure(ex)
+                    Continue While
                 End Try
+
+                mWorkItemList.TryTake(workItem)
             End While
 
         Catch ex As OperationCanceledException
             ' Shut down
-        Catch ex As Exception
-            ' Report and shut down
-            InterfaceMapper.GetImplementation(Of IMessageLog)().LogFileError(
-                "Error in background thread: {0}", ex.Message)
         End Try
+    End Sub
+
+
+    ''' <summary>
+    ''' Trace a failed item with its stack and show it in the message list, unless it is the same failure as the last
+    ''' one.
+    ''' </summary>
+    ''' <remarks>Common has no log of its own: the stack goes to the trace listeners.</remarks>
+    Private Sub ReportFailure(ex As Exception)
+        If Not mErrorFilter.IsNew(ex) Then Return
+
+        Trace.TraceError("Background work item failed: {0}", ex)
+        InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError(
+            "Error in background thread: {0}", ex.Message)
     End Sub
 
 

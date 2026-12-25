@@ -303,6 +303,51 @@ Public Class AudioManagerQueueTest
 #End Region
 
 
+#Region " Failure reports "
+
+    <TestMethod>
+    Public Sub Tick_ThrowsEveryTime_ReportedOnceNextCommandWorks()
+        CreateManager("PA PB")
+        Dim failing = AddFailingProducer()
+        mManager.Play(failing, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        RunInTurn()
+        failing.IsFailing = True
+
+        For i = 1 To 5
+            mTicks.Fire()
+            RunInTurn()
+        Next
+
+        Assert.AreEqual(1, mLog.AudioErrors.Count)
+
+        Play("B")
+        RunInTurn()
+
+        Assert.IsTrue(Item("B").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Command_Throws_ReportedNextCommandWorks()
+        CreateManager("PA PB")
+        Dim failing = AddFailingProducer()
+        failing.IsFailing = True
+
+        mManager.Play(failing, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        RunInTurn()
+
+        Assert.AreEqual(1, mLog.AudioErrors.Count)
+        Assert.IsTrue(mLog.AudioErrors(0).StartsWith("Playback operation failed: "))
+
+        Play("B")
+        RunInTurn()
+
+        Assert.IsTrue(Item("B").IsPlaying)
+    End Sub
+
+#End Region
+
+
 #Region " Next action "
 
     <TestMethod>
@@ -705,6 +750,21 @@ Public Class AudioManagerQueueTest
 
     Private Function Producer(name As String) As TestPlayerProducer
         Return CType(Item(name), TestPlayerProducer)
+    End Function
+
+
+    ''' <summary>
+    ''' A main producer F whose start position throws on demand, added to the list and given to the library.
+    ''' </summary>
+    Private Function AddFailingProducer() As TestFailingProducer
+        Dim failing As New TestFailingProducer With {
+            .Name = "F", .ExecutionType = ExecutionTypes.MainContinuePrev,
+            .HasDuration = True, .Duration = TimeSpan.FromSeconds(60)
+        }
+        mList.Items.Add(failing)
+        RunInTurn()
+
+        Return failing
     End Function
 
 

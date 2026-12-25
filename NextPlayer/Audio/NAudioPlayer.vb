@@ -85,6 +85,12 @@ Public NotInheritable Class NAudioPlayer
     ''' </summary>
     Private WithEvents mDispatcher As Dispatcher
 
+
+    ''' <summary>
+    ''' Reports a failed operation of the player thread once while the same failure repeats.
+    ''' </summary>
+    Private ReadOnly mErrorFilter As New RepeatedErrorFilter()
+
 #End Region
 
 
@@ -232,12 +238,19 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' An operation on the player thread failed: log it and keep the thread, so later calls do not block.
+    ''' An operation on the player thread failed: report it (once while the same failure repeats) and keep the thread,
+    ''' so later calls do not block. What must end the process is left unhandled.
     ''' </summary>
     Private Sub DispatcherUnhandledExceptionHandler(sender As Object, args As DispatcherUnhandledExceptionEventArgs) _
     Handles mDispatcher.UnhandledException
-        Logger?.Error(args.Exception, "Operation of the player of {File} failed", mFileName)
+        If RepeatedErrorFilter.IsFatal(args.Exception) Then Return
+
         args.Handled = True
+
+        If Not mErrorFilter.IsNew(args.Exception) Then Return
+
+        Logger?.Error(args.Exception, "Operation of the player of {File} failed", mFileName)
+        ReportOutputError($"Player of '{IO.Path.GetFileName(mFileName)}' failed: {args.Exception.Message}")
     End Sub
 
 
@@ -457,7 +470,10 @@ Public NotInheritable Class NAudioPlayer
     ''' <summary>
     ''' Execute the given action on the <see cref="mDispatcher"/> thread and wait for it to finish.
     ''' </summary>
-    ''' <remarks>Returns at once when the player thread has ended; a failing action is logged.</remarks>
+    ''' <remarks>
+    ''' Returns at once when the player thread has ended; a failing action is logged (once while the same failure
+    ''' repeats).
+    ''' </remarks>
     Public Sub Execute(action As Action) Implements IAudioPlayer.Execute
         Dim disp = mDispatcher
         Dim playerThread = mThread
@@ -465,8 +481,10 @@ Public NotInheritable Class NAudioPlayer
 
         Try
             disp.Invoke(action)
-        Catch ex As Exception
-            Logger?.Error(ex, "Operation of the player of {File} failed", mFileName)
+        Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
+            If mErrorFilter.IsNew(ex) Then
+                Logger?.Error(ex, "Operation of the player of {File} failed", mFileName)
+            End If
         End Try
     End Sub
 

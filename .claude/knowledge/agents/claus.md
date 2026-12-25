@@ -163,6 +163,15 @@
   needs an elevated prompt (not available to agents): prove it with the log lines "Keep-awake request taken" /
   "released".
 
+- Worker errors: `Common.RepeatedErrorFilter` (`IsNew`: same type and throw site - method and IL offset of the
+  first stack frame - as the last reported one is not new; `IsFatal`: OOM, stack overflow, thread abort, access
+  violation). Used by `AudioManager.RunOperation` / `ReportFailure` (repeats only as a Debug line),
+  `OperationQueue` (backstop), `NAudioPlayer` (dispatcher `UnhandledException`, `Execute`) and
+  `BackgroundWorkerPool` (per item; Common has no Serilog, so its stack goes to `Trace`). Catches use
+  `When Not RepeatedErrorFilter.IsFatal(ex)`. The UI-thread side (Wendy, `NextPlayer/Diagnostics`) has its own.
+  `System.Timers.Timer` swallows exceptions of `Elapsed` handlers; NAudio's WaveOut / WASAPI / DirectSound playback
+  loops catch `Read` exceptions and stop with `PlaybackStopped`.
+
 ## Playback items (`PlayerActions/Data models`)
 
 - `PlayerAction.Stop(False)` sets `PlayPosition` to zero: a derived `Stop` that wants another resting position

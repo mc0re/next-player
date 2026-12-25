@@ -103,4 +103,10 @@
     ''' </summary>
     AddPlaceEnd
 
+    ''' <summary>
+    ''' A relative volume step was made; shown in the message list and spoken.
+    ''' Parameters: factor of the selected action, factor of all the others (Double, 1 = unchanged).
+    ''' </summary>
+    RelativeVolumeSet
+
 End Enum

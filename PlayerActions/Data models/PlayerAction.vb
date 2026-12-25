@@ -812,12 +812,26 @@ Public MustInherit Class PlayerAction
         End If
     End Sub
 
+#End Region
+
+
+#Region " Relative volume "
 
     ''' <summary>
-    ''' Modify the volume.
+    ''' The highest saved volume of the action; Nothing when it has no volume of its own.
     ''' </summary>
-    Public Overridable Sub ModifyVolume(delta As Single) Implements IPlayerAction.ModifyVolume
-        ' Do nothing in the base version.
+    Friend Overridable ReadOnly Property VolumeTop As Single?
+        Get
+            Return Nothing
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' Multiply the saved volume by the factor (see <see cref="CalculateVolume"/>).
+    ''' </summary>
+    Friend Overridable Sub ScaleVolume(factor As Double)
+        ' No volume of its own in the base version.
     End Sub
 
 #End Region
@@ -826,17 +840,29 @@ Public MustInherit Class PlayerAction
 #Region " Utility "
 
     ''' <summary>
-    ''' Calculate new volume based on the old voume and given delta.
-    ''' See ModifyVolume.
+    ''' Round a volume to the four decimals the relative volume steps keep.
     ''' </summary>
-    Protected Shared Function CalculateVolume(oldVolume As Single, delta As Single) As Single
-        Dim newVolume = oldVolume * (1 + delta)
-        Dim conf = InterfaceMapper.GetImplementation(Of IVolumeConfiguration)()
+    ''' <remarks>
+    ''' On this grid a step up by a factor and a step down by the same factor give back the value they started from.
+    ''' </remarks>
+    Friend Shared Function RoundVolume(value As Double) As Single
+        Return CSng(Math.Round(value, 4))
+    End Function
 
-        If newVolume > 1 Then
+
+    ''' <summary>
+    ''' The old volume multiplied by the factor and rounded; a raise stops at full volume, a volume above zero stays
+    ''' at least VolumePrecision (or at its old value, when that is lower).
+    ''' </summary>
+    Protected Shared Function CalculateVolume(oldVolume As Single, factor As Double) As Single
+        Dim newVolume = RoundVolume(oldVolume * factor)
+        Dim conf = InterfaceMapper.GetImplementation(Of IVolumeConfiguration)()
+        Dim lowest = Math.Min(oldVolume, conf.VolumePrecision)
+
+        If factor > 1 AndAlso newVolume > 1 Then
             newVolume = 1
-        ElseIf oldVolume > 0 AndAlso newVolume < conf.VolumePrecision Then
-            newVolume = conf.VolumePrecision
+        ElseIf oldVolume > 0 AndAlso newVolume < lowest Then
+            newVolume = lowest
         End If
 
         Return newVolume

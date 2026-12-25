@@ -161,8 +161,7 @@ Public Class PlayerActionFile
             Return mVolume
         End Get
         Set(value As Single)
-            Dim config = InterfaceMapper.GetImplementation(Of IVolumeConfiguration)()
-            If Math.Abs(mVolume - value) < config.VolumePrecision Then Return
+            If mVolume = value Then Return
 
             mVolume = value
             RaisePropertyChanged(Function() Volume)
@@ -1017,11 +1016,15 @@ Public Class PlayerActionFile
     End Sub
 
 
-    ''' <summary>
-    ''' Modify volume by the given delta (%).
-    ''' </summary>
-    Public Overrides Sub ModifyVolume(delta As Single)
-        Volume = CalculateVolume(Volume, delta)
+    Friend Overrides ReadOnly Property VolumeTop As Single?
+        Get
+            Return Volume
+        End Get
+    End Property
+
+
+    Friend Overrides Sub ScaleVolume(factor As Double)
+        Volume = CalculateVolume(Volume, factor)
     End Sub
 
 #End Region

@@ -501,6 +501,11 @@ Public Class MessageLogControl
             Case CommandMessages.AddPlaceEnd
                 AddVoiceMessage("New actions go at the end of the playlist.")
 
+            Case CommandMessages.RelativeVolumeSet
+                Dim line = FormatRelativeVolume(CDbl(args(0)), CDbl(args(1)))
+                AddTextMessage(line)
+                AddVoiceMessage(line)
+
             Case Else
                 AddTextMessage(String.Format("Unknown command message '{0}'.", message))
         End Select
@@ -603,6 +608,29 @@ Public Class MessageLogControl
             Dim ms = $"{time.Minute}:{time.Second}"
             Return hr + ms
         End If
+    End Function
+
+
+    ''' <summary>
+    ''' The line of a relative volume step: what changed, by how many percent.
+    ''' </summary>
+    Private Shared Function FormatRelativeVolume(selectedFactor As Double, othersFactor As Double) As String
+        Dim parts = {DescribeChange("this action", selectedFactor), DescribeChange("other actions", othersFactor)}.
+            Where(Function(part) part IsNot Nothing).
+            ToList()
+
+        If parts.Count = 0 Then Return "No volume changed."
+
+        Dim line = String.Join(", ", parts) & "."
+        Return Char.ToUpper(line(0)) & line.Substring(1)
+    End Function
+
+
+    Private Shared Function DescribeChange(subject As String, factor As Double) As String
+        If factor = 1 Then Return Nothing
+
+        Dim verb = If(factor > 1, "raised", "lowered")
+        Return $"{subject} {verb} by {Math.Abs(factor - 1):P1}"
     End Function
 
 #End Region

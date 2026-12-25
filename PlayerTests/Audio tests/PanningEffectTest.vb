@@ -314,10 +314,14 @@ Public Class PanningEffectTest
 #Region " Model "
 
     <TestMethod>
-    Public Sub PanningEffect_ModifyVolume_PointsUnchanged()
+    Public Sub PanningEffect_RelativeVolume_PointsUnchanged()
         Dim pan = CreatePan(Nothing, Pt(0, 0.25F), Pt(1000, 0.75F))
+        Dim sel As New PlayerActionComment()
 
-        pan.ModifyVolume(0.5F)
+        Dim up As New RelativeVolume(sel, New PlayerAction() {sel, pan})
+        up.StepUp(0.05F)
+        Dim down As New RelativeVolume(sel, New PlayerAction() {sel, pan})
+        down.StepDown(0.05F)
 
         Assert.AreEqual(0.25F, pan.AutomationPointList(0).Y)
         Assert.AreEqual(0.75F, pan.AutomationPointList(1).Y)

@@ -1270,28 +1270,28 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Sink all volumes but selected, effectively making the current action relatively louder.
+    ''' Make the selected action louder against all the others by one step (raise it, or lower the others).
     ''' </summary>
     Private Sub RelativeVolumeUpCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        Dim curAct = GetSelectedItem(Of IPlayerAction)(Playlist.SelectedItem)
+        Dim curAct = GetSelectedItem(Of PlayerAction)(Playlist.SelectedItem)
         If curAct Is Nothing Then Return
 
-        For Each act In Playlist.Items.OfType(Of IPlayerAction)().Where(Function(a) a IsNot curAct)
-            act.ModifyVolume(-AppConfiguration.Instance.VolumeStep)
-        Next
+        Dim relVol As New RelativeVolume(curAct, Playlist.Items.OfType(Of PlayerAction)())
+        relVol.StepUp(AppConfiguration.Instance.VolumeStep)
+        MessageLog.LogCommandExecuted(CommandMessages.RelativeVolumeSet, relVol.SelectedFactor, relVol.OthersFactor)
     End Sub
 
 
     ''' <summary>
-    ''' Raise all volumes but selected, effectively making the current action relatively softer.
+    ''' Make the selected action softer against all the others by one step (raise the others, or lower it).
     ''' </summary>
     Private Sub RelativeVolumeDownCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        Dim curAct = GetSelectedItem(Of IPlayerAction)(Playlist.SelectedItem)
+        Dim curAct = GetSelectedItem(Of PlayerAction)(Playlist.SelectedItem)
         If curAct Is Nothing Then Return
 
-        For Each act In Playlist.Items.OfType(Of IPlayerAction)().Where(Function(a) a IsNot curAct)
-            act.ModifyVolume(AppConfiguration.Instance.VolumeStep)
-        Next
+        Dim relVol As New RelativeVolume(curAct, Playlist.Items.OfType(Of PlayerAction)())
+        relVol.StepDown(AppConfiguration.Instance.VolumeStep)
+        MessageLog.LogCommandExecuted(CommandMessages.RelativeVolumeSet, relVol.SelectedFactor, relVol.OthersFactor)
     End Sub
 
 

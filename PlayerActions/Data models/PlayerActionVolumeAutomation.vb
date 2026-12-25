@@ -120,11 +120,23 @@ Public Class PlayerActionEffect
 
 #Region " PlayerAction overrides "
 
-    Public Overrides Sub ModifyVolume(delta As Single)
+    ''' <summary>
+    ''' The highest point of a "Set" effect; an effect applied to its targets' volume has no volume of its own.
+    ''' </summary>
+    Friend Overrides ReadOnly Property VolumeTop As Single?
+        Get
+            If OperationType <> EffectOperationTypes.Assign OrElse AutomationPointList.Count = 0 Then Return Nothing
+
+            Return AutomationPointList.Max(Function(pt) pt.Y)
+        End Get
+    End Property
+
+
+    Friend Overrides Sub ScaleVolume(factor As Double)
         If OperationType <> EffectOperationTypes.Assign Then Return
 
         For Each pt In AutomationPointList
-            pt.Y = CalculateVolume(pt.Y, delta)
+            pt.Y = CalculateVolume(pt.Y, factor)
         Next
     End Sub
 

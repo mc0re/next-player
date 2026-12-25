@@ -139,6 +139,7 @@
     <Compile Include="Helper classes\IPresenterReference.vb" />
     <Compile Include="Helper classes\PowerPointReference.vb" />
     <Compile Include="Helper classes\PresenterFactory.vb" />
+    <Compile Include="Helper classes\RelativeVolume.vb" />
     <Compile Include="Helper classes\SerializedAsAttribute.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />
     <Compile Include="My Project\Application.Designer.vb">

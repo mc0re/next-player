@@ -307,11 +307,6 @@ Friend MustInherit Class TestAction
 
     End Sub
 
-
-    Public Sub ModifyVolume(delta As Single) Implements IPlayerAction.ModifyVolume
-
-    End Sub
-
 #End Region
 
 End Class

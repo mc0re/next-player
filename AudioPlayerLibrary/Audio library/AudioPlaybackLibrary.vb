@@ -739,7 +739,7 @@ Public Class AudioPlaybackLibrary
 
         Dim mainProducer = PlaybackStatus.ActiveMainProducer
         If mainProducer IsNot Nothing AndAlso HasPlayPosition(mainProducer) Then
-            PlaybackStatus.PlaylistTime = mainProducer.StartTime +
+            PlaybackStatus.PlaylistTime = GetClockStart(mainProducer) +
                                           mainProducer.PlayPosition.TotalMilliseconds -
                                           mainProducer.StartPosition.TotalMilliseconds
         End If
@@ -1214,11 +1214,15 @@ Public Class AudioPlaybackLibrary
     ''' <param name="status">Source of information</param>
     ''' <param name="defaultTimeStep">How much to add if there is no sound been played [milliseconds]</param>
     ''' <returns>New playlist time [milliseconds]</returns>
-    Private Shared Function AdjustPlaybackTime(status As PlaybackStatus, defaultTimeStep As Double) As Double
+    ''' <remarks>
+    ''' The clock follows the leading main track from its anchor (<see cref="GetClockStart"/>): a seek of the leader
+    ''' moves the clock, a change of the leader does not.
+    ''' </remarks>
+    Private Function AdjustPlaybackTime(status As PlaybackStatus, defaultTimeStep As Double) As Double
         With status
             If .ActiveMainProducer?.IsPlaying Then
                 Dim duration = .ActiveMainProducer.PlayPosition.TotalMilliseconds - .ActiveMainProducer.StartPosition.TotalMilliseconds
-                Return .ActiveMainProducer.StartTime + duration
+                Return GetClockStart(.ActiveMainProducer) + duration
 
             ElseIf .IsActive AndAlso Not .IsManuallyPaused Then
                 Return .PlaylistTime + defaultTimeStep
@@ -1227,6 +1231,19 @@ Public Class AudioPlaybackLibrary
                 Return .PlaylistTime
             End If
         End With
+    End Function
+
+
+    ''' <summary>
+    ''' The playlist time at which the producer's start position was (or would have been) played, as its anchor knows
+    ''' it: a seek of any track moves the anchors of all that play along with the clock, so a producer that takes the
+    ''' lead later goes on from the clock as it stands.
+    ''' </summary>
+    Private Function GetClockStart(producer As ISoundProducer) As Double
+        Dim anchor As TriggerReference = Nothing
+        If mAnchors.TryGetValue(producer, anchor) Then Return anchor.StartTime
+
+        Return producer.StartTime
     End Function
 
 

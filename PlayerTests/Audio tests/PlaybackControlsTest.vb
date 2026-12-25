@@ -953,6 +953,93 @@ Public Class PlaybackControlsTest
 #End Region
 
 
+#Region " Clock across a change of the leading track "
+
+    <TestMethod>
+    Public Sub Clock_LeaderSeekedThenEnds_NoStepBack()
+        CreatePlaylist("PA:60 PB:20 PC:10")
+        Play("A")
+        AdvanceTo(5000)
+        Play("B")
+        AdvanceTo(8000)
+        mDriver.Seek(Producer("B"), 13000)
+        Assert.AreEqual(18000.0, Status.PlaylistTime, 0.001)
+        AdvanceTo(25000)
+
+        mDriver.ReachEnd(Producer("B"))
+
+        Assert.AreSame(Of Object)(Item("A"), Status.ActiveMainProducer)
+        Assert.AreEqual(25000.0, Status.PlaylistTime, 0.001)
+
+        AdvanceTo(26000)
+
+        Assert.AreEqual(26000.0, Status.PlaylistTime, 0.001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Clock_LeaderSeekedThenEnds_DependantOfNewLeaderOnTime()
+        CreatePlaylist("PA:60 pD:5-S40 PB:20")
+        Play("A")
+        AdvanceTo(5000)
+        Play("B")
+        AdvanceTo(8000)
+        mDriver.Seek(Producer("B"), 13000)
+        AdvanceTo(25000)
+        mDriver.ReachEnd(Producer("B"))
+
+        AdvanceTo(49900)
+
+        Assert.IsFalse(Item("D").IsPlaying)
+
+        AdvanceTo(50000)
+
+        Assert.IsTrue(Item("D").IsPlaying)
+        Assert.AreEqual(TimeSpan.FromSeconds(40), Producer("A").PlayPosition)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Clock_NonLeaderSeekedThenLeads_NoJump()
+        CreatePlaylist("PA:60 PB:20 PC:10")
+        Play("A")
+        AdvanceTo(5000)
+        Play("B")
+        AdvanceTo(8000)
+        mDriver.Seek(Producer("A"), 30000)
+        Assert.AreEqual(8000.0, Status.PlaylistTime, 0.001)
+
+        ' The driver's own time moved with the seek of a main track: B plays 17 more seconds to its end
+        AdvanceTo(47000)
+        mDriver.ReachEnd(Producer("B"))
+
+        Assert.AreSame(Of Object)(Item("A"), Status.ActiveMainProducer)
+        Assert.AreEqual(25000.0, Status.PlaylistTime, 0.001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Clock_LeaderSeekedThenFailsToOpenNext_NoStepBack()
+        CreatePlaylist("PA:60 PB:20 PC:10")
+        Producer("C").IsOpenFailing = True
+        Play("A")
+        AdvanceTo(5000)
+        Play("B")
+        AdvanceTo(8000)
+        mDriver.Seek(Producer("B"), 13000)
+        AdvanceTo(20000)
+        mDriver.StopSingle(Item("B"))
+
+        Play("C")
+        AdvanceTo(21000)
+
+        Assert.AreSame(Of Object)(Item("A"), Status.ActiveMainProducer)
+        Assert.AreEqual(21000.0, Status.PlaylistTime, 0.001)
+    End Sub
+
+#End Region
+
+
 #Region " Next after an end "
 
     <TestMethod>

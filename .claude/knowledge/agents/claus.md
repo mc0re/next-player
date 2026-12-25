@@ -88,6 +88,9 @@
   Whether the marked action really starts is known only after `CatchUpSkipped` (a caught-up cross-fade or stopping
   effect cancels it; `CancelStart` also drops its `StartPositions` entry): `Play` keeps the mark from `StartFromMark`
   and `ReportStartFromMark` sends `StartedFromMark` or `EndedBeforeMark` afterwards.
+- The playlist clock follows the leading main producer from its anchor's start (`GetClockStart`), not from the
+  item's `StartTime`: a seek rebases every playing anchor (`RecalculateNotifications`), so a later change of the
+  leader (an end, a failed start, a deletion) does not move the clock.
 - `IPlayerAction.StartTime` is "when the start position was (or would have been) played": a start from a mark sets
   it back by the skipped part, a seek moves the anchor's start along (`TriggerReference.CalculateEndTime`). With
   that one rule the clock, the ends and the "from start" dependants stay right.

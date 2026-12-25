@@ -15,8 +15,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   targets stop (`ISoundAutomation.IsFinished`); the main line was left out because a pause stops its targets too.
   It also shows `IsPaused` True meanwhile: `PlayerActionAutomation.UpdatePlayPosition` calls `PlayerAction.Stop(True)`
   when its timeline stops. Reading, Claus.
-- When the main producer changes after another main producer was seeked, the playlist clock
-  (`StartTime + position - StartPosition`) can jump. Reading, Claus.
 - The time-of-day anchor is the midnight of the last reset: a session left active overnight sets no time-of-day
   triggers. Reading, Rene.
 - A delay typed in the action editor while its reference plays is applied only when the field loses the focus (not

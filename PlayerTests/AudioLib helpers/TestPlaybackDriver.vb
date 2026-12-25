@@ -87,6 +87,14 @@ Friend Class TestPlaybackDriver
     ''' </summary>
     Public ReadOnly Property StatusReports As New List(Of String)()
 
+
+    ''' <summary>
+    ''' Whether the tick that follows a call runs before its actions are applied: the order the real worker often
+    ''' takes, since <see cref="AudioManager"/> queues that tick at once while the UI thread applies the batch later.
+    ''' False (the default): the actions are applied first.
+    ''' </summary>
+    Public Property IsTickFirst As Boolean
+
 #End Region
 
 
@@ -278,10 +286,15 @@ Friend Class TestPlaybackDriver
 #Region " Utility "
 
     ''' <summary>
-    ''' What <see cref="AudioManager"/>.ProcessActions does, followed by its immediate tick; a failed start and an end
-    ''' raised meanwhile are passed to the library after that tick.
+    ''' What <see cref="AudioManager"/>.ProcessActions does, followed by its immediate tick (before the actions are
+    ''' applied when <see cref="IsTickFirst"/>); a failed start and an end raised meanwhile are passed to the library
+    ''' after that tick.
     ''' </summary>
     Private Sub Process(actions As AudioActions, Optional withTick As Boolean = True)
+        If withTick AndAlso IsTickFirst Then
+            Tick(0)
+        End If
+
         For Each act In actions.Pausing
             act.Stop(True)
         Next
@@ -325,7 +338,7 @@ Friend Class TestPlaybackDriver
             act.Start()
         Next
 
-        If withTick Then
+        If withTick AndAlso Not IsTickFirst Then
             Tick(0)
         End If
 

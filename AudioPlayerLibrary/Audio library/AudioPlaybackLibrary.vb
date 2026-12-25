@@ -1377,17 +1377,23 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' An effect that has done its work (<see cref="ISoundAutomation.IsFinished"/>: for a volume or panning effect,
-    ''' none of its targets plays or is paused any more) ends: it leaves the playing list and can be triggered again.
+    ''' An effect that ends with its targets (<see cref="ISoundAutomation.EndsWithTargets"/>) ends once none of them
+    ''' plays or is paused here: it leaves the playing list and can be triggered again.
     ''' </summary>
     ''' <returns>The effects to stop</returns>
     ''' <remarks>
-    ''' Parallel and main-line effects alike; a paused target keeps its effect for "Resume". A main-line effect that
-    ''' was the active main action hands that on to the main action still playing; "Next" stays.
+    ''' Decided from the library's own record (<see cref="mPlayingList"/> holds the started, playing and paused
+    ''' actions) and the targets of the snapshot, not from the items, which the UI thread starts and stops meanwhile:
+    ''' an effect starting with its targets is not ended before the UI thread has started them, a pause never ends it.
+    ''' Parallel and main-line effects alike. A main-line effect that was the active main action hands that on to the
+    ''' main action still playing; "Next" stays.
     ''' </remarks>
     Private Function EndFinishedEffects() As AudioActions
         Dim res As New AudioActions()
-        Dim finished = mPlayingList.OfType(Of ISoundAutomation)().Where(Function(e) e.IsFinished()).ToList()
+        Dim finished = mPlayingList.OfType(Of ISoundAutomation)().
+                       Where(Function(e) e.EndsWithTargets AndAlso
+                                         Not ValuesOf(e).Targets.Any(Function(t) mPlayingList.Contains(t))).
+                       ToList()
 
         For Each effect In finished
             Logger.Information($"Effect '{GetName(effect)}' ended: its targets have stopped.")

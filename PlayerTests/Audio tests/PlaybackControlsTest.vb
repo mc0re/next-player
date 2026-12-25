@@ -470,88 +470,6 @@ Public Class PlaybackControlsTest
     End Sub
 
 
-    <TestMethod>
-    Public Sub Effect_StartedTargetPlaying_NotFinished()
-        Dim fade = CreateFade()
-        fade.TargetList.Add(CreateTarget())
-
-        fade.PrepareStart()
-        fade.Start()
-
-        Assert.IsFalse(fade.IsFinished())
-    End Sub
-
-
-    <TestMethod>
-    Public Sub Effect_StartedTargetEnded_Finished()
-        Dim target = CreateTarget()
-        Dim fade = CreateFade()
-        fade.TargetList.Add(target)
-        fade.PrepareStart()
-        fade.Start()
-
-        target.ReachEnd()
-
-        Assert.IsTrue(fade.IsFinished())
-    End Sub
-
-
-    <TestMethod>
-    Public Sub Effect_StartedNoTargetPlaying_Finished()
-        Dim target = CreateTarget()
-        target.Stop(False)
-        Dim fade = CreateFade()
-        fade.TargetList.Add(target)
-
-        fade.PrepareStart()
-        fade.Start()
-
-        Assert.IsTrue(fade.IsFinished())
-    End Sub
-
-
-    <TestMethod>
-    Public Sub Effect_PreparedNotStarted_NotFinished()
-        Dim target = CreateTarget()
-        target.Stop(False)
-        Dim fade = CreateFade()
-        fade.TargetList.Add(target)
-
-        fade.PrepareStart()
-
-        Assert.IsFalse(fade.IsFinished())
-    End Sub
-
-
-    <TestMethod>
-    Public Sub Effect_StoppedTargetPlaying_Finished()
-        Dim target = CreateTarget()
-        Dim fade = CreateFade()
-        fade.TargetList.Add(target)
-        fade.PrepareStart()
-        fade.Start()
-
-        fade.Stop(False)
-
-        Assert.IsTrue(fade.IsFinished())
-    End Sub
-
-
-    <TestMethod>
-    Public Sub Effect_PreparedAgainAfterStop_NotFinished()
-        Dim target = CreateTarget()
-        Dim fade = CreateFade()
-        fade.TargetList.Add(target)
-        fade.PrepareStart()
-        fade.Start()
-        fade.Stop(False)
-        target.Stop(False)
-
-        fade.PrepareStart()
-
-        Assert.IsFalse(fade.IsFinished())
-    End Sub
-
 #End Region
 
 
@@ -1896,6 +1814,60 @@ Public Class PlaybackControlsTest
 
         Assert.AreEqual(TimeSpan.FromSeconds(1.5), mFade.PlayPosition)
         Assert.AreEqual(0.475, mFade.EffectiveVolume, 0.001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Effect_SecondRunTickFirst_KeepsPlaying()
+        CreatePlaylist("PA:300", withFade:=True)
+        mDriver.IsTickFirst = True
+        Play("A")
+        AdvanceTo(6000)
+        mDriver.StopSingle(mFade)
+
+        mDriver.Play(mFade, ExecutionTypes.MainContinuePrev, ManualStarts.PlaySelected)
+        AdvanceTo(6100)
+
+        Assert.IsTrue(mFade.IsPlaying)
+        Assert.AreEqual(1, mDriver.Stopped.Where(Function(n) n = "F").Count())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Effect_TargetPausedTickFirst_Kept()
+        CreatePlaylist("PA:300", withFade:=True)
+        mDriver.IsTickFirst = True
+        Play("A")
+        AdvanceTo(6000)
+
+        mDriver.PauseAll()
+        mDriver.Tick(100)
+        mDriver.ResumeMain()
+
+        Assert.IsTrue(mFade.IsPlaying)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "F")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Effect_TargetEnded_EffectEnded()
+        CreatePlaylist("PA:300", withFade:=True)
+        Play("A")
+        AdvanceTo(6000)
+
+        mDriver.ReachEnd(Producer("A"))
+
+        CollectionAssert.Contains(mDriver.Stopped, "F")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Effect_StartedWithoutPlayingTarget_EndedAtOnce()
+        CreatePlaylist("PA:300", withFade:=True)
+
+        mDriver.Play(mFade, ExecutionTypes.MainContinuePrev)
+
+        CollectionAssert.Contains(mDriver.Stopped, "F")
     End Sub
 
 

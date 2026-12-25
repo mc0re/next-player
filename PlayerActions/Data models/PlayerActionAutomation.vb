@@ -35,13 +35,6 @@ Public MustInherit Class PlayerActionAutomation
     ''' </summary>
     Private mIsStopped As Boolean
 
-
-    ''' <summary>
-    ''' Whether the effect has been started or resumed since it was last prepared, paused or stopped.
-    ''' </summary>
-    ''' <remarks>Written on the UI thread, read by the library's worker (<see cref="IsFinished"/>).</remarks>
-    Private mIsStarted As Boolean
-
 #End Region
 
 
@@ -262,7 +255,6 @@ Public MustInherit Class PlayerActionAutomation
         mStartAt = TimeSpan.Zero
         mIsStartPrepared = True
         mIsStopped = False
-        mIsStarted = False
     End Sub
 
 
@@ -277,9 +269,9 @@ Public MustInherit Class PlayerActionAutomation
     Public Overrides Sub Start()
         Dim isResume = Not mIsStartPrepared
         mIsStartPrepared = False
-        mIsStarted = Not (isResume AndAlso mIsStopped)
+        Dim isStarted = Not (isResume AndAlso mIsStopped)
 
-        If mIsStarted AndAlso AssignTimeline() Then
+        If isStarted AndAlso AssignTimeline() Then
             If isResume Then
                 TimelineStart = TimelineTarget.PlayPosition - PlayPosition
             Else
@@ -300,7 +292,6 @@ Public MustInherit Class PlayerActionAutomation
     ''' </summary>
     Public Overrides Sub [Stop](intendedResume As Boolean)
         MyBase.Stop(intendedResume)
-        mIsStarted = False
 
         If Not intendedResume Then
             mIsStopped = True
@@ -319,20 +310,19 @@ Public MustInherit Class PlayerActionAutomation
         mStartAt = position
         mIsStartPrepared = True
         mIsStopped = False
-        mIsStarted = False
     End Sub
 
 
     ''' <inheritdoc/>
     ''' <remarks>
-    ''' A volume or panning effect is finished once it has started and none of its targets plays or is paused: it holds
-    ''' its last value while they play, and a paused target keeps it for "Resume". One whose targets neither play nor
-    ''' are paused at its start is finished at once, as is one that has stopped itself at the end of its duration
-    ''' ("Stop after"). Runs on the library's worker thread.
+    ''' A volume or panning effect holds its last value while its targets play, a paused target keeps it for "Resume";
+    ''' one that stops itself at the end of its duration ("Stop after") has ended its targets.
     ''' </remarks>
-    Public Overridable Function IsFinished() As Boolean Implements ISoundAutomation.IsFinished
-        Return mIsStopped OrElse (mIsStarted AndAlso Not TargetList.ToList().Any(AddressOf IsTargetActive))
-    End Function
+    Public Overridable ReadOnly Property EndsWithTargets As Boolean Implements ISoundAutomation.EndsWithTargets
+        Get
+            Return True
+        End Get
+    End Property
 
 #End Region
 
@@ -348,14 +338,6 @@ Public MustInherit Class PlayerActionAutomation
 
 
 #Region " Utility "
-
-    ''' <summary>
-    ''' Whether a target keeps the effect alive: it plays, or it is paused and waits for "Resume".
-    ''' </summary>
-    Private Shared Function IsTargetActive(target As ISoundProducer) As Boolean
-        Return target.IsPlaying OrElse If(TryCast(target, PlayerAction)?.IsPaused, False)
-    End Function
-
 
     ''' <summary>
     ''' Get interpolated value.

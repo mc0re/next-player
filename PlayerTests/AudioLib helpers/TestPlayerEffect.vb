@@ -31,19 +31,14 @@ Friend Class TestPlayerEffect
 
 
     ''' <summary>
-    ''' What <see cref="IsFinished"/> answers: False unless a test says the effect has done its work.
+    ''' False: a test effect plays until it is stopped, unless a test says it ends with its targets.
     ''' </summary>
-    Public Property IsDone As Boolean
+    Public Property EndsWithTargets As Boolean Implements ISoundAutomation.EndsWithTargets
 
 
     Public Sub PrepareStartAt(position As TimeSpan) Implements ISoundAutomation.PrepareStartAt
         MyBase.PrepareStart()
         StartedAt = position
     End Sub
-
-
-    Public Function IsFinished() As Boolean Implements ISoundAutomation.IsFinished
-        Return IsDone
-    End Function
 
 End Class

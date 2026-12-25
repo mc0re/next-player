@@ -18,12 +18,13 @@
 
 
     ''' <summary>
-    ''' Whether the effect has done its work and ends: the library then takes it out, and it can be triggered again.
+    ''' Whether the effect ends once none of its targets plays or is paused: the library then takes it out, and it can
+    ''' be triggered again. False for an effect that outlasts its producers (an echo, none yet).
     ''' </summary>
     ''' <remarks>
-    ''' Asked by the library on its worker thread at every tick, for a parallel effect that plays. Each effect type
-    ''' answers for itself: one that outlasts its producers (an echo) answers otherwise than a volume or panning effect.
+    ''' Read by the library on its worker thread; when the targets have stopped it decides from its own record, not
+    ''' from the items. Never changes for an effect.
     ''' </remarks>
-    Function IsFinished() As Boolean
+    ReadOnly Property EndsWithTargets As Boolean
 
 End Interface

@@ -25,8 +25,7 @@ Friend Class TestActionEffect
         PrepareStart()
     End Sub
 
-    Public Function IsFinished() As Boolean Implements ISoundAutomation.IsFinished
-        Return False
-    End Function
+
+    Public ReadOnly Property EndsWithTargets As Boolean Implements ISoundAutomation.EndsWithTargets
 
 End Class

@@ -539,6 +539,120 @@ Public Class PlaybackControlsTest
 #End Region
 
 
+#Region " Parallel offer "
+
+    <TestMethod>
+    Public Sub Arrange_GlobalAndLocals_GlobalsNumberedFirst()
+        CreatePlaylist("pG PA pX pY PB pZ")
+
+        Assert.AreEqual("G1 X2 Y3 Z2", Numbered("G", "X", "Y", "Z"))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub GetGlobalParallels_Called_ChangesNoItem()
+        CreatePlaylist("pG PA pX")
+        Item("G").ParallelIndex = 7
+
+        PlaylistStructureLibrary.GetGlobalParallels(mList.Items.Cast(Of IPlayerAction)().ToList())
+
+        Assert.AreEqual(7, Item("G").ParallelIndex)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Offer_BeforeStart_GlobalsThenFirstTrackParallels()
+        CreatePlaylist("pG PA pX pY PB pZ")
+
+        Assert.AreEqual("G X Y", Offered())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Offer_FirstTrackStarted_ItsParallels()
+        CreatePlaylist("pG PA pX pY PB pZ")
+
+        Play("A")
+
+        Assert.AreEqual("G X Y", Offered())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Offer_NextTrackStarted_ItsParallels()
+        CreatePlaylist("pG PA pX pY PB pZ")
+        Play("A")
+
+        Play("B")
+
+        Assert.AreEqual("G Z", Offered())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Offer_EditDuringSecondTrack_StaysWithIt()
+        CreatePlaylist("pG PA pX pY PB pZ")
+        Play("A")
+        Play("B")
+
+        mList.Items.Remove(Item("Y"))
+        mDriver.EditsDone()
+
+        Assert.AreEqual("G Z", Offered())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Offer_CurrentTrackDeleted_NextTrackParallels()
+        CreatePlaylist("pG PA pX PB pY PC pZ")
+        Play("A")
+        Play("B")
+
+        mList.Items.Remove(Item("B"))
+        mDriver.EditsDone()
+
+        Assert.AreEqual("G Z", Offered())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Offer_Reset_FirstTrackAgain()
+        CreatePlaylist("pG PA pX pY PB pZ")
+        Play("A")
+        Play("B")
+
+        mDriver.Reset()
+
+        Assert.AreEqual("G X Y", Offered())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Offer_EffectRowStarted_TrackKeepsOffer()
+        CreatePlaylist("pG PA pX EF")
+        Effect("F").HasDuration = False
+        Play("A")
+
+        mDriver.Play(Item("F"), ExecutionTypes.MainContinuePrev, ManualStarts.PlaySelected)
+
+        Assert.AreEqual("G X", Offered())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Offer_SecondTrack_NumbersArePositions()
+        CreatePlaylist("pG PA pX pY PB pZ")
+        Play("A")
+        Play("B")
+
+        Dim offered = Status.ActiveParallels.Where(Function(a) a.DelayType = DelayTypes.Manual).ToList()
+
+        CollectionAssert.AreEqual({1, 2}, offered.Select(Function(a) a.ParallelIndex).ToList())
+    End Sub
+
+#End Region
+
+
 #Region " Deleted items "
 
     <TestMethod>
@@ -1121,6 +1235,24 @@ Public Class PlaybackControlsTest
 
         mDriver = New TestPlaybackDriver(mList)
     End Sub
+
+
+    ''' <summary>
+    ''' The names of the manual parallels on offer, in their order.
+    ''' </summary>
+    Private Function Offered() As String
+        Return String.Join(" ", Status.ActiveParallels.
+                                Where(Function(a) a IsNot Nothing AndAlso a.DelayType = DelayTypes.Manual).
+                                Select(Function(a) a.Name))
+    End Function
+
+
+    ''' <summary>
+    ''' The given items with their parallel numbers, "G1 X2".
+    ''' </summary>
+    Private Function Numbered(ParamArray names() As String) As String
+        Return String.Join(" ", names.Select(Function(n) $"{n}{Item(n).ParallelIndex}"))
+    End Function
 
 
     ''' <summary>

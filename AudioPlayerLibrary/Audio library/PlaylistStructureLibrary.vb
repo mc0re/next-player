@@ -41,29 +41,18 @@
 
 
     ''' <summary>
-    ''' Collect global parallel actions from the playlist.
+    ''' Collect global parallel actions from the playlist: the playable parallels before the first main action.
     ''' </summary>
+    ''' <remarks>
+    ''' Changes no item: the playback worker calls it too, while the UI thread may arrange the structure.
+    ''' </remarks>
     Public Shared Function GetGlobalParallels(list As IEnumerable(Of IPlayerAction)) As List(Of IPlayerAction)
-        Dim globalParallelCount = 0
-        Dim res As New List(Of IPlayerAction)()
+        If list Is Nothing Then Return New List(Of IPlayerAction)()
 
-        If list Is Nothing Then Return res
-
-        For Each act In list.TakeWhile(Function(a) a.ExecutionType = ExecutionTypes.Parallel OrElse Not a.CanExecute OrElse Not a.IsEnabled)
-            act.HasParallelIndex = False
-            If Not act.CanExecute Then Continue For
-            If Not act.IsEnabled Then Continue For
-
-            act.IsGlobalParallel = True
-            res.Add(act)
-            If act.DelayType <> DelayTypes.Manual Then Continue For
-
-            globalParallelCount += 1
-            act.ParallelIndex = globalParallelCount
-            act.HasParallelIndex = True
-        Next
-
-        Return res
+        Return list.
+               TakeWhile(Function(a) a.ExecutionType = ExecutionTypes.Parallel OrElse Not a.CanExecute OrElse Not a.IsEnabled).
+               Where(Function(a) a.CanExecute AndAlso a.IsEnabled).
+               ToList()
     End Function
 
 
@@ -74,14 +63,18 @@
         ' Clear the items
         ClearStructureInfo(list)
 
-        ' Process the global parallels
+        ' Process the global parallels; they are numbered first, the parallels of each main action after them
         Dim parallels = GetGlobalParallels(list)
+
+        For Each act In parallels
+            act.IsGlobalParallel = True
+        Next
 
         ' Now, go through all items.
         ' Set parallels tree and parent, effects tree, reference, NextAction, ParallelIndex.
         Dim globalIndex As Integer = 1
         Dim cache = New StructureDataDuringCalc With {
-            .GlobalParallelCount = parallels.Where(Function(a) a.HasParallelIndex).Count()
+            .GlobalParallelCount = parallels.Where(Function(a) a.DelayType = DelayTypes.Manual).Count()
         }
 
         For Each act In list

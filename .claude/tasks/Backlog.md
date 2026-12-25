@@ -19,10 +19,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   targets stop (`ISoundAutomation.IsFinished`); the main line was left out because a pause stops its targets too.
   It also shows `IsPaused` True meanwhile: `PlayerActionAutomation.UpdatePlayPosition` calls `PlayerAction.Stop(True)`
   when its timeline stops. Reading, Claus.
-- `ActiveParallels` is set only by `SetActiveActions`, and `ActiveMainAction` stays at the first main item started:
-  in normal flow only the global parallels are offered; after an edit the parallels of that first item come first,
-  so parallel key 1 starts another item than the one numbered 1. `AudioPlaybackLibrary.vb:194-216`,
-  `PlaybackStatus.vb:185-193`. Harness V17, Rene.
 - Any structure edit clears `GeneratedEffects` of all producers (`PlaylistStructureLibrary.ClearStructureInfo`): a
   running fade may jump (harness S13, not heard); a pending fade-out stays pending (`AudioPlaybackLibrary.vb:724-726`)
   but `PlayerActionFile.EffectiveVolume` (`:428`) ignores a fade it does not list (harness V1). Rene.
@@ -168,10 +164,6 @@ built.
   `WpfResources/Controls/MessageLogControl.vb:511`): "Storm: playing from the mark at 01:45." shows once for a
   scene repeated from the same mark, until another line comes in. Reading, Claus; confirmed in a run (Space, then
   Enter on "Flute music" from 00:50: one line), Vibeke.
-- Right after loading the example the local parallels "Chime" and "Chime 2" carry the numbers 1 and 2 (beside the
-  global "Laughter", also 1), although their comments say "Press 2" and "Press 3"; after "Reset the list" or a start
-  they show 2 and 3. Run 2026-12-23 (`play-from-here-mark\round4\00-flute-selected-no-mark.png` against
-  `13a-after-reset-marks-stay.png`), Vibeke.
 - "Create a new playlist" opens "Save As" for the new, empty playlist at once (`SaveSilentlyOrAsk` runs in a
   `BeginInvoke` after `ActionList` was replaced, `PlayerWindow.xaml.vb:520-525, 1261-1262`); with "Cancel" the empty
   list stays. Run, Vibeke.

@@ -303,6 +303,39 @@ Public Class AudioManagerQueueTest
 #End Region
 
 
+#Region " Parallel offer "
+
+    <TestMethod>
+    Public Sub State_ManualParallels_GlobalsThenCurrentTrack()
+        CreateManager("pG PA pX PB pZ")
+        Play("A")
+        RunInTurn()
+
+        Assert.AreEqual("G X", ManualParallelNames())
+
+        Play("B")
+        RunInTurn()
+
+        Assert.AreEqual("G Z", ManualParallelNames())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub State_DisabledParallel_NotOfferedNumbersArePositions()
+        CreateManager("pG PA pX pY pW")
+        Item("X").IsEnabled = False
+        RunInTurn()
+
+        Play("A")
+        RunInTurn()
+
+        Assert.AreEqual("G Y W", ManualParallelNames())
+        CollectionAssert.AreEqual({1, 2, 3}, mLastState.ManualParallels.Select(Function(a) a.ParallelIndex).ToList())
+    End Sub
+
+#End Region
+
+
 #Region " Deleted items "
 
     <TestMethod>
@@ -648,6 +681,14 @@ Public Class AudioManagerQueueTest
 
     Private Function Producer(name As String) As TestPlayerProducer
         Return CType(Item(name), TestPlayerProducer)
+    End Function
+
+
+    ''' <summary>
+    ''' The names of the parallels on offer in the last state, in their order.
+    ''' </summary>
+    Private Function ManualParallelNames() As String
+        Return String.Join(" ", mLastState.ManualParallels.Select(Function(a) a.Name))
     End Function
 
 

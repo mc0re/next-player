@@ -604,7 +604,8 @@ Public Class AudioManager
     ''' </summary>
     ''' <remarks>
     ''' Runs on the worker. The active parallels may hold Nothing: the library copies the parallel lists while the UI
-    ''' thread rebuilds them.
+    ''' thread rebuilds them. The manual parallels are those the structure numbers, in the order of their numbers:
+    ''' the parallel key N starts the one at position N.
     ''' </remarks>
     Private Function CreateState(playbackStatus As PlaybackStatus) As PlaylistState
         Return New PlaylistState With {
@@ -612,7 +613,10 @@ Public Class AudioManager
             .ActiveMainProducer = playbackStatus.ActiveMainProducer,
             .LastMainProducer = playbackStatus.LastMainProducer,
             .ManualParallels = (From a In playbackStatus.ActiveParallels
-                                Where a IsNot Nothing AndAlso a.DelayType = DelayTypes.Manual).ToList(),
+                                Where a IsNot Nothing AndAlso
+                                      a.DelayType = DelayTypes.Manual AndAlso
+                                      a.IsEnabled AndAlso
+                                      a.CanExecute).ToList(),
             .NextAction = playbackStatus.NextAction
             }
     End Function

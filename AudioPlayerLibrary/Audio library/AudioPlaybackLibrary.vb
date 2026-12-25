@@ -38,6 +38,19 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
+    ''' The global parallels of <see cref="mActionList"/>, in their order.
+    ''' </summary>
+    Private mGlobalParallels As List(Of IPlayerAction) = New List(Of IPlayerAction)()
+
+
+    ''' <summary>
+    ''' The main action whose parallels are on offer: the main track (or cue) started last; an effect row runs on
+    ''' the track and does not take the offer.
+    ''' </summary>
+    Private mParallelOwner As IPlayerAction
+
+
+    ''' <summary>
     ''' A list of currently active (playing or paused) actions.
     ''' </summary>
     Private ReadOnly mPlayingList As New List(Of IPlayerAction)()
@@ -151,6 +164,7 @@ Public Class AudioPlaybackLibrary
     ''' <returns>A list of individual stop actions to perform</returns>
     Public Function SetPlaylist(actionList As IReadOnlyList(Of IPlayerAction)) As AudioActions
         mActionList = actionList.ToList()
+        mGlobalParallels = PlaylistStructureLibrary.GetGlobalParallels(mActionList)
 
         Return Reset()
     End Function
@@ -176,7 +190,9 @@ Public Class AudioPlaybackLibrary
         Dim res As New AudioActions()
         Dim newList = snapshot.ToList()
         Dim globalParallels = PlaylistStructureLibrary.GetGlobalParallels(newList)
-        Dim parallelsOf = mPlayingList.Concat({PlaybackStatus.ActiveMainAction}).
+        Dim parallelsOf = mPlayingList.
+                          Concat({PlaybackStatus.ActiveMainAction, mParallelOwner}).
+                          Concat(newList.Where(Function(a) a.ExecutionType <> ExecutionTypes.Parallel)).
                           Where(Function(a) a IsNot Nothing).
                           Distinct().
                           ToDictionary(Function(a) a, Function(a) a.Parallels.ToList())
@@ -185,9 +201,10 @@ Public Class AudioPlaybackLibrary
         Dim isMainProducerDeleted = deleted.Contains(PlaybackStatus.ActiveMainProducer)
 
         mActionList = newList
+        mGlobalParallels = globalParallels
 
         If Not PlaybackStatus.IsActive Then
-            SetActiveActions(globalParallels, parallelsOf)
+            SetActiveActions(parallelsOf)
             Return res
         End If
 
@@ -205,8 +222,9 @@ Public Class AudioPlaybackLibrary
         End If
 
         UpdateFadeOuts()
-        SetActiveActions(globalParallels, parallelsOf)
+        SetActiveActions(parallelsOf)
         SetNextAfterLastStarted(newList, kept)
+        OfferParallels(parallelsOf)
         ReconcileTriggers()
         VerifyPlayingStatus()
 
@@ -215,9 +233,10 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' The playlist structure has changed, update active actions.
+    ''' The playlist or its structure has changed: set the next action and the parallels on offer.
     ''' </summary>
-    Private Sub SetActiveActions()
+    ''' <param name="parallelsOf">Copies of the parallel lists taken before anything changed; Nothing to read them now</param>
+    Private Sub SetActiveActions(Optional parallelsOf As Dictionary(Of IPlayerAction, List(Of IPlayerAction)) = Nothing)
         Dim act = PlaybackStatus.ActiveMainAction
 
         If act Is Nothing Then
@@ -226,45 +245,32 @@ Public Class AudioPlaybackLibrary
             PlaybackStatus.NextAction = act.NextAction
         End If
 
-        SetParallelActions(act)
+        OfferParallels(parallelsOf)
     End Sub
 
 
     ''' <summary>
-    ''' The playlist structure has changed, update active actions from copies of the parallel lists.
+    ''' Set the parallels the operator starts by hand (the round buttons, keys 1 to 9): the global ones, then those of
+    ''' the main track started last (<see cref="mParallelOwner"/>), from its start until the next main start; before any
+    ''' start (or when that one was deleted) those of the action "Next" starts.
     ''' </summary>
-    ''' <param name="globalParallels">The global parallels of <see cref="mActionList"/></param>
-    ''' <param name="parallelsOf">The parallels of each action that can be the active main action</param>
-    Private Sub SetActiveActions(
-        globalParallels As List(Of IPlayerAction),
-        parallelsOf As Dictionary(Of IPlayerAction, List(Of IPlayerAction)))
+    ''' <param name="parallelsOf">Copies of the parallel lists taken before anything changed; Nothing to read them now</param>
+    ''' <remarks>
+    ''' The order is that of the numbers the structure gives them (<see cref="IPlayerAction.ParallelIndex"/>): the
+    ''' manual ones among them are on offer in that order, so key N starts the parallel numbered N.
+    ''' </remarks>
+    Private Sub OfferParallels(Optional parallelsOf As Dictionary(Of IPlayerAction, List(Of IPlayerAction)) = Nothing)
+        Dim isStartedInList = mParallelOwner IsNot Nothing AndAlso mActionList.Contains(mParallelOwner)
+        Dim owner = If(isStartedInList, mParallelOwner, PlaybackStatus.NextAction)
+        Dim own As List(Of IPlayerAction) = Nothing
 
-        Dim act = PlaybackStatus.ActiveMainAction
-
-        If act Is Nothing Then
-            PlaybackStatus.NextAction = PlaylistStructureLibrary.GetFirstAction(mActionList)
-            PlaybackStatus.ActiveParallels = globalParallels
-        Else
-            Dim own As List(Of IPlayerAction) = Nothing
-            If Not parallelsOf.TryGetValue(act, own) Then
-                own = act.Parallels.ToList()
-            End If
-
-            PlaybackStatus.NextAction = act.NextAction
-            PlaybackStatus.ActiveParallels = own.Concat(globalParallels).ToList()
+        If owner Is Nothing Then
+            own = New List(Of IPlayerAction)()
+        ElseIf parallelsOf Is Nothing OrElse Not parallelsOf.TryGetValue(owner, own) Then
+            own = owner.Parallels.ToList()
         End If
-    End Sub
 
-
-    ''' <summary>
-    ''' The playlist structure has changed, update active actions.
-    ''' </summary>
-    Private Sub SetParallelActions(act As IPlayerAction)
-        If act Is Nothing Then
-            PlaybackStatus.ActiveParallels = PlaylistStructureLibrary.GetGlobalParallels(mActionList)
-        Else
-            PlaybackStatus.ActiveParallels = act.Parallels.Concat(PlaylistStructureLibrary.GetGlobalParallels(mActionList)).ToList()
-        End If
+        PlaybackStatus.ActiveParallels = mGlobalParallels.Concat(own).ToList()
     End Sub
 
 
@@ -281,6 +287,7 @@ Public Class AudioPlaybackLibrary
         mGeneratedList.Clear()
         mAnchors.Clear()
         mLastStartedMain = Nothing
+        mParallelOwner = Nothing
 
         PlaybackStatus.Reset()
         SetActiveActions()
@@ -767,6 +774,8 @@ Public Class AudioPlaybackLibrary
             ContinueMainWithout(asProducer)
             PlaybackStatus.NextAction = act.NextAction
             mLastStartedMain = act
+            mParallelOwner = act
+            OfferParallels()
 
             Return res
         End If
@@ -797,6 +806,11 @@ Public Class AudioPlaybackLibrary
         End If
 
         mLastStartedMain = act
+
+        If TryCast(act, ISoundAutomation) Is Nothing Then
+            mParallelOwner = act
+            OfferParallels()
+        End If
 
         Return res
     End Function

@@ -14,8 +14,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 - A parallel that plays during a pause (started by the operator or by a time-of-day trigger; the pause stays) plays
   without the keep-awake request, which follows the running clock (`PlaybackKeepAwake.IsAwakeNeeded`). Reading,
   Claus.
-- An item that ends before its natural end (stop-effect) keeps the predicted end as anchor: "after
-  end" dependants wait for the nominal duration. `AudioPlaybackLibrary.vb:423-427`. Harness V9, Rene.
 - An automation with execution type Parallel that has finished stays in `mPlayingList` and `IsActive` (no end is
   reported for automations): not triggered again until a stop-all. `AudioPlaybackLibrary.vb:582`. Reading, Rene.
 - `Play` accepts an item that is no longer in the list: B deleted, "Next" before the snapshot is applied, B starts

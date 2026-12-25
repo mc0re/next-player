@@ -325,6 +325,96 @@ Public Class PlaybackControlsTest
 #End Region
 
 
+#Region " Ends cut short "
+
+    <TestMethod>
+    Public Sub CutShort_AfterEndDependant_StartsAtRealEnd()
+        CreatePlaylist("PA:60 PB:10-E")
+        Play("A")
+        AdvanceTo(29000)
+        AdvanceTo(30000)
+
+        mDriver.ReachEnd(Producer("A"))
+
+        Assert.IsTrue(Item("B").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CutShort_AfterEndWithDelay_CountsFromRealEnd()
+        CreatePlaylist("PA:60 PB:10-E5")
+        Play("A")
+        AdvanceTo(29000)
+        AdvanceTo(30000)
+
+        mDriver.ReachEnd(Producer("A"))
+
+        Assert.AreEqual("B@35000", Pending())
+
+        AdvanceTo(35100)
+
+        Assert.IsTrue(Item("B").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CutShort_BeforeEndDependantPassed_CaughtUp()
+        CreatePlaylist("PA:60 PB:20-B10")
+        Play("A")
+        AdvanceTo(29000)
+        AdvanceTo(30000)
+
+        mDriver.ReachEnd(Producer("A"))
+
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.AreEqual(TimeSpan.FromSeconds(10), Producer("B").PlayPosition)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub NaturalEnd_AfterEndWithDelay_CountsFromPredictedEnd()
+        CreatePlaylist("PA:60 PB:10-E5")
+        Play("A")
+        AdvanceTo(59000)
+        AdvanceTo(59950)
+
+        mDriver.ReachEnd(Producer("A"))
+
+        Assert.AreEqual("B@65000", Pending())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StopSingle_AfterEndDependant_NotStarted()
+        CreatePlaylist("PA:60 PB:10-E")
+        Play("A")
+        AdvanceTo(29000)
+        AdvanceTo(30000)
+
+        mDriver.StopSingle(Item("A"))
+        AdvanceTo(70000)
+
+        Assert.IsFalse(Item("B").IsPlaying)
+        Assert.AreEqual("", Pending())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayFromMark_StopEffectSkipped_AfterEndDependantFromStopTime()
+        CreatePlaylist("PA:60 EF:5-S10 PB:60-E")
+        Effect("F").TargetList.Add(Producer("A"))
+        Producer("A").PlayFromPosition = TimeSpan.FromSeconds(30)
+
+        mDriver.Play(Item("A"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+
+        Assert.IsFalse(Item("A").IsPlaying)
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.AreEqual(TimeSpan.FromSeconds(15), Producer("B").PlayPosition)
+    End Sub
+
+#End Region
+
+
 #Region " Starts by the operator "
 
     <TestMethod>

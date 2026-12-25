@@ -166,6 +166,16 @@ Public NotInheritable Class TriggerReference
 
 
     ''' <summary>
+    ''' The action ended at the given time, before its predicted end: that is its end from now on.
+    ''' </summary>
+    ''' <param name="endTime">Playlist time [ms]</param>
+    Friend Sub EndAt(endTime As Double)
+        _EndTime = endTime
+        _HasDuration = True
+    End Sub
+
+
+    ''' <summary>
     ''' Reset this trigger.
     ''' </summary>
     Public Sub ResetAnchor()

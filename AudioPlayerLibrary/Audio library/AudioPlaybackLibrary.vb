@@ -549,8 +549,12 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' The playback of a certain sound is naturally ended.
+    ''' The playback of a certain sound has ended by itself: at its end, by a stopping effect, or by an error.
     ''' </summary>
+    ''' <remarks>
+    ''' An end more than a tick before the predicted one is an end cut short: its "after end" and "before end"
+    ''' dependants count from the playlist time now; one whose moment has passed is caught up as after a seek.
+    ''' </remarks>
     Public Function NotifyEndReached(act As ISoundProducer) As AudioActions
         Dim res As New AudioActions()
 
@@ -572,12 +576,19 @@ Public Class AudioPlaybackLibrary
         mPlayingList.Remove(act)
 
         Dim anchor As TriggerReference = Nothing
+        Dim isCut = False
+
         If mAnchors.TryGetValue(act, anchor) AndAlso anchor.State <> AnchorStates.Stopped Then
             anchor.UpdateEndTime()
             anchor.State = AnchorStates.Ended
+            isCut = EndIfCutShort(anchor, PlaybackStatus.PlaylistTime, mTickStep)
         End If
 
         VerifyPlayingStatus()
+
+        If isCut Then
+            ReconcileTriggers(True)
+        End If
 
         Return res
     End Function
@@ -995,11 +1006,12 @@ Public Class AudioPlaybackLibrary
     ''' A caught-up action that would have ended by now ends at once, as <see cref="NotifyEndReached"/> ends it,
     ''' before it is started or while it plays.
     ''' </summary>
+    ''' <param name="endTime">When a stopping effect ended it, before its own end [playlist ms]</param>
     ''' <remarks>
     ''' The actions started by this command are not playing yet: the main line falls back to those in
     ''' <see cref="mPlayingList"/>, whether playing yet or not.
     ''' </remarks>
-    Private Sub EndCaughtUp(act As IPlayerAction, playActions As AudioActions)
+    Private Sub EndCaughtUp(act As IPlayerAction, playActions As AudioActions, Optional endTime As Double? = Nothing)
         mPlayingList.Remove(act)
 
         If Not playActions.CancelStart(act) AndAlso Not mGeneratedList.Contains(act) Then
@@ -1020,8 +1032,27 @@ Public Class AudioPlaybackLibrary
         If mAnchors.TryGetValue(act, anchor) AndAlso anchor.State <> AnchorStates.Stopped Then
             anchor.UpdateEndTime()
             anchor.State = AnchorStates.Ended
+
+            If endTime.HasValue Then
+                EndIfCutShort(anchor, endTime.Value, 0)
+            End If
         End If
     End Sub
+
+
+    ''' <summary>
+    ''' Whether an ended action stopped more than <paramref name="tolerance"/> before its predicted end; if so, its
+    ''' anchor ends at <paramref name="endTime"/>, so the dependants count from the real end.
+    ''' </summary>
+    ''' <param name="endTime">When it ended [playlist ms]</param>
+    ''' <param name="tolerance">How early a natural end may be reported (the clock of the last tick lags) [ms]</param>
+    Private Shared Function EndIfCutShort(anchor As TriggerReference, endTime As Double, tolerance As Double) As Boolean
+        If Not anchor.HasDuration OrElse anchor.EndTime - endTime <= tolerance Then Return False
+
+        anchor.EndAt(endTime)
+
+        Return True
+    End Function
 
 
     ''' <summary>
@@ -1042,7 +1073,7 @@ Public Class AudioPlaybackLibrary
 
         For Each target In targets
             Logger.Information($"Action '{target.Name}' would have been stopped by '{act.Name}' before the mark.")
-            EndCaughtUp(target, playActions)
+            EndCaughtUp(target, playActions, endTime)
         Next
 
         Return targets

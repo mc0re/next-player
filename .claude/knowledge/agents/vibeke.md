@@ -141,6 +141,40 @@
 - The settings dialog's tab "Appearance" has "Set default skin" and "Load skin from file" (the `.tps` files are in
   `NextPlayer\Resources\Skins\`).
 
+## Output levels (smoke S9 to S16)
+
+- Playlist `.claude/tests/ui/output/Output levels.tpl`, tones from `make-tones.ps1 -Folder <copy folder>` (not
+  committed, `tones/` ignored). Cosines whose crests fall on samples (441 / 882 Hz at 44.1 kHz), amplitude
+  23170/32768: the peak of a window is exact.
+- Expected peak per output = 0.7071 x volume x g; g for two outputs at X -1 / 1 (constant power): balance 0 ->
+  0.7071 / 0.7071, -1 -> 0.7071 / 0, -0.5 -> 0.75 / 0.4330. So a -3 dBFS mono tone at volume 1 gives 0.5 per side
+  in the centre and 0.5 on one side when hard panned. "Fixed to channels" also gets 0.7071 (centre panning applied).
+- The meter counts every stream's frames, zeros included (a source panned away, a muted or silent file): with two
+  sources on the machine only the peak means something, the RMS is diluted. A log line is written when any peak > 0,
+  plus one zero line after; a reader period without samples writes a zero line mid-play.
+- Effects on a parallel: `ExecutionType Parallel`, `EffectTargetMain None`, `EffectTargetParallel Last`, placed below
+  the parallel; `DelayReference LastProducer` then refers to that parallel. Global parallels get no effect targets.
+- Comment rows are skipped by the structure (not "next"); a parallel keeps playing through a "Next"
+  (`StopMainKeepPar`).
+
+## Checking a playlist file without the player
+
+- Windows PowerShell 5.1, a copy of `NextPlayer\bin\Debug\*.dll` in the scratchpad, `LoadFrom` (no AssemblyResolve
+  handler: it overflowed the stack), `New XmlSerializer(PlayerActions.PlayerActionCollection,
+  "http://nextplayer.nikitins.dk")`. Setters need `Common.IVolumeConfiguration` registered (Add-Type a C# class,
+  `InterfaceMapper.SetInstance` by reflection with `.psobject.BaseObject`); a cross-fade item needs
+  `IEffectDurationConfiguration`; an environment's `AudioPhysicalChannel` constructor needs more: strip
+  `<EnvironmentList>` to check the items. Script: scratchpad `vibeke-deser.ps1` (2026-12-26).
+- The same set-up computes panning gains with the real `PanningCoefficientGenerator` (`AudioPlaybackInfo` +
+  `SourcePanningInfo(Of Single)` with `SourceToMono = {1}`, speaker positions -0.5 / 0.5; `ChannelModifier.Volume` is
+  indexed: `get_Volume(0)`).
+- The environment is chosen by name and machine fingerprint; a missing current name switches to the playlist's first
+  environment (`AppConfiguration.SetEnvironments`, saved into the copy's shared user.config). Without `MachineId` and
+  `MachineName` in the file the constructor's values bind the environment to the loading machine. This machine is
+  `MC-ASPIRE`; HEAD's example names its two outputs `Default device` there.
+- A `FileTimestamp` that differs from the file re-reads the duration and marks the playlist changed (one automatic
+  save of the copy).
+
 ## Traps of this machine (2026-12-23)
 
 - Builds before the fix of `wasapi-crash.md` die about a second after any playback start with the example playlist

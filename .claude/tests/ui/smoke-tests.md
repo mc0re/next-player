@@ -5,6 +5,10 @@ the output), Serilog (the log file), Extended.Wpf.Toolkit and the WPF windows (s
 preview), `XmlSerializer` (load and save). Written for the NuGet upgrade (`.claude/tasks/update-nuget-packages.md`);
 rerun them after every change of packages, the build or the output code.
 
+S9 to S16 check the signal itself: main and parallel playback, a volume effect and a panning effect on each, read
+from the level of each output (`.claude/tasks/output-smoke-test.md`), on a playlist of generated tones of their own
+(see "Output level scenarios" below).
+
 ## How to run
 
 ```powershell
@@ -20,7 +24,8 @@ to `round<N>\no-wasapi\`) for such a build.
 
 - The runner copies `Examples\` to `C:\Temp\next-player\<task>\round<N>\Examples\` (fresh each run: S6 changes
   the copy) and starts the player with `player.ps1 start <copy> -Copy`: the user's settings, last playlist and the
-  example in the repository are not touched.
+  example in the repository are not touched. The playlist is the one committed in HEAD, not the working copy (the
+  user edits it); a warning names local changes of `Examples`.
 - It refuses to start while another player runs from `C:\Temp\next-player\run\` or `player.ps1` still records a
   running player (another agent's run): one player per machine. Wait and retry. It starts the player with
   `-Owner run-smoke`.
@@ -30,6 +35,8 @@ to `round<N>\no-wasapi\`) for such a build.
   `Examples\` copy. Exit code 0 when all passed. The console prints `PASS`/`FAIL` per scenario and the failed checks.
 - **S7 and S8 play sound** (`All features example.tpl`, quietly): turn the computer's volume down first or use
   `-Silent`. Both end with "Reset the list".
+- **S9 to S16 play sound** (generated tones at -3 dBFS, louder than the example): the computer's volume can stay 0,
+  the measurement sits before the device. `-Silent` leaves them out. They run as one block in one player.
 - Every scenario also fails when the player crashes (Windows "Application Error" or ".NET Runtime" event for
   `NextPlayer.exe` since the scenario started) or when `C:\Temp\NextPlayer.log` gets an `[ERR]`, `[WRN]` or
   exception line in that time. The log is shared: a player another agent runs at the same time can add lines.
@@ -131,6 +138,181 @@ loudest of them cannot take at full volume lowers the selected action. Every sav
    2 s later a `Playing position` text other than `00:00` is on screen. Evidence `S8-big-ben.png`.
 3. `invoke "Reset the list"`; pass when nothing plays.
 
+## Output level scenarios (S9 to S16)
+
+**They play sound** (about 75 s, generated tones). They read what the player writes to each output instead of what
+the rows show: the level of every physical channel, logged every 250 ms by a test copy
+(`.claude/tasks/output-smoke-test.md`, "How a script reads it"). They run in this order in one player; each section
+of the playlist is one "Next".
+
+### The playlist and its set-up
+
+1. Copy `.claude/tests/ui/output/Output levels.tpl` to `C:\Temp\next-player\<task>\round<N>\output\` and run
+   `.claude/tests/ui/output/make-tones.ps1 -Folder <that folder>`: it writes `tones\` (six mono 16-bit 44.1 kHz WAV
+   files, 6 MB, under a second). The tones are not committed; `tones/` is ignored by git.
+2. `player.ps1 start "<round>\output\Output levels.tpl" -Copy -Levels -Owner run-smoke` (interval 250 ms). Wait for
+   the window `Output levels - NexT Player` and the log line `Loaded playlist '...Output levels.tpl', 18 items.` The
+   player saves the copy once (the file times of the tones are filled in): expected, not a failure.
+3. Read the levels with `Get-OutputLevels -Since <start>` (`smoke-lib.ps1`). Go by channel number: 1 is left, 2 is
+   right (the playlist names them `Left` and `Right`).
+
+| Item | Kind, how it starts | File (tone) | Volume | Balance | Effect curve (from its start) |
+|---|---|---|---|---|---|
+| A main | main, Next | 441 Hz, 15 s | 0.5 | 0 | |
+| A parallel | parallel, button `1` | 882 Hz, 2 s | 1 | -1 | |
+| B main | main, Next | 441 Hz, 10 s | 1 | 0 | |
+| B volume | volume effect on B main, starts with it | | | | 1, 1 at 2 s, 0.25 at 4 s, 0.25 at 6 s, 1 at 8 s |
+| C main | main, Next | 441 Hz, 10 s | 1 | 0 | |
+| C pan | panning effect on C main, starts with it | | | | -1, -1 at 2 s, 0 at 4 s, 0 at 6 s, 1 at 8 s |
+| D main | main, Next | 441 Hz, 15 s | 1 | 1 | |
+| D parallel | parallel, trigger 2 s after D main | 882 Hz, 10 s | 1 | -1 | |
+| D volume | volume effect on D parallel only, starts with it | | | | as B volume |
+| E carrier | main, Next | silence, 20 s | 1 | 0 | |
+| E parallel | parallel, trigger 1 s after E carrier | 882 Hz, 15 s | 1 | 0 | |
+| E pan | panning effect on E parallel only, starts with it | | | | as C pan |
+
+The effects hold their last value. Comment rows head each section; the only numbered parallel is `A parallel`.
+
+### The expected levels
+
+- Tone amplitude a = 23170 / 32768 = 0.7071; peak of an output = a x volume x g, RMS = peak x 0.7071 (a sine).
+- g is the panning gain to the two outputs (X -1 and 1, constant power, `PanningCoefficientGenerator`): balance 0:
+  0.7071 left and right; -1: 0.7071 left, 0 right; 1: 0 left, 0.7071 right; -0.5: 0.75 left, 0.4330 right.
+- So at volume 1: centre 0.5000/0.3536 on each output, hard left 0.5000/0.3536 left and 0 right, balance -0.5
+  0.5303 left and 0.3062 right; at volume 0.5 centre 0.2500/0.1768, at volume 0.25 centre 0.1250/0.0884. These were
+  computed with the library's own generator class, not measured in the player yet.
+
+### Judging the lines
+
+- Anchor: the time of the log line `Started main action '<name>'.` or `Started parallel action '<name>'.`; t is a
+  level line's time minus the anchor, in seconds.
+- A level line covers the 250 ms before its time. A plateau from Ta to Tb is judged on the lines with
+  Ta + 0.75 <= t <= Tb - 0.5 (0.5 s allowance for the device buffer, the effect tick and a late log line). Judge the
+  median per channel; fewer than 2 lines is NOT VALID (the level log was starved: report the line times).
+- Tolerance: |median - expected| <= 0.01 + 0.03 x expected (0.5: 0.025, 0.25: 0.0175, 0.125: 0.0138). Expected 0
+  means at most 0.01.
+- RMS is judged only where one source plays (marked "rms"). With two sources on the machine the peak of an output is
+  the larger one, but the RMS is that of all their samples together, the silent samples of a source panned away
+  included: no level of the mix.
+- A ramp from one plateau value to another passes with at least 2 lines in Ta <= t <= Tb + 0.5 whose peak is more
+  than the tolerance away from both plateau values, in order (falling: each at most the one before plus the
+  tolerance; rising the other way). A jump gives one such line at most.
+- A line with every peak 0.0000 inside a plateau is a gap of the reader (no samples in that period): ignore one,
+  two in a row fail.
+- End of a section: within 1.5 s after the anchor plus the file length a line with every peak 0.0000, then no line
+  until the next anchor. Wait for that line before the next "Next": "Next" keeps parallels playing.
+- Report the offset of the first non-zero line after each main anchor; it tells whether 0.5 s allowance is enough.
+
+### S9 Silence before the start
+
+1. Load as above; press nothing.
+2. Pass when: the log has `Output levels are logged every 250 ms (peak/rms per physical channel).` after the start
+   (else NOT VALID: the copy was started without `-Levels`); the first level line lists exactly `1 'Left'` and
+   `2 'Right'` (else NOT VALID: the playlist's environment `Default` is not in use and the numbers do not apply);
+   every level line until the first press has every peak 0.0000 (normally there is one, the first tick); no new
+   line for 2 s; the next button's tip is `Start next action "A main"`.
+3. Evidence: `S9-loaded.png`; the level lines of S9 to S16 go into `levels.txt`.
+
+### S10 Main playback (A main alone)
+
+1. `invoke 'Start next action "A main"'`. Pass when the log has `Started main action 'A main'.` within 5 s (tA).
+2. Pass when, on the lines from tA + 0.75 to 0.5 s before the parallel's anchor (at least 1.5 s after tA: S11
+   presses at tA + 2 s): left 0.2500/0.1768, right 0.2500/0.1768 (rms).
+3. Evidence: `S10-main.png`.
+
+### S11 Parallel playback (A parallel, button 1)
+
+1. At tA + 2 s or later invoke the button named `1` (tip `Press to start / stop`). Pass when the log has
+   `Started parallel action 'A parallel'.` within 3 s (tAp; tAp + 2.75 must be before tA + 14.5, else NOT VALID:
+   pressed too late).
+2. Pass when:
+
+   | Lines (t after tAp) | Left | Right |
+   |---|---|---|
+   | 0.75 to 1.5 (the parallel plays) | peak 0.5000 | peak 0.2500 |
+   | 2.75 to tA + 14.5 (it has ended) | 0.2500/0.1768 (rms) | 0.2500/0.1768 (rms) |
+
+3. End of A (file 15 s after tA). The next button's tip is `Start next action "B main"`. Evidence:
+   `S11-parallel.png`, taken while the parallel plays.
+
+### S12 Volume effect on the main (B)
+
+1. `invoke 'Start next action "B main"'`; tB from `Started main action 'B main'.`
+2. Pass when:
+
+   | Lines (t after tB) | Left | Right |
+   |---|---|---|
+   | 0.75 to 1.5 (volume 1) | 0.5000/0.3536 (rms) | 0.5000/0.3536 (rms) |
+   | 2 to 4.5 (falling to 0.25) | a falling ramp between 0.5 and 0.125 | the same |
+   | 4.75 to 5.5 (volume 0.25) | 0.1250/0.0884 (rms) | 0.1250/0.0884 (rms) |
+   | 6 to 8.5 (rising to 1) | a rising ramp between 0.125 and 0.5 | the same |
+   | 8.75 to 9.5 (volume 1) | 0.5000/0.3536 (rms) | 0.5000/0.3536 (rms) |
+   | every line 0.75 to 9.5 | left and right equal within the tolerance | |
+
+   For the report, not judged: the lines nearest t = 3 and t = 7 (volume 0.625: 0.3125).
+3. End of B (10 s). Evidence: `S12-volume.png`.
+
+### S13 Panning effect on the main (C)
+
+1. `invoke 'Start next action "C main"'`; tC.
+2. Pass when:
+
+   | Lines (t after tC) | Left | Right |
+   |---|---|---|
+   | 0.75 to 1.5 (hard left) | 0.5000/0.3536 (rms) | at most 0.01 |
+   | 2 to 4.5 (to the centre) | every peak 0.475 to 0.556 | a rising ramp between 0 and 0.5 |
+   | 4.75 to 5.5 (centre) | 0.5000/0.3536 (rms) | 0.5000/0.3536 (rms) |
+   | 6 to 8.5 (to hard right) | a falling ramp between 0.5 and 0 | every peak 0.475 to 0.556 |
+   | 8.75 to 9.5 (hard right) | at most 0.01 | 0.5000/0.3536 (rms) |
+
+   Left/right at the start, the middle and the end: right at most 2 % of left; equal within 5 %; left at most 2 % of
+   right. The louder side keeps 0.5 to 0.53 on the way (balance -0.5: 0.5303 left, 0.3062 right).
+3. End of C (10 s). Evidence: `S13-pan.png`.
+
+### S14 Volume effect on the parallel (D)
+
+1. `invoke 'Start next action "D main"'`; tD. The parallel starts by itself: pass when the log has
+   `Trigger 'D parallel' activated ...` and `Started parallel action 'D parallel'.` (tDp) with tDp - tD = 2.0 +- 0.5.
+2. Pass when:
+
+   | Lines | Left | Right |
+   |---|---|---|
+   | tD + 0.75 to tDp - 0.5 (main alone) | at most 0.01 | 0.5000/0.3536 (rms) |
+   | tDp + 0.75 to 1.5 (volume 1) | peak 0.5000 | peak 0.5000 |
+   | tDp + 2 to 4.5 | a falling ramp between 0.5 and 0.125 | peak 0.5000 |
+   | tDp + 4.75 to 5.5 (volume 0.25) | peak 0.1250 | peak 0.5000 |
+   | tDp + 6 to 8.5 | a rising ramp between 0.125 and 0.5 | peak 0.5000 |
+   | tDp + 8.75 to 9.5 (volume 1) | peak 0.5000 | peak 0.5000 |
+   | tDp + 10.75 to tD + 14.5 (parallel ended) | at most 0.01 | 0.5000/0.3536 (rms) |
+   | every line tD + 0.75 to tD + 14.5 | | peak 0.5000: the effect leaves the main alone |
+
+3. End of D (15 s after tD). Evidence: `S14-parallel-volume.png`.
+
+### S15 Panning effect on the parallel (E)
+
+1. `invoke 'Start next action "E carrier"'`; tE. Pass when `Started parallel action 'E parallel'.` follows (tEp) with
+   tEp - tE = 1.0 +- 0.5, and no line between tE and tEp + 0.25 has a peak above 0.01 (the carrier is silence).
+2. Pass when:
+
+   | Lines (t after tEp) | Left | Right |
+   |---|---|---|
+   | 0.75 to 1.5 (hard left) | peak 0.5000 | at most 0.01 |
+   | 2 to 4.5 (to the centre) | every peak 0.475 to 0.556 | a rising ramp between 0 and 0.5 |
+   | 4.75 to 5.5 (centre) | peak 0.5000 | peak 0.5000 |
+   | 6 to 8.5 (to hard right) | a falling ramp between 0.5 and 0 | every peak 0.475 to 0.556 |
+   | 8.75 to 9.5 (hard right) | at most 0.01 | peak 0.5000 |
+
+   RMS is not judged: the carrier's silent samples count on both outputs (about 0.25 instead of 0.3536).
+3. Evidence: `S15-parallel-pan.png`. Go on with S16 at once: the parallel still plays.
+
+### S16 Silence after "Reset the list"
+
+1. Between tEp + 9.5 and tEp + 12 note the time tR and `invoke "Reset the list"` (2 s on a locked desktop).
+2. Pass when: a line with every peak 0.0000 comes before tR + 3; after it no line until tEp + 16.5 (the parallel
+   would have played to tEp + 15: the reset stopped it, not its end); "Now" shows `No action`, the next button's tip
+   is `Start next action "A main"`, no `Playing position` text is on screen. Evidence: `S16-reset.png`.
+3. `player.ps1 stop -Owner run-smoke`.
+
 ## Not covered
 
 - The text window ("Show text line after 10 seconds") and the PowerPoint slide: both come only after "Undiscovered
@@ -139,3 +321,9 @@ loudest of them cannot take at full volume lowers the selected action. Every sav
 - Voice control (System.Speech, no NuGet package), the 3D position editor (HelixToolkit: "Define channel locations"
   in the settings), ASIO and WASAPI output, the export itself (asks for a file name).
 - Whether the sound is right: listen once by hand after an NAudio upgrade.
+- S9 to S16 measure what the player hands to NAudio, not what the device plays: a wrong or muted device, the
+  Windows volume, a driver that drops the stream, swapped left and right in the device or the cabling, and clicks,
+  distortion or an uneven fade by ear are not seen. Nor are: the mix of two sources on one output (the meter shows
+  the larger peak, not the sum, so clipping of the mix is missed), timing finer than half a second, cross-fades,
+  pause and resume, stereo files, the other position modes (fixed to channels, 3D coordinates), more than two
+  outputs, link delay, phase and output volume, and ASIO, WASAPI and DirectSound.

@@ -169,6 +169,10 @@ built.
 
 ## UI
 
+- The icon of "Big Ben chime, 5 sec after start" in the playlist looks disabled (the user, 2026-12-26, "All features
+  example", where the item is disabled since that day). Not looked into: whether only the icon is faded and not the
+  rest of the row, or whether an enabled item shows a faded icon; the row template is in
+  `NextPlayer/Skins/PlaylistControl.xaml`. Reported by the user.
 - A right click on a playing waveform sets the control's `Value` to 0 without seeking
   (`PositionedRangeBase.RightButtonPressed`, overridable now; `PlayPositionControl` does not override it). Reading,
   Anna.

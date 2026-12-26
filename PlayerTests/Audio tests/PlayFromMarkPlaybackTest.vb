@@ -784,7 +784,7 @@ Public Class PlayFromMarkPlaybackTest
 
     ''' <summary>
     ''' "Love letters" with its "Fade effect", a parallel and the cross-fade into "Undiscovered creature", with the
-    ''' values of "All features example.tpl": the cross-fade starts 7 s after the start of "Love letters".
+    ''' values "All features example.tpl" had earlier: the cross-fade starts 7 s after the start of "Love letters".
     ''' </summary>
     Private Sub CreateCrossFadeExample()
         mList = TestPlaylistUtility.CreateCollection("PLove:208 EFade:1-S0 pChime:4 PCreature:182")

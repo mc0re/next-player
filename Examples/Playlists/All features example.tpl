@@ -140,7 +140,7 @@ The circle next to the clock indicates available and active effects.</Descriptio
       <DelayReference>LastProducer</DelayReference>
       <DelayBefore>0</DelayBefore>
       <HasDuration>false</HasDuration>
-      <Duration>1000</Duration>
+      <Duration>2000</Duration>
       <OperationType>ChainMultiply</OperationType>
       <EffectTargetMain>All</EffectTargetMain>
       <EffectTargetParallel>All</EffectTargetParallel>
@@ -150,20 +150,8 @@ The circle next to the clock indicates available and active effects.</Descriptio
           <Y>0</Y>
         </AutomationPoint>
         <AutomationPoint>
-          <X>1030</X>
-          <Y>0.09</Y>
-        </AutomationPoint>
-        <AutomationPoint>
-          <X>2390</X>
-          <Y>0.62</Y>
-        </AutomationPoint>
-        <AutomationPoint>
-          <X>3430</X>
-          <Y>0</Y>
-        </AutomationPoint>
-        <AutomationPoint>
-          <X>4350</X>
-          <Y>0.97</Y>
+          <X>2000</X>
+          <Y>1</Y>
         </AutomationPoint>
       </AutomationPointList>
     </PlayerAction>
@@ -199,11 +187,19 @@ A 2D panning effect only moves files that use panning; files fixed to channels o
           <Y>0</Y>
         </AutomationPoint>
         <AutomationPoint>
-          <X>3000</X>
+          <X>2000</X>
           <Y>-1</Y>
         </AutomationPoint>
         <AutomationPoint>
-          <X>9000</X>
+          <X>4000</X>
+          <Y>-1</Y>
+        </AutomationPoint>
+        <AutomationPoint>
+          <X>8000</X>
+          <Y>1</Y>
+        </AutomationPoint>
+        <AutomationPoint>
+          <X>10000</X>
           <Y>1</Y>
         </AutomationPoint>
         <AutomationPoint>
@@ -300,9 +296,9 @@ To start any parallel action, one could:
       <IsEnabled>true</IsEnabled>
       <Name>Undiscovered creature</Name>
       <ExecutionType>MainCrossFade</ExecutionType>
-      <DelayType>TimedFromStart</DelayType>
+      <DelayType>TimedBeforeEnd</DelayType>
       <DelayReference>LastProducer</DelayReference>
-      <DelayBefore>7000</DelayBefore>
+      <DelayBefore>15000</DelayBefore>
       <HasDuration>true</HasDuration>
       <Duration>182126</Duration>
       <FileToPlay>../Source files/danosongs.com-undiscovered-creature-instr.mp3</FileToPlay>

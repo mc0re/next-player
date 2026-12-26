@@ -334,7 +334,7 @@ The effects hold their last value. Comment rows head each section; the only numb
 ## Not covered
 
 - The text window ("Show text line after 10 seconds") and the PowerPoint slide: both come only after "Undiscovered
-  creature", 17 s into the list, and the slide action starts PowerPoint. Check by hand when the text window
+  creature", 28 s after "Love letters" starts, and the slide action starts PowerPoint. Check by hand when the text window
   library or NetOffice changes.
 - Voice control (System.Speech, no NuGet package), the 3D position editor (HelixToolkit: "Define channel locations"
   in the settings), ASIO and WASAPI output, the export itself (asks for a file name).

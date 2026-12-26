@@ -68,6 +68,19 @@
 
 ## Scripting traps
 
+- The user may be at the machine and unmute or raise the speakers mid-run (2026-12-26: muted at 13:02, 0.26 at
+  13:05, 0.48 at 13:08). Re-read the default endpoint (`IAudioEndpointVolume` via NAudio from the build output,
+  read-only; scratchpad `vibeke-endpoint.ps1`) right before every press that plays, not only at the start.
+- `Select-Like` / `Select-PlaylistRow` call UIA `SetFocus` on a row, which can make the player the foreground
+  window while the user types elsewhere: on 2026-12-26 typed text reached the playlist (" player." = Space Next
+  started a track, R reset, "." added a volume effect "Fade out"). When the desktop is unlocked, select with
+  `SelectionItemPattern` only, check the foreground process after every focus step, and stop the scenario if it is
+  the player.
+- Posted mouse messages (WM_MOUSEMOVE / LBUTTONDOWN / UP to the main window) are ignored by WPF also on an unlocked
+  desktop: lane and waveform clicks need the real mouse.
+- `close-check.ps1` failed from a one-liner ("Cannot bind argument to parameter 'Path'"); `player.ps1 stop -Owner`
+  closes cleanly.
+
 - `shot-lib.ps1` compiles only in Windows PowerShell 5.1; in 5.1 the add bar's flyouts closed again at once. While
   the desktop is unlocked a screen capture (`Graphics.CopyFromScreen` of the window rectangle) in PowerShell 7 shows
   flyouts; check the lock first (a capture of the lock screen holds private data: delete it).
@@ -137,6 +150,14 @@
 - "Play from here" lane: automation id `PlayFromMarkLane` (Slider, RangeValue in ms; Max = duration). The peer
   refuses values outside the played part ("out of range"); a mark outside it arises by moving "Start at" / "Stop by"
   afterwards (the fields have no tool tip: find them by their value).
+- Mark controls in the editor: button tips `Set "play from here" mark at the playback position` / `Remove "play from
+  here" mark`, position text tip `Playback position`, mark field tip `"Play from here" mark
+  (minutes:seconds.milliseconds)` (ValuePattern). The button and Ctrl+M need PlayPosition > StartPosition, so they are
+  disabled on a never-started item (position 00:00.000; Ctrl+M then does nothing, no message). On a paused item
+  (2026-12-26) button, Ctrl+M on the focused row and lane all set the mark at the paused position; the row's mark
+  text is hidden while playing or paused (the pennant on the row waveform shows). Probe script: scratchpad
+  `vibeke-mark-lib.ps1` (copy in `C:\Temp\next-player\mark-paused\round1\scripts\`).
+- The editor's waveform (`PlayPositionControl`) has no automation peer: a seek cannot be done by UI Automation.
 - The message list drops a line equal to the previous one; read the log (`starts from its mark`) to count starts.
 - The settings dialog's tab "Appearance" has "Set default skin" and "Load skin from file" (the `.tps` files are in
   `NextPlayer\Resources\Skins\`).

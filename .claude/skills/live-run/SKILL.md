@@ -67,7 +67,7 @@ touched. Scripts in this folder:
   - `Playlist started in waiting mode`;
   - `Added item 'X' at index n`, `Deleted item 'X'`, `Saved playlist '<file>', n items.`
 - Trigger lines give playlist-clock milliseconds even where they name a track.
-- The example's cross-fade item starts by itself 7 s after the track before it. Keep a scenario on "Love letters"
+- The example's cross-fade item starts by itself 15 s before the end of the track before it. Keep a scenario on "Love letters"
   short, or watch the cross-fade on purpose.
 - The message list (`Get-MessageList`) is what the operator sees. Report both it and the log.
 

@@ -509,6 +509,15 @@
   holds it) is masked: the "Fade effect" dips to 0 at 3.4 s (hard left at 2.7-3 s), "Big Ben" starts at 5 s and
   "Undiscovered creature" cross-fades in from 7 s ("from start", though its description says before the end), so
   even the player's meter shows L/R within 0.5 dB around the hard right at 9 s.
+  Re-measured at volume 0.478 unmuted: the same figures to four digits (the endpoint meter is before the volume).
+  The committed example (since the pan change) still has "Big Ben chime" (centred, 0.38, 76 s) at playlist clock 5 s:
+  it hides the right half of the sweep; hard left reads R = 0.000 on the player's meter.
+- Never focus the player while the user may type (desktop unlocked): `Select-PlaylistRow` (SetFocus),
+  `Send-PlayerKey` / `Send-PlayerVirtualKey` (foreground) send the user's keys into it; the smoke's S6 uses
+  `Select-PlaylistRow`. Start items with Invoke on "Start next action" only, check the foreground after the start.
+- To stage a tracked file without the user's local edits: `git cat-file blob HEAD:<path>` to the scratchpad, edit
+  it, `git hash-object -w --no-filters`, `git update-index --cacheinfo 100644,<sha>,<path>`; then edit the working
+  copy separately. The example `.tpl` is LF in HEAD, mostly CRLF in the user's working copy.
 - UI runs: the editor's 'Start "<name>"' is a toggle button (TogglePattern does not run its command); start a row
   with Enter on the selected row (`Send-PlayerVirtualKey 0x0D $row`, "set active"). `Get-OutputLevels | Export-Csv`
   drops the milliseconds of `Time`: tabulate from the objects.

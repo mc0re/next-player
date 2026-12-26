@@ -266,10 +266,20 @@
 - A picker in a run: the swatches are the 31 elements with automation id `PART_ColorPickerToggleButton` in the
   "Settings" window (`TogglePattern`); the pop-up is a window of class `Popup` (`PART_RSlider` takes
   `RangeValuePattern.SetValue`). Put the value back and press "Set default skin" before closing.
-- Physical channel window: `NextPlayer/Windows/AudioChannelEditorWindow.xaml`, title "Audio <n>", 250 x 238, opened
-  by "Setup channel" in the list (`Settings/AudioOutputEditorControl.xaml`); expanders "General" and "Audio
-  properties" (wedge of 14, "Delay (ms)", "Reverse phase"); content width 216. The list's rows have no spare width
-  at 450. `AudioPhysicalChannel.LevelMeter` (`OutputLevelMeter`) is the player's own figure (peak and RMS).
+- Physical channel window: `NextPlayer/Windows/AudioChannelEditorWindow.xaml`, title "Audio <n>", 250 x 278
+  (`SizeToContent="Height"`, minimum width 200), opened by "Setup channel" in the list
+  (`Settings/AudioOutputEditorControl.xaml`); expanders "General" and "Audio properties" (wedge of 14, the level
+  panel of 40: caption line and `LevelBarControl`, "Delay (ms)", "Reverse phase"); content 240 wide, 216 inside a
+  group, group frames 5 from the content edge; with both groups collapsed the window is 93 high. The list's
+  rows have no spare width at 450. `OutputLevelReader` gives `PlayerPeak`, `DevicePeak`, `DeviceSource` (none,
+  channel, whole device) and `HasDeviceLevel`; `LevelBarBallistics` turns a peak into positions, hold and read-out.
+- Two figures on one level bar (`C:\Temp\next-player\level-bar\round1\design.md`: strip under the title bar, group
+  of its own, above or under the wedge; recommended the strip with the device as a thin bar in a lane of the same
+  box). Learned: a thin bar needs 1 px of window colour around it or it reads as a thick frame line; in DarkSkin the
+  frame and "disabled text" are the same grey (1.10), so a grey mark in the box is lost; in "Black and white" two
+  white bars are told apart by thickness and that gap; a mark that can be absent needs a shape for "absent" other
+  than "zero" (no lane against an empty lane). A read-only display inside a group hides with the group and moves when
+  a group above it is collapsed; outside the groups, at the top, it does neither.
 - A level or progress that must read in every skin: `ActionButtonPlainBrush` in a box of `FrameBrush` on the window
   colour (5.57 / 5.57 / 21), not on the graph colour (1.36 / 1.19 / 1.00); a state that colour cannot carry in
   "Black and white" gets a shape (a wider mark).
@@ -327,6 +337,16 @@
   `C:\Temp\next-player\add-bar\round2\src\rows.js` (flyout rows with place buttons, the bar of three group
   buttons, `pane()` returning the flyout's geometry for pointers and tool tips). `sed -i` on these scratch files is
   fine; never on the repository.
+- A whole window with the real styles, without the player: `C:\Temp\next-player\level-bar\round1\src\`
+  (`render-windows.ps1` dot-sources `app-load.ps1` of `offscreen-style-check`, loads `Xceed.Wpf.Toolkit.dll` for
+  `xctk:`, builds the window as a XAML string - a copy of `SkinWindowTemplate` around real expanders, text box,
+  check boxes, `VolumeControl` - and renders it per skin at 192 DPI; `suggestions.ps1` / `parts.ps1` hold the
+  variants, `sheets.js` lays the PNGs out with captions, `render.sh` renders a sheet at scale 1). The render of the
+  built window came out at the real size (250 x 278). Positions inside a bar are two star columns, so no width is
+  computed. Pitfalls in Windows PowerShell: a function named `R` is the alias of `Invoke-History`;
+  `[Math]::Min(1, x)` takes the integer overload (write `1.0`); `-File ... -Arg a,b,c` passes one string (split it);
+  the first measure pass applies the templates, so measure again before taking the size; one Chrome render per Bash
+  call (Chrome may wait out its `timeout`).
 - Real screenshots of every action editor and settings tab in the three skins:
   `C:\Temp\next-player\bw-toggles\round1\after\<skin>-NN-<screen>.png` (at 125 %). Look there before starting the
   player; a few lines of `System.Drawing` (`GetPixel` along one row, printing the colour runs) measure a frame or a
@@ -344,3 +364,37 @@
   ten-line script; give the figures per skin in the spec.
 - Manual text without Word: strip the RTF of `NextPlayer/Resources/LocalHelp.rtf` with a few regular expressions
   in a scratch script (it is 10 MB because of the pictures) and search the lines.
+
+
+## Colour roles of the main window (streamlining)
+
+- Design: `C:\Temp\next-player\skin-streamline\round1\design.md` (inventory by element, five rules, schemes A and
+  B, values of the three skins, decisions); `contrast.md` beside it holds every element today / B / A.
+- Who draws what, beyond the notes above: every square button's fill is the secondary pair, but its image may come
+  from elsewhere - "Start" / "Stop" / "Set next" (`PlaySequenceControl.xaml`) use `PlayIndicatorBrush`, the mark's
+  two buttons `PlayFromMarkBrush`, "Clear message log" (`ClearImage`) the pen of the playlist icons. An inactive
+  parallel button is `RoundButtonInactiveTemplate`: ring and digit in the type colour on the row. Line type icons
+  are `ExecutionTypePen` = `AttentionBrush`. The playing / next mark is drawn over the line type icon (same grid
+  cell). `IconOutlinePen` has no thickness: on the 100 grid its outline is 0.16 px, i.e. not there.
+- `DisabledTextBrush` has four uses (a `MainTextStyle` text in a disabled control, a disabled text box, the check
+  mark of a disabled check box, the time of an unused mark); buttons, setting toggles, rows and number fields look
+  disabled by other means. `FileErrorImage` and `ErrorPen` are unused: a failed file has no mark.
+- Counted: 65 combinations of a colour as foreground on a kind of surface in the main window; 17 / 21 / 8 of 40
+  kinds of element below 3 : 1 (DarkSkin / Rainbow / Black and white).
+- For any colour X, the better of "window text on X" and "window colour on X" is at least the square root of the
+  window pair's ratio (3.1 for 9.85): a fill without a pair can take its ink that way. Judge it against the mean
+  of the gradient, not the flat colour (the round gradient goes up to +0.7 lightness: light text on a violet button
+  is 2.2, dark is 4.5).
+- A skin attribute can be retired without breaking files: keep the property, stop drawing and showing it. Removing
+  the property makes old files fail; a missing attribute loads as transparent. A scheme that adds no attribute needs
+  no migration at all - only the place where a colour is drawn changes.
+- The user wants "Black and white" in two colours by intent (he set the mark white himself): state by inversion
+  (the next item white with black text), by a ring (playing parallel button), by a triangle (failed file); a grey
+  only for an area on an area (played part, level), and then the grey the skin has for disabled text.
+- Generator for whole-window mock-ups with switchable colour rules: `...\skin-streamline\round1\src\` - `extract.js`
+  reads every `DrawingImage` of `Graphics.xaml` into `images.json` (brush, pen, figures; WPF path data is valid SVG
+  path data), `draw.js` `img(key, x, y, w, h, ink)` fits it at run time in the page (`getBBox` plus half the pen),
+  `theme.js` answers "which colour here" per scheme (`T` today, `A`, `B`) from the `.tps` files, `build.js` draws the
+  main window (13 rows in all states, panels, transport, file editor) and the skin editor; `contrast.js` writes the
+  table. A render takes about 15 s: more than six in one Bash call run past the two-minute limit, start them in the
+  background.

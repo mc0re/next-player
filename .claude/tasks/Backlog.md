@@ -323,6 +323,24 @@ built.
   own: "Back: #FF282828" sits on the grid around them, so UI Automation reports an empty help text and scripts find
   a swatch only by its index. `WpfTemplates/Skins/SkinEditorControl.xaml` (`ColorEditorTemplate`, `Grid.ToolTip`).
   Run 2026-12-26 (skin preview round 2), Wendy.
+- Skin colours of the main window: Anna's design (`C:\Temp\next-player\skin-streamline\round1\design.md`, five
+  rules, schemes A and B, seven decisions for the user) covers the entries above about "Black and white" (playing
+  parallel button, next row, effect graphs), Rainbow's point colour, the pressed setting toggle, the framed toggles
+  after a skin load, the reference icon that looks disabled and the disabled number field. Found while taking the
+  inventory (reading, and the screenshot `C:\Temp\next-player\bw-toggles\round1\after\dark-01-file-main.png`; Anna,
+  2026-12-26):
+  - The playing / next mark of a row is drawn over the line type icon, which shows behind it (both in row 0,
+    column 0). `NextPlayer/Skins/ActionStatusIndicator.xaml:68-104`.
+  - `IconOutlinePen` has no thickness, so the outline of the playing, next, stop and mark images is 1/100 of the
+    image (0.16 px at 16 px): the images have no visible edge. `NextPlayer/Skins/Graphics.xaml:20`.
+  - "Clear message log" draws its cross with the pen of the playlist icons (the main button colour) on a square
+    button; the other square buttons use `ActionButtonImagePen`. `NextPlayer/Skins/Graphics.xaml:1171`,
+    `NextPlayer/Skins/MessageLogControl.xaml:154`.
+  - `FileErrorImage` and `ErrorPen` are used nowhere; a file that failed to load is told only by the colour and
+    weight of its name, which in "Black and white" is the look of a manual item. `NextPlayer/Skins/Graphics.xaml:37,
+    408`, `NextPlayer/Skins/PlaylistControl.xaml:186`.
+  - The name of a failed file keeps the attention colour on the next and the selected item (`FailedTextStyle` is
+    not `PlaylistTextStyle`): 1.82 on the next item in DarkSkin. `NextPlayer/Skins/Texts.xaml:38`.
 - The manual is to be reworked as a whole later (user, 2026-12-25); until then it is not kept in step. Known gaps:
   4.5 / 4.6 name the operations Multiply, Shift, Chain shift and show their pictures (now Apply to original / Apply
   on top with the layer images), the quoted hint sentences in 4.6 (now a warning mark beside "Effect settings" whose

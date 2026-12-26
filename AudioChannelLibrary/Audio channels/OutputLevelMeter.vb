@@ -33,6 +33,12 @@ Public Class OutputLevelMeter
     ''' </summary>
     Private mSampleCount As Long
 
+
+    ''' <summary>
+    ''' The largest magnitude of a sample since the last read of the display peak.
+    ''' </summary>
+    Private mDisplayPeak As Double
+
 #End Region
 
 
@@ -51,14 +57,8 @@ Public Class OutputLevelMeter
     Public Sub Add(peak As Single, sumOfSquares As Double, sampleCount As Integer)
         If sampleCount <= 0 OrElse Single.IsNaN(peak) OrElse Double.IsNaN(sumOfSquares) Then Return
 
-        Dim seenPeak = Volatile.Read(mPeak)
-
-        While peak > seenPeak
-            Dim found = Interlocked.CompareExchange(mPeak, peak, seenPeak)
-            If found = seenPeak Then Exit While
-
-            seenPeak = found
-        End While
+        RaiseTo(mPeak, peak)
+        RaiseTo(mDisplayPeak, peak)
 
         Dim seenSum = Volatile.Read(mSumOfSquares)
 
@@ -88,6 +88,39 @@ Public Class OutputLevelMeter
 
         Return New OutputLevel(CSng(peak), CSng(rms))
     End Function
+
+
+    ''' <summary>
+    ''' The peak since the last read of this value, for a level shown on screen; it starts again from silence.
+    ''' </summary>
+    ''' <returns>Zero when nothing was played meanwhile</returns>
+    ''' <remarks>
+    ''' Any thread. Independent of <see cref="ReadAndReset"/>: the two readers do not take from each other. Meant for
+    ''' one display at a time.
+    ''' </remarks>
+    Public Function ReadDisplayPeak() As Single
+        Return CSng(Interlocked.Exchange(mDisplayPeak, 0))
+    End Function
+
+#End Region
+
+
+#Region " Utility "
+
+    ''' <summary>
+    ''' Raise the field to the value when the value is larger.
+    ''' </summary>
+    ''' <remarks>Any thread, several at once.</remarks>
+    Private Shared Sub RaiseTo(ByRef field As Double, value As Single)
+        Dim seen = Volatile.Read(field)
+
+        While value > seen
+            Dim found = Interlocked.CompareExchange(field, value, seen)
+            If found = seen Then Exit While
+
+            seen = found
+        End While
+    End Sub
 
 #End Region
 

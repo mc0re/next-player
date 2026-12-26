@@ -92,6 +92,18 @@ Public Class WaveOutAudioInterface
 #End Region
 
 
+#Region " API "
+
+    ''' <remarks>Nothing when the device is not present.</remarks>
+    Public Overrides Function FindEndpointId() As String
+        If DeviceNumber >= WaveOut.DeviceCount Then Return Nothing
+
+        Return EndpointLookup.FindWaveOutEndpointId(DeviceNumber)
+    End Function
+
+#End Region
+
+
 #Region " Utility "
 
     ''' <summary>

@@ -92,6 +92,15 @@ Public Class WasapiAudioInterface
 #End Region
 
 
+#Region " API "
+
+    Public Overrides Function FindEndpointId() As String
+        Return If(String.IsNullOrEmpty(DeviceId), Nothing, DeviceId)
+    End Function
+
+#End Region
+
+
 #Region " Utility "
 
     ''' <summary>

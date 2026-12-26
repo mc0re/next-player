@@ -83,6 +83,15 @@ Public Class DirectSoundAudioInterface
 #End Region
 
 
+#Region " API "
+
+    Public Overrides Function FindEndpointId() As String
+        Return EndpointLookup.FindDirectSoundEndpointId(DeviceGuid)
+    End Function
+
+#End Region
+
+
 #Region " Utility "
 
     ''' <summary>

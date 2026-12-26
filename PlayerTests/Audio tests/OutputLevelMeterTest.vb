@@ -82,6 +82,28 @@ Public Class OutputLevelMeterTest
 
 
     <TestMethod>
+    Public Sub OutputLevelMeter_DisplayPeak_IndependentOfRead()
+        Dim meter As New OutputLevelMeter()
+        meter.Add(0.5F, 1.0, 4)
+        meter.ReadAndReset()
+
+        Assert.AreEqual(0.5F, meter.ReadDisplayPeak())
+        Assert.AreEqual(0F, meter.ReadDisplayPeak())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputLevelMeter_DisplayPeak_LargestSinceRead()
+        Dim meter As New OutputLevelMeter()
+        meter.Add(0.25F, 0.1, 4)
+        meter.Add(0.5F, 0.1, 4)
+
+        Assert.AreEqual(0.5F, meter.ReadDisplayPeak())
+        Assert.AreEqual(0.5F, meter.ReadAndReset().Peak)
+    End Sub
+
+
+    <TestMethod>
     Public Sub OutputLevel_ToString_PeakSlashRms()
         Assert.AreEqual("0.5000/0.2500", New OutputLevel(0.5F, 0.25F).ToString())
     End Sub

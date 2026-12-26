@@ -478,5 +478,19 @@
   the user's settings): two outputs on the two channels of one WaveOut device, X -1 / 1, links mapping both source
   channels with link panning -1 / +1. A balance of -1 / +1 there gives the far output about 0.05 of the near one's
   level (`FilePlaybackTest.PanEffect_Runs_OutputGainsMove` reads it from the output providers).
+- Driver level of a physical channel: `OutputLevelReader` (UI thread: `Update()` per timer tick, `Peak`, `Source`,
+  `IsDriverLevel`, `Dispose`). Endpoint from `AudioOutputInterfaceBase.FindEndpointId()` (WASAPI `DeviceId`;
+  DirectSound `PKEY_AudioEndpoint_GUID` = the DirectSound GUID, empty = default console endpoint; Wave Out
+  `waveOutMessage` DRV_QUERYFUNCTIONINSTANCEID(SIZE) &H811/&H812 gives the endpoint ID string, -1 = default; ASIO and
+  test interfaces Nothing = player's own `OutputLevelMeter.ReadDisplayPeak`, a second slot independent of
+  `ReadAndReset`). `EndpointMeter` declares its own COM interfaces because NAudio's `MMDevice.Dispose` releases neither
+  the device nor the activated `AudioMeterInformation`; release with `ReleaseComObject` (not Final: an RCW can be shared).
+- Measured on the user's machine (Realtek "Speakers", hardware meter, volume 0 and muted): the endpoint meter reads the
+  full level (0.986 for a full-scale test tone, 0.347 for a 0.25 sine: the driver's effects change it) - it is before
+  the endpoint volume and mute; a tone on channel 2 reads 0.53 on channel 1 (driver cross-feed). Idle it reads 2e-10.
+  The Dell monitor endpoint (software meter) is audible at 0.25: never play to it. Scratch check: 32-bit Windows
+  PowerShell, load the DLLs from `PlayerTests\bin\Debug`, `SetInstance(Of IVolumeConfiguration)` a `TestConfig`,
+  `SetType(Of IAudioOutputInterface, WaveOutAudioInterface)`, `New AudioPhysicalChannel()`, `PlayTestSound()` (silent
+  failure without `IVolumeConfiguration`), poll a reader; check the default endpoint is muted first.
 - `Room2DLayouter` publishes a finished `LayoutState` (one reference) so player threads never see a half-built
   layout; `Polygon2D.Contains` counts a point on a side as outside (walls are handled in the layouter).

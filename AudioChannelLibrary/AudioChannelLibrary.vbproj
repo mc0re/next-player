@@ -136,6 +136,11 @@
     <Compile Include="Audio channels\IAudioEnvironmentStorage.vb" />
     <Compile Include="Audio channels\OutputLevel.vb" />
     <Compile Include="Audio channels\OutputLevelMeter.vb" />
+    <Compile Include="Audio channels\OutputLevelReader.vb" />
+    <Compile Include="Audio channels\OutputLevelSource.vb" />
+    <Compile Include="Audio interfaces\EndpointLookup.vb" />
+    <Compile Include="Audio interfaces\EndpointMeter.vb" />
+    <Compile Include="Audio interfaces\IEndpointMeter.vb" />
     <Compile Include="Audio interfaces\WasapiAudioInterface.vb" />
     <Compile Include="Audio interfaces\WasapiInterfaceInfo.vb" />
     <Compile Include="Room layout\Distances.vb" />

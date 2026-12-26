@@ -355,6 +355,8 @@
     <Compile Include="AudioLib helpers\TestAudioEnvironmentStorage.vb" />
     <Compile Include="AudioLib helpers\TestConfig.vb" />
     <Compile Include="AudioLib helpers\TestMonoOutputInterface.vb" />
+    <Compile Include="AudioLib helpers\TestEndpointMeter.vb" />
+    <Compile Include="AudioLib helpers\TestEndpointOutputInterface.vb" />
     <Compile Include="AudioLib helpers\TestAudioWriter.vb" />
     <Compile Include="AudioLib helpers\TestChannelCollection.vb" />
     <Compile Include="AudioLib helpers\TestDataBuffer.vb" />
@@ -441,6 +443,8 @@
     <Compile Include="Audio tests\AudioOutputTest.vb" />
     <Compile Include="Audio tests\NAudioPlayerOutputTest.vb" />
     <Compile Include="Audio tests\OutputLevelMeterTest.vb" />
+    <Compile Include="Audio tests\OutputLevelReaderTest.vb" />
+    <Compile Include="Audio tests\EndpointLookupTest.vb" />
     <Compile Include="Audio tests\PositionOutputTest.vb" />
     <Compile Include="Audio tests\WaveOutDeviceListTest.vb" />
     <Compile Include="AudioLib helpers\TestFailingOutputInterface.vb" />

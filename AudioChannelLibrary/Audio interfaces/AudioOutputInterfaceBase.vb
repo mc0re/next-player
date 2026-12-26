@@ -44,4 +44,18 @@ Public MustInherit Class AudioOutputInterfaceBase
 
 #End Region
 
+
+#Region " API "
+
+    ''' <summary>
+    ''' The ID of the Windows audio endpoint this output plays to (<c>MMDevice.ID</c>).
+    ''' </summary>
+    ''' <returns>Nothing when the output plays past the Windows audio engine (ASIO) or its endpoint is not found</returns>
+    ''' <remarks>Asks Windows each time; may throw when the device list cannot be read.</remarks>
+    Public Overridable Function FindEndpointId() As String
+        Return Nothing
+    End Function
+
+#End Region
+
 End Class

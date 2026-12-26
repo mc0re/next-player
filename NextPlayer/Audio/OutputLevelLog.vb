@@ -12,8 +12,8 @@ Imports Serilog
 ''' <remarks>
 ''' Off unless the application setting <see cref="IntervalSetting"/> of <c>NextPlayer.exe.config</c> holds an interval
 ''' in milliseconds (a test copy's); off, nothing runs. A line is written while something sounds and once after it has
-''' fallen silent. It reads the meters (<see cref="OutputLevelMeter.ReadAndReset"/>): a level meter shown at the same
-''' time would see only what is left between two lines.
+''' fallen silent. It is the one reader of <see cref="OutputLevelMeter.ReadAndReset"/>; a level shown on screen reads
+''' its own peak (<see cref="OutputLevelMeter.ReadDisplayPeak"/>).
 ''' </remarks>
 Public NotInheritable Class OutputLevelLog
     Implements IDisposable

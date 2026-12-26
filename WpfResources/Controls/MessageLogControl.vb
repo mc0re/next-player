@@ -468,8 +468,8 @@ Public Class MessageLogControl
             Case CommandMessages.Stopped
                 AddVoiceMessage(String.Format("Stopped {0}.", args))
 
-            Case CommandMessages.StoppedAll
-                AddVoiceMessage("Playlist stopped.")
+            Case CommandMessages.Paused
+                AddVoiceMessage("Playlist paused.")
 
             Case CommandMessages.Selected
                 AddVoiceMessage(String.Format("Selected {0}, {1}.", args))

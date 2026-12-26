@@ -100,7 +100,7 @@ Public Class PlaybackControlsTest
         mDriver.ReachEnd(Producer("X"))
         AdvanceTo(40000)
 
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.IsTrue(Item("A").IsPlaying)
         Assert.AreEqual("B@30000", Pending())
@@ -141,7 +141,7 @@ Public Class PlaybackControlsTest
 
         Assert.AreSame(Of Object)(Item("W"), Status.ActiveMainProducer)
         Assert.AreEqual(7000.0, Status.PlaylistTime, 0.001)
-        Assert.AreEqual(0, mDriver.Library.ResumeMain().Resuming.Count)
+        Assert.AreEqual(0, mDriver.Library.ResumeAll().Resuming.Count)
     End Sub
 
 
@@ -158,7 +158,7 @@ Public Class PlaybackControlsTest
         Assert.IsTrue(Status.IsManuallyPaused)
         Assert.IsTrue(Item("A").IsPaused)
 
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.IsTrue(Item("A").IsPlaying)
     End Sub
@@ -178,7 +178,7 @@ Public Class PlaybackControlsTest
         Assert.IsFalse(Item("A").IsPlaying)
         Assert.IsTrue(Item("B").IsPlaying)
         Assert.IsFalse(Status.IsManuallyPaused)
-        Assert.AreEqual(0, mDriver.Library.ResumeMain().Resuming.Count)
+        Assert.AreEqual(0, mDriver.Library.ResumeAll().Resuming.Count)
     End Sub
 
 
@@ -251,9 +251,9 @@ Public Class PlaybackControlsTest
         Play("A")
         AdvanceTo(5000)
         mDriver.PauseAll()
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
-        Dim second = mDriver.Library.ResumeMain()
+        Dim second = mDriver.Library.ResumeAll()
 
         Assert.AreEqual(0, second.Resuming.Count)
         Assert.IsTrue(Item("A").IsPlaying)
@@ -268,9 +268,145 @@ Public Class PlaybackControlsTest
         mDriver.PauseAll()
         PlayParallel("X")
 
-        Dim res = mDriver.Library.ResumeMain()
+        Dim res = mDriver.Library.ResumeAll()
 
         CollectionAssert.AreEqual({"A"}, res.Resuming.Select(Function(a) a.Name).ToList())
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(False)>
+    <DataRow(True)>
+    Public Sub Pause_ParallelWithEffect_PausedWhereTheyAre(tickFirst As Boolean)
+        Dim fade = CreateParallelFadeExample()
+        mDriver.IsTickFirst = tickFirst
+        PlayParallelFadeExample()
+
+        mDriver.PauseAll()
+        AdvanceTo(10000)
+
+        Assert.IsTrue(Item("X").IsPaused)
+        Assert.IsTrue(fade.IsPaused)
+        Assert.IsFalse(Item("X").IsPlaying)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "X")
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "V")
+        Assert.AreEqual(TimeSpan.FromSeconds(2), Item("X").PlayPosition)
+        Assert.AreEqual(TimeSpan.FromSeconds(1), fade.PlayPosition)
+        Assert.AreEqual(0.65, fade.EffectiveVolume, 0.001)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(False)>
+    <DataRow(True)>
+    Public Sub Resume_ParallelWithEffect_GoOnWhereTheyWere(tickFirst As Boolean)
+        Dim fade = CreateParallelFadeExample()
+        mDriver.IsTickFirst = tickFirst
+        PlayParallelFadeExample()
+        mDriver.PauseAll()
+        AdvanceTo(10000)
+
+        mDriver.ResumeAll()
+        AdvanceTo(10500)
+
+        Assert.IsTrue(Item("A").IsPlaying)
+        Assert.IsTrue(Item("X").IsPlaying)
+        Assert.IsTrue(fade.IsPlaying)
+        Assert.AreEqual(TimeSpan.FromSeconds(4.5), Item("A").PlayPosition)
+        Assert.AreEqual(TimeSpan.FromSeconds(2.5), Item("X").PlayPosition)
+        Assert.AreEqual(TimeSpan.FromSeconds(1.5), fade.PlayPosition)
+        Assert.AreEqual(0.475, fade.EffectiveVolume, 0.001)
+        Assert.AreEqual(1, mDriver.Started.Where(Function(n) n = "X").Count())
+        Assert.AreEqual(1, mDriver.Started.Where(Function(n) n = "V").Count())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Reset_PausedParallelWithEffect_AllEnded()
+        CreateParallelFadeExample()
+        PlayParallelFadeExample()
+        mDriver.PauseAll()
+
+        mDriver.Reset()
+
+        For Each name In {"A", "F", "G", "X", "V"}
+            Assert.IsFalse(Item(name).IsPlaying, name)
+            Assert.IsFalse(Item(name).IsPaused, name)
+        Next
+
+        Assert.IsFalse(Status.IsManuallyPaused)
+        Assert.AreEqual(0, mDriver.Library.ResumeAll().Resuming.Count)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(False)>
+    <DataRow(True)>
+    Public Sub Next_DuringPause_PausedParallelAndEffectStopped(tickFirst As Boolean)
+        Dim fade = CreateParallelFadeExample("PB:30")
+        mDriver.IsTickFirst = tickFirst
+        PlayParallelFadeExample()
+        mDriver.PauseAll()
+
+        Play("B")
+
+        CollectionAssert.Contains(mDriver.Stopped, "X")
+        CollectionAssert.Contains(mDriver.Stopped, "V")
+        Assert.IsFalse(Item("X").IsPaused)
+        Assert.IsFalse(fade.IsPaused)
+        Assert.IsTrue(Item("B").IsPlaying)
+        Assert.IsFalse(Status.IsManuallyPaused)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pause_MainLineCuePlaying_PausedThenResumed()
+        CreateListWithCue(DelayTypes.Manual)
+        Play("A")
+        Play("T")
+
+        mDriver.PauseAll()
+
+        Assert.IsTrue(Item("T").IsPaused)
+        Assert.IsFalse(Item("T").IsPlaying)
+
+        mDriver.ResumeAll()
+
+        Assert.IsTrue(Item("T").IsPlaying)
+        Assert.IsFalse(Item("T").IsPaused)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "T")
+        Assert.AreEqual(1, mDriver.Started.Where(Function(n) n = "T").Count())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaySelected_DuringPause_MainLineCueGoesOn()
+        CreateListWithCue(DelayTypes.Manual)
+        Play("A")
+        Play("T")
+        AdvanceTo(2000)
+        mDriver.PauseAll()
+
+        mDriver.Play(Item("A"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+
+        Assert.IsTrue(Item("T").IsPlaying)
+        Assert.IsFalse(Item("T").IsPaused)
+        CollectionAssert.DoesNotContain(mDriver.Stopped, "T")
+        Assert.IsFalse(Status.IsManuallyPaused)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaySelected_PausedMainLineCue_StartsAfreshNotResumed()
+        CreateListWithCue(DelayTypes.Manual)
+        Play("A")
+        Play("T")
+        mDriver.PauseAll()
+
+        Dim res = mDriver.Library.Play(Item("T"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected, Nothing)
+
+        CollectionAssert.Contains(res.StartingNonProducers, Item("T"))
+        CollectionAssert.DoesNotContain(res.Resuming, Item("T"))
     End Sub
 
 #End Region
@@ -289,6 +425,21 @@ Public Class PlaybackControlsTest
 
         Assert.IsFalse(Item("T").IsPlaying)
         CollectionAssert.Contains(mDriver.Stopped, "T")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Reset_PausedMainLineCue_Stopped()
+        CreateListWithCue(DelayTypes.Manual)
+        Play("A")
+        Play("T")
+        mDriver.PauseAll()
+
+        mDriver.Reset()
+
+        CollectionAssert.Contains(mDriver.Stopped, "T")
+        Assert.IsFalse(Item("T").IsPaused)
+        Assert.IsFalse(Item("T").IsPlaying)
     End Sub
 
 
@@ -917,7 +1068,7 @@ Public Class PlaybackControlsTest
         mDriver.PauseAll()
         AdvanceTo(17000)
 
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
         AdvanceTo(19000)
 
         Assert.IsTrue(Item("A").IsPlaying)
@@ -1250,7 +1401,7 @@ Public Class PlaybackControlsTest
         Assert.IsTrue(mFade.IsPaused)
         CollectionAssert.DoesNotContain(mDriver.Stopped, "F")
 
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
         AdvanceTo(8500)
 
         Assert.IsTrue(mFade.IsPlaying)
@@ -1384,7 +1535,7 @@ Public Class PlaybackControlsTest
         mDriver.PauseAll()
         AdvanceTo(1200000)
 
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         StringAssert.Contains(Pending(), "W@21:00:00")
 
@@ -1920,7 +2071,7 @@ Public Class PlaybackControlsTest
         AdvanceTo(10000)
         mDriver.PauseAll()
 
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.IsFalse(Item("A").IsPaused)
         Assert.IsTrue(Item("A").IsPlaying)
@@ -1966,7 +2117,7 @@ Public Class PlaybackControlsTest
         mDriver.Seek(Producer("A"), 35000)
         AdvanceTo(36000)
 
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.IsTrue(Item("K").IsPlaying)
         Assert.AreEqual(TimeSpan.FromSeconds(5), Producer("K").PlayPosition)
@@ -1983,7 +2134,7 @@ Public Class PlaybackControlsTest
         AdvanceTo(31000)
         Assert.IsFalse(Item("B").IsPlaying)
 
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.IsTrue(Item("B").IsPlaying)
         Assert.AreEqual(TimeSpan.FromSeconds(10), Producer("B").PlayPosition)
@@ -1999,7 +2150,7 @@ Public Class PlaybackControlsTest
         mDriver.Seek(Producer("A"), 30000)
         AdvanceTo(31000)
 
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
         AdvanceTo(32000)
 
         Assert.AreEqual(TimeSpan.FromSeconds(31), Producer("A").PlayPosition)
@@ -2008,9 +2159,10 @@ Public Class PlaybackControlsTest
 
 
     <TestMethod>
-    Public Sub PausedSeek_BackBeforeClockItem_StartsAgainAfterResume()
+    Public Sub PausedSeek_BackBeforeClockItem_ParallelGoesOnWhereItWas()
         CreatePlaylist("PA:60 pK:10-p20")
         Play("A")
+        AdvanceTo(20000)
         AdvanceTo(25000)
         Assert.IsTrue(Item("K").IsPlaying)
         mDriver.PauseAll()
@@ -2018,13 +2170,15 @@ Public Class PlaybackControlsTest
         mDriver.Seek(Producer("A"), 15000)
         AdvanceTo(16000)
 
-        Assert.IsFalse(Item("K").IsPlaying)
-        Assert.AreEqual("K@20000", Pending())
+        Assert.IsTrue(Item("K").IsPaused)
+        Assert.AreEqual("", Pending())
 
-        mDriver.ResumeMain()
-        AdvanceTo(21100)
+        mDriver.ResumeAll()
+        AdvanceTo(16500)
 
         Assert.IsTrue(Item("K").IsPlaying)
+        Assert.AreEqual(TimeSpan.FromSeconds(5.5), Item("K").PlayPosition)
+        Assert.AreEqual(1, mDriver.Started.Where(Function(n) n = "K").Count())
     End Sub
 
 #End Region
@@ -2042,7 +2196,7 @@ Public Class PlaybackControlsTest
 
         mDriver.PauseAll()
         mDriver.Tick(100)
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.AreEqual(TimeSpan.FromSeconds(54), mFade.PlayPosition)
         Assert.AreEqual(0.3, mFade.EffectiveVolume, 0.001)
@@ -2063,7 +2217,7 @@ Public Class PlaybackControlsTest
 
         mDriver.PauseAll()
         mDriver.Tick(100)
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.AreEqual(TimeSpan.FromSeconds(1), mFade.PlayPosition)
         Assert.AreEqual(0.65, mFade.EffectiveVolume, 0.001)
@@ -2100,7 +2254,7 @@ Public Class PlaybackControlsTest
 
         mDriver.PauseAll()
         mDriver.Tick(100)
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.IsTrue(mFade.IsPlaying)
         CollectionAssert.DoesNotContain(mDriver.Stopped, "F")
@@ -2391,6 +2545,40 @@ Public Class PlaybackControlsTest
 
         Return fade
     End Function
+
+
+    ''' <summary>
+    ''' The example's shape: a file A of sixty seconds, its effect rows F and G starting with it, its parallel X of
+    ''' twenty seconds two seconds after A's start, and on X the parallel fade V one second after X's start; then the
+    ''' given items.
+    ''' </summary>
+    Private Function CreateParallelFadeExample(Optional rest As String = "") As PlayerActionEffect
+        mList = TestPlaylistUtility.CreateCollection(("PA:60 EF-S EG-S pX:20-S2 " & rest).Trim())
+        SetEffectRows("F", "G")
+
+        Dim fade = CreateFade()
+        fade.Name = "V"
+        fade.ExecutionType = ExecutionTypes.Parallel
+        fade.DelayReference = DelayReferences.LastAction
+        fade.DelayBefore = TimeSpan.FromSeconds(1)
+        mList.Items.Insert(mList.Items.IndexOf(Item("X")) + 1, fade)
+        fade.TargetList.Clear()
+        fade.TargetList.Add(Producer("X"))
+        mDriver = New TestPlaybackDriver(mList)
+
+        Return fade
+    End Function
+
+
+    ''' <summary>
+    ''' Play A and let it run four seconds: X plays two seconds, its fade V one second (volume 0.65).
+    ''' </summary>
+    Private Sub PlayParallelFadeExample()
+        Play("A")
+        AdvanceTo(2000)
+        AdvanceTo(3000)
+        AdvanceTo(4000)
+    End Sub
 
 
     ''' <summary>

@@ -79,7 +79,7 @@ Public Class PlaybackSnapshotThreadTest
         OnWorker(Function() mLib.AdvancePlaylistTime(3000).Actions)
         Edit(Sub() mList(1).DelayBefore = TimeSpan.FromSeconds(5))
         OnWorker(Function() mLib.PauseAll())
-        OnWorker(Function() mLib.ResumeMain())
+        OnWorker(Function() mLib.ResumeAll())
         OnWorker(Sub() mLib.RecalculateNotifications())
         OnWorker(Function() mLib.NotifyEndReached(CType(mList(0), ISoundProducer)))
         OnWorker(Function() mLib.Play(mList(3), ExecutionTypes.MainContinuePrev, ManualStarts.PlaySelected, Nothing))

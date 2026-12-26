@@ -163,7 +163,15 @@ Public Class PlayerActionPowerPoint
 
 #Region " PlayerAction overrides "
 
+	''' <summary>
+	''' Show the slide; after a pause (<see cref="PlayerAction.IsPaused"/>) the slide is still shown: nothing is sent.
+	''' </summary>
 	Public Overrides Sub Start()
+		If IsPaused Then
+			MyBase.Start()
+			Return
+		End If
+
 		MyBase.Start()
 
 		Dim pres = GetReferences()
@@ -192,9 +200,28 @@ Public Class PlayerActionPowerPoint
 	End Sub
 
 
+	''' <summary>
+	''' Stop refreshing the slide; a pause leaves the slide shown and refreshed (a kiosk show must not time out).
+	''' </summary>
 	Public Overrides Sub [Stop](intendedResume As Boolean)
-		mRefreshTimer.Stop()
+		If Not intendedResume Then
+			mRefreshTimer.Stop()
+		End If
+
 		MyBase.[Stop](intendedResume)
+	End Sub
+
+#End Region
+
+
+#Region " Additional actions "
+
+	''' <summary>
+	''' End the slide shows the player has connected to; PowerPoint stays open.
+	''' </summary>
+	''' <remarks>Runs on the UI thread, as the slide actions do.</remarks>
+	Public Shared Sub Reset()
+		PresenterFactory.EndSlideShows()
 	End Sub
 
 #End Region

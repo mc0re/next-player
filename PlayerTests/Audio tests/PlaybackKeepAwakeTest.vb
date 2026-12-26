@@ -135,7 +135,7 @@ Public Class PlaybackKeepAwakeTest
 
         Assert.IsFalse(mRequest.IsHeld)
 
-        mManager.ResumeMain()
+        mManager.ResumeAll()
         RunInTurn()
         FireTicks(1)
 
@@ -326,7 +326,7 @@ Public Class PlaybackKeepAwakeTest
         Producer("X").ReachEnd()
         RunInTurn()
 
-        mManager.ResumeMain()
+        mManager.ResumeAll()
         RunInTurn()
         FireTicks(1)
 

@@ -1708,7 +1708,7 @@ Class PlayerWindow
 #Region " Playlist operation commands "
 
     ''' <summary>
-    ''' Reset the player's actions.
+    ''' Reset the player's actions: everything stops, the text windows close, the slide show ends.
     ''' </summary>
     Private Sub ResetPlayer()
         mAudioMgr.Reset()
@@ -1716,6 +1716,7 @@ Class PlayerWindow
         ActionList.ArrangeStructure()
         FollowActionType = AppConfiguration.Instance.DefaultFollowAction
         PlayerActionText.Reset()
+        PlayerActionPowerPoint.Reset()
     End Sub
 
 
@@ -1782,21 +1783,33 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Pause main and stop all parallel sounds.
+    ''' Pause the main line, the parallels and the running texts; "Resume" continues them.
     ''' </summary>
-    Private Sub StopCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+    Private Sub PauseCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         mAudioMgr.PauseAll()
-        MessageLog.LogCommandExecuted(CommandMessages.StoppedAll)
+        MessageLog.LogCommandExecuted(CommandMessages.Paused)
         SetPlaylistInFocus()
     End Sub
 
 
     ''' <summary>
-    ''' Resume main sounds.
+    ''' Resume what the pause has paused.
     ''' </summary>
     Private Sub ResumeCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        mAudioMgr.ResumeMain()
+        mAudioMgr.ResumeAll()
         SetPlaylistInFocus()
+    End Sub
+
+
+    ''' <summary>
+    ''' The media key Play/Pause: resume when paused, otherwise pause what plays.
+    ''' </summary>
+    Private Sub TogglePauseCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        If mAudioMgr.IsActive AndAlso mAudioMgr.IsManuallyPaused Then
+            ResumeCommandExecuted(sender, args)
+        ElseIf mAudioMgr.IsPlaying Then
+            PauseCommandExecuted(sender, args)
+        End If
     End Sub
 
 

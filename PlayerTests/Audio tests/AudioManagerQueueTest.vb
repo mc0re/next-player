@@ -131,7 +131,7 @@ Public Class AudioManagerQueueTest
         mManager.Play(Item("B"), ExecutionTypes.MainStopPrev, ManualStarts.PlayNext)
         Producer("A").PlayPosition = TimeSpan.FromSeconds(5)
         mManager.PauseAll()
-        mManager.ResumeMain()
+        mManager.ResumeAll()
         mManager.Reset()
         mManager.Play(Item("A"), ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
 
@@ -695,7 +695,7 @@ Public Class AudioManagerQueueTest
         Assert.IsFalse(Item("B").IsPlaying)
         Assert.IsTrue(Item("A").IsPaused)
 
-        mManager.ResumeMain()
+        mManager.ResumeAll()
         RunInTurn()
 
         Assert.IsTrue(Item("B").IsPlaying)

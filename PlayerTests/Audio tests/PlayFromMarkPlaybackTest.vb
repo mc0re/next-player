@@ -314,7 +314,7 @@ Public Class PlayFromMarkPlaybackTest
         AdvanceTo(3000)
 
         mDriver.PauseAll()
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.AreEqual(TimeSpan.FromSeconds(23), Producer("A").PlayPosition)
     End Sub

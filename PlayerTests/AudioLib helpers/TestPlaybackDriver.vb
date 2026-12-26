@@ -152,8 +152,8 @@ Friend Class TestPlaybackDriver
     End Sub
 
 
-    Public Sub ResumeMain()
-        Process(Library.ResumeMain())
+    Public Sub ResumeAll()
+        Process(Library.ResumeAll())
     End Sub
 
 

@@ -164,7 +164,7 @@ Public Class PlaylistEditTriggerTest
         AdvanceTo(10000)
 
         mDriver.PauseAll()
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.AreEqual("B@95000", Pending())
     End Sub
@@ -996,7 +996,7 @@ Public Class PlaylistEditTriggerTest
         mDriver.PauseAll()
 
         Edit("D", Sub(a) a.DelayBefore = TimeSpan.FromSeconds(4))
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.AreEqual("D@5000", Pending())
     End Sub
@@ -1202,7 +1202,7 @@ Public Class PlaylistEditTriggerTest
         mDriver.PauseAll()
 
         Seek("C", 501500)
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.AreEqual("D@505000", Pending())
     End Sub

@@ -50,10 +50,6 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   (`If intendedResume And mPlayer IsNot Nothing ... Else`). `PlayerActionFile.vb:740-745`. Reading, Rene.
 - `PlayerActionCollection.sIsUpdateEventEnabled` is Shared: while a playlist loads, the change events of the
   current playlist are suppressed too. `PlayerActionCollection.vb:160, 924, 948`. Reading, Rene.
-- The operator's "Stop" (button "Stop/pause the playback", key S, MediaStop / MediaPlayPause, voice "Stop") is
-  described as "Stop all actions" (`Common/Voice commands/CommandList.vb:12`) and logged as `StoppedAll`, but it is
-  `PauseAll`: main tracks pause, parallels (parallel text and slide cues too) stop, main-line text and slide cues go
-  on. Wording only, or should it stop the cues as well? Reading, Claus.
 - `AudioPlaybackLibrary.PlayMain`'s doc says `MainStopAll` is "used for Again command"; "Play again" goes through
   `Restart` with `MainStopPrev`, and `StartWaiting`'s `MainStopAll` stops nothing. `AudioPlaybackLibrary.vb:939`.
   Reading, Claus.
@@ -306,6 +302,8 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - `PlayerActionFile.Stop` tests `intendedResume And mPlayer IsNot Nothing` (`And` on Booleans), and
   `CommandMessages.StartPassive` (with its text in `WpfResources/Controls/MessageLogControl.vb:465`) is no longer
   used since "Next" does nothing without a next action. Reading, Claus.
+- `PlaybackControlsTest.PlaySelected_ParallelPlaying_OneEntry` has no `<TestMethod>` attribute: it never runs.
+  `PlayerTests/Audio tests/PlaybackControlsTest.vb` (region " Starts by the operator "). Reading, Claus.
 - Mixed tabs and spaces within files (19 of 547 `.vb` files). Measured.
 - Every build of `GeometryVisualizers` copies its DLL into `%USERPROFILE%\Documents\Visual Studio 2019\Visualizers`
   (post-build event, `GeometryVisualizers/GeometryVisualizers.vbproj:258-262`): a build of another branch or

@@ -1,16 +1,23 @@
 ﻿Public Module CommandList
 
 #Disable Warning CC0108 ' You should use nameof instead of the parameter element name string
+    ''' <summary>
+    ''' The commands of voice control, by group.
+    ''' </summary>
+    ''' <remarks>
+    ''' A command's name is the key of its stored setting and of its routed command, so it stays: "StopCommand" is the
+    ''' operator's pause.
+    ''' </remarks>
     <CodeAnalysis.SuppressMessage("Design", "CC0021:You should use nameof instead of the parameter element name string",
                                   Justification:="These are string constants, not names")>
     Public ReadOnly AppCommandList As New VoiceCommandDescriptionGroup() From {
         {"Playlist control", New VoiceCommandDescriptionCollection() From {
             {"PlayNextCommand", "Play next action", "Next"},
             {"PlayAgainCommand", "Replay the active action", "Replay"},
-            {"ResetPlaylistCommand", "Reset playlist position", "Reset playlist"},
+            {"ResetPlaylistCommand", "Stop all actions and reset the playlist", "Reset playlist"},
             {"StartPlaylistCommand", "Start playlist in passive mode", "Start passive"},
-            {"StopCommand", "Stop all actions", "Stop"},
-            {"ResumeCommand", "Resume stopped main actions", "Resume"},
+            {"StopCommand", "Pause all actions", "Stop"},
+            {"ResumeCommand", "Resume paused actions", "Resume"},
             {"PlayStopParallelCommand", "Play and stop parallel action; index appended", "", CommandParameterTypes.ParallelIndex}
         }},
         {"Item control", New VoiceCommandDescriptionCollection() From {

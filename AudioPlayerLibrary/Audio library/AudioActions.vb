@@ -37,7 +37,8 @@
     ''' </summary>
     ''' <remarks>
     ''' An item that <paramref name="other"/> stops while these actions start it is not started at all: the stop came
-    ''' later (a cross-fade fired in the same call).
+    ''' later (a cross-fade fired in the same call). An item that <paramref name="other"/> starts while these actions
+    ''' resume it starts afresh instead.
     ''' </remarks>
     Public Sub Merge(other As AudioActions)
         For Each act In other.Stopping
@@ -46,6 +47,9 @@
 
             Stopping.Add(act)
         Next
+
+        Resuming.RemoveAll(Function(a) other.StartingNonProducers.Contains(a) OrElse
+                                       other.StartingProducers.Contains(TryCast(a, ISoundProducer)))
 
         StartingProducers.AddRange(other.StartingProducers)
         StartingNonProducers.AddRange(other.StartingNonProducers)

@@ -48,9 +48,9 @@
     StartPassive
 
     ''' <summary>
-    ''' Playback has stopped for all items.
+    ''' The operator has paused the playback of all items.
     ''' </summary>
-    StoppedAll
+    Paused
 
     ''' <summary>
     ''' A list item is selected.

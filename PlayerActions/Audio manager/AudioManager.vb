@@ -393,7 +393,9 @@ Public Class AudioManager
 
 
     ''' <inheritdoc/>
-    ''' <remarks>The playlist clock stands until <see cref="ResumeMain"/>, also while a parallel plays.</remarks>
+    ''' <remarks>
+    ''' The playlist clock stands until <see cref="ResumeAll"/>, also while a parallel started meanwhile plays.
+    ''' </remarks>
     Public Sub PauseAll() Implements IAudioManager.PauseAll
         StartOperation(Sub()
                            ProcessActions(mAudioLib.PauseAll())
@@ -404,9 +406,9 @@ Public Class AudioManager
 
     ''' <inheritdoc/>
     ''' <remarks>Does nothing when the playback is not paused (a second "Resume" given before the first has run).</remarks>
-    Public Sub ResumeMain() Implements IAudioManager.ResumeMain
+    Public Sub ResumeAll() Implements IAudioManager.ResumeAll
         StartOperation(Sub()
-                           ProcessActions(mAudioLib.ResumeMain())
+                           ProcessActions(mAudioLib.ResumeAll())
                            ReportState()
                        End Sub)
     End Sub

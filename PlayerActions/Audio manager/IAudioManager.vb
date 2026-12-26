@@ -99,15 +99,15 @@ Public Interface IAudioManager
 
 
     ''' <summary>
-    ''' Pause all playback (stops the parallel timelines).
+    ''' The operator's pause: the main line, the parallels, their effects and the running texts pause where they are.
     ''' </summary>
     Sub PauseAll()
 
 
     ''' <summary>
-    ''' Resume playback on the main timeline.
+    ''' Resume everything the operator's pause has paused.
     ''' </summary>
-    Sub ResumeMain()
+    Sub ResumeAll()
 
 #End Region
 

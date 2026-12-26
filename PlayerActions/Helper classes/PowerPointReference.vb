@@ -21,6 +21,12 @@ Public Class PowerPointReference
 
 	Private mCurrentSlide As PPt.Slide
 
+
+	''' <summary>
+	''' Whether <see cref="EndSlideShow"/> has ended the show: the next slide runs it again.
+	''' </summary>
+	Private mIsShowEnded As Boolean
+
 #End Region
 
 
@@ -450,6 +456,10 @@ Public Class PowerPointReference
 	Public Sub SetSlideByNumber(slideNumber As Integer, action As IPlayerAction) Implements IPresenterReference.SetSlideByNumber
 		Dim slideCount As Integer
 
+		If mIsShowEnded Then
+			RestartSlideShow()
+		End If
+
 		' Check that we're still online
 		Try
 			slideCount = SlideCollection.Count
@@ -536,6 +546,8 @@ Public Class PowerPointReference
 
 
 	Public Sub OpenApplication() Implements IPresenterReference.OpenApplication
+		mIsShowEnded = False
+
 		Try
 			Dim app As PPt.Application
 
@@ -550,18 +562,81 @@ Public Class PowerPointReference
 			End Try
 
 			Dim pres = app.Presentations.Open(PresentationFileName)
-			With pres.SlideShowSettings
-				.ShowMediaControls = MsoTriState.msoFalse
-				.ShowType = PPt.Enums.PpSlideShowType.ppShowTypeWindow
-				.Run()
-			End With
-
+			RunSlideShow(pres)
 			RefreshReferences()
 
 		Catch ex As Exception
 			InterfaceMapper.GetImplementation(Of IMessageLog)().LogPowerPointError(
 				"PowerPoint cannot be opened with file '{0}'. Not installed?", PresentationFileName)
 		End Try
+	End Sub
+
+#End Region
+
+
+#Region " Slide show "
+
+	''' <summary>
+	''' End the slide show of the presentation, if it runs; PowerPoint and the presentation stay open, the next slide
+	''' runs the show again.
+	''' </summary>
+	''' <remarks>Sends nothing when the player has not connected to PowerPoint.</remarks>
+	Public Sub EndSlideShow()
+		If mPptApplication Is Nothing Then Return
+
+		Try
+			Dim showWindowList = mPptApplication.SlideShowWindows
+
+			For idx = showWindowList.Count To 1 Step -1
+				Dim showWindow = showWindowList(idx)
+				If showWindow.Presentation.FullName <> PresentationFileName Then Continue For
+
+				showWindow.View.Exit()
+				mIsShowEnded = True
+			Next
+
+		Catch ex As Exception
+			InterfaceMapper.GetImplementation(Of IMessageLog)().LogPowerPointError(
+				"The slide show cannot be ended: {0}", ex.Message)
+		End Try
+	End Sub
+
+
+	''' <summary>
+	''' Run the slide show of the open presentation again after <see cref="EndSlideShow"/>; open it when it is no
+	''' longer open.
+	''' </summary>
+	<CodeAnalysis.SuppressMessage("Design", "CC0004:Catch block cannot be empty", Justification:="Opened again below")>
+	Private Sub RestartSlideShow()
+		mIsShowEnded = False
+
+		Try
+			For Each presIdx In Enumerable.Range(1, mPptApplication.Presentations.Count)
+				Dim pres = mPptApplication.Presentations(presIdx)
+				If pres.FullName <> PresentationFileName Then Continue For
+
+				RunSlideShow(pres)
+				RefreshReferences()
+				Return
+			Next
+
+		Catch ex As Exception
+			' PowerPoint was closed meanwhile: open it again
+		End Try
+
+		OpenApplication()
+	End Sub
+
+
+	''' <summary>
+	''' Run the slide show of the given presentation in a window, without media controls.
+	''' </summary>
+	Private Shared Sub RunSlideShow(pres As PPt.Presentation)
+		With pres.SlideShowSettings
+			.ShowMediaControls = MsoTriState.msoFalse
+			.ShowType = PPt.Enums.PpSlideShowType.ppShowTypeWindow
+			.Run()
+		End With
 	End Sub
 
 #End Region

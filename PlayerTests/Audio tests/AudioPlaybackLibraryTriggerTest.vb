@@ -104,13 +104,13 @@ Public Class AudioPlaybackLibraryTriggerTest
 
 
     <TestMethod>
-    Public Sub ResumeMain_DependantOfResumed_TriggerRestored()
+    Public Sub ResumeAll_DependantOfResumed_TriggerRestored()
         Dim list = SetPlaylist("PA PB-S5")
         Play(list(0))
         Assert.AreEqual("B@5000", mLog.PendingTriggers)
         PauseAll()
 
-        ResumeMain()
+        ResumeAll()
 
         Assert.AreEqual("B@5000", mLog.PendingTriggers)
     End Sub
@@ -199,8 +199,8 @@ Public Class AudioPlaybackLibraryTriggerTest
     ''' <summary>
     ''' The Resume button, as the audio manager does.
     ''' </summary>
-    Private Sub ResumeMain()
-        Dim res = mLib.ResumeMain()
+    Private Sub ResumeAll()
+        Dim res = mLib.ResumeAll()
 
         For Each resumed In res.Resuming
             resumed.Start()

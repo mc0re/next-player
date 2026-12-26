@@ -72,13 +72,13 @@ Public Class PlaybackStatusReportTest
 
 
     <TestMethod>
-    Public Sub ResumeMain_Paused_PlayingReportedOnce()
+    Public Sub ResumeAll_Paused_PlayingReportedOnce()
         CreatePlaylist("PA:60")
         mDriver.Play(Item("A"), ExecutionTypes.MainContinuePrev)
         mDriver.AdvanceTo(1000)
         mDriver.PauseAll()
 
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
         mDriver.AdvanceTo(2000)
         mDriver.AdvanceTo(3000)
 

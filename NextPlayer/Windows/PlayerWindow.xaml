@@ -60,9 +60,10 @@
 		<CommandBinding Command="{StaticResource SetNextCommand}" Executed="SetNextCommandExecuted" CanExecute="IsSelectionPlayableMainCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource PlayNextCommand}" Executed="PlayNextCommandExecuted" CanExecute="HasNextActionCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource PlayAgainCommand}" Executed="PlayAgainCommandExecuted" CanExecute="HasActiveActionCommandCanExecute"/>
-		<CommandBinding Command="{StaticResource StopCommand}" Executed="StopCommandExecuted" CanExecute="IsPlayingCommandCanExecute"/>
+		<CommandBinding Command="{StaticResource StopCommand}" Executed="PauseCommandExecuted" CanExecute="IsPlayingCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource ResumeCommand}" Executed="ResumeCommandExecuted" CanExecute="IsResumeCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource ResetPlaylistCommand}" Executed="ResetPlaylistCommandExecuted"/>
+		<CommandBinding Command="MediaCommands.TogglePlayPause" Executed="TogglePauseCommandExecuted"/>
 		<CommandBinding Command="{StaticResource StartPlaylistCommand}" Executed="StartPlaylistCommandExecuted"/>
 		<CommandBinding Command="{StaticResource PlayStopParallelCommand}" Executed="PlayStopParallelCommandExecuted"/>
 		<CommandBinding Command="{StaticResource SelectActionCommand}" Executed="SelectActionCommandExecuted"/>
@@ -107,8 +108,8 @@
         <KeyBinding Key="O" Modifiers="Ctrl" Command="{StaticResource LoadPlaylistCommand}" CommandTarget="{Binding ElementName=Playlist}"/>
         <KeyBinding Key="S" Modifiers="Ctrl" Command="{StaticResource SavePlaylistCommand}" CommandTarget="{Binding ElementName=Playlist}"/>
 		<KeyBinding Key="MediaNextTrack" Command="{StaticResource PlayNextCommand}"/>
-		<KeyBinding Key="MediaPlayPause" Command="{StaticResource StopCommand}"/>
-		<KeyBinding Key="MediaStop" Command="{StaticResource StopCommand}"/>
+		<KeyBinding Key="MediaPlayPause" Command="MediaCommands.TogglePlayPause"/>
+		<KeyBinding Key="MediaStop" Command="{StaticResource ResetPlaylistCommand}"/>
     </Window.InputBindings>
 
 
@@ -364,7 +365,7 @@
 						<Button Style="{DynamicResource RoundImageButtonStyle}"
 								Content="{DynamicResource ResumeButtonImage}"
 								Command="{StaticResource ResumeCommand}"
-								ToolTipService.ShowOnDisabled="True" ToolTip="Resume playback (main line only)"/>
+								ToolTipService.ShowOnDisabled="True" ToolTip="Resume playback"/>
 				
 						<Button Style="{DynamicResource RoundImageButtonStyle}"
 								Content="{DynamicResource StopButtonImage}"

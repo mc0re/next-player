@@ -395,7 +395,7 @@ Public Class PanningEffectTest
 
         mDriver.PauseAll()
         mDriver.Tick(100)
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.AreEqual(TimeSpan.FromSeconds(1), mPan.PlayPosition)
         Assert.AreEqual(0.0, mPan.EffectivePosition.X, 0.0001)
@@ -418,7 +418,7 @@ Public Class PanningEffectTest
 
         mDriver.PauseAll()
         mDriver.Tick(100)
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.AreEqual(TimeSpan.FromSeconds(54), mPan.PlayPosition)
         Assert.AreEqual(1.0, mPan.EffectivePosition.X, 0.0001)

@@ -250,7 +250,7 @@ Public Class SeekCatchUpPlaybackTest
 
         CollectionAssert.DoesNotContain(mDriver.Started, "B")
 
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.IsTrue(Item("B").IsPlaying)
         Assert.AreEqual(TimeSpan.FromSeconds(15), Producer("B").PlayPosition)

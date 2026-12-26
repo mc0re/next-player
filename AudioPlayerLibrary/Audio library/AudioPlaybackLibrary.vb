@@ -108,6 +108,13 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
+    ''' The text and slide actions on the main line the operator's pause has paused: they are not in
+    ''' <see cref="mPlayingList"/>, which holds only what is started as a sound, an effect or a parallel.
+    ''' </summary>
+    Private ReadOnly mPausedCues As New List(Of IPlayerAction)()
+
+
+    ''' <summary>
     ''' A list of auto-generated actions, not to be saved.
     ''' </summary>
     Private ReadOnly mGeneratedList As New List(Of IPlayerAction)()
@@ -400,6 +407,7 @@ Public Class AudioPlaybackLibrary
 
         StopAllSounds(res)
         StopListedStillPlaying(res)
+        mPausedCues.Clear()
         mNotifications.Clear()
         mPlayingList.Clear()
         mGeneratedList.Clear()
@@ -629,41 +637,48 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' Pause all main playbacks. Stop and remove parallel playbacks. Pause triggers.
+    ''' The operator's pause: everything that plays pauses where it is (main tracks, parallels, their effects and
+    ''' the generated fades), and so do the text and slide actions of the main line that still run; the playlist clock
+    ''' and the triggers stand.
     ''' </summary>
-    ''' <returns>A list of individual stop actions to perform</returns>
+    ''' <returns>The actions to pause</returns>
+    ''' <remarks>
+    ''' <see cref="ResumeAll"/> continues them. A start on the main line meanwhile ends the pause instead
+    ''' (<see cref="StopPaused"/>). Runs on the worker; reads <see cref="IPlayerAction.IsPlaying"/> of the cues live,
+    ''' as a reset does.
+    ''' </remarks>
     Public Function PauseAll() As AudioActions
         PlaybackStatus.IsManuallyPaused = True
 
         Dim res = New AudioActions()
 
-        For Each act In mPlayingList.ToList()
+        For Each act In mPlayingList.Where(Function(a) Not IsPaused(a))
             mNotifications.ClearDependentNotification(act)
-
-            ' A generated fade (cross-fade) pauses with its track
-            If IsParallel(act) AndAlso Not mGeneratedList.Contains(act) Then
-                res.Stopping.Add(act)
-                SetAnchorState(act, AnchorStates.Stopped)
-                mPlayingList.Remove(act)
-            Else
-                res.Pausing.Add(act)
-                SetAnchorState(act, AnchorStates.Paused)
-            End If
+            res.Pausing.Add(act)
+            SetAnchorState(act, AnchorStates.Paused)
         Next
+
+        For Each act In mActionList.Where(Function(a) a.IsPlaying AndAlso Not mPlayingList.Contains(a)).ToList()
+            res.Pausing.Add(act)
+            SetAnchorState(act, AnchorStates.Paused)
+            mPausedCues.Add(act)
+        Next
+
+        Logger.Information($"Playback paused: {res.Pausing.Count} action(s).")
 
         Return res
     End Function
 
 
     ''' <summary>
-    ''' Resume all paused main playbacks, and the triggers that depend on them.
+    ''' Resume everything the operator's pause has paused, and the triggers that depend on it.
     ''' </summary>
     ''' <returns>A list of individual start actions to perform; none when not paused</returns>
     ''' <remarks>
     ''' What plays meanwhile (a parallel started during the pause) goes on as it is. A trigger after the clock, which
     ''' stood during the pause, is set again.
     ''' </remarks>
-    Public Function ResumeMain() As AudioActions
+    Public Function ResumeAll() As AudioActions
         Dim res = New AudioActions()
         If Not PlaybackStatus.IsManuallyPaused Then Return res
 
@@ -673,6 +688,9 @@ Public Class AudioPlaybackLibrary
             res.Resuming.Add(act)
             SetAnchorState(act, AnchorStates.Running)
         Next
+
+        ResumeCues(res)
+        Logger.Information($"Playback resumed: {res.Resuming.Count} action(s).")
 
         mLastPlayTick = Math.Min(mLastPlayTick, PlaybackStatus.PlaylistTime)
         VerifyPlayingStatus()
@@ -1435,9 +1453,14 @@ Public Class AudioPlaybackLibrary
     ''' Stop every action of the list still marked playing (a slide or text action stays playing after its start), so
     ''' a new run can trigger each of them again.
     ''' </summary>
-    ''' <remarks>Only for a reset. Stopping a slide action sends nothing to PowerPoint.</remarks>
+    ''' <remarks>
+    ''' Only for a reset; also those the operator has paused. Stopping a slide action sends nothing to PowerPoint.
+    ''' </remarks>
     Private Sub StopListedStillPlaying(res As AudioActions)
-        For Each act In mActionList.Where(Function(a) a.IsPlaying AndAlso Not res.Stopping.Contains(a)).ToList()
+        Dim listed = mActionList.Where(Function(a) (a.IsPlaying OrElse mPausedCues.Contains(a)) AndAlso
+                                                   Not res.Stopping.Contains(a)).ToList()
+
+        For Each act In listed
             res.Stopping.Add(act)
             SetAnchorState(act, AnchorStates.Stopped)
         Next
@@ -1495,8 +1518,9 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' A start on the main line during a pause ends it: what is paused is finished with and stops, so "Resume" has
-    ''' nothing left; its dependants get no more triggers from it.
+    ''' A start on the main line during a pause ends it: what is paused here (tracks, parallels, effects) is finished
+    ''' with and stops, so "Resume" has nothing left; its dependants get no more triggers from it. A paused text or
+    ''' slide action of the main line goes on, as a main start leaves it.
     ''' </summary>
     Private Sub StopPaused(res As AudioActions)
         For Each act In mPlayingList.Where(AddressOf IsPaused).ToList()
@@ -1508,11 +1532,26 @@ Public Class AudioPlaybackLibrary
             mGeneratedList.Remove(act)
         Next
 
+        ResumeCues(res)
+
         Dim producer = PlaybackStatus.ActiveMainProducer
 
         If producer IsNot Nothing AndAlso Not mPlayingList.Contains(producer) Then
             PlaybackStatus.SetMainProducer(Nothing)
         End If
+    End Sub
+
+
+    ''' <summary>
+    ''' The text and slide actions of the main line paused by the operator go on, unless deleted meanwhile.
+    ''' </summary>
+    Private Sub ResumeCues(res As AudioActions)
+        For Each act In mPausedCues.Where(Function(a) mActionList.Contains(a))
+            res.Resuming.Add(act)
+            SetAnchorState(act, AnchorStates.Running)
+        Next
+
+        mPausedCues.Clear()
     End Sub
 
 
@@ -2065,7 +2104,7 @@ Public Class AudioPlaybackLibrary
     ''' What the current command or tick does: an action it stops plays only until the UI thread has stopped it
     ''' </param>
     Private Function IsRunning(act As IPlayerAction, Optional playActions As AudioActions = Nothing) As Boolean
-        If mPlayingList.Contains(act) Then Return True
+        If mPlayingList.Contains(act) OrElse mPausedCues.Contains(act) Then Return True
 
         Return act.IsPlaying AndAlso (playActions Is Nothing OrElse Not playActions.Stopping.Contains(act))
     End Function

@@ -33,7 +33,7 @@ Set these `InterfaceMapper` instances, or the library throws a `NullReferenceExc
 
 ## The driver (`PlayerTests/AudioLib helpers/TestPlaybackDriver.vb`)
 
-- `Play`, `StopSingle`, `PauseAll`, `ResumeMain`: the operator's commands.
+- `Play`, `StopSingle`, `PauseAll`, `ResumeAll`: the operator's commands.
 - `AdvanceTo(ms)`: moves the playing producers and the wall clock, then ticks.
 - `Seek(prod, ms)`: a seek by the operator; `ReachEnd(prod)`: a natural end.
 - `EditsDone()`: call once after each edit command (a move is `RemoveAt` + `Insert`; a multi-delete is one

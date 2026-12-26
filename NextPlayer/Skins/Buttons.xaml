@@ -301,7 +301,8 @@
 
 
 	<!-- Toggle with a frame. Where the checked fill is alike the unchecked one (a black button in a black and white
-	     skin), a checked toggle is filled with the text colour and its content drawn over it in the unchecked fill. -->
+	     skin), a checked toggle is filled with the text colour and its content drawn over it in the unchecked fill;
+	     disabled, the whole box is dimmed instead of the content. -->
 	<ControlTemplate x:Key="ToggleRectButtonTemplate" TargetType="{x:Type ToggleButton}">
 		<Grid>
 			<Border x:Name="Bd"
@@ -354,6 +355,19 @@
 
 				<Setter TargetName="Bd" Property="Background" Value="{DynamicResource RectButtonTextBrush}"/>
 				<Setter TargetName="InvertedContent" Property="Visibility" Value="Visible"/>
+			</MultiTrigger>
+
+			<!-- Pressed, inverted and disabled: dimmed as a whole like a pressed setting toggle; the content keeps its
+			     colour, since faded content could hardly be told from the fill -->
+			<MultiTrigger>
+				<MultiTrigger.Conditions>
+					<Condition Property="IsChecked" Value="True"/>
+					<Condition Property="IsEnabled" Value="False"/>
+					<Condition SourceName="InvertedContent" Property="Tag" Value="{StaticResource TrueValue}"/>
+				</MultiTrigger.Conditions>
+
+				<Setter TargetName="Bd" Property="Opacity" Value="{StaticResource DisabledElementOpacity}"/>
+				<Setter TargetName="contentPresenter" Property="Opacity" Value="1"/>
 			</MultiTrigger>
 		</ControlTemplate.Triggers>
 	</ControlTemplate>

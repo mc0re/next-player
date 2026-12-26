@@ -296,6 +296,21 @@
 - Off-screen renders of controls in every skin and state, pixel-exact before/after, and the ink position of button
   content: skill `offscreen-style-check` (`render-toggles.ps1`, `measure-toggles.ps1`, `compare-cells.ps1`). Keep a
   copy of the old build and of the old skin sources for the "before" side.
+- The same with the player's own compiled dictionaries and the real `SkinColorBinding` (brushes changing in place
+  when a skin loads, the order skin / controls): `C:\Temp\next-player\toggle-bw\round1\scripts\app-load.ps1`
+  (a C# `FakeConfig : IConfiguration` registered with `InterfaceMapper` before any brush is resolved, a plain
+  `System.Windows.Application`, every `Source` of `Application.xaml` merged as `pack://application:,,,/...` with
+  `Application.ResourceAssembly` = NextPlayer.exe), `render-real.ps1 -Order before|after`. Load from a copy of
+  `bin\Debug` (a loaded DLL would lock another agent's build). Traps: `$rd.Source = ...` on a `ResourceDictionary`
+  adds a dictionary entry in PowerShell (use `set_Source`); creating `NextPlayer.Application` runs its unexpected-error
+  handler, which shows the start-up box and exits; radio buttons of one panel form one group (give each its own
+  `GroupName`, or only the last checked stays checked).
+- The skin of the user's own run is read from the file named by `CurrentSkin` in their `user.config` at every start
+  (`AppConfiguration.LoadSkinFromAppConfig`); no copy of the colours is stored, so a corrected `.tps` reaches them.
+- Black and white: a pressed framed toggle that is also disabled (Start while playing, "Set as next" on the next
+  action, Stop while active) faded its inverted content with the presenter (the mask is a `VisualBrush` of it):
+  light grey on white. The inverted disabled look dims the whole box (`DisabledElementOpacity`) and keeps the content
+  opaque, like a pressed disabled setting toggle.
 - The theme style still applies under an explicit `Style`: a `RadioButton` gets `HorizontalContentAlignment` Left from
   it (a `ToggleButton` gets Center), so a toggle style meant for both sets both content alignments itself. Text in a
   `Viewbox` in a left-aligned presenter shrinks to its own width and sits at the left (the X / Y / Z axis buttons).

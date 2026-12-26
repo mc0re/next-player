@@ -1,4 +1,4 @@
-Status: 2026-12-25 DONE in the working tree of `feature/window-frame`, not committed. Verified off-screen and in
+Status: 2026-12-26 DONE on `feature/window-frame`; the pressed disabled framed toggles are not committed yet. Verified off-screen and in
 the player in all three skins: dark and Rainbow unchanged pixel for pixel, Black and white readable. Open: the
 playing state of the round parallel buttons in Black and white (Backlog, needs a design).
 
@@ -38,6 +38,10 @@ Brushes are the skin brushes of `WpfTemplates/Skins/Colors.xaml`; "B&W" is the l
   drawn in `BackgroundBrush` over it.
 - Text and image toggles with a frame share the new `ToggleRectButtonTemplate`: inverted when checked and the pressed
   fill is alike the unpressed one; fill `RectButtonTextBrush`, content in `RectButtonBackgroundBrush`.
+- A framed toggle that is pressed, inverted and disabled (Start while the action plays, Stop while it is active,
+  "Set as next" on the next action) dims the whole box with `DisabledElementOpacity` and keeps its content opaque,
+  as a pressed disabled setting toggle does: faded with the presenter, the black content became light grey on the
+  white fill, almost white on white.
 - The recoloured content is a `Rectangle` (`InvertedContent`) with the content box as `VisualBrush` opacity mask,
   laid over the content in the same cell: one mechanism for images and text, and the disabled and hover opacities of
   the content carry over. The content box has a transparent background, so the brush's bounds are the layout box.
@@ -76,5 +80,10 @@ Brushes are the skin brushes of `WpfTemplates/Skins/Colors.xaml`; "B&W" is the l
   Automation. Dark and Rainbow: all 834 toggle rectangles identical; the only changed pixels are in the message list
   (the loaded playlist's folder name). Black and white: 66 rectangles changed, all of them pressed toggles. No log
   errors, no crash; smoke tests 8 of 8.
+- With the player's compiled dictionaries and the real `SkinColorBinding` (skin loaded before the controls, as at a
+  start with a stored skin): `C:\Temp\next-player\toggle-bw\round1\scripts\render-real.ps1`; every toggle kind in
+  five states (off, on, on with the hover opacity, disabled off / on) and three skins. Before and after the
+  pressed-disabled change: DarkSkin and Rainbow sheets identical, Black and white only the five pressed disabled
+  framed cells changed (`C:\Temp\next-player\toggle-bw\round1\real-{before,after}\`).
 - Not verified: the hover look of the inverted toggles (UI Automation cannot hover); a skin loaded or edited while
   a toggle is shown (see Known limits).

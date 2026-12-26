@@ -14,6 +14,16 @@ Public Class SkinEditorControl
 #End Region
 
 
+#Region " Fields "
+
+    ''' <summary>
+    ''' The skin file loaded or saved last in this session; empty after "Set default skin", Nothing before any of them.
+    ''' </summary>
+    Private Shared mLastSkinFile As String
+
+#End Region
+
+
 #Region " Command definitions "
 
     Public Property LoadSkinCommand As New DelegateCommand(AddressOf LoadCommandExecute)
@@ -61,6 +71,9 @@ Public Class SkinEditorControl
             .OverwritePrompt = True
         }
 
+        SuggestFile(dlg, GetSuggestedSkinFile(mLastSkinFile,
+            InterfaceMapper.GetImplementation(Of IConfiguration)(True)?.CurrentSkinPath))
+
         ' Show open file dialog box 
         Dim result? As Boolean = dlg.ShowDialog()
 
@@ -71,6 +84,8 @@ Public Class SkinEditorControl
             Using fstr = File.Create(dlg.FileName)
                 Skin.Save(fstr)
             End Using
+
+            mLastSkinFile = dlg.FileName
 
         Catch ex As Exception
             InterfaceMapper.GetImplementation(Of IMessageLog).LogFileError(ex.Message)
@@ -97,6 +112,7 @@ Public Class SkinEditorControl
 
         Try
             InterfaceMapper.GetImplementation(Of IConfiguration).CurrentSkinPath = dlg.FileName
+            mLastSkinFile = dlg.FileName
             SetDefaultSkinCommand.RaiseCanExecuteChanged()
 
         Catch ex As Exception
@@ -119,8 +135,39 @@ Public Class SkinEditorControl
     ''' Clear skin setting, thereby setting default skin.
     ''' </summary>
     Private Sub SetDefaultCommandExecute(param As Object)
+        mLastSkinFile = String.Empty
         InterfaceMapper.GetImplementation(Of IConfiguration).CurrentSkinPath = String.Empty
         SetDefaultSkinCommand.RaiseCanExecuteChanged()
+    End Sub
+
+#End Region
+
+
+#Region " API "
+
+    ''' <summary>
+    ''' The skin file the save dialog suggests: the one loaded or saved last in this session, else the current skin's file.
+    ''' </summary>
+    ''' <returns>Nothing when there is none (the default skin).</returns>
+    Public Shared Function GetSuggestedSkinFile(lastFile As String, currentSkinPath As String) As String
+        Dim file = If(lastFile, currentSkinPath)
+
+        Return If(String.IsNullOrWhiteSpace(file), Nothing, file)
+    End Function
+
+
+    ''' <summary>
+    ''' Fill in the name of <paramref name="file"/> and open the dialog in its folder, if that folder exists.
+    ''' </summary>
+    Public Shared Sub SuggestFile(dlg As Microsoft.Win32.FileDialog, file As String)
+        If String.IsNullOrWhiteSpace(file) OrElse file.IndexOfAny(Path.GetInvalidPathChars()) >= 0 Then Return
+
+        dlg.FileName = Path.GetFileName(file)
+        Dim folder = Path.GetDirectoryName(file)
+
+        If Not String.IsNullOrEmpty(folder) AndAlso Directory.Exists(folder) Then
+            dlg.InitialDirectory = folder
+        End If
     End Sub
 
 #End Region

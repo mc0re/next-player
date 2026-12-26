@@ -120,12 +120,6 @@
             <TabItem Style="{DynamicResource TabItemStyle}" Header="Appearance">
                 <ScrollViewer Style="{DynamicResource ScrollViewerAutoStyle}">
                     <StackPanel>
-                        <CheckBox Style="{DynamicResource CheckBoxStyle}"
-								Content="Use visual settings for manually started items"
-								IsChecked="{res:PlaylistBinding UseSettingsForManual}"/>
-
-						<res:SkinEditorControl Name="SkinEditor" Style="{DynamicResource SkinEditorStyle}"/>
-
                         <DockPanel LastChildFill="False">
                             <Button DockPanel.Dock="Left"
 									Style="{DynamicResource SquareImageButtonStyle}"
@@ -145,6 +139,12 @@
 									Command="{Binding SaveSkinCommand, ElementName=SkinEditor}"
 									ToolTip="Save skin to file"/>
                         </DockPanel>
+
+                        <CheckBox Style="{DynamicResource CheckBoxStyle}"
+								Content="Use visual settings for manually started items"
+								IsChecked="{res:PlaylistBinding UseSettingsForManual}"/>
+
+						<res:SkinEditorControl Name="SkinEditor" Style="{DynamicResource SkinEditorStyle}"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

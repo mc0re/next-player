@@ -337,8 +337,25 @@
   `Viewbox` in a left-aligned presenter shrinks to its own width and sits at the left (the X / Y / Z axis buttons).
 - Skin brushes change colour in place when a skin loads: a converter over brushes is not evaluated again (a
   `MultiBinding` over `Ellipse.Stroke` and a brush in `Tag` stayed False); bind their `Color` (`Stroke.Color`,
-  `Tag.Color`) and check with `-Order after`. Effect graph points in Black and white: `Outline` disc of
-  `BackgroundBrush` behind the ring when point and graph colours are alike (`PointControlTemplate`).
+  `Tag.Color`) and check with `-Order after`. For gradient brushes add the skin property itself as an extra value:
+  `<res:SkinBinding Path="Skin.<Property>" Mode="OneWay"/>` (element syntax: the default constructor's path is
+  `Skin`, so the path needs the prefix; `SkinColorBinding` as a child throws, its converter refuses target type
+  Object). It fires after the brushes have taken the colour (their bindings subscribed first). This is how
+  `ToggleRectButtonTemplate` re-evaluates; before it, a pressed B / I toggle kept the previous skin's look.
+- This staleness shows only with application-level dictionaries (the player, app-load): with the same dictionaries
+  parsed by `XamlReader.Parse` into an element's `Resources` (a unit test) sub-property changes of the brushes do
+  re-evaluate the converter, so a unit test cannot reproduce it. A unit test can still parse a skin file whose
+  `StaticResource`s live in another one: insert `<ResourceDictionary.MergedDictionaries><ResourceDictionary
+  Source="file:///.../Colors.xaml"/>` after the root tag before parsing.
+- Probe of every B / I toggle of the skin editor over a sequence of skin loads (IsChecked, inverted look, PNG per
+  step, plus the Appearance tab's button row and check box): `C:\Temp\next-player\skin-editor-c\scripts\probe-toggles.ps1`
+  (registers a writable `IConfiguration.Skin` fake in `$PreLoad`: the editor's style binds `DataContext` two-way).
+- Skin file dialogs (`SkinEditorControl`): the save dialog suggests the file loaded or saved last in the session,
+  else `CurrentSkinPath` (`GetSuggestedSkinFile`, `SuggestFile`, tested in `SkinEditorControlTest`); saving does not
+  make the saved file the current skin, and skin edits are not stored anywhere else (lost at restart unless saved
+  and loaded).
+- Effect graph points in Black and white: `Outline` disc of `BackgroundBrush` behind the ring when point and graph
+  colours are alike (`PointControlTemplate`).
 - Settings, tab "Voice control": template in `VoiceControlLibrary/Skins/VoiceConfiguration.xaml`. "Allow voice control"
   is per environment (off in every user's settings here); the command list is global and stays enabled. Off-screen
   render of the tab with a `FakeVoice : IVoiceConfiguration` registered in `$PreLoad` (VoiceConfigBinding captures its

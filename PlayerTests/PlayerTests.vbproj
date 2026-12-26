@@ -391,6 +391,7 @@
     <Compile Include="Common tests\RangeLimitConverterTest.vb" />
     <Compile Include="Common tests\ReportPlayerActionTest.vb" />
     <Compile Include="Common tests\SkinConfigurationTest.vb" />
+    <Compile Include="Common tests\SkinEditorControlTest.vb" />
     <Compile Include="Common tests\AddPlacementTest.vb" />
     <Compile Include="Common tests\VoiceCommandListTest.vb" />
     <Compile Include="Common tests\WindowFrameTest.vb" />

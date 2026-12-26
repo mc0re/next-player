@@ -325,10 +325,12 @@
 							   Visibility="Collapsed"
 							   Fill="{DynamicResource RectButtonBackgroundBrush}">
 
+						<!-- Again when the skin changes the button colour: the brushes change their colours in place -->
 						<Rectangle.Tag>
 							<MultiBinding Converter="{StaticResource ColorsAlikeConverter}">
 								<Binding Path="Fill" RelativeSource="{RelativeSource Self}"/>
 								<Binding Path="Background" RelativeSource="{RelativeSource TemplatedParent}"/>
+								<res:SkinBinding Path="Skin.SecondaryActionButtonColor" Mode="OneWay"/>
 							</MultiBinding>
 						</Rectangle.Tag>
 

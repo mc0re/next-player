@@ -144,6 +144,12 @@ built.
 - The editor command handlers take `Playlist.SelectedItem` instead of the command parameter (only
   `ReplaceFileCommandExecuted` reads `args.Parameter`). Reading, Anna.
 - A modal dialog blocks a normal close of the main window. Seen with `player.ps1 stop`.
+- A phrase used by two enabled voice commands stops voice control as a whole: `PrepareGrammar` adds every phrase to
+  a dictionary, the second `Add` throws, the message list shows "Error when preparing voice recognition: An item with
+  the same key has already been added." and no grammar is loaded (an earlier one stays). Since the pause's default is
+  "Pause; Stop", a user whose stored pause phrase is the old default "Stop" gets "Pause; Stop"; if another command of
+  theirs already answers to "Pause", voice control fails after the update. The settings tab does not check for
+  repeats. `VoiceControlLibrary/Speech recognition/SpeechRecognitionControl.vb` (`PrepareGrammar`). Reading, Claus.
 - The voice command "Cancel dialog" (`CancelWindowCommand`) is passed by the main window to the dialog opened last,
   but only the settings window handles it: with About or print open it does nothing ("Close dialog" closes them).
   `NextPlayer/Windows/AboutWindow.xaml:25`, `PrintListWindow.xaml:21`. Reading, Wendy.
@@ -278,6 +284,9 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - 4.10 Auto follow: "The flags are cleared upon manual selection of an item in the list" (see the "Follow" entry
   under UI: unchecking keeps the producer in the editor).
 - 4.4: "Set the volume to the maximum ... The maximum sample value ... is shown in the tooltip".
+- The keys: the manual names MediaPlayPause and MediaStop for "Stop"; now "Stop" is "Pause" (S, voice "Pause; Stop"),
+  MediaPlayPause pauses or resumes, MediaStop resets the playlist, "Resume" continues the parallels too, and the reset
+  ends the slide show. Claus.
 - 4.7 Slide and 6.3.8 PowerPoint definition (video format, "Browse by individual", kiosk time-out, the three
   buttons): PowerPoint was not run; the pictures of the slide row and the slide preview are the old ones.
 - 6.1: report templates "under Resources/Templates", edited with "Visual Studio 2013 Community Edition".

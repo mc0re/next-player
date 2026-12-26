@@ -69,7 +69,7 @@
 - Generated fades (`EffectGenerator`, which names them "Auto fade in / out"; a volume effect made with the
   `PlayerActionEffect(genType)` constructor, as the add bar does, is "Fade out" / "Fade in"): `ReferenceAction` is the
   target, fade-in from start, fade-out before end with
-  `DelayBefore` = fade length, `ExecutionType` Parallel (a pause pauses them with their track, `PauseAll`); they live
+  `DelayBefore` = fade length, `ExecutionType` Parallel (a pause pauses them with their track); they live
   in `mGeneratedList` and in the producer's `GeneratedEffects`. The structure no longer clears `GeneratedEffects`:
   the library drops them for producers at rest (`DropGeneratedAtRest` in `PlaylistChanged` / `Reset`, pending =
   `NotificationCollection.IsPending`) and stale ones at the producer's next start. A fade-out keeps its length
@@ -133,11 +133,17 @@
 - Between a start and the next tick nothing "plays" (`IsPlaying` False) and a fired trigger is no longer pending:
   a state built on `IsPlaying` and the pending triggers flickers there (an `IsStarting` counter bridged it; removed
   with the keep-awake rule). `IsActive` stays True after the last sound until a reset.
-- The playlist clock runs while `IsActive AndAlso Not IsManuallyPaused` (`AdjustPlaybackTime`; a manual pause
-  pauses the main file too, parallels are stopped). Any start on the main line (or waiting) ends a pause, by the
-  operator or by a time-of-day trigger (no other trigger fires while the clock stands): `StopPaused` stops what is
-  paused, so "Resume" has nothing left. A parallel start keeps the pause. `ResumeMain` does nothing unless paused,
-  resumes only anchors in state Paused and lowers `mLastPlayTick` to the clock before reconciling.
+- The playlist clock runs while `IsActive AndAlso Not IsManuallyPaused` (`AdjustPlaybackTime`). The operator's
+  pause (`PauseAll`, user's decision 2026-12-26) pauses everything in `mPlayingList` (main, parallels, their effects,
+  generated fades) and the main-line cues still `IsPlaying` (texts, slides: not in `mPlayingList`, kept in
+  `mPausedCues`; `IsRunning` counts them). `ResumeAll` (was `ResumeMain`) resumes anchors in state Paused and the
+  cues, lowers `mLastPlayTick` to the clock and reconciles; nothing unless paused. Any start on the main line (or
+  waiting) ends a pause, by the operator or a time-of-day trigger: `StopPaused` stops what is paused in
+  `mPlayingList` (parallels too) and resumes the paused cues (a main start leaves cues alone). A parallel start keeps
+  the pause. `AudioActions.Merge`: a start of an item another part resumes drops the resume (no double `Start`).
+- Items on resume: `Start()` without `PrepareStart` = resume. `PlayerActionText` restarts its timer from its
+  position without showing the text again; `PlayerActionPowerPoint` sends nothing and keeps its refresh timer
+  through a pause (`Stop(True)`), only `Stop(False)` stops it.
 - Pause and seek: `PlayerAction.IsPaused` (base, XmlIgnore) is set by `Stop(True)`, cleared by `PrepareStart`,
   `Start`, `Stop(False)`. A seek of a paused file moves its paused player (`OnPlayPositionChanged`) and, through
   `RecalculateNotifications`, the clock; a paused tick fires no playlist-time trigger, and `ResumeMain` + its tick
@@ -145,12 +151,20 @@
 - Manual restart (`IsRestartBy`: PlaySelected, PlayAgain = double-click, "set active", replay): `Play` stops the
   playing parallels in the item's dependant chain (`StopParallelDependants`, before the anchor and `AddTriggers`),
   so they are triggered again or caught up from the mark. Main-line dependants follow the interrupt type.
-- Only a reset also stops every action of `mActionList` still `IsPlaying` (`StopListedStillPlaying`: main-line slide
-  and text actions stay playing after their start and are never in `mPlayingList`); nothing is sent to PowerPoint.
+- Only a reset also stops every action of `mActionList` still `IsPlaying` or paused (`StopListedStillPlaying`:
+  main-line slide and text actions stay playing after their start and are never in `mPlayingList`). The window's
+  `ResetPlayer` (reset, load, new list) also hides the text windows (`PlayerActionText.Reset`; the renderer windows
+  are hidden and reused per channel, not closed) and ends the slide shows the player connected to
+  (`PlayerActionPowerPoint.Reset` -> `PresenterFactory.EndSlideShows` -> `PowerPointReference.EndSlideShow`,
+  `View.Exit` of the show windows of its presentation; PowerPoint stays open; the next slide runs the show again,
+  `RestartSlideShow`, reusing the open presentation). Not verified with PowerPoint.
   A "Stop all" start (`StopAllSounds` from `PlayMain`) stops only `mPlayingList` (user's rule: a scrolling text,
   an auto-hide text, the slide refresh go on). `StopAll_CuePlaying_KeepsPlaying`, `Reset_CuePlaying_Stopped`.
-- Operator commands vs the library: "Stop" (button, S, MediaStop / MediaPlayPause, voice "Stop") is `PauseAll`, never
-  a stop-all; "Play again" goes through `Restart` with `MainStopPrev` (the `MainStopAll` it passes is dropped);
+- Operator commands vs the library: "Pause" (routed command and voice key still `StopCommand`: it is the key of
+  the stored voice settings; button, S, voice "Pause; Stop") is `PauseAll`; Media keys: Play/Pause =
+  `MediaCommands.TogglePlayPause` (`TogglePauseCommandExecuted`: resume when paused, else pause), Next track =
+  `PlayNextCommand`, Stop = `ResetPlaylistCommand`, Previous unbound (window `InputBindings`, focus needed).
+  "Play again" goes through `Restart` with `MainStopPrev` (the `MainStopAll` it passes is dropped);
   "Start playlist" / `StartWaiting` passes `MainStopAll` with no action, which stops nothing. So `MainStopAll` acts
   only as an item's own execution type (and in tests as an interrupt). "Next" (button, keys, voice, parallel key 0)
   is disabled and does nothing without a next action (user's decision 2026-12-26; it used to start the waiting mode
@@ -331,6 +345,14 @@
 - The Write tool writes UTF-8 without BOM and LF line ends: convert a new file with
   `[IO.File]::WriteAllText(path, text -replace "(?<!\r)\n", "\r\n", (New-Object Text.UTF8Encoding($true)))`.
 - Lars may edit in parallel when told not to build: two agents building the same solution at once collide.
+- A player the user runs from `NextPlayer\bin\Debug` locks `NextPlayer.exe`: the solution build fails, and
+  `PlayerTests` references `NextPlayer`. Report it; to go on with tests meanwhile build the test project alone:
+  `MSBuild PlayerTests\PlayerTests.vbproj -p:BuildProjectReferences=false -p:Configuration=Debug` (no `Platform`),
+  then `player.ps1 test`. It compiles against the outputs as they are.
+- Patches per step while others edit the same tree: `make-patch.ps1` pattern = a private index
+  (`GIT_INDEX_FILE`), `git add` the files that are only mine, for shared files hash a blob of the base content with
+  my exact replacements (`git hash-object -w`, `git update-index --cacheinfo`), `git diff --cached`; the next step's
+  base is the previous step's index (`git write-tree` of it).
 - `player.ps1 build` takes 2-4 s when the output is up to date (after Lars built): compare the timestamps of the
   DLLs with the sources rather than rebuild.
 - To learn what the library does in a case, add a throw-away `Assert.Fail($"pending={...}; started={...}")` test,
@@ -430,6 +452,12 @@
 - `AudioPlaybackInfo.CoefficientGenerator` notifies; every `VolumeProvider` of a file takes the new generator. Mute
   and disabled link/output give empty coefficients in `UpdateCoefficients`, so they ramp like any change; the ramp
   snapshot (`mOldCoef`) is taken under `mCoefLock` at the start of `Read`.
+- Levels: every `VolumeProvider.Read` adds what it wrote for its device channel (peak, sum of squares, frames) to
+  `AudioPhysicalChannel.LevelMeter` (`OutputLevelMeter`, CAS on Doubles, no lock, no allocation; NaN left out);
+  `ReadAndReset()` is for one reader. `NextPlayer/Audio/OutputLevelLog.vb` logs all meters (Debug, "Output levels:
+  1 'Left' 0.5000/0.3536; ...") when the app setting `outputLevels:logIntervalMs` is set (test copies only).
+  `PanningCoefficientGenerator` bakes volume and panning in at construction: a volume change of an
+  `AudioPlaybackInfo` reaches the provider only with a new `CoefficientGenerator` (the player sets one).
 - `VolumeProvider.Detach` must be called when a provider is dropped (link, output and info outlive it). The test
   data writer (`ITestDataWriter`) is used whenever one is registered (Debug and Release); `TestAudioWriter` zeroes
   what it records, so tests that read a provider's output set `ITestDataWriter` to `Nothing` first.

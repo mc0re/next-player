@@ -69,6 +69,29 @@ The driver mirrors `AudioManager`: when `AudioManager` changes how it calls the 
 - `TestPlayerCue` stands for an item without a position (text, PowerPoint).
 - An effect or file started part-way (a catch-up after a start from the mark) reports its offset through `PrepareStartAt`; assert on the driver's recorded start positions.
 
+## Real files on a real player
+
+The test items (`TestPlayerProducer`, `TestPlayerEffect`, `TestPlayerCue`) are synchronous: they cannot show a race
+between the UI thread, the tick and the player thread, nor what reaches the outputs. When the question is "does the
+sound start where it should, do the gains move", use `PlayerTests/Audio tests/FilePlaybackTest.vb` as the model:
+
+- Real `PlayerActionFile`s (`AbsFileToPlay` = a temp file; `TestInputStreamProvider` supplies the stream, e.g. 3 s
+  of stereo `"0.5,0.25 x 132300"`) on one real `NAudioPlayer` mapped with `SetInstance(Of IAudioPlayer)`: one file
+  started per test (they share it). Dispose the player in the clean-up.
+- Outputs: a `TestAudioEnvironmentStorage` with `TestFailingOutputInterface`s (`SetupTestIo` in `ClassInitialize`);
+  set `ITestDataWriter` to `Nothing` (the test writer zeroes what it records). The outputs read nothing by
+  themselves: a file stays where it was put, and the test reads a provider itself
+  (`output.Players.Last().Provider.Read`); the first read after a change ramps to the new gains, read twice.
+- Create the `PlayerActionCollection` first, then map `TestAudioChannelStorage` (the collection maps itself as
+  `IAudioChannelStorage`), `ArrangeStructure`, then the driver.
+- Wait for the player thread with `SpinWait.SpinUntil` on an observable state (`Players.Any(IsPlaying)`), never on
+  `NAudioPlayer.Execute` (it runs before queued operations).
+- A tick while a start holds the UI thread: a `TestPlayerCue` in the batch with `StartHook = Sub() mDriver.Tick(100)`.
+- Levels: `AudioPhysicalChannel.LevelMeter.ReadAndReset()` per physical channel (peak and RMS of what the providers
+  wrote since the last read); read once past the ramp, reset, read again, then take the level.
+- Move a file with `PlayPosition = ...` and a `Tick(100)`; a volume change of a bare `AudioPlaybackInfo` needs a new
+  `CoefficientGenerator`, as the player sets one.
+
 ## Seeks
 
 `TestPlaybackDriver.Seek(prod, ms, tickStep)` moves the play position and runs the tick that follows. The default

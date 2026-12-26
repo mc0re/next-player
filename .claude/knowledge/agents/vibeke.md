@@ -32,8 +32,9 @@
   (minutes:seconds)", on screen only while playing (row and "Now" panel).
 - "Now" panel = the first `textName` (or "No action") after the Text "Now". The next action is in the tool tip of
   the next button: `Start next action "<name>"` (no next: "No next action").
-- Transport tips: `Start next action "<name>"`, `Stop/pause the playback`, `Resume playback (main line only)`,
-  `Reset the list`, `Start the playlist in passive mode`, `Restart the last action`. Tool bar: `Open settings dialog`,
+- Transport tips: `Start next action "<name>"`, `Pause playback`, `Resume playback (main line only)`,
+  `Reset the list`, `Start the playlist in passive mode`, `Restart "<name>"`. "Pause playback" pauses the main line
+  and the parallels. Tool bar: `Open settings dialog`,
   `Open about dialog`, `Print playlist`, `Export playlist`. Parallels: Button name `1`..`n`, tip
   `Press to start / stop` (disabled ones match too: `player.ps1 invoke` then finds several).
 - The buttons under the playlist (add, remove, move) are not in the UI Automation tree; use the keys (Delete,
@@ -56,31 +57,17 @@
 
 ## Sampling during playback
 
-- Find the elements once before the start (clock `ClockText`, the rows, the editor pane `ActionScroller`), then per
-  sample read `.Current.Name` and `row.FindFirst(Descendants, tip = 'Playing position (minutes:seconds)')`: about
-  100 ms a sample. `Get-Texts`, `Get-Snap`-style whole-window queries take 10 s while waveforms move. Helpers:
-  `C:\Temp\next-player\live-run\round2\scripts\vibeke-fast.ps1` (`New-FastProbe`, `Read-Fast`); the round's
-  setup scripts make the three playlist copies (example, `Missing files.tpl`, `Variants.tpl`) from a fresh
-  `Examples` copy; copy the `scripts` folder and replace the round in its paths for a new round.
-- Each `Save-FreshShot` costs about 1.2 s unlocked and 5 s locked: plan shots between samples, not instead of them.
-  A shot early in a scenario on "Love letters" lets the +7 s cross-fade happen before the next step.
-- Never pipe a scenario script into `Select-Object -First n`: it stops the script at that line and leaves the
-  player playing without its reset.
-- A double press that must be fast (under 0.5 s) cannot be made with UIA invokes while locked (2 s each): post two
-  Space keys to a focused row instead.
-- Effective volume during a fade: crop the row's status icon from a shot and scale it 3x (the bar beside the play
-  triangle); effect rows have no position text with the playing-position tip.
-- Relative volume and the balance: the buttons "Increase / Decrease relative volume of the selected action" act on
-  the selected row; read the volumes from the saved `.tpl` (every edit saves once, logged "Saved playlist"). The
-  balance bar and number field cannot be set by UIA (no peer; a collapsed TextBox committing on lost focus) and
-  "Panning left / right" are voice commands only.
-- The example's cross-fade item starts by itself 7 s after the track before it: keep a scenario on "Love letters" or
-  "Flute music" under 7 s, or watch the cross-fade on purpose.
+- The procedure, its scripts (round set-up, fast sampling, message boxes, close check) and its pitfalls are the
+  skill `.claude/skills/live-run/SKILL.md`; use it instead of copying old round scripts from `C:\Temp`.
+- Relative volume: the buttons "Increase / Decrease relative volume of the selected action" act on the selected
+  row; read the volumes from the saved `.tpl` (every edit saves once). "Down" raises the others when they can take
+  it, otherwise lowers the selected track; the message line says which.
+- The repository's `Examples\Playlists\All features example.tpl` was found modified in the working tree on
+  2026-12-26 03:39 (items disabled, file time stamps changed: a player run saved into it). Copy playlists from HEAD
+  (`setup-round.ps1` does) and report such a change; do not revert it yourself.
 
 ## Scripting traps
 
-- A function named like a built-in alias (`Group`, `Select`, `Sort`, `Where`, ...) is never called: the alias wins
-  silently. Name helpers `Open-Flyout`, `Read-Fast`.
 - `shot-lib.ps1` compiles only in Windows PowerShell 5.1; in 5.1 the add bar's flyouts closed again at once. While
   the desktop is unlocked a screen capture (`Graphics.CopyFromScreen` of the window rectangle) in PowerShell 7 shows
   flyouts; check the lock first (a capture of the lock screen holds private data: delete it).
@@ -113,7 +100,7 @@
 
 ## Player facts learned by trial
 
-- Command buttons show `CanExecute` from the last re-query (on 2026-12-26 "Stop/pause" was enabled right after a
+- Command buttons show `CanExecute` from the last re-query (on 2026-12-26 the pause button was enabled right after a
   UIA "Next"). Invoking a disabled button throws "Unrecognized error".
 - Transport tips change with the state: `Restart "<name>"` once something played (not "Restart the last action"),
   `No next action` on the next button, which stays enabled and then starts the passive mode (during a pause that

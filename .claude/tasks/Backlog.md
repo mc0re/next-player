@@ -169,10 +169,14 @@ built.
 
 ## UI
 
+- To decide: a panning effect in "Set" mode without "Stop after" holds its last value to the end of the track, so
+  the file's own panning does not come back when the curve ends (as volume effects hold their volume). Options:
+  keep; let a panning effect release the position at the end of its curve. Found by Claus, 2026-12-26
+  (`C:\Temp\next-player\pan-check\round3\`).
 - The icon of "Big Ben chime, 5 sec after start" in the playlist looks disabled (the user, 2026-12-26, "All features
-  example", where the item is disabled since that day). Not looked into: whether only the icon is faded and not the
-  rest of the row, or whether an enabled item shows a faded icon; the row template is in
-  `NextPlayer/Skins/PlaylistControl.xaml`. Reported by the user.
+  example", where the item is disabled): only the icon is faded, the rest of the row (name, times, waveform) looks
+  like an enabled item's. To decide: how a disabled item shows (the whole row in the disabled text colour, or the
+  icon alone). The row template is in `NextPlayer/Skins/PlaylistControl.xaml`. Reported by the user.
 - A right click on a playing waveform sets the control's `Value` to 0 without seeking
   (`PositionedRangeBase.RightButtonPressed`, overridable now; `PlayPositionControl` does not override it). Reading,
   Anna.

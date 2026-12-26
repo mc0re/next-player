@@ -512,6 +512,12 @@
   Re-measured at volume 0.478 unmuted: the same figures to four digits (the endpoint meter is before the volume).
   The committed example (since the pan change) still has "Big Ben chime" (centred, 0.38, 76 s) at playlist clock 5 s:
   it hides the right half of the sweep; hard left reads R = 0.000 on the player's meter.
+- Static panning gains, master `1c0ee37` against the branch (harness `C:\Temp\next-player\pan-check\round3\PanGains.cs`:
+  C# against the `PlayerTests` DLLs, whose `TestAudioEnvironmentStorage`, `TestMonoOutputInterface`,
+  `TestInputStream` and `TestConfig` are Public; reads a real `VolumeProvider`): 2D identical (balance 0.7 gives 0.31 / 0.74,
+  -7.5 dB); 3D the same L/R but -6 dB at the centre (0.5 per output instead of 1.0: the distance factor is capped at
+  1 since the audio review). On master the "Pan effect" set the target's VOLUME to its curve (the file stayed at its
+  own balance); now it sets the position (Assign) and holds its last value after the curve.
 - Never focus the player while the user may type (desktop unlocked): `Select-PlaylistRow` (SetFocus),
   `Send-PlayerKey` / `Send-PlayerVirtualKey` (foreground) send the user's keys into it; the smoke's S6 uses
   `Select-PlaylistRow`. Start items with Invoke on "Start next action" only, check the foreground after the start.

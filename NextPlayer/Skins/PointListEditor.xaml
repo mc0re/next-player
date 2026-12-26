@@ -242,6 +242,13 @@
 				</Ellipse.ToolTip>
 			</Ellipse>
 
+			<!-- A disc of the background colour behind the ring, so the point stays visible on the graph area
+			     whatever the graph's colour -->
+			<Ellipse Name="Outline" Width="12" Height="12"
+					 IsHitTestVisible="False"
+					 HorizontalAlignment="Center" VerticalAlignment="Center"
+					 Fill="{DynamicResource BackgroundBrush}"/>
+
 			<Ellipse Name="Ring" Width="8" Height="8"
 					 IsHitTestVisible="False"
 					 HorizontalAlignment="Center" VerticalAlignment="Center"

@@ -368,9 +368,9 @@
 								ToolTipService.ShowOnDisabled="True" ToolTip="Resume playback"/>
 				
 						<Button Style="{DynamicResource RoundImageButtonStyle}"
-								Content="{DynamicResource StopButtonImage}"
+								Content="{DynamicResource PauseButtonImage}"
 								Command="{StaticResource StopCommand}"
-								ToolTipService.ShowOnDisabled="True" ToolTip="Stop/pause the playback"/>
+								ToolTipService.ShowOnDisabled="True" ToolTip="Pause playback"/>
 				
 						<Button Style="{DynamicResource RoundImageButtonStyle}"
 								Content="{DynamicResource ResetButtonImage}"

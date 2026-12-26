@@ -290,12 +290,12 @@
 	</DrawingImage>
 
 
-	<DrawingImage x:Key="StopButtonImage">
+	<DrawingImage x:Key="PauseButtonImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
 				<GeometryDrawing Brush="{DynamicResource ButtonTextBrush}" Pen="{DynamicResource RoundButtonImageSquarePen}">
 					<GeometryDrawing.Geometry>
-						<PathGeometry Figures="M 0,0 V 100 H 100 V 0 Z"/>
+						<PathGeometry Figures="M 0,0 V 100 H 25 V 0 Z  M 75,0 V 100 H 100 V 0 Z"/>
 					</GeometryDrawing.Geometry>
 				</GeometryDrawing>
 			</DrawingGroup>

@@ -13,14 +13,16 @@
     <DataTemplate x:Key="VoiceSettingHeaderTemplate" DataType="{x:Type local:CommandSettingItem}">
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto" SharedSizeGroup="UseCommand"/>
+                <ColumnDefinition Width="2"/>
                 <ColumnDefinition Width="Auto" SharedSizeGroup="SpeechText"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
             <TextBlock Grid.Column="0" Style="{DynamicResource ColumnHeaderStyle}" Text="Use"/>
-            <TextBlock Grid.Column="1" Style="{DynamicResource ColumnHeaderStyle}" Text="Speech"/>
-            <TextBlock Grid.Column="2" Style="{DynamicResource ColumnHeaderStyle}" Text="Description"/>
+            <TextBlock Grid.Column="2" Style="{DynamicResource ColumnHeaderStyle}" Text="Speech"
+                       ToolTip="Phrases that run the command, separated by semicolons"/>
+            <TextBlock Grid.Column="3" Style="{DynamicResource ColumnHeaderStyle}" Text="Description"/>
         </Grid>
     </DataTemplate>
 
@@ -39,9 +41,11 @@
 			
             <TextBox Grid.Column="2" Style="{DynamicResource TextBoxStyle}"
 					 VerticalAlignment="Center"
+					 MinWidth="160" MaxWidth="260" TextWrapping="Wrap"
+					 ToolTip="Phrases that run the command, separated by semicolons"
 					 Text="{Binding Setting.RecognitionText}"/>
 			
-            <TextBlock Grid.Column="3" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap"
+            <TextBlock Grid.Column="3" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="6,0,0,0"
 				       Text="{Binding Definition.Description}"/>
         </Grid>
     </DataTemplate>
@@ -55,14 +59,12 @@
             </Grid.RowDefinitions>
 
             <res:EnvironmentSelector Style="{DynamicResource EnvironmentSelectorStyle}" Padding="2,4">
-                <CheckBox Name="VoiceControl"
-                          Style="{DynamicResource CheckBoxWithTextStyle}"
+                <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
 						  Content="Allow voice control"
 						  IsChecked="{res:VoiceConfigBinding IsVoiceControlEnabled}"/>
             </res:EnvironmentSelector>
 
-            <Border Grid.Row="1" Margin="{TemplateBinding Padding}"
-					IsEnabled="{Binding IsChecked, ElementName=VoiceControl}">
+            <Border Grid.Row="1" Margin="{TemplateBinding Padding}">
 
                 <StackPanel Grid.IsSharedSizeScope="True">
                     <Grid Margin="0,0,0,7">

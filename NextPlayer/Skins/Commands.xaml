@@ -25,7 +25,7 @@
 	<RoutedUICommand x:Key="StartPlaylistCommand" Text="Passive" />
 	<RoutedUICommand x:Key="PlayNextCommand" Text="Next" />
 	<RoutedUICommand x:Key="PlayAgainCommand" Text="Again" />
-	<RoutedUICommand x:Key="StopCommand" Text="Stop" />
+	<RoutedUICommand x:Key="StopCommand" Text="Pause" />
 	<RoutedUICommand x:Key="ResumeCommand" Text="Resume" />
 	<RoutedUICommand x:Key="PlayStopParallelCommand" Text="1" />
 	<RoutedUICommand x:Key="SelectActionCommand" Text="Select 1" />

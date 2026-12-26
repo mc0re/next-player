@@ -114,10 +114,10 @@ loudest of them cannot take at full volume lowers the selected action. Every sav
 1. `invoke 'Start next action "Flute music"'`. Pass when: within 5 s the log says `Started main action 'Flute music'`,
    the "Now" panel shows `Flute music`, the next button's tip is `Start next action "Love letters"`, the
    `Playing position` texts change within 2 s, `ClockText` runs. Evidence `S7a-playing.png`.
-2. `invoke "Stop/pause the playback"`. Pass when: `Resume playback (main line only)` becomes enabled; the clock
+2. `invoke "Pause playback"`. Pass when: `Resume playback` becomes enabled; the clock
    stands still for 2 s; the `Playing position` texts of the paused track (row and "Now" panel) stay on screen and
    do not change; "Now" still shows `Flute music`. Evidence `S7b-paused.png`.
-3. `invoke "Resume playback (main line only)"`. Pass when the clock runs again.
+3. `invoke "Resume playback"`. Pass when the clock runs again.
 4. `invoke 'Start next action "Love letters"'`. Pass when the "Now" panel shows `Love letters` and the log says
    `Started main action 'Love letters'`. Evidence `S7c-next.png`.
 5. `invoke "Reset the list"`. Pass when: "Now" shows `No action`, next is `Flute music`, clock `00:00:00`, no

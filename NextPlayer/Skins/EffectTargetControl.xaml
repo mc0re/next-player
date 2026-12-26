@@ -5,7 +5,7 @@
 	xmlns:audio="http://schemas.nikitins.dk/audio">
 
 	<res:EnumToBooleanConverter x:Key="EnumToTrueFalseConverter" NonMatchEnumValue="{x:Static audio:EffectTargets.None}"/>
-	<res:MultiplyConverter x:Key="MarginBetweenGroupsConverter" Multiplier="0.25"/>
+	<res:MultiplyConverter x:Key="MarginBetweenGroupsConverter" Multiplier="0.07"/>
 
 
 	<ControlTemplate x:Key="EffectTargetControlTemplate" TargetType="{x:Type res:EffectTargetControl}">
@@ -37,6 +37,8 @@
 
 	<Style x:Key="EffectTargetControlStyle" TargetType="{x:Type res:EffectTargetControl}">
 		<Setter Property="Template" Value="{DynamicResource EffectTargetControlTemplate}"/>
+		<!-- The gap to the groups on its left: wider than the one between its own two groups -->
+		<Setter Property="Margin" Value="6,0,0,0"/>
 	</Style>
 
 </ResourceDictionary>

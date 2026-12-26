@@ -226,15 +226,15 @@ $Scenarios.S7 = @{ Title = 'Playback: next, pause, resume, next, reset (plays so
         Assert-True ((Get-ClockSeconds) -ge 1) "clock runs ($(Get-ClockSeconds) s)"
         Save-Shot "$Out\S7a-playing.png"
 
-        Invoke-Ui -Tip 'Stop/pause the playback'
-        Wait-Pass { Test-Enabled 'Resume playback (main line only)' } 5 'after pause: "Resume" enabled'
+        Invoke-Ui -Tip 'Pause playback'
+        Wait-Pass { Test-Enabled 'Resume playback' } 5 'after pause: "Resume" enabled'
         $c1 = Get-ClockSeconds; $q1 = Get-PlayingPositions; Start-Sleep 2; $c2 = Get-ClockSeconds; $q2 = Get-PlayingPositions
         Assert-True ($c1 -eq $c2) "after pause: clock stands ($c1 -> $c2)"
         Assert-True ($q1.Count -ge 1 -and ($q1 -join ',') -eq ($q2 -join ',')) "after pause: the paused position is shown and stands ($($q1 -join ',') -> $($q2 -join ','))"
         Assert-True ((Get-NowName) -eq 'Flute music') "after pause: Now panel still 'Flute music'"
         Save-Shot "$Out\S7b-paused.png"
 
-        Invoke-Ui -Tip 'Resume playback (main line only)'
+        Invoke-Ui -Tip 'Resume playback'
         Start-Sleep 2
         Assert-True ((Get-ClockSeconds) -gt $c2) "after resume: clock runs again ($c2 -> $(Get-ClockSeconds))"
 

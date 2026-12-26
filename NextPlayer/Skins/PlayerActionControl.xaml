@@ -336,8 +336,13 @@
 					</Grid.RowDefinitions>
 
 					<Grid>
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition/>
+							<ColumnDefinition Width="Auto"/>
+						</Grid.ColumnDefinitions>
+
 						<res:EffectTypeControl Style="{DynamicResource EffectTypeControlStyle}"/>
-						<res:EffectTargetControl HorizontalAlignment="Right" Style="{DynamicResource EffectTargetControlStyle}"/>
+						<res:EffectTargetControl Grid.Column="1" HorizontalAlignment="Right" Style="{DynamicResource EffectTargetControlStyle}"/>
 					</Grid>
 
 					<res:PointListEditor x:Name="PointEditor" Grid.Row="1" Style="{DynamicResource PointListEditorStyle}"
@@ -414,12 +419,17 @@
 					</Grid.RowDefinitions>
 
 					<Grid>
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition/>
+							<ColumnDefinition Width="Auto"/>
+						</Grid.ColumnDefinitions>
+
 						<StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
 							<res:EffectTypeControl Style="{DynamicResource PanningEffectTypeControlStyle}"/>
 							<res:SoundPositionModeControl Style="{DynamicResource EffectPositionModeControlStyle}" Margin="4,0,0,0"/>
 						</StackPanel>
 
-						<res:EffectTargetControl HorizontalAlignment="Right" Style="{DynamicResource EffectTargetControlStyle}"/>
+						<res:EffectTargetControl Grid.Column="1" HorizontalAlignment="Right" Style="{DynamicResource EffectTargetControlStyle}"/>
 					</Grid>
 
 					<Grid Grid.Row="1" Margin="0,10,0,0">

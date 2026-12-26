@@ -52,7 +52,7 @@ the show's own start position.
 - There is no difference in behaviour between a file started by hand and one started by a trigger, so there is
   one look of the mark (no hollow mark, no warning when the mark is set on a triggered file).
 - The mark has its own skin colour `PlayFromMarkColor` (DarkSkin `#FFFF7AE0` pink, Rainbow `#FFFF2BD0` magenta,
-  Black and white `#FF909090` grey). It paints the line and pennant fill, the mark time in the row, the fill of the
+  Black and white `#FFFFFFFF` white, the user's choice: that skin uses two colours only). It paints the line and pennant fill, the mark time in the row, the fill of the
   "set mark" image and the "Remove all marks" button while marks exist (no longer red). Edges stay
   `ButtonTextBrush`; lane frame and hover, editor field, start and stop lines keep their brushes. Skin editor:
   group "General settings", last row `"Play from here" mark`. A skin file without the colour shows the DarkSkin

@@ -52,7 +52,7 @@
 	ItemHeaderFontStyle="Italic"
 	ProducerColor="#FFFFFFFF"
 	PlayIndicatorColor="#FFFFFFFF"
-	PlayFromMarkColor="#FF909090"
+	PlayFromMarkColor="#FFFFFFFF"
 	GraphicsMarkColor="#FFFFFFFF"
 	ClockFontColor="#FFFFFFFF"
 	xmlns="http://nextplayer.nikitins.dk/Resources"

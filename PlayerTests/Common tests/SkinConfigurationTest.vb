@@ -27,7 +27,7 @@ Public Class SkinConfigurationTest
     <TestMethod>
     <DataRow("DarkSkin", "#FFFF7AE0")>
     <DataRow("Rainbow", "#FFFF2BD0")>
-    <DataRow("Black and white", "#FF909090")>
+    <DataRow("Black and white", "#FFFFFFFF")>
     Public Sub PlayFromMarkColor_SkinFile_Ok(skinName As String, expected As String)
         Dim skin = ParseSkin(File.ReadAllText(SkinFilePath(skinName)))
 

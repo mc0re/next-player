@@ -32,7 +32,7 @@
 	CommentFontStyle="Normal"
 	ActionButtonBackgroundColor="#FFEF8316"
 	EffectButtonBackgroundColor="#FF7F19FA"
-	ActionButtonTextColor="#FFFFCDB4"
+	ActionButtonTextColor="#FF2F1A8A"
 	FailedFontWeight="Bold"
 	FailedFontStyle="Normal"
 	ClockFontSize="40"

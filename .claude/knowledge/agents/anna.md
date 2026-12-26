@@ -397,4 +397,18 @@
   `theme.js` answers "which colour here" per scheme (`T` today, `A`, `B`) from the `.tps` files, `build.js` draws the
   main window (13 rows in all states, panels, transport, file editor) and the skin editor; `contrast.js` writes the
   table. A render takes about 15 s: more than six in one Bash call run past the two-minute limit, start them in the
-  background.
+  background. `...\round2\src\` is the newer copy: scheme `C`, portrait pages per pane for a phone (the window drawn
+  once and cut with a nested `<svg viewBox>`, 400 CSS px wide at 2x), a close-up sheet of the button kinds.
+- Round 2 (`...\skin-streamline\round2\design.md`), after the user's answer to round 1: he found B "too much orange"
+  (69 orange elements in the sketched DarkSkin window today, 81 in B, 55 in round 2) and wants groups of switches in
+  colours of their own. The groups in the XAML: timeline = `SetParallelControl` (the UI says "timeline", the user
+  "playback line"; same images in `ActionStatusIndicator`), delay reference = `DelayReferenceControl` (the user's
+  "anchor"; same images as the reference icon of a row and the clock icon of `PlayerWindow`), effect targets =
+  `EffectTargetControl`, the rest (start type, position mode, mute, effect operation, slide, scroll, axis) "other".
+- The user's rules so far: a button that starts something is raised (gradient, gloss), a switch is flat; the buttons
+  of a mark carry the mark's colour (he accepts a new back colour for that); a playing parallel file must be told
+  from a playing parallel effect; more colours are fine when the editor groups them logically; less orange.
+- A dark colour does not work as the fill of a round button: the round gradient (+0.24, +0.7 lightness) turns
+  #403E3B into a mid grey, pink on it is 2.05. Square gradients keep a dark fill dark (4.41).
+- Count before proposing "one colour for all symbols": a unifying rule can add colour where the user sees it most
+  (B put the accent on line icons, mark buttons and filled switches).

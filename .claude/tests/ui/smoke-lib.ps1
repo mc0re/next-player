@@ -412,9 +412,9 @@ function Stop-SmokePlayer {
 }
 
 
-function Get-LogSince([Nullable[datetime]]$Since = $script:StartTime) {
-    # Lines of C:\Temp\NextPlayer*.log written since the given time (default: the start of the running player);
-    # continuation lines (stack traces) included.
+function Get-LogSince([Nullable[datetime]]$Since = $script:StartTime, [Nullable[datetime]]$Until) {
+    # Lines of C:\Temp\NextPlayer*.log written since the given time (default: the start of the running player) and
+    # up to $Until when given; continuation lines (stack traces) included.
     if (-not $Since) { $Since = (Get-Process -Id (Get-PlayerPid)).StartTime }
     $lines = foreach ($f in (Get-ChildItem 'C:\Temp\NextPlayer*.log' | Sort-Object LastWriteTime)) {
         if ($f.LastWriteTime -lt $Since) { continue }
@@ -424,7 +424,8 @@ function Get-LogSince([Nullable[datetime]]$Since = $script:StartTime) {
 
     foreach ($l in $lines) {
         if ($l -match '^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})') {
-            $keep = [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss.fff', $null) -ge $Since.AddMilliseconds(-500)
+            $time = [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss.fff', $null)
+            $keep = $time -ge $Since.AddMilliseconds(-500) -and (-not $Until -or $time -le $Until)
         }
 
         if ($keep) { $l }
@@ -432,8 +433,8 @@ function Get-LogSince([Nullable[datetime]]$Since = $script:StartTime) {
 }
 
 
-function Get-LogErrors([Nullable[datetime]]$Since = $script:StartTime) {
-    Get-LogSince $Since | Where-Object { $_ -match '\[(ERR|FTL|WRN)\]|Exception' }
+function Get-LogErrors([Nullable[datetime]]$Since = $script:StartTime, [Nullable[datetime]]$Until) {
+    Get-LogSince $Since $Until | Where-Object { $_ -match '\[(ERR|FTL|WRN)\]|Exception' }
 }
 
 

@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    UI smoke tests of NexT Player: start, dialogs, save, playback, a triggered start. Prints PASS / FAIL per scenario.
+    UI smoke tests of NexT Player: start, dialogs, save, playback, a triggered start, the level of each output.
+    Prints PASS / FAIL / NOT VALID per scenario.
 
 .DESCRIPTION
     run-smoke.ps1 [-Scenario S1,S2,...] [-Task update-nuget-packages] [-Round 1] [-Out <folder>] [-Silent]
@@ -8,11 +9,14 @@
 
     Copies Examples\ to C:\Temp\next-player\<Task>\round<Round>\Examples (or <Out>\Examples), the example playlist
     as committed in HEAD (a warning names local changes of Examples, which the run ignores for the playlist only),
-    starts the built
-    player (Debug) with "player.ps1 start -Copy -Owner run-smoke" on that copy, runs the scenarios (see
-    smoke-tests.md in this folder; a scenario may be listed more than once), takes one screenshot per scenario into
-    the round folder, writes results.md there and stops the player.
-    S7 and S8 play sound: the computer's volume must be down. -Silent skips them.
+    starts the built player (Debug) with "player.ps1 start -Copy -Owner run-smoke" on that copy, runs the scenarios
+    (see smoke-tests.md in this folder; a scenario may be listed more than once), takes one screenshot per scenario
+    into the round folder, writes results.md there and stops the player.
+    S9 to S16 (output/output-levels.ps1) need a player of their own: "Output levels.tpl" with generated tones in
+    <Out>\output, started with -Levels. Any of them plays that list once (about 2 minutes) and judges the pass; the
+    level lines go to <Out>\levels.txt. NOT VALID: the measurement could not be judged (no level log, another
+    environment, a starved reader, a press too late); the exit code is 1 then as well.
+    S7 to S16 play sound: the computer's volume must be down. -Silent skips them.
     -DropWasapiEnvironment removes from the copy the one environment that holds a WASAPI output: with it the player
     crashed in MMDevAPI.dll about a second after any playback started (2026-12-23, see .claude/tasks/wasapi-crash.md).
     -PlayerExe starts another build, for example C:\Temp\next-player\master-check\NextPlayer\bin\Debug\NextPlayer.exe
@@ -20,7 +24,7 @@
     Build first ("player.ps1 build"). Exit code 0 when every scenario passed.
 #>
 param(
-    [string[]]$Scenario = @('S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'),
+    [string[]]$Scenario = @('S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16'),
     [string]$Task = 'update-nuget-packages',
     [int]$Round = 1,
     [string]$Out,
@@ -30,6 +34,7 @@ param(
 )
 
 . (Join-Path $PSScriptRoot 'smoke-lib.ps1')
+. (Join-Path $PSScriptRoot 'output\output-levels.ps1')
 
 if (-not $Out) { $Out = "C:\Temp\next-player\$Task\round$Round" + $(if ($DropWasapiEnvironment) { '\no-wasapi' } else { '' }) }
 if ($PlayerExe) { $script:SmokeExe = (Resolve-Path $PlayerExe).Path }
@@ -39,7 +44,7 @@ $PlaylistFile = Join-Path $Examples 'Playlists\All features example.tpl'
 $ErrorPattern = 'error|fail|cannot|could not|not found|exception|missing'
 # "pwsh -File run-smoke.ps1 -Scenario S7,S8" passes one string: split it
 $Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-if ($Silent) { $Scenario = @($Scenario | Where-Object { $_ -notin 'S7', 'S8' }) }
+if ($Silent) { $Scenario = @($Scenario | Where-Object { $_ -notin 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16' }) }
 
 
 function Initialize-WorkCopy {
@@ -92,6 +97,12 @@ function Read-Playlist {
 
 function Assert-True([bool]$Condition, [string]$Text) {
     $script:Checks += [pscustomobject]@{ Ok = $Condition; Text = $Text }
+}
+
+
+function Set-NotValid([string]$Text) {
+    # The scenario cannot be judged (the measurement is missing or does not apply): NOT VALID, not FAIL.
+    $script:Invalid += $Text
 }
 
 
@@ -281,6 +292,9 @@ $Scenarios.S8 = @{ Title = 'Triggered start: "Big Ben chime" at playlist clock 5
     }
 }
 
+# S9 to S16: output\output-levels.ps1
+Add-OutputScenarios $Scenarios
+
 #endregion
 
 
@@ -301,19 +315,35 @@ foreach ($s in $Scenario) {
 
     $script:Checks = @()
     $script:Info = @()
+    $script:Invalid = @()
     $t0 = Get-Date
     $script:ScenarioStart = $t0
     $err = $null
+    $until = $null
 
     try {
-        Use-Player
+        if ($def.Output) {
+            # One pass through "Output levels.tpl" for all of S9 to S16, judged scenario by scenario
+            if (-not $script:OL) {
+                Start-OutputBlock $Out
+                $script:Builds += (Get-Item 'C:\Temp\next-player\run\Debug\NextPlayer.exe').LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')
+            }
+
+            $t0, $until = Get-OutputWindow $s
+            if (-not $t0) { $t0 = $script:ScenarioStart }
+            if ($script:OL.Error) { $script:Info += "pass aborted at $($script:OL.Error)" }
+        }
+        else {
+            Use-Player
+        }
+
         & $def.Body
     }
     catch { $err = "$($_.Exception.Message) [$($_.InvocationInfo.ScriptLineNumber)]" }
 
-    Start-Sleep -Milliseconds 500
+    if (-not $def.Output) { Start-Sleep -Milliseconds 500 }
     $crash = @(Get-CrashEvents $t0)
-    $logErr = @(Get-LogErrors $t0)
+    $logErr = @(Get-LogErrors $t0 $until)
     if ($crash.Count -gt 0) {
         Assert-True $false "player crashed: $($crash -join ' || ')"
         # Windows Error Reporting keeps a crashed process for a while; the next scenario needs a new player.
@@ -325,16 +355,20 @@ foreach ($s in $Scenario) {
     if ($err) { Assert-True $false "aborted: $err" }
 
     $failed = @($script:Checks | Where-Object { -not $_.Ok })
+    $pass = $failed.Count -eq 0 -and $script:Checks.Count -gt 0
     $r = [pscustomobject]@{
         Id      = $s
         Title   = $def.Title
-        Pass    = ($failed.Count -eq 0 -and $script:Checks.Count -gt 0)
-        Seconds = [math]::Round(((Get-Date) - $t0).TotalSeconds, 1)
+        Pass    = $pass -and $script:Invalid.Count -eq 0
+        Result  = if ($script:Invalid.Count -gt 0) { 'NOT VALID' } elseif ($pass) { 'PASS' } else { 'FAIL' }
+        Seconds = [math]::Round(($(if ($until) { $until } else { Get-Date }) - $t0).TotalSeconds, 1)
         Checks  = $script:Checks
+        Invalid = $script:Invalid
         Info    = $script:Info
     }
     $results += $r
-    '{0} {1}  {2} ({3} s)' -f $(if ($r.Pass) { 'PASS' } else { 'FAIL' }), $s, $def.Title, $r.Seconds
+    '{0} {1}  {2} ({3} s)' -f $r.Result, $s, $def.Title, $r.Seconds
+    $r.Invalid | ForEach-Object { "     - not valid: $_" }
     $failed | ForEach-Object { "     - $($_.Text)" }
 
     # A crashed player is gone; close whatever dialog is still open before the next scenario.
@@ -353,13 +387,14 @@ $branch = git -C $SourceTree rev-parse --abbrev-ref HEAD
 $head = git -C $SourceTree log -1 --format='%h %s'
 $md = @("# UI smoke tests, $($runStart.ToString('yyyy-MM-dd HH:mm'))", '',
     "Build: NextPlayer.exe of $(($script:Builds | Select-Object -Unique) -join ', ') (one entry per build the player started from), tree $SourceTree, branch $branch, HEAD $head (plus its working tree; the example playlist as in HEAD of $($script:Repo)).",
-    "Run from the copy C:\Temp\next-player\run\Debug; playlist $PlaylistFile$(if ($DropWasapiEnvironment) { ' without its WASAPI environment' })."
+    "Run from the copy C:\Temp\next-player\run\Debug; playlist $PlaylistFile$(if ($DropWasapiEnvironment) { ' without its WASAPI environment' })$(if ($script:OL) { "; S9 to S16: $($script:OL.Playlist) with -Levels, level lines in $(Join-Path $Out 'levels.txt')" })."
     "Windows $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion).", '',
     '| Scenario | Result | Time |', '|---|---|---|')
-$md += $results | ForEach-Object { "| $($_.Id) $($_.Title) | $(if ($_.Pass) { 'PASS' } else { 'FAIL' }) | $($_.Seconds) s |" }
+$md += $results | ForEach-Object { "| $($_.Id) $($_.Title) | $($_.Result) | $($_.Seconds) s |" }
 $md += ''
 foreach ($r in $results) {
     $md += "## $($r.Id) $($r.Title)", ''
+    $md += $r.Invalid | ForEach-Object { "- NOT VALID $_" }
     $md += $r.Checks | ForEach-Object { "- $(if ($_.Ok) { 'ok  ' } else { 'FAIL' }) $($_.Text)" }
     $md += $r.Info | ForEach-Object { "- info: $_" }
     $md += ''

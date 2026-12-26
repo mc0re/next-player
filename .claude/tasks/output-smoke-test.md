@@ -1,4 +1,4 @@
-Status: 2026-12-26 - the level measurement and its log for test runs are built (Claus); `player.ps1 start -Copy -Levels` and `Get-OutputLevels` in `smoke-lib.ps1` are built (Steve). Next: the playlist with generated tones and the scenarios (Vibeke), the level meter in the "Physical channel" editor (Anna, Wendy).
+Status: 2026-12-26 - the level measurement and its log (Claus), `player.ps1 start -Copy -Levels`, the playlist of tones and the scenarios S9 to S16 (Vibeke, scripted by Steve) are built; S1 to S16 pass (three passes of S9 to S16 and a full run in a row). Next: the level meter in the "Physical channel" editor (Anna, Wendy).
 
 # Smoke test on the real output
 
@@ -60,16 +60,33 @@ reads the signal.
 - `FilePlaybackTest.OutputLevel_*`: the example's set-up (a real `NAudioPlayer`, two test outputs left and right):
   zero before the start; the panning effect moves the level from the left channel to the right one.
 
-## Approach of the smoke test (proposed)
+## The smoke scenarios S9 to S16 (built)
 
-- A playlist of its own with generated tones (a different frequency or a one-sided file per action), so a level on
-  the left or right output can be attributed: silence before the start, level while playing, the level following
-  the volume effect's curve, the left/right ratio following the panning effect's curve, for main and for parallel.
-- The computer volume stays 0: the measurement sits before the device, so no sound is needed.
+- Specification: `.claude/tests/ui/smoke-tests.md`, "Output level scenarios (S9 to S16)" (Vibeke): playlist
+  `.claude/tests/ui/output/Output levels.tpl` (18 items, sections A to E), tones written for each run by
+  `output/make-tones.ps1` (git-ignored), expected levels, judging rules (median per window, tolerance
+  0.01 + 3 %, ramps, gaps, NOT VALID apart from FAIL).
+- Script: `.claude/tests/ui/output/output-levels.ps1`, dot-sourced by `run-smoke.ps1`; part of the plain run
+  (S1 to S16, about 4 minutes; S9 to S16 about 2 of them), `-Scenario` selects, `-Silent` leaves them out. Any of
+  them plays the whole list once in a player of its own (`start -Copy -Levels`) and judges the selected ones;
+  `levels.txt` in the round folder holds every level line with its time after the latest anchor.
+- The computer volume stays 0: the measurement sits before the device.
+- Corrections of the specification on first contact (2026-12-26): the channels of the playlist are checked on the
+  first level line after the load (the first tick's line comes before the load and names the previous
+  environment's channels); S15's silent carrier is checked up to tEp, not tEp + 0.25 (a line covers the 250 ms
+  before it); starts are awaited 10 s after a press and the reset is timed from the return of its press (a UI
+  Automation press on a locked desktop takes 2.3 to 6 s); S12's left = right allows one effect step on the ramps
+  (see the backlog entry on the two outputs taking a step a buffer apart).
+- Measured (2026-12-26, nine passes): every plateau at its computed value (0.5000/0.3536, 0.2500/0.1768,
+  0.1250/0.0884; panned side 0.0000); the louder side on a pan ramp 0.5000 to 0.5302 (constant power); start log
+  line to first level line 0.06 to 0.49 s, except the first start after the load ("A main": 0.23 to 0.95 s, more
+  than the 0.75 s allowance, harmless with the median); section ends 0.2 to 0.4 s after the file's length; the
+  effect moves the volume in 150 ms steps of 0.05625, irregularly (a 250 ms window may hold no step); the reset's
+  silence 0.2 to 0.4 s after its press returned.
+- Results: `C:\Temp\next-player\output-smoke\round3\` (`run1` to `run3` S9 to S16, `full` S1 to S16, all PASS).
 
 ## Open questions
 
 - Is a loopback capture of the device wanted as well (proves the device really received the signal, but depends on
   the device and on the volume setting)?
-- Tolerances of the level comparison on a loaded or locked machine.
 - Does the editor's meter need a peak hold or a decay? The meter gives the raw values per read; the view decides.

@@ -13,7 +13,7 @@ from the level of each output (`.claude/tasks/output-smoke-test.md`), on a playl
 
 ```powershell
 & .\.claude\scripts\player.ps1 build                                   # the scenarios run the last Debug build
-& .\.claude\tests\ui\run-smoke.ps1 -Task update-nuget-packages -Round 2   # all; about 80 s
+& .\.claude\tests\ui\run-smoke.ps1 -Task update-nuget-packages -Round 2   # all S1 to S16; about 4 minutes
 & .\.claude\tests\ui\run-smoke.ps1 -Scenario S1,S2 -Round 2               # some
 & .\.claude\tests\ui\run-smoke.ps1 -Silent -Round 2                       # without the two that play sound
 ```
@@ -36,7 +36,11 @@ to `round<N>\no-wasapi\`) for such a build.
 - **S7 and S8 play sound** (`All features example.tpl`, quietly): turn the computer's volume down first or use
   `-Silent`. Both end with "Reset the list".
 - **S9 to S16 play sound** (generated tones at -3 dBFS, louder than the example): the computer's volume can stay 0,
-  the measurement sits before the device. `-Silent` leaves them out. They run as one block in one player.
+  the measurement sits before the device. `-Silent` leaves them out. They run as one block in one player of their
+  own (`output/output-levels.ps1`): selecting any of them plays the whole list once (about 2 minutes, the start
+  included) and judges the selected ones; the level lines go to `levels.txt` in the round folder, with each line's
+  time after the latest anchor. Besides PASS and FAIL a scenario can be NOT VALID (the measurement is missing or
+  does not apply; the reasons are listed); the exit code is 1 then as well.
 - Every scenario also fails when the player crashes (Windows "Application Error" or ".NET Runtime" event for
   `NextPlayer.exe` since the scenario started) or when `C:\Temp\NextPlayer.log` gets an `[ERR]`, `[WRN]` or
   exception line in that time. The log is shared: a player another agent runs at the same time can add lines.
@@ -207,15 +211,20 @@ The effects hold their last value. Comment rows head each section; the only numb
 
 1. Load as above; press nothing.
 2. Pass when: the log has `Output levels are logged every 250 ms (peak/rms per physical channel).` after the start
-   (else NOT VALID: the copy was started without `-Levels`); the first level line lists exactly `1 'Left'` and
-   `2 'Right'` (else NOT VALID: the playlist's environment `Default` is not in use and the numbers do not apply);
-   every level line until the first press has every peak 0.0000 (normally there is one, the first tick); no new
-   line for 2 s; the next button's tip is `Start next action "A main"`.
-3. Evidence: `S9-loaded.png`; the level lines of S9 to S16 go into `levels.txt`.
+   (else NOT VALID: the copy was started without `-Levels`); every level line until the first press has every peak
+   0.0000 (normally there is one, the first tick); no new line for 2 s; the next button's tip is
+   `Start next action "A main"`.
+3. The first level line after `Loaded playlist` lists exactly `1 'Left'` and `2 'Right'` (else S9 to S16 are NOT
+   VALID: the playlist's environment `Default` is not in use and the numbers do not apply). That line comes only
+   after the start of "A main": the first tick's line is written about a second before the playlist has loaded and
+   names the channels of the environment used before (`1 'Default device'; 2 'Default device'`), and after it
+   nothing sounds until the press.
+4. Evidence: `S9-loaded.png`; the level lines of S9 to S16 go into `levels.txt`.
 
 ### S10 Main playback (A main alone)
 
-1. `invoke 'Start next action "A main"'`. Pass when the log has `Started main action 'A main'.` within 5 s (tA).
+1. `invoke 'Start next action "A main"'`. Pass when the log has `Started main action 'A main'.` within 10 s (tA;
+   every start of S10 to S15 is awaited 10 s: on a locked desktop a press alone took 2.3 to 6 s).
 2. Pass when, on the lines from tA + 0.75 to 0.5 s before the parallel's anchor (at least 1.5 s after tA: S11
    presses at tA + 2 s): left 0.2500/0.1768, right 0.2500/0.1768 (rms).
 3. Evidence: `S10-main.png`.
@@ -223,8 +232,9 @@ The effects hold their last value. Comment rows head each section; the only numb
 ### S11 Parallel playback (A parallel, button 1)
 
 1. At tA + 2 s or later invoke the button named `1` (tip `Press to start / stop`). Pass when the log has
-   `Started parallel action 'A parallel'.` within 3 s (tAp; tAp + 2.75 must be before tA + 14.5, else NOT VALID:
-   pressed too late).
+   `Started parallel action 'A parallel'.` within 10 s of the press (tAp; tAp + 2.75 must be before tA + 14.5, else
+   NOT VALID: pressed too late). On a locked desktop this press took 3.3 to 6 s to reach the player (tAp at tA +
+   5.3 to 8.0).
 2. Pass when:
 
    | Lines (t after tAp) | Left | Right |
@@ -247,7 +257,11 @@ The effects hold their last value. Comment rows head each section; the only numb
    | 4.75 to 5.5 (volume 0.25) | 0.1250/0.0884 (rms) | 0.1250/0.0884 (rms) |
    | 6 to 8.5 (rising to 1) | a rising ramp between 0.125 and 0.5 | the same |
    | 8.75 to 9.5 (volume 1) | 0.5000/0.3536 (rms) | 0.5000/0.3536 (rms) |
-   | every line 0.75 to 9.5 | left and right equal within the tolerance | |
+   | every line 0.75 to 9.5 | left and right equal within the tolerance, on the ramps (2 to 4.5, 6 to 8.5) within the tolerance + 0.03 | |
+
+   The ramp allowance is one effect step (the volume moves in steps of 0.05625 every 150 ms tick: 0.0281 peak). In
+   one of four runs the two outputs took a step one buffer apart (2026-12-26: L 0.4344, R 0.4062 at t 7.78; the next
+   line equal peaks, RMS 0.3275 and 0.3128); see the backlog entry.
 
    For the report, not judged: the lines nearest t = 3 and t = 7 (volume 0.625: 0.3125).
 3. End of B (10 s). Evidence: `S12-volume.png`.
@@ -291,7 +305,9 @@ The effects hold their last value. Comment rows head each section; the only numb
 ### S15 Panning effect on the parallel (E)
 
 1. `invoke 'Start next action "E carrier"'`; tE. Pass when `Started parallel action 'E parallel'.` follows (tEp) with
-   tEp - tE = 1.0 +- 0.5, and no line between tE and tEp + 0.25 has a peak above 0.01 (the carrier is silence).
+   tEp - tE = 1.0 +- 0.5, and no line from tE to tEp has a peak above 0.01 (the carrier is silence). Not up to
+   tEp + 0.25: the line written 0.14 s after tEp already held the parallel's first samples (a line covers the
+   250 ms before it).
 2. Pass when:
 
    | Lines (t after tEp) | Left | Right |
@@ -307,8 +323,10 @@ The effects hold their last value. Comment rows head each section; the only numb
 
 ### S16 Silence after "Reset the list"
 
-1. Between tEp + 9.5 and tEp + 12 note the time tR and `invoke "Reset the list"` (2 s on a locked desktop).
-2. Pass when: a line with every peak 0.0000 comes before tR + 3; after it no line until tEp + 16.5 (the parallel
+1. Between tEp + 9.5 and tEp + 12 note the time tR and `invoke "Reset the list"`; note when the call returns (tRd;
+   about 2.5 s later on a locked desktop). The reset writes no log line of its own.
+2. Pass when: a line with every peak 0.0000 comes within 1.5 s after tRd (measured from tR the press's own delay
+   counts: tR + 2.68 and 2.77 s were seen against a bound of 3 s); after it no line until tEp + 16.5 (the parallel
    would have played to tEp + 15: the reset stopped it, not its end); "Now" shows `No action`, the next button's tip
    is `Start next action "A main"`, no `Playing position` text is on screen. Evidence: `S16-reset.png`.
 3. `player.ps1 stop -Owner run-smoke`.

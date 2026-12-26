@@ -110,6 +110,25 @@
   byte-exact; `git hash-object --no-filters` against `git rev-parse HEAD:<path>` proves it): the user edits the
   working copy of the example.
 - A request of another agent does not authorise an edit of `.claude/CLAUDE.md`: propose the line in the report.
+
+## Output level smoke test (S9 to S16, `.claude/tests/ui/output/output-levels.ps1`)
+
+- One pass through `Output levels.tpl` in one player feeds all eight scenarios (`$script:OL`: anchors `T`, presses,
+  UI readings, level rows); the bodies only judge. Log and crash checks of each scenario use its own part of the
+  pass (`Get-OutputWindow`, `Get-LogErrors <since> <until>`).
+- The level log's first line comes from the first timer tick, about a second before the playlist has loaded: it names
+  the channels of the environment used before (`'Default device'`). After a silent line nothing is written until
+  something sounds, so the playlist's channels appear only in the first line after the first press.
+- A level line covers the 250 ms before its time: a start shows in the line after its log line, often within 0.15 s.
+  Offsets start log line to first level line: 0.1 to 0.4 s.
+- On a locked desktop a UI Automation press reaches the player 2.3 to 6 s after the call begins (`Find-One` plus
+  `Invoke`): time presses by the log line they cause and wait 10 s for it; the reset writes no log line, so it is
+  timed from the call's return.
+- The two outputs of one source can take an effect step one buffer apart (one line in four runs: L 0.4344,
+  R 0.4062 on a centred ramp): a left = right check on a ramp needs one step (0.03) of slack.
+- The effect tick is 150 ms (ramp steps of 0.05625 volume = 0.0281 peak) and irregular: some 250 ms windows on a
+  ramp have no step. Ramps are judged by at least 2 intermediate lines in order, not by exact values.
+- Lines come every 250 to 280 ms: a 0.75 s window holds 2 or 3 lines, the minimum the judging needs.
 - Loading `All features example.tpl` took 35 seconds on a cold first start and 2 seconds afterwards: wait for the
   title `All features example - NexT Player` (`status`) before driving the list.
 

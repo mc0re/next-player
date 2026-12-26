@@ -102,6 +102,13 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
 - When the track whose parallels are on offer is deleted and "Next" becomes an effect row (now attached to the track
   above), only the global parallels are offered until the next main start: the offer reads the parallels of "Next",
   and an effect row owns none. `AudioPlaybackLibrary.OfferParallels`. Reading, Claus.
+- The two outputs of one source may take a volume step one buffer apart: each physical channel's `VolumeProvider`
+  takes its coefficients at its own `Read` (`AudioChannelLibrary/Sample providers/VolumeProvider.vb:296-301`), so an
+  effect tick between the left and the right read reaches one side a buffer later. Seen once in four runs of smoke
+  S12 (rising volume ramp on a centred main): `tB + 7.78 L 0.4344/0.2922 R 0.4062/0.2870`, next line equal peaks
+  0.4906, RMS 0.3275 and 0.3128 (`C:\Temp\next-player\output-smoke\round2\full\levels.txt`). One effect step
+  (about 0.6 dB) on one side for part of a second: probably inaudible; whether the panning effect shows the same is
+  not measured. S12 allows one step on its ramps. Run 2026-12-26, Steve.
 - A main start that fails still stops the track before it: with "Love letters" missing, "Next" on it ends "Flute
   music" and the hall is silent until the operator presses "Next" again ("Now: No action"). Keeping the previous track
   (or saying in the message line that it was stopped) would leave the operator time to react. Run 2026-12-26

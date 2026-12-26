@@ -26,7 +26,7 @@ To start any parallel action, one could:
 - Use the corresponding voice command.</Description>
     </PlayerAction>
     <PlayerAction xsi:type="PlayerActionFile">
-      <IsEnabled>true</IsEnabled>
+      <IsEnabled>false</IsEnabled>
       <Name>Big Ben chime, 5 sec after start</Name>
       <ExecutionType>Parallel</ExecutionType>
       <DelayType>TimedFromStart</DelayType>

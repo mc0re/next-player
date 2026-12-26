@@ -202,6 +202,8 @@
     <Compile Include="WPF Utility\BindingDecoratorBase.vb" />
     <Compile Include="WPF Utility\ComboBoxItemTemplateSelector.vb" />
     <Compile Include="WPF Utility\NamedCommand.vb" />
+    <Compile Include="WPF Utility\OutsideTextKeyBinding.vb" />
+    <Compile Include="WPF Utility\OutsideTextKeyGesture.vb" />
     <Compile Include="WPF Utility\ParseException.vb" />
     <Compile Include="WPF Utility\TypedTemplateSelector.vb" />
     <Compile Include="WPF Utility\WaitCursor.vb" />

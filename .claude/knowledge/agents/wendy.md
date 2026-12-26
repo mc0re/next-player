@@ -216,8 +216,24 @@
   dialog (`NextPlayer/Resources/Skins` after a skin load) under the default name: check `git status` after such a
   run and move strays out.
 - Keys of the playlist are `KeyBinding`s on the `ItemsPresenter` in `PlaylistControlTemplate`
-  (`Skins/PlaylistControl.xaml`); window-wide ones (Ctrl+O, Ctrl+S, media keys) in `PlayerWindow.xaml`. Tool tips do
-  not name keys; `LocalHelp.rtf` lists only Ctrl+O, Ctrl+S, Ctrl+Up, Ctrl+Down.
+  (`Skins/PlaylistControl.xaml`); window-wide ones (Ctrl+O, Ctrl+S, media keys, the three M keys of the marks) in
+  `PlayerWindow.xaml`. Tool tips do not name keys; `LocalHelp.rtf` lists only Ctrl+O, Ctrl+S, Ctrl+Up, Ctrl+Down.
+- A window-level binding of a letter with Shift or no modifier eats the letter in text boxes (a handled KeyDown
+  yields no WM_CHAR). `KeyGesture`'s public constructors refuse such keys and `KeyBinding.Gesture` takes only a
+  `KeyGesture`; `InputBinding`'s constructor is protected. Hence `res:OutsideTextKeyBinding` /
+  `OutsideTextKeyGesture` (`WpfResources/WPF Utility`): does not match while `OriginalSource` is an editable
+  `TextBoxBase` or a `PasswordBox` (read-only boxes such as the message list do not count). Tested with
+  `TestPresentationSource` (`PlayerTests/Utility`) for `KeyEventArgs`, no window.
+- A `KeyBinding` whose command cannot execute leaves the key unhandled and says nothing; voice
+  (`SpeechRecognitionControl.OnSpeechRecognized`) then reports "No item is selected". To tell a refusal, let
+  `CanExecute` be True for the parameterless call (keys, voice) and refuse in `Executed` with a message:
+  `PlayFromMarkRules` (`NextPlayer/Configuration`, tested in `PlayFromMarkRulesTest`) does it for "Set mark"; the
+  editor button (parameter = the action) stays disabled. `MessageLogControl` drops a text line equal to the last one.
+- Verified off-screen: a property set as an attribute on an element inside a `DataTemplate` loses to a
+  `DataTemplate.Triggers` setter (`Trigger SourceName=... Property="IsEnabled"`), so a disabled button can get its own
+  tool tip that way (scratch `tip-precedence.ps1`, a parsed template in a `ContentControl`, no window).
+- `player.ps1 start -Copy` took the foreground at start (2026-12-26, user typing at the machine): starting the player
+  at all can send the user's keys into it. With the user at the keyboard, prefer off-screen checks.
 - A transport button whose colour shows a state: style based on `RoundImageButtonStyle` with an `IsEnabled`
   trigger (`RemoveAllMarksButtonStyle` in `Skins/Buttons.xaml`).
 

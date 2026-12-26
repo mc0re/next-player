@@ -604,9 +604,6 @@
 							<KeyBinding Key="OemPeriod" Command="{StaticResource AddAutoVolumeCommand}" />
 							<KeyBinding Key="OemComma" Command="{StaticResource AddAutoPanningCommand}" />
 							<KeyBinding Key="OemSemicolon" Command="{StaticResource AddCommentCommand}" />
-							<KeyBinding Key="M" Modifiers="Ctrl" Command="{StaticResource SetPlayFromMarkCommand}" />
-							<KeyBinding Key="M" Modifiers="Shift" Command="{StaticResource RemovePlayFromMarkCommand}" />
-							<KeyBinding Key="M" Modifiers="Ctrl+Shift" Command="{StaticResource RemoveAllPlayFromMarksCommand}" />
 
 							<KeyBinding Key="D1" Command="{StaticResource PlayStopParallelCommand}" CommandParameter="1" />
 							<KeyBinding Key="D2" Command="{StaticResource PlayStopParallelCommand}" CommandParameter="2" />

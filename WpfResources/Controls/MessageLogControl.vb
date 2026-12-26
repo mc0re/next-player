@@ -486,6 +486,14 @@ Public Class MessageLogControl
             Case CommandMessages.MarkSet
                 AddVoiceMessage(String.Format("Mark at {0:mm\:ss}.", args))
 
+            Case CommandMessages.MarkNotSetNoPosition
+                AddTextMessage("No playback position: mark not set.")
+                AddVoiceMessage("No playback position: mark not set.")
+
+            Case CommandMessages.MarkNotSetNotLoaded
+                AddTextMessage("File not loaded: mark not set.")
+                AddVoiceMessage("File not loaded: mark not set.")
+
             Case CommandMessages.MarkRemoved
                 AddVoiceMessage("Mark removed.")
 

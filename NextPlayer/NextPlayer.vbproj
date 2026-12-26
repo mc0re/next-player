@@ -278,6 +278,7 @@
     <Compile Include="Configuration\ConfigurationManager.vb" />
     <Compile Include="Configuration\AddPlaces.vb" />
     <Compile Include="Configuration\AddPlacement.vb" />
+    <Compile Include="Configuration\PlayFromMarkRules.vb" />
     <Compile Include="Configuration\FollowActionTypes.vb" />
     <Compile Include="Configuration\SaveOnChangeAttribute.vb" />
     <Compile Include="Diagnostics\UnexpectedErrorLog.vb" />

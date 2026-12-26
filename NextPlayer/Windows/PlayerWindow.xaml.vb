@@ -1864,22 +1864,23 @@ Class PlayerWindow
 #Region " Play from here mark commands "
 
     ''' <summary>
-    ''' Whether the mark can be set at the playback position of the file action.
+    ''' Whether the "set mark" command can execute: the editor button only where it sets the mark, keys and voice for
+    ''' any file action, so that a refusal is told.
     ''' </summary>
     Private Sub SetPlayFromMarkCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        Dim item = GetMarkCommandItem(args.Parameter)
-        args.CanExecute = item IsNot Nothing AndAlso CanSetMarkAtPlayPosition(item)
+        args.CanExecute = PlayFromMarkRules.CanExecuteSet(GetMarkCommandItem(args.Parameter), args.Parameter)
     End Sub
 
 
     ''' <summary>
-    ''' Set the "play from here" mark of the file action at its playback position.
+    ''' Set the "play from here" mark of the file action at its playback position, or tell the operator why it cannot
+    ''' be set.
     ''' </summary>
     Private Sub SetPlayFromMarkCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim item = GetMarkCommandItem(args.Parameter)
-        If item Is Nothing OrElse Not CanSetMarkAtPlayPosition(item) Then Return
+        If item Is Nothing Then Return
+        If Not PlayFromMarkRules.SetAtPlayPosition(item, MessageLog) Then Return
 
-        SetMark(item, item.PlayPosition)
         CommandManager.InvalidateRequerySuggested()
         SetPlaylistInFocus()
     End Sub
@@ -1947,31 +1948,11 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Whether the playback position lies inside the played part and after its start,
-    ''' that is, the file plays or is paused there.
-    ''' </summary>
-    Private Shared Function CanSetMarkAtPlayPosition(item As PlayerActionFile) As Boolean
-        If Not item.CanSetPlayFromPosition Then Return False
-
-        Return item.PlayPosition > item.StartPosition AndAlso item.PlayPosition < item.Duration - item.StopPosition
-    End Function
-
-
-    ''' <summary>
     ''' Whether the file action has a "play from here" mark.
     ''' </summary>
     Private Shared Function HasMark(item As PlayerActionFile) As Boolean
         Return item.HasPlayFromPosition
     End Function
-
-
-    ''' <summary>
-    ''' Set the mark and confirm it by voice.
-    ''' </summary>
-    Private Sub SetMark(item As PlayerActionFile, position As TimeSpan)
-        MessageLog.LogCommandExecuted(CommandMessages.MarkSet, position)
-        item.PlayFromPosition = position
-    End Sub
 
 
     ''' <summary>

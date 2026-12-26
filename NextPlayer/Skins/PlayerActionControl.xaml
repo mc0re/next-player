@@ -271,7 +271,7 @@
                                    ToolTip="Playback position"/>
 
 						<StackPanel Grid.Column="1" Orientation="Horizontal">
-							<Button Style="{DynamicResource SquareImageButtonStyle}" Height="22"
+							<Button Name="SetMarkButton" Style="{DynamicResource SquareImageButtonStyle}" Height="22"
 									Content="{DynamicResource PlayFromMarkImage}"
 									Command="{StaticResource SetPlayFromMarkCommand}" CommandParameter="{Binding}"
 									ToolTipService.ShowOnDisabled="True"
@@ -304,6 +304,15 @@
 		</Grid>
 
 		<DataTemplate.Triggers>
+			<!-- The disabled "Set mark" button says why: no playback position, or no file -->
+			<Trigger SourceName="SetMarkButton" Property="IsEnabled" Value="False">
+				<Setter Property="ToolTip" TargetName="SetMarkButton"
+						Value="No playback position: play or pause the file, or click the lane above the waveform"/>
+			</Trigger>
+			<DataTrigger Binding="{Binding CanSetPlayFromPosition, FallbackValue=True}" Value="False">
+				<Setter Property="ToolTip" TargetName="SetMarkButton" Value="File not loaded: mark cannot be set"/>
+			</DataTrigger>
+
 			<!-- A mark outside the played part is not used -->
 			<DataTrigger Binding="{Binding IsPlayFromPositionUsable, FallbackValue=True}" Value="False">
 				<Setter Property="Foreground" TargetName="PlayFromMarkField" Value="{DynamicResource DisabledTextBrush}"/>

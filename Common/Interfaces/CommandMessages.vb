@@ -78,6 +78,16 @@
     MarkSet
 
     ''' <summary>
+    ''' The "play from here" mark was not set: the file neither plays nor is paused, so it has no playback position.
+    ''' </summary>
+    MarkNotSetNoPosition
+
+    ''' <summary>
+    ''' The "play from here" mark was not set: the file is not loaded.
+    ''' </summary>
+    MarkNotSetNotLoaded
+
+    ''' <summary>
     ''' The "play from here" mark of an item was removed.
     ''' </summary>
     MarkRemoved

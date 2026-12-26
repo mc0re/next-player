@@ -219,8 +219,8 @@
   one), and an attribute the player does not know fails the whole load ("Loading skin" box). Only the path is
   stored (`My.Settings.CurrentSkin`); DarkSkin is an embedded resource, the two other skins are content files and,
   says the manual, "more for demonstration purpose": weigh a finding in them accordingly.
-- Skin editor: `SkinEditorTemplate` in `WpfTemplates/Skins/SkinEditorControl.xaml`, groups "General settings",
-  "Headers", "Action types", "Playlist settings", "Action pane settings". A row is a `FontEditorControl`
+- Skin editor: `SkinEditorTemplate` in `WpfTemplates/Skins/SkinEditorControl.xaml`, groups "General",
+  "Headers", "Action types", "Playlist", "Action pane". A row is a `FontEditorControl`
   (`Description` = the label; `BackColor` / `FrameColor` / `ForeColor` with an edit mode each; optional bold and
   italic). The tool tip of a picker is built by the template ("Back: #AARRGGBB", "Frame: ...", "Text: ..."); a
   one-colour row uses `ForeColor` with `BackColorEditMode="Hide"`. The manual (6.3.7 "Appearance") lists no

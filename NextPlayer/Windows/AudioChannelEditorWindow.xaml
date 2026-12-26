@@ -38,13 +38,7 @@
 				<StackPanel Style="{DynamicResource OutputLevelPanelStyle}"
 							DataContext="{Binding RelativeSource={RelativeSource AncestorType={x:Type Window}}}">
 
-					<res:LevelBarControl Style="{DynamicResource LevelBarControlStyle}"
-										 AutomationProperties.Name="Output level"
-										 Level="{Binding OutputLevel.LevelPosition}"
-										 HoldLevel="{Binding OutputLevel.HoldPosition}"
-										 IsFullScale="{Binding OutputLevel.IsFullScale}"/>
-
-					<DockPanel Margin="2,0,2,4">
+					<DockPanel Margin="2,4,2,0">
 						<TextBlock DockPanel.Dock="Right" Style="{DynamicResource MainTextStyle}"
 								   AutomationProperties.AutomationId="OutputLevelText"
 								   MinWidth="48" TextAlignment="Right"
@@ -53,6 +47,12 @@
 						<TextBlock Style="{DynamicResource OutputLevelCaptionStyle}"
 								   AutomationProperties.AutomationId="OutputLevelCaption"/>
 					</DockPanel>
+
+					<res:LevelBarControl Style="{DynamicResource LevelBarControlStyle}"
+										 AutomationProperties.Name="Output level"
+										 Level="{Binding OutputLevel.LevelPosition}"
+										 HoldLevel="{Binding OutputLevel.HoldPosition}"
+										 IsFullScale="{Binding OutputLevel.IsFullScale}"/>
 				</StackPanel>
 
 				<StackPanel Orientation="Horizontal">

@@ -492,5 +492,25 @@
   PowerShell, load the DLLs from `PlayerTests\bin\Debug`, `SetInstance(Of IVolumeConfiguration)` a `TestConfig`,
   `SetType(Of IAudioOutputInterface, WaveOutAudioInterface)`, `New AudioPhysicalChannel()`, `PlayTestSound()` (silent
   failure without `IVolumeConfiguration`), poll a reader; check the default endpoint is muted first.
+- The Realtek "Speakers" endpoint meter has no channel separation (Realtek APO active in the endpoint's
+  `FxProperties`, enhancements not disabled, Mono audio off): a 0.25 tone on one channel reads -5.3..+5.4 dB on the
+  other from 60 Hz to 10 kHz (at 250 Hz the other channel reads louder); "Love letters" panned hard left (player and
+  session meters 18 dB apart) reads within 2 dB. The per-process session meter (`IAudioSessionControl2` of the
+  process, cast to `IAudioMeterInformation`, per channel) follows the player's own meter within about 1 dB. Probes:
+  `C:\Temp\next-player\pan-check\round1` (`LevelProbe.cs` endpoint + session per channel to CSV, `Crossfeed.cs` tone on
+  one channel through `WaveOutEvent`, `crossfeed.ps1`; Add-Type of NAudio code needs `netstandard.dll` from the
+  runtime directory as a reference).
+- Audio environments live in the playlist (`EnvironmentList`, picked by machine fingerprint and name); the name
+  comes from `My.Settings.EnvironmentName` (app.config default "Default", not in the user's `user.config`). A `-Copy`
+  player of a copied playlist therefore gets the user's outputs. The user's settings are
+  `%LOCALAPPDATA%\MC\NextPlayer.exe_Url_<hash>\2.1.2.0\user.config` (one per exe path).
+- Example playlist: "Love letters" is stereo, its left channel about 4 dB louder; a 2D balance of +1 plays only its
+  right channel (the image moves as a whole). In the committed example the "Pan effect" (12 s, ends at -0.06 and
+  holds it) is masked: the "Fade effect" dips to 0 at 3.4 s (hard left at 2.7-3 s), "Big Ben" starts at 5 s and
+  "Undiscovered creature" cross-fades in from 7 s ("from start", though its description says before the end), so
+  even the player's meter shows L/R within 0.5 dB around the hard right at 9 s.
+- UI runs: the editor's 'Start "<name>"' is a toggle button (TogglePattern does not run its command); start a row
+  with Enter on the selected row (`Send-PlayerVirtualKey 0x0D $row`, "set active"). `Get-OutputLevels | Export-Csv`
+  drops the milliseconds of `Time`: tabulate from the objects.
 - `Room2DLayouter` publishes a finished `LayoutState` (one reference) so player threads never see a half-built
   layout; `Polygon2D.Contains` counts a point on a side as outside (walls are handled in the layouter).

@@ -1,6 +1,8 @@
 ﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 					xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-					xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit">
+					xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
+					xmlns:xctkt="clr-namespace:Xceed.Wpf.Toolkit.Themes;assembly=Xceed.Wpf.Toolkit"
+					xmlns:res="http://nextplayer.nikitins.dk/Resources">
 
 	<!-- Not used -->
 	<ControlTemplate x:Key="ColorPickerToolkitTemplate" TargetType="{x:Type xctk:ColorPicker}">
@@ -19,7 +21,111 @@
 	</ControlTemplate>
 	
 	
+	<!-- The R, G, B, A sliders of the colour pop-up: a line in the frame colour, a thumb in the text colour -->
+	<ControlTemplate x:Key="ColorSliderRepeatButtonTemplate" TargetType="{x:Type RepeatButton}">
+		<Rectangle Fill="Transparent"/>
+	</ControlTemplate>
+
+
+	<Style x:Key="ColorSliderRepeatButtonStyle" TargetType="{x:Type RepeatButton}">
+		<Setter Property="Template" Value="{DynamicResource ColorSliderRepeatButtonTemplate}"/>
+		<Setter Property="Focusable" Value="False"/>
+		<Setter Property="IsTabStop" Value="False"/>
+	</Style>
+
+
+	<ControlTemplate x:Key="ColorSliderThumbTemplate" TargetType="{x:Type Thumb}">
+		<Border Width="8" Height="16" CornerRadius="2"
+				Background="{TemplateBinding Background}"
+				BorderBrush="{TemplateBinding BorderBrush}"
+				BorderThickness="1"/>
+	</ControlTemplate>
+
+
+	<Style x:Key="ColorSliderThumbStyle" TargetType="{x:Type Thumb}">
+		<Setter Property="Template" Value="{DynamicResource ColorSliderThumbTemplate}"/>
+		<Setter Property="Background" Value="{DynamicResource MainTextBrush}"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource BackgroundBrush}"/>
+
+		<Style.Triggers>
+			<Trigger Property="IsMouseOver" Value="True">
+				<Setter Property="Opacity" Value="{StaticResource MouseOverOpacity}"/>
+			</Trigger>
+		</Style.Triggers>
+	</Style>
+
+
+	<ControlTemplate x:Key="ColorSliderTemplate" TargetType="{x:Type Slider}">
+		<Grid Background="Transparent" MinHeight="16">
+			<Border Height="2" VerticalAlignment="Center" Background="{TemplateBinding BorderBrush}"/>
+
+			<Track Name="PART_Track">
+				<Track.DecreaseRepeatButton>
+					<RepeatButton Style="{DynamicResource ColorSliderRepeatButtonStyle}" Command="{x:Static Slider.DecreaseLarge}"/>
+				</Track.DecreaseRepeatButton>
+				<Track.IncreaseRepeatButton>
+					<RepeatButton Style="{DynamicResource ColorSliderRepeatButtonStyle}" Command="{x:Static Slider.IncreaseLarge}"/>
+				</Track.IncreaseRepeatButton>
+				<Track.Thumb>
+					<Thumb Style="{DynamicResource ColorSliderThumbStyle}"/>
+				</Track.Thumb>
+			</Track>
+		</Grid>
+
+		<ControlTemplate.Triggers>
+			<Trigger Property="IsEnabled" Value="False">
+				<Setter Property="Opacity" Value="{StaticResource DisabledElementOpacity}"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
+	<Style x:Key="ColorSliderStyle" TargetType="{x:Type Slider}">
+		<Setter Property="Template" Value="{DynamicResource ColorSliderTemplate}"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource FrameBrush}"/>
+		<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+	</Style>
+
+
+	<!-- The number fields beside the sliders: a framed text box only, the column is too narrow for spin buttons -->
+	<ControlTemplate x:Key="ColorUpDownTemplate" TargetType="{x:Type xctk:InputBase}">
+		<TextBox x:Name="PART_TextBox" Style="{DynamicResource TextBoxStyle}"
+				 IsReadOnly="{TemplateBinding IsReadOnly}"
+				 HorizontalContentAlignment="Right"/>
+	</ControlTemplate>
+
+
+	<Style x:Key="ColorUpDownStyle" TargetType="{x:Type xctk:ByteUpDown}" BasedOn="{StaticResource BaseUpDownStyle}">
+		<Setter Property="Template" Value="{DynamicResource ColorUpDownTemplate}"/>
+		<Setter Property="MinWidth" Value="0"/>
+		<Setter Property="Margin" Value="2,1,0,1"/>
+		<Setter Property="AllowSpin" Value="True"/>
+		<Setter Property="MouseWheelActiveTrigger" Value="MouseOver"/>
+	</Style>
+
+
 	<Style x:Key="ColorPickerStyle" TargetType="{x:Type xctk:ColorPicker}">
+		<!-- The pop-up's controls whose styles the toolkit's templates leave open, and the colours they take by key.
+			 Not reachable without taking over the toolkit's templates: the hexadecimal field, the hue slider, the frames of
+			 the colour area and of the selected colour, the frame of the selected tab. -->
+		<Style.Resources>
+			<Style TargetType="{x:Type TabControl}">
+				<Setter Property="BorderBrush" Value="{DynamicResource FrameBrush}"/>
+			</Style>
+
+			<Style TargetType="{x:Type xctk:ColorPickerTabItem}">
+				<Setter Property="BorderBrush" Value="{DynamicResource FrameBrush}"/>
+			</Style>
+
+			<Style TargetType="{x:Type Slider}" BasedOn="{StaticResource ColorSliderStyle}"/>
+			<Style TargetType="{x:Type xctk:ByteUpDown}" BasedOn="{StaticResource ColorUpDownStyle}"/>
+
+			<SolidColorBrush x:Key="{x:Static xctkt:ResourceKeys.ControlNormalBorderKey}" Color="{res:SkinColorBinding FrameColor}"/>
+			<SolidColorBrush x:Key="{x:Static xctkt:ResourceKeys.ControlSelectedBorderKey}" Color="{res:SkinColorBinding MainTextColor}"/>
+			<SolidColorBrush x:Key="{x:Static xctkt:ResourceKeys.ButtonMouseOverBackgroundKey}" Color="{res:SkinColorBinding FrameColor}"/>
+			<SolidColorBrush x:Key="{x:Static SystemColors.GrayTextBrushKey}" Color="{res:SkinColorBinding DisabledTextColor}"/>
+		</Style.Resources>
+
 		<Setter Property="SnapsToDevicePixels" Value="True"/>
 		<Setter Property="Width" Value="{Binding ActualHeight, RelativeSource={RelativeSource Self}}"/>
 		<Setter Property="VerticalAlignment" Value="Center"/>
@@ -33,9 +139,15 @@
         <Setter Property="ShowRecentColors" Value="True"/>
 		<Setter Property="ShowDropDownButton" Value="False"/>
 		<Setter Property="ColorMode" Value="ColorCanvas"/>
-		<!-- The pop-up's background is the toolkit's fixed light one, not a skin colour: its texts take the toolkit's
-		     dark header colour instead of the window's text colour -->
-		<Setter Property="Foreground" Value="{Binding HeaderForeground, RelativeSource={RelativeSource Self}}"/>
+		<!-- The pop-up in the skin's colours: background, frame, tabs, headers and the colour area's labels -->
+		<Setter Property="Foreground" Value="{DynamicResource MainTextBrush}"/>
+		<Setter Property="DropDownBackground" Value="{DynamicResource BackgroundBrush}"/>
+		<Setter Property="DropDownBorderBrush" Value="{DynamicResource FrameBrush}"/>
+		<Setter Property="TabBackground" Value="Transparent"/>
+		<Setter Property="TabForeground" Value="{DynamicResource MainTextBrush}"/>
+		<Setter Property="HeaderBackground" Value="Transparent"/>
+		<Setter Property="HeaderForeground" Value="{DynamicResource MainTextBrush}"/>
+		<Setter Property="RecentColorsHeader" Value="Recent colours"/>
 	</Style>
 
 

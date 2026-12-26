@@ -518,6 +518,14 @@
   -7.5 dB); 3D the same L/R but -6 dB at the centre (0.5 per output instead of 1.0: the distance factor is capped at
   1 since the audio review). On master the "Pan effect" set the target's VOLUME to its curve (the file stayed at its
   own balance); now it sets the position (Assign) and holds its last value after the curve.
+- Decided (user, 2026-12-26): a panning effect holds its last position after its curve for as long as its producer
+  plays ("hold, for this producer"); the file's own position does not come back. No change needed.
+- Level sources: the endpoint meter is the adapter's hardware meter when it has one (Realtek speakers and the Jabra
+  Link 370 headset both do, `QueryHardwareSupport` 0x7), before the endpoint volume; on the Realtek speakers it is
+  after the driver's channel mixing, on the headset it is exact (other channel -78 dB). The headset is its own
+  endpoint and was the default on 2026-12-26 afternoon: outputs on Wave Out device -1 follow the default. A silent
+  separation check: `C:\Temp\next-player\level-source\round1\HeadsetSeparation.cs` (WASAPI to an endpoint id,
+  plays only while that endpoint is muted at volume 0).
 - Never focus the player while the user may type (desktop unlocked): `Select-PlaylistRow` (SetFocus),
   `Send-PlayerKey` / `Send-PlayerVirtualKey` (foreground) send the user's keys into it; the smoke's S6 uses
   `Select-PlaylistRow`. Start items with Invoke on "Start next action" only, check the foreground after the start.

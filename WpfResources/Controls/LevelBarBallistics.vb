@@ -32,7 +32,7 @@ Public Class LevelBarBallistics
     ''' <summary>
     ''' A peak at or above this counts as full scale.
     ''' </summary>
-    Public Const FullScalePeak As Double = 0.99
+    Public Const FullScalePeak As Double = 0.98
 
 #End Region
 

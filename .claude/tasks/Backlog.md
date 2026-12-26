@@ -170,14 +170,12 @@ built.
 
 ## UI
 
-- To decide: a panning effect in "Set" mode without "Stop after" holds its last value to the end of the track, so
-  the file's own panning does not come back when the curve ends (as volume effects hold their volume). Options:
-  keep; let a panning effect release the position at the end of its curve. Found by Claus, 2026-12-26
-  (`C:\Temp\next-player\pan-check\round3\`).
-- The icon of "Big Ben chime, 5 sec after start" in the playlist looks disabled (the user, 2026-12-26, "All features
-  example", where the item is disabled): only the icon is faded, the rest of the row (name, times, waveform) looks
-  like an enabled item's. To decide: how a disabled item shows (the whole row in the disabled text colour, or the
-  icon alone). The row template is in `NextPlayer/Skins/PlaylistControl.xaml`. Reported by the user.
+- The icon of "Big Ben chime, 5 sec after start" in the playlist looks faded although the item is enabled; the text
+  of the row is normal; when the item is disabled the icon is faded even more (the user, 2026-12-26, "All features
+  example"). Cause (Wendy): it is the "reference icon" of a parallel item that starts by itself (clock, tool tip
+  "After playing for 00:00:05"), drawn at `ReferenceIconOpacity` (default 0.6, since the first commit); a disabled
+  row dims everything by `DisabledElementOpacity` on top (`NextPlayer/Skins/PlaylistControl.xaml:92-153`, `:556`).
+  To decide: show the icon at full strength on enabled rows (default 1).
 - A right click on a playing waveform sets the control's `Value` to 0 without seeking
   (`PositionedRangeBase.RightButtonPressed`, overridable now; `PlayPositionControl` does not override it). Reading,
   Anna.
@@ -399,3 +397,8 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   stay fast), and S2 makes about 14 of them. All S2 times since 2026-12-23 follow the lock state (7 to 13 s while
   unlocked, 33 to 45 s while locked); not a regression of the player. The timeouts of S1 and S7 above may have the
   same cause. Timed step by step, run 2026-12-26 (live-run S10b, S10d), Vibeke.
+- The output level read-out shows "0 dB" for a held peak between about -0.5 dB and the full-scale threshold (0.98,
+  -0.18 dB) without the full-scale look: `FormatReadOut` rounds to whole dB (`CInt(Math.Round(...))`), so "0 dB"
+  appears in two looks. Needs a wording decision ("-0.2 dB", or "-1 dB" below full scale).
+  `WpfResources/Controls/LevelBarBallistics.vb:186`; pinned by `LevelBarBallistics_JustBelowThreshold_NotFullScale`.
+  Reading, Lars and Wendy.

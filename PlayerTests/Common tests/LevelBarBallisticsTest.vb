@@ -140,6 +140,28 @@ Public Class LevelBarBallisticsTest
 
 
     <TestMethod>
+    Public Sub LevelBarBallistics_AtThreshold_FullScale()
+        Dim ballistics As New LevelBarBallistics()
+
+        ballistics.Update(0.98, 0)
+
+        Assert.IsTrue(ballistics.IsFullScale)
+        Assert.AreEqual("0 dB", ballistics.ReadOut)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LevelBarBallistics_JustBelowThreshold_NotFullScale()
+        Dim ballistics As New LevelBarBallistics()
+
+        ballistics.Update(0.975, 0)
+
+        Assert.IsFalse(ballistics.IsFullScale)
+        Assert.AreEqual("0 dB", ballistics.ReadOut)
+    End Sub
+
+
+    <TestMethod>
     Public Sub LevelBarBallistics_Update_RaisesPropertyChanged()
         Dim ballistics As New LevelBarBallistics()
         Dim names As New List(Of String)()

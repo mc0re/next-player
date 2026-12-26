@@ -363,8 +363,28 @@
   (`ColorPopupButtonRowTemplate`, `NextPlayer/Skins/ColorPickerControl.xaml`, data context the editor); Cancel and Esc
   (`PreviewKeyDown` on the panel) put back the colour of `Popup.Opened`; closing by `SetCurrentValue(IsOpen)` keeps
   the popup's binding to the toggle. Taking over the toolkit template instead: `XamlWriter` dump is 856 lines and
-  loses bindings. Readable pop-up texts: `ColorPickerStyle` sets `Foreground` to the picker's own `HeaderForeground`
-  (the ColorCanvas labels follow the picker's `Foreground`, which inherited the window's light text).
+  loses bindings.
+- Colour pop-up in the skin (`ColorPickerStyle`, `Skins/ColorPickerControl.xaml`), no toolkit template taken over:
+  picker properties `DropDownBackground`, `DropDownBorderBrush`, `TabBackground`/`TabForeground`,
+  `HeaderBackground`/`HeaderForeground`, `Foreground` (the ColorCanvas labels, hex text and number fields
+  TemplateBind to it); implicit styles in `Style.Resources` reach every control whose style the toolkit leaves open
+  (`DependencyPropertyHelper.GetValueSource(..., StyleProperty)` = `Default`): `TabControl`, `ColorPickerTabItem`
+  (only `BorderBrush`: its template is set in the picker's), the R G B A `Slider`s (own `ColorSliderTemplate`: the
+  Aero2 slider brushes are private keys), `ByteUpDown` (`ColorUpDownTemplate`: a framed `TextBox` only, the 44 DIP
+  column has no room for spin buttons; no `PART_Spinner` is fine). Toolkit theme keys are public
+  (`Xceed.Wpf.Toolkit.Themes.ResourceKeys.ControlNormalBorderKey` etc.) and `SystemColors.GrayTextBrushKey` (canvas
+  without a colour) can be redefined there. `<StaticResource x:Key="{x:Static ...}">` aliases fail at run time
+  ("Missing key value on StaticResourceHolder"): use `SolidColorBrush` with `{res:SkinColorBinding ...}`. Out of
+  reach: the hex field and its inline style, the hue slider, the grey frames of the colour area and the selected
+  colour, the selected tab's `#ACACAC` inner frame.
+- Off-screen render of the pop-up with the real dictionaries: `C:\Temp\next-player\picker-skin\scripts\render-picker.ps1`
+  (`ColorEditorControl` with `ColorEditorStyle`, the popup's `Child` rendered without opening it, both tabs, every
+  skin, element tree with brushes; `MaxDropDownWidth` 250). Toolkit theme templates resolve there (app-load's
+  `AssemblyResolve`); a bare PowerShell without it gets no template. Never `Window.Show()` for a dump: it takes the
+  foreground.
+- Playlist reference icons (clock / action / producer for parallels with an automatic start) are at
+  `ReferenceIconOpacity` 0.6 by design since the first commit; a disabled row multiplies with
+  `DisabledElementOpacity`.
 - UI Automation of the pop-up: it is a `Popup` HWND of the process, not under any window element; find it among the
   visible windows (`FromHandle`, class `Popup`, holding `PART_HexadecimalTextBox`; tool tips are `Popup`s too). R G B
   A fields are `PART_TextBox` (ValuePattern works, colour applies at once). Open by `TogglePattern.Toggle` on the

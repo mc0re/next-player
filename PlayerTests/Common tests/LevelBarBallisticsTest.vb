@@ -1,0 +1,154 @@
+﻿Imports WpfResources
+
+
+<TestClass>
+<TestCategory("Converters")>
+Public Class LevelBarBallisticsTest
+
+    Private Const Delta As Double = 0.000001
+
+
+    <TestMethod>
+    <DataRow(0.0, -60.0)>
+    <DataRow(-1.0, -60.0)>
+    <DataRow(1.0, 0.0)>
+    <DataRow(2.0, 0.0)>
+    <DataRow(0.1, -20.0)>
+    <DataRow(0.01, -40.0)>
+    <DataRow(0.0001, -60.0)>
+    Public Sub LevelBarBallistics_ToDecibels(peak As Double, expected As Double)
+        Assert.AreEqual(expected, LevelBarBallistics.ToDecibels(peak), Delta)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(-60.0, 0.0)>
+    <DataRow(-80.0, 0.0)>
+    <DataRow(-30.0, 0.5)>
+    <DataRow(0.0, 1.0)>
+    <DataRow(6.0, 1.0)>
+    Public Sub LevelBarBallistics_ToPosition(decibels As Double, expected As Double)
+        Assert.AreEqual(expected, LevelBarBallistics.ToPosition(decibels), Delta)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LevelBarBallistics_Silence_Empty()
+        Dim ballistics As New LevelBarBallistics()
+
+        ballistics.Update(0, 0.033)
+
+        Assert.AreEqual(0.0, ballistics.LevelPosition, Delta)
+        Assert.AreEqual(0.0, ballistics.HoldPosition, Delta)
+        Assert.IsFalse(ballistics.IsFullScale)
+        Assert.AreEqual(String.Empty, ballistics.ReadOut)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LevelBarBallistics_Rise_Immediate()
+        Dim ballistics As New LevelBarBallistics()
+
+        ballistics.Update(0.1, 0.033)
+
+        Assert.AreEqual(40.0 / 60, ballistics.LevelPosition, Delta)
+        Assert.AreEqual("-20 dB", ballistics.ReadOut)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LevelBarBallistics_Fall_TwentyDecibelsPerSecond()
+        Dim ballistics As New LevelBarBallistics()
+
+        ballistics.Update(1, 0)
+        ballistics.Update(0, 0.5)
+
+        Assert.AreEqual(50.0 / 60, ballistics.LevelPosition, Delta)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LevelBarBallistics_Fall_StopsAtMinimum()
+        Dim ballistics As New LevelBarBallistics()
+
+        ballistics.Update(1, 0)
+        ballistics.Update(0, 10)
+
+        Assert.AreEqual(0.0, ballistics.LevelPosition, Delta)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LevelBarBallistics_Hold_KeepsPeak()
+        Dim ballistics As New LevelBarBallistics()
+
+        ballistics.Update(0.1, 0)
+        ballistics.Update(0, 1.0)
+
+        Assert.AreEqual(40.0 / 60, ballistics.HoldPosition, Delta)
+        Assert.AreEqual("-20 dB", ballistics.ReadOut)
+        Assert.AreEqual(20.0 / 60, ballistics.LevelPosition, Delta)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LevelBarBallistics_Hold_Expires_FollowsLevel()
+        Dim ballistics As New LevelBarBallistics()
+
+        ballistics.Update(0.1, 0)
+        ballistics.Update(0, 1.0)
+        ballistics.Update(0, 0.6)
+
+        Assert.AreEqual(8.0 / 60, ballistics.LevelPosition, Delta)
+        Assert.AreEqual(8.0 / 60, ballistics.HoldPosition, Delta)
+        Assert.AreEqual("-52 dB", ballistics.ReadOut)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LevelBarBallistics_HigherPeak_ResetsHold()
+        Dim ballistics As New LevelBarBallistics()
+
+        ballistics.Update(0.1, 0)
+        ballistics.Update(0.5, 1.0)
+
+        Assert.AreEqual("-6 dB", ballistics.ReadOut)
+        Assert.AreEqual((60 + 20 * Math.Log10(0.5)) / 60, ballistics.HoldPosition, Delta)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LevelBarBallistics_FullScale()
+        Dim ballistics As New LevelBarBallistics()
+
+        ballistics.Update(0.995, 0)
+
+        Assert.IsTrue(ballistics.IsFullScale)
+        Assert.AreEqual("0 dB", ballistics.ReadOut)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LevelBarBallistics_BelowFullScale()
+        Dim ballistics As New LevelBarBallistics()
+
+        ballistics.Update(0.9, 0)
+
+        Assert.IsFalse(ballistics.IsFullScale)
+        Assert.AreEqual("-1 dB", ballistics.ReadOut)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LevelBarBallistics_Update_RaisesPropertyChanged()
+        Dim ballistics As New LevelBarBallistics()
+        Dim names As New List(Of String)()
+        AddHandler ballistics.PropertyChanged, Sub(sender, args) names.Add(args.PropertyName)
+
+        ballistics.Update(0.5, 0)
+
+        CollectionAssert.Contains(names, NameOf(LevelBarBallistics.LevelPosition))
+        CollectionAssert.Contains(names, NameOf(LevelBarBallistics.ReadOut))
+    End Sub
+
+End Class

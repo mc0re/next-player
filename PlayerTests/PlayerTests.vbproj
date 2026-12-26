@@ -387,6 +387,7 @@
     <Compile Include="Common tests\AddFlyoutTest.vb" />
     <Compile Include="Common tests\PlaylistAddMarkTest.vb" />
     <Compile Include="Common tests\PopupNoteButtonTest.vb" />
+    <Compile Include="Common tests\LevelBarBallisticsTest.vb" />
     <Compile Include="Common tests\RangeLimitConverterTest.vb" />
     <Compile Include="Common tests\ReportPlayerActionTest.vb" />
     <Compile Include="Common tests\SkinConfigurationTest.vb" />

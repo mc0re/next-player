@@ -250,6 +250,34 @@
   single violet works on window, graph and effect button at once.
 - Nothing can be removed or renamed in `SkinConfiguration` without breaking saved skins; font sizes and `NextBorder`
   are in the file but not in the skin editor. `MouseOverOpacity` and `DisabledElementOpacity` are both 0.6.
+- Skin editor geometry: 21 rows for the 31 colours; a row is 26 high, the fixed columns are three swatches and
+  "B" / "I" of 26 each (130; hidden ones keep their place, the columns are shared size groups). The settings window
+  opens 450 wide by default (`SettingsWindowWidth`, stored per computer): content 397, so 267 for the label; the
+  longest labels are 150 ("Secondary action buttons"), 138, 133, 130 and wrap when the room is less. The settings
+  window and the channel windows are not modal (`Show`).
+- The brushes of `Colors.xaml` follow the skin while it is edited (`SkinColorBinding`): anything drawn with them in
+  the editor is a live preview for free. A selected row's name always takes the selected text colour (the last
+  trigger of `PlaylistTextStyle`): manual, active and playing names appear on the window and the next row only.
+- Colour pop-up: `xctk:ColorPicker` of toolkit 5.1.2 in `ColorEditorTemplate`, 250 x 307 under the swatch, right
+  edges aligned; tabs "Standard" (only recent colours are on) and "Advanced". The colour applies while dragged;
+  click outside keeps; Esc puts back the colour of the opening (`_initialColor` in `ColorPicker.OnKeyDown`, read
+  with `ildasm /text /item=Xceed.Wpf.Toolkit.ColorPicker`, in the Windows SDK's "NETFX 4.8 Tools"). Buttons inside
+  it need the pop-up's template. Its text inherits the window's light colour on a light background.
+- A picker in a run: the swatches are the 31 elements with automation id `PART_ColorPickerToggleButton` in the
+  "Settings" window (`TogglePattern`); the pop-up is a window of class `Popup` (`PART_RSlider` takes
+  `RangeValuePattern.SetValue`). Put the value back and press "Set default skin" before closing.
+- Physical channel window: `NextPlayer/Windows/AudioChannelEditorWindow.xaml`, title "Audio <n>", 250 x 238, opened
+  by "Setup channel" in the list (`Settings/AudioOutputEditorControl.xaml`); expanders "General" and "Audio
+  properties" (wedge of 14, "Delay (ms)", "Reverse phase"); content width 216. The list's rows have no spare width
+  at 450. `AudioPhysicalChannel.LevelMeter` (`OutputLevelMeter`) is the player's own figure (peak and RMS).
+- A level or progress that must read in every skin: `ActionButtonPlainBrush` in a box of `FrameBrush` on the window
+  colour (5.57 / 5.57 / 21), not on the graph colour (1.36 / 1.19 / 1.00); a state that colour cannot carry in
+  "Black and white" gets a shape (a wider mark).
+- Design: `C:\Temp\next-player\skin-preview\round1\design.md` (preview column of the skin editor as a grid of eight
+  fixed places W N S G P C B D, 64 tiles; "OK" / "Cancel" in the colour pop-up; output level bar under the wedge:
+  dB scale -60..0, hold mark, captions "Output level (device)" / "(player)" / "not available"). Its
+  `src\build.js` draws the skin editor, a channel window and a meter in HTML for the three skins straight from the
+  `.tps` files (`render.sh <name> <w> <h> [scale]`).
 - Review with all numbers and pictures: `C:\Temp\next-player\skin-colours\round1\skin-colours.md`; `src\contrast.js`
   there computes every drawn pair per skin from the `.tps` files (gradient means as `ColorsAlikeConverter`).
 - Candidates of a control are best judged on the real styles: `offscreen-style-check\app-load.ps1`, then a real

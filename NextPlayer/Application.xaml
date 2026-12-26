@@ -48,6 +48,7 @@ ShutdownMode="OnMainWindowClose">
 				<ResourceDictionary Source="Skins/PlayPositionControl.xaml"/>
 				<ResourceDictionary Source="Skins/PlayFromMarkLane.xaml"/>
                 <ResourceDictionary Source="Skins/VolumeControl.xaml"/>
+                <ResourceDictionary Source="Skins/LevelBarControl.xaml"/>
 				<ResourceDictionary Source="Skins/BalanceControl.xaml"/>
 				<ResourceDictionary Source="Skins/EffectListControl.xaml"/>
 				

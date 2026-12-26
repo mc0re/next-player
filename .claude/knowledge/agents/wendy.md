@@ -335,6 +335,38 @@
   line spacing, baseline, caps height); `ToggleTextButtonStyle` uses it through `ToggleTextContentTemplate`, the skin
   editor's B / I directly. WPF snaps glyphs to whole pixels vertically: a shift under a pixel may not change the render.
 
+- Skin editor preview column: `FontEditorControl.Preview` (content, 7th column `SharedSizeGroup="Preview"` of
+  `FontEditorTemplate`, margin 4), per row a `res:CustomizableGrid` with `SkinPreviewGridStyle` (8 columns of 17:
+  W N S G P C B D) holding `ContentControl` tiles 16 x 20 (`SkinPreview<Text|Bar|PlayedBar|Image|Round|Square>TileStyle`;
+  Background = surface, Foreground = colour drawn, D tiles `IsEnabled="False"`); legend grid above the first group
+  box with the same shared columns and margin 8,0,11,0 (group box margin 2/5 + its 6 DIP columns).
+  `CustomizableGrid` binds every child's `Margin` to its `Padding` on Loaded: never rely on a tile's own margin.
+  Fits on one line at 480 DIP (600 px at 125 %); at 450 four labels wrap. 64 tiles.
+- Colour pop-up: `ColorEditorControl.OnApplyTemplate` finds the toolkit's `PART_ColorPickerPalettePopup` in the picker
+  (`PART_ColorPicker` in `ColorEditorTemplate`), moves its tab control into a `DockPanel` with an "OK" / "Cancel" row
+  (`ColorPopupButtonRowTemplate`, `NextPlayer/Skins/ColorPickerControl.xaml`, data context the editor); Cancel and Esc
+  (`PreviewKeyDown` on the panel) put back the colour of `Popup.Opened`; closing by `SetCurrentValue(IsOpen)` keeps
+  the popup's binding to the toggle. Taking over the toolkit template instead: `XamlWriter` dump is 856 lines and
+  loses bindings. Readable pop-up texts: `ColorPickerStyle` sets `Foreground` to the picker's own `HeaderForeground`
+  (the ColorCanvas labels follow the picker's `Foreground`, which inherited the window's light text).
+- UI Automation of the pop-up: it is a `Popup` HWND of the process, not under any window element; find it among the
+  visible windows (`FromHandle`, class `Popup`, holding `PART_HexadecimalTextBox`; tool tips are `Popup`s too). R G B
+  A fields are `PART_TextBox` (ValuePattern works, colour applies at once). Open by `TogglePattern.Toggle` on the
+  swatch `PART_ColorPickerToggleButton`; with `StaysOpen=False` it closed again after about 1 s once the settings
+  window was no longer the foreground window (user at the machine): act within that second. Esc: `SetFocus` on a
+  field, then `PostMessage` WM_KEYDOWN 0x1B to the settings window. Scripts:
+  `C:\Users\mniki\AppData\Local\Temp\claude\s\490695772643\scratchpad\run-cancel.ps1` and `picker-lib.ps1` (scratch,
+  may be gone).
+- Output level bar of the physical channel window: `LevelBarControl` (parts `PART_Track`, `PART_Level`, `PART_Hold`;
+  the hold mark is right-aligned in `PART_Hold`) + `LevelBarBallistics` (dB, 20 dB/s fall, 1.5 s hold, read-out;
+  tested in `LevelBarBallisticsTest`), driven by the window's 30 Hz `DispatcherTimer` over `OutputLevelReader`.
+  "Test channel" is a `ToggleButton` with a command: `TogglePattern.Toggle` flips the look only and plays nothing; a
+  posted Space (SetFocus first) runs the command. The default endpoint here is muted at volume 0 (read with
+  `IAudioEndpointVolume`, never set; scratch `endpoint-volume.ps1`), and the device meter reads the test tone at
+  0 dB anyway.
+- `-Copy` runs keep their own `user.config`: a changed setting default (settings window width) shows only in a fresh
+  copy settings file.
+
 ## Desktop, captures, scripts
 
 - Locked desktop (`LogonUI` running): WPF presents no new frame; UI Automation, rectangles and state changes still

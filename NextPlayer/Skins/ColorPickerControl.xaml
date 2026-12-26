@@ -33,6 +33,26 @@
         <Setter Property="ShowRecentColors" Value="True"/>
 		<Setter Property="ShowDropDownButton" Value="False"/>
 		<Setter Property="ColorMode" Value="ColorCanvas"/>
+		<!-- The pop-up's background is the toolkit's fixed light one, not a skin colour: its texts take the toolkit's
+		     dark header colour instead of the window's text colour -->
+		<Setter Property="Foreground" Value="{Binding HeaderForeground, RelativeSource={RelativeSource Self}}"/>
 	</Style>
-	
+
+
+	<!-- "OK" and "Cancel" under the tabs of the picker's pop-up (ColorEditorControl puts it there). Data context: the
+	     ColorEditorControl. -->
+	<ControlTemplate x:Key="ColorPopupButtonRowTemplate" TargetType="{x:Type Control}">
+		<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0">
+			<Button Style="{DynamicResource RectButtonStyle}"
+					Height="24" MinWidth="60"
+					Content="OK" Command="{Binding AcceptCommand}"
+					ToolTip="Close and keep the colour" ToolTipService.ShowOnDisabled="True"/>
+
+			<Button Style="{DynamicResource RectButtonStyle}"
+					Height="24" MinWidth="60" Margin="6,0,0,0"
+					Content="Cancel" Command="{Binding CancelCommand}"
+					ToolTip="Close and put back the previous colour" ToolTipService.ShowOnDisabled="True"/>
+		</StackPanel>
+	</ControlTemplate>
+
 </ResourceDictionary>

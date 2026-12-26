@@ -1,0 +1,91 @@
+﻿<ResourceDictionary
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:res="http://nextplayer.nikitins.dk/Resources"
+	xmlns:audioch="clr-namespace:AudioChannelLibrary;assembly=AudioChannelLibrary">
+
+
+	<!-- Bar: box 10 high (1 px frame), the level from the left, the hold mark at the right end of PART_Hold; ticks every
+	     10 dB below it (-60 to 0) -->
+	<ControlTemplate x:Key="LevelBarTemplate" TargetType="{x:Type res:LevelBarControl}">
+		<StackPanel>
+			<Border Height="10" SnapsToDevicePixels="True"
+					BorderThickness="1" BorderBrush="{DynamicResource FrameBrush}"
+					Background="{DynamicResource BackgroundBrush}">
+
+				<Grid x:Name="PART_Track">
+					<Rectangle x:Name="PART_Level" HorizontalAlignment="Left" Width="0"
+							   Fill="{DynamicResource ActionButtonPlainBrush}"/>
+
+					<Grid x:Name="PART_Hold" HorizontalAlignment="Left" Width="0">
+						<Rectangle x:Name="HoldMark" HorizontalAlignment="Right" Width="2"
+								   Fill="{DynamicResource MainTextBrush}"/>
+					</Grid>
+				</Grid>
+			</Border>
+
+			<Grid Height="3" Margin="1,0" SnapsToDevicePixels="True">
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="*"/>
+					<ColumnDefinition Width="*"/>
+					<ColumnDefinition Width="*"/>
+					<ColumnDefinition Width="*"/>
+					<ColumnDefinition Width="*"/>
+					<ColumnDefinition Width="*"/>
+				</Grid.ColumnDefinitions>
+
+				<Border Grid.Column="0" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
+				<Border Grid.Column="1" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
+				<Border Grid.Column="2" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
+				<Border Grid.Column="3" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
+				<Border Grid.Column="4" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
+				<Border Grid.Column="5" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,1,0"/>
+			</Grid>
+		</StackPanel>
+
+		<ControlTemplate.Triggers>
+			<Trigger Property="IsFullScale" Value="True">
+				<Setter TargetName="HoldMark" Property="Width" Value="4"/>
+				<Setter TargetName="HoldMark" Property="Fill" Value="{DynamicResource AttentionBrush}"/>
+			</Trigger>
+			<Trigger Property="HoldLevel" Value="0">
+				<Setter TargetName="HoldMark" Property="Visibility" Value="Hidden"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
+	<Style x:Key="LevelBarControlStyle" TargetType="{x:Type res:LevelBarControl}">
+		<Setter Property="Template" Value="{DynamicResource LevelBarTemplate}"/>
+		<Setter Property="Focusable" Value="False"/>
+		<Setter Property="IsTabStop" Value="False"/>
+		<Setter Property="Margin" Value="2,6,2,0"/>
+	</Style>
+
+
+	<!-- Caption of the level in the physical channel window. Data context: AudioChannelEditorWindow. -->
+	<Style x:Key="OutputLevelCaptionStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MainTextStyle}">
+		<Setter Property="Text" Value="Output level (player)"/>
+		<Style.Triggers>
+			<DataTrigger Binding="{Binding LevelReader.IsDriverLevel}" Value="True">
+				<Setter Property="Text" Value="Output level (device)"/>
+			</DataTrigger>
+		</Style.Triggers>
+	</Style>
+
+
+	<!-- Bar, ticks and caption of the level in the physical channel window: the tool tip says where the figure comes
+	     from. Data context: AudioChannelEditorWindow. -->
+	<Style x:Key="OutputLevelPanelStyle" TargetType="{x:Type StackPanel}">
+		<Setter Property="ToolTip" Value="Peak level of the player's own signal; this device reports none"/>
+		<Style.Triggers>
+			<DataTrigger Binding="{Binding LevelReader.Source}" Value="{x:Static audioch:OutputLevelSource.EndpointChannel}">
+				<Setter Property="ToolTip" Value="Peak level the audio device reports, all programs, before the Windows volume"/>
+			</DataTrigger>
+			<DataTrigger Binding="{Binding LevelReader.Source}" Value="{x:Static audioch:OutputLevelSource.EndpointMaster}">
+				<Setter Property="ToolTip" Value="Peak level of the whole audio device, all programs, before the Windows volume"/>
+			</DataTrigger>
+		</Style.Triggers>
+	</Style>
+
+</ResourceDictionary>

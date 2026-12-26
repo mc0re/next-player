@@ -102,6 +102,8 @@
     <Compile Include="Controls\EnvironmentSelector.vb" />
     <Compile Include="Controls\FontEditorControl.vb" />
     <Compile Include="Controls\InsertItemsEventArgs.vb" />
+    <Compile Include="Controls\LevelBarBallistics.vb" />
+    <Compile Include="Controls\LevelBarControl.vb" />
     <Compile Include="Controls\MessageLogControl.vb" />
     <Compile Include="Controls\ParallelPlayButton.vb" />
     <Compile Include="Controls\PlayerActionControl.vb" />

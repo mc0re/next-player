@@ -312,6 +312,10 @@ built.
   with no mark shown. `WpfResources/Controls/PlaylistControl.vb:209-218, 329-346`. Read, not tried; Anna.
 - The drop mark of the playlist takes 2 px of layout height, so the rows shift while dragging.
   `NextPlayer/Skins/PlaylistControl.xaml:486-511`. Read; Anna.
+- The colour swatches of the skin editor (the toolkit's `PART_ColorPickerToggleButton`) have no tool tip of their
+  own: "Back: #FF282828" sits on the grid around them, so UI Automation reports an empty help text and scripts find
+  a swatch only by its index. `WpfTemplates/Skins/SkinEditorControl.xaml` (`ColorEditorTemplate`, `Grid.ToolTip`).
+  Run 2026-12-26 (skin preview round 2), Wendy.
 - The manual is to be reworked as a whole later (user, 2026-12-25); until then it is not kept in step. Known gaps:
   4.5 / 4.6 name the operations Multiply, Shift, Chain shift and show their pictures (now Apply to original / Apply
   on top with the layer images), the quoted hint sentences in 4.6 (now a warning mark beside "Effect settings" whose

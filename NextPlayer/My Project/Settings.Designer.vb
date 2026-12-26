@@ -222,7 +222,7 @@ Partial Friend NotInheritable Class MySettings
     
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("450")>  _
+     Global.System.Configuration.DefaultSettingValueAttribute("480")>  _
     Public Property SettingsWindowWidth() As Double
         Get
             Return CType(Me("SettingsWindowWidth"),Double)

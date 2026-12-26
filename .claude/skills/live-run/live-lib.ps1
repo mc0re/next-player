@@ -27,14 +27,6 @@ function Write-J([string]$Text) {
 }
 
 
-function Test-DesktopLocked {
-    # The last Winlogon <Sens> notification: 4 = lock, 5 = unlock.
-    $e = Get-WinEvent -LogName 'Microsoft-Windows-Winlogon/Operational' -MaxEvents 40 -ErrorAction Ignore |
-        Where-Object { $_.Id -eq 811 -and $_.Message -match '<Sens>' } | Select-Object -First 1
-    [bool]($e -and $e.Message -match '\(4\)')
-}
-
-
 function Get-NewLog {
     # Player log lines since the last call (the first call: since the player's start).
     if (-not $script:LogMark) { $script:LogMark = $script:StartTime }
@@ -57,11 +49,20 @@ function Inv([string]$Tip, [string]$Name) {
 }
 
 
-function Select-Like([string]$Like) {
+function Select-Like([string]$Like, [switch]$AllowFocus) {
+    # Selection only (SelectionItemPattern), no focus: a key posted afterwards goes to whatever element of the player
+    # has the focus (the playlist after a transport command), so check its effect in the log. -AllowFocus also sets
+    # the keyboard focus on the row (UI Automation SetFocus), which takes the foreground on an unlocked desktop:
+    # refused there without the switch (Assert-FocusAllowed in smoke-lib.ps1).
     $row = @(Get-PlaylistRowElements | Where-Object { $_.Current.Name -like $Like })[0]
     if (-not $row) { throw "No row like '$Like'." }
     $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    try { $row.SetFocus() } catch { }
+
+    if ($AllowFocus) {
+        Assert-FocusAllowed $AllowFocus "Focusing the row '$Like'"
+        try { $row.SetFocus() } catch { }
+    }
+
     Start-Sleep -Milliseconds 400
 }
 

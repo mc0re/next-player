@@ -13,8 +13,8 @@ touched. Scripts in this folder:
 - `live-lib.ps1`: dot-source after setting `$LiveRound` and `$LiveOwner`. It brings `smoke-lib.ps1` plus:
   - journal: `Write-J`;
   - log slices: `Get-NewLog`, `Write-NewLog`;
-  - actions: `Inv`, `Select-Like`, `Post-Key`, `Post-KeyMod`;
-  - state: `Get-ParallelButtons`, `Test-DesktopLocked`;
+  - actions: `Inv`, `Select-Like` (selection only; `-AllowFocus` also focuses the row), `Post-Key`, `Post-KeyMod`;
+  - state: `Get-ParallelButtons`, `Test-DesktopLocked` and `Assert-FocusAllowed` (both from `smoke-lib.ps1`);
   - shots: `Save-FreshShot`;
   - sampling: `New-FastProbe`, `Read-Fast`, `Watch-Playback`.
 - `box-lib.ps1`: message boxes (`Get-MessageBox`, `Get-BoxInfo`, `Send-BoxEnter`, `Press-BoxButton`).
@@ -28,7 +28,8 @@ touched. Scripts in this folder:
    - `missing\...\Missing files.tpl`: "Love letters" and "Laughter" point at files that do not exist, and
      "Laughter follower" depends on "Laughter";
    - `variants\...\Variants.tpl`: "Love letters" and its effects are disabled, so the cross-fade item follows
-     "Flute music", and "Flute companion" is a parallel 0.5 s after "Flute music".
+     "Flute music" (15 s before its end), and "Flute companion" is a parallel 0.5 s after "Flute music" (a clone of
+     "Big Ben chime", enabled: the original is disabled in the committed example).
 
    Never run the repository's example: the player saves every edit into the playlist it has open (one "Saved
    playlist" line per edit). The script takes the example from HEAD and warns when the working tree's copy differs,
@@ -154,5 +155,9 @@ Close a few seconds after a load as well as after a long session.
 - **Pipes into `Select-Object -First n`:** piping a scenario script into it stops the script at that line, before
   its reset, and the player plays on.
 - **Rebuilds by others:** another agent may rebuild during a round. `status` shows which build each start used.
-- **The player as foreground window:** it can become the foreground window. Check before anything the user could
-  type into.
+- **The player as foreground window:** UI Automation `SetFocus` makes it the foreground window on an unlocked
+  desktop, and the user's typing then goes into it (2026-12-26: Space pressed "Next"). Nothing in the libraries
+  focuses by default: `Select-Like` selects only, `Post-Key` posts. The steps that focus (`Select-Like
+  -AllowFocus`, `Send-PlayerKey`, `Send-PlayerVirtualKey -FocusElement` of `smoke-lib.ps1`) refuse on an unlocked
+  desktop unless `-AllowFocus` is passed; pass it only when nobody works at the machine. A posted key goes to the
+  element that has the focus in the player: judge it by the log line it causes.

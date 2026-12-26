@@ -65,8 +65,10 @@ $src = Copy-Examples "$Round\variants"
 $variants = Edit-Playlist $src ($src -replace 'All features example', 'Variants') {
     param($doc, $m, $item)
     Set-Disabled $m $item (@('Love letters', 'Fade effect', 'Pan effect') + $noShow)
+    # "Big Ben chime" is disabled in the committed example: the clone is enabled
     $c = (& $item 'Big Ben chime, 5 sec after start').CloneNode($true)
     $c.SelectSingleNode('n:Name', $m).InnerText = 'Flute companion'
+    $c.SelectSingleNode('n:IsEnabled', $m).InnerText = 'true'
     $c.SelectSingleNode('n:DelayReference', $m).InnerText = 'LastProducer'
     $c.SelectSingleNode('n:DelayBefore', $m).InnerText = '500'
     $flute = & $item 'Flute music'

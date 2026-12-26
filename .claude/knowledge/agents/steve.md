@@ -103,6 +103,13 @@
   built config over the copy's first, so a start without `-Levels` never inherits it. The state records `Levels`
   read back from the started exe's config. PowerShell has no parameter with an optional value: hence a switch plus
   `-LevelInterval`.
+- Focus: UI Automation `SetFocus` brings the player to the foreground on an unlocked desktop (the user's Space then
+  pressed "Next"). The UI scripts select rows by `SelectionItemPattern` only; the window re-queries its commands when
+  a selection appears without input (`PlayerWindow.UpdateAddPlacement`), so S6's volume buttons need no focus.
+  Every remaining focus step (`Select-PlaylistRow`/`Select-Like -AllowFocus`, `Send-PlayerKey`,
+  `Send-PlayerVirtualKey -FocusElement`) goes through `Assert-FocusAllowed` (smoke-lib: passes on a locked desktop,
+  `Test-DesktopLocked` = Winlogon 811 `<Sens>`, or with `-AllowFocus`). `Send-PlayerVirtualKey` posts
+  WM_KEYDOWN/UP instead of `keybd_event`. Combo box `Expand` (S2, window-check) was left as it is.
 - `smoke-lib.ps1`: `$script:SmokeLevels = <ms>` makes `Start-SmokePlayer` pass `-Levels`; `Get-OutputLevels [since]`
   returns one object per channel and line (Time, Channel, Name, Peak, Rms). Without playback the player still writes
   one all-zero line after the start.
@@ -147,9 +154,16 @@
   constructor throws): cut it out (`<EnvironmentList />`) when only the items matter.
 - `coll.ArrangeStructure()` then fills the effects' `TargetList`: proves what an effect acts on. Round trip check:
   re-serialize and compare the new block's text with the file.
-- `All features example.tpl`: UTF-8 without BOM, CRLF, no newline at the end. Its item count is held in
-  `.claude/tests/ui/run-smoke.ps1` (S1 log line and rows, S6 saved items) and `smoke-tests.md`; the export counts
-  (S5) count audio files only, the S1 durations only rows with `textDuration`.
+- `All features example.tpl` in HEAD: UTF-8 without BOM, LF (the user's working copy is mostly CRLF). Its item
+  count is held in `.claude/tests/ui/run-smoke.ps1` (S1 log line and rows, S6 saved items) and `smoke-tests.md`;
+  the export counts (S5) count audio files only, the S1 durations only rows with `textDuration`.
+- Disabled items still count everywhere but in playback: a disabled file row shows its duration
+  (`PlayerActionFile.AfterLoad` reads it whatever `IsEnabled`), the export counts every `PlayerActionFile`, and
+  `RelativeVolume` scales every other item of the list. Since `d210053` "Big Ben chime, 5 sec after start" is
+  disabled in HEAD: smoke S8 plays `Big Ben enabled.tpl`, a copy with that one `<IsEnabled>` line replaced in the
+  text (`New-BigBenCopy`: regex on the line before `<Name>`, then a line diff and an XML parse), in a player of its
+  own (`Use-Player <playlist>` restarts only this run's player). `setup-round.ps1` clones that item for
+  "Flute companion" and must set the clone's `IsEnabled`.
 
 ## Audio sessions (Windows volume mixer)
 

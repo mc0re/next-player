@@ -25,7 +25,15 @@ to `round<N>\no-wasapi\`) for such a build.
 - The runner copies `Examples\` to `C:\Temp\next-player\<task>\round<N>\Examples\` (fresh each run: S6 changes
   the copy) and starts the player with `player.ps1 start <copy> -Copy`: the user's settings, last playlist and the
   example in the repository are not touched. The playlist is the one committed in HEAD, not the working copy (the
-  user edits it); a warning names local changes of `Examples`.
+  user edits it), checked byte for byte against the HEAD blob; a warning names local changes of `Examples`.
+- S8 plays `Examples\Playlists\Big Ben enabled.tpl` beside it: the same copy with the one line
+  `<IsEnabled>false</IsEnabled>` of "Big Ben chime, 5 sec after start" set to `true` (disabled in the committed
+  example). The runner checks that exactly that line differs and that the file parses, and runs S8 in a player of
+  its own on it (S1 to S7 keep the unmodified copy); `results.md` names the changed line.
+- Nothing in the runner takes the keyboard focus or the foreground: rows are selected by UI Automation selection
+  only, buttons pressed by Invoke. The user can type beside a run without the keys reaching the player. The
+  helpers that need the focus (`Select-PlaylistRow -AllowFocus`, `Send-PlayerKey`, `Send-PlayerVirtualKey
+  -FocusElement`) refuse on an unlocked desktop unless `-AllowFocus` is passed.
 - It refuses to start while another player runs from `C:\Temp\next-player\run\` or `player.ps1` still records a
   running player (another agent's run): one player per machine. Wait and retry. It starts the player with
   `-Owner run-smoke`.
@@ -33,8 +41,8 @@ to `round<N>\no-wasapi\`) for such a build.
   <folder>` puts the results elsewhere than `<task>\round<N>`. A scenario may be listed twice (`-Scenario S7,S7`).
 - Output in the round folder: `results.md` (every check with its value), one screenshot per scenario, the
   `Examples\` copy. Exit code 0 when all passed. The console prints `PASS`/`FAIL` per scenario and the failed checks.
-- **S7 and S8 play sound** (`All features example.tpl`, quietly): turn the computer's volume down first or use
-  `-Silent`. Both end with "Reset the list".
+- **S7 and S8 play sound** (`All features example.tpl` and its S8 copy, quietly): turn the computer's volume down
+  first or use `-Silent`. Both end with "Reset the list".
 - **S9 to S16 play sound** (generated tones at -3 dBFS, louder than the example): the computer's volume can stay 0,
   the measurement sits before the device. `-Silent` leaves them out. They run as one block in one player of their
   own (`output/output-levels.ps1`): selecting any of them plays the whole list once (about 2 minutes, the start
@@ -54,14 +62,19 @@ by hand. "Tip" is the tool tip `player.ps1 invoke` matches. Times are from the b
 are in `smoke-lib.ps1` (dot-source it to drive the player by hand: `Get-NowName`, `Get-MessageList`,
 `Select-PlaylistRow`, `Get-LogSince`, ...).
 
+The committed example has "Big Ben chime, 5 sec after start" disabled (so that its chime does not cover the pan
+effect on "Love letters"). S1 to S7 run on it as committed; only S8 needs the chime and enables it in a copy.
+
 ### S1 Start and load the example playlist (20 s, incl. the copy and the start)
 
 1. `player.ps1 start "C:\Temp\next-player\<task>\round<N>\Examples\Playlists\All features example.tpl" -Copy`;
    wait until `player.ps1 status` shows the window `All features example - NexT Player` (2 s warm, 35 s on a cold
    first start) and the log has `Loaded playlist '...All features example.tpl', 22 items.`
 2. Pass when: the log has `Starting NextPlayer`; the list `Playlist` has 22 rows; the duration texts
-   (`textDuration`, tip `Duration (minutes:seconds)`) of the playlist read `01:16 00:01 02:06 03:28 00:03 00:03 03:02`;
-   the status bar `Cache size: n` is above 10 000 000 (17 770 166 in the baseline: the files were decoded); the
+   (`textDuration`, tip `Duration (minutes:seconds)`) of the playlist read `01:16 00:01 02:06 03:28 00:03 00:03 03:02`
+   (the first is the disabled "Big Ben chime": a disabled file row keeps its duration, read when the file is loaded);
+   the status bar `Cache size: n` is above 10 000 000 (17 770 166 in the baseline with "Big Ben chime" enabled: the
+   files were decoded; whether a disabled file is cached is not known yet, the bound leaves room for it); the
    button tip `Start next action "Flute music"` exists; the "Now" panel shows `No action`; `ClockText` is
    `00:00:00`; the status bar says `Triggers: 0`; the message list (`PART_Scroller`) starts with
    `--- Loading ...All features example.tpl` and has no line with error, fail, cannot, not found, exception, missing.
@@ -97,7 +110,7 @@ are in `smoke-lib.ps1` (dot-source it to drive the player by hand: `Get-NowName`
 
 1. `invoke "Export playlist"`; window `Export playlist`. "Export..." is not pressed (it asks for a target file).
 2. Pass when: the dialog reads `Number of audio file actions: 7`, `Number of audio files to write: 7`,
-   `Number of presentations to write: 1`.
+   `Number of presentations to write: 1` (the export counts every file action, the disabled "Big Ben chime" too).
 3. Close. Evidence: `S5-export.png`.
 
 ### S6 Edit and automatic save (5 s)
@@ -110,14 +123,17 @@ cannot take at full volume lowers all the others. "Decrease" raises all the othe
 loudest of them cannot take at full volume lowers the selected action. Every save writes the log line
 `Saved playlist '<file>', <n> items.`
 
-1. Select the row `Flute music` (UI Automation selection; `player.ps1` cannot do this).
+1. Select the row `Flute music` (`Select-PlaylistRow`: UI Automation selection only, no focus; `player.ps1` cannot do
+   this). The window re-queries its commands when a selection appears without input (`UpdateAddPlacement`), so the
+   volume buttons become enabled without a focus change.
 2. `invoke "Increase relative volume of the selected action"`.
 3. Pass when: within 10 s the copy's `.tpl` is newer, a `.tpl.bak` exists and the log has `Saved playlist '...', 22
-   items.`; the file parses with 22 items, `Flute music` has `Volume` 0.252 (0.24 x 1.05) and `Big Ben chime, 5 sec
-   after start` still 0.38.
+   items.`; the file parses with 22 items, `Flute music` has `Volume` 0.252 (0.24 x 1.05) and every other action
+   keeps its volume (`Love letters` 0.9, `Laughter` 0.69, the disabled `Big Ben chime, 5 sec after start` 0.38, ...;
+   the step scales all the other actions, disabled ones included, so all are compared).
 4. `invoke "Decrease relative volume of the selected action"`; other actions are at full volume, so `Flute music`
-   is lowered back. Pass when the file is saved again with `Flute music` at 0.24 and `Big Ben` at 0.38, and a second
-   `Saved playlist` line is logged.
+   is lowered back. Pass when the file is saved again with `Flute music` at 0.24 and the other actions unchanged, and
+   a second `Saved playlist` line is logged.
 5. Evidence: `S6-saved.png`.
 
 ### S7 Playback: next, pause, resume, next, reset (21 s, plays sound)
@@ -130,12 +146,22 @@ loudest of them cannot take at full volume lowers the selected action. Every sav
    do not change; "Now" still shows `Flute music`. Evidence `S7b-paused.png`.
 3. `invoke "Resume playback"`. Pass when the clock runs again.
 4. `invoke 'Start next action "Love letters"'`. Pass when the "Now" panel shows `Love letters` and the log says
-   `Started main action 'Love letters'`. Evidence `S7c-next.png`.
+   `Started main action 'Love letters'`. Evidence `S7c-next.png`. Its "Fade effect" (a 2 s fade-in) and "Pan
+   effect" start with it; "Undiscovered creature" would cross-fade in only 15 s before its end (3:13 after its
+   start), long after the reset. Nothing else starts by itself: "Big Ben chime" is disabled in the committed example.
+   Pass when the log has no `Started parallel action 'Big Ben chime, 5 sec after start'` since S7 began (the clock
+   reading at this step is reported: the check means something only when it is past 5 s; not measured yet).
 5. `invoke "Reset the list"`. Pass when: "Now" shows `No action`, next is `Flute music`, clock `00:00:00`, no
    `Playing position` text on screen. Evidence `S7d-reset.png`.
 
-### S8 Triggered start: "Big Ben chime" at playlist clock 5 s (10 s, plays sound)
+### S8 Triggered start: "Big Ben chime" at playlist clock 5 s (about 20 s with the player's restart, plays sound)
 
+The item is disabled in the committed example, so S8 runs in a player of its own on the copy with it enabled:
+
+0. The runner stops the example's player and starts one on `round<N>\Examples\Playlists\Big Ben enabled.tpl`
+   (`player.ps1 start <that file> -Copy`; window `Big Ben enabled - NexT Player`). The copy is the HEAD example with
+   the `<IsEnabled>false</IsEnabled>` line of "Big Ben chime, 5 sec after start" (line 29 today) set to `true`: one
+   line, checked when the round is set up. A fresh player also means S8 no longer depends on how S7 ended.
 1. `invoke "Start the playlist in passive mode"`. Pass when the log says `Playlist started in waiting mode.`
 2. Pass when within 9 s the log says `Trigger 'Big Ben chime, 5 sec after start' activated because 'playlist clock'
    position is between ... must be 5000.` and `Started parallel action 'Big Ben chime, 5 sec after start'.`, and
@@ -333,9 +359,14 @@ The effects hold their last value. Comment rows head each section; the only numb
 
 ## Not covered
 
-- The text window ("Show text line after 10 seconds") and the PowerPoint slide: both come only after "Undiscovered
-  creature", 28 s after "Love letters" starts, and the slide action starts PowerPoint. Check by hand when the text window
-  library or NetOffice changes.
+- The text window ("Show text line after 10 seconds") and the PowerPoint slide: both come only with "Undiscovered
+  creature", which cross-fades in 15 s before the end of "Love letters" (3:13 after its start; the text 10 s
+  later), and the slide action starts PowerPoint. Check by hand when the text window library or NetOffice changes.
+- The effects of the example: "Fade effect" and "Pan effect" on "Love letters" start in S7, which resets about 2 s
+  later; the cross-fade to "Undiscovered creature" is never reached. Volume and panning effects are measured on
+  tones in S12 to S15 instead.
+- A disabled item: S7 checks only the log (no start line of "Big Ben chime" while its clock passes 5 s), not the
+  output.
 - Voice control (System.Speech, no NuGet package), the 3D position editor (HelixToolkit: "Define channel locations"
   in the settings), ASIO and WASAPI output, the export itself (asks for a file name).
 - Whether the sound is right: listen once by hand after an NAudio upgrade.

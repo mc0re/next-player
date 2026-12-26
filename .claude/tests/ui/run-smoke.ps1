@@ -12,6 +12,10 @@
     starts the built player (Debug) with "player.ps1 start -Copy -Owner run-smoke" on that copy, runs the scenarios
     (see smoke-tests.md in this folder; a scenario may be listed more than once), takes one screenshot per scenario
     into the round folder, writes results.md there and stops the player.
+    S8 needs "Big Ben chime, 5 sec after start", which the committed example has disabled: it runs in a player of its
+    own on "Big Ben enabled.tpl" beside the copy, the copy with that one item enabled (a text replacement checked to
+    change exactly one line). The other scenarios use the copy that is byte-identical to HEAD.
+    Nothing takes the keyboard focus or the foreground (smoke-lib.ps1): the user can type beside a run.
     S9 to S16 (output/output-levels.ps1) need a player of their own: "Output levels.tpl" with generated tones in
     <Out>\output, started with -Levels. Any of them plays that list once (about 2 minutes) and judges the pass; the
     level lines go to <Out>\levels.txt. NOT VALID: the measurement could not be judged (no level log, another
@@ -41,6 +45,9 @@ if ($PlayerExe) { $script:SmokeExe = (Resolve-Path $PlayerExe).Path }
 $SourceTree = if ($PlayerExe) { git -C (Split-Path -Parent $script:SmokeExe) rev-parse --show-toplevel } else { $script:Repo }
 $Examples = Join-Path $Out 'Examples'
 $PlaylistFile = Join-Path $Examples 'Playlists\All features example.tpl'
+# S8's playlist: beside the example, so that its relative file paths hold
+$BigBenItem = 'Big Ben chime, 5 sec after start'
+$BigBenFile = Join-Path $Examples 'Playlists\Big Ben enabled.tpl'
 $ErrorPattern = 'error|fail|cannot|could not|not found|exception|missing'
 # "pwsh -File run-smoke.ps1 -Scenario S7,S8" passes one string: split it
 $Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
@@ -66,20 +73,62 @@ function Initialize-WorkCopy {
     $got = git -C $script:Repo hash-object --no-filters $PlaylistFile
     if ($want -ne $got) { throw "The copied playlist is not byte-identical to $blob ($got, expected $want)." }
 
-    if (-not $DropWasapiEnvironment) { return }
+    if ($DropWasapiEnvironment) {
+        $x = [xml](Get-Content $PlaylistFile -Raw)
+        $drop = @($x.DocumentElement.EnvironmentList.ChildNodes | Where-Object { $_.OuterXml -match 'WasapiAudioInterface' })
+        $drop | ForEach-Object { $_.ParentNode.RemoveChild($_) | Out-Null }
+        $x.Save($PlaylistFile)
+        "Copy without the $($drop.Count) environment(s) with a WASAPI output."
+    }
 
-    $x = [xml](Get-Content $PlaylistFile -Raw)
-    $drop = @($x.DocumentElement.EnvironmentList.ChildNodes | Where-Object { $_.OuterXml -match 'WasapiAudioInterface' })
-    $drop | ForEach-Object { $_.ParentNode.RemoveChild($_) | Out-Null }
-    $x.Save($PlaylistFile)
-    "Copy without the $($drop.Count) environment(s) with a WASAPI output."
+    New-BigBenCopy
 }
 
 
-function Use-Player {
-    # Start the player on the work copy unless it already runs (a crash in one scenario does not block the next).
-    if (Get-PlayerPid) { return }
-    Start-SmokePlayer $PlaylistFile
+function New-BigBenCopy {
+    # S8's playlist: the work copy with "Big Ben chime" enabled, made by replacing the one IsEnabled value in the
+    # text (bytes, line ends and the rest of the file stay as they are). Throws unless exactly that line changed and
+    # the result parses; an item already enabled in HEAD gives an identical copy.
+    $bytes = [IO.File]::ReadAllBytes($PlaylistFile)
+    $bom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
+    $enc = New-Object System.Text.UTF8Encoding($bom)
+    $text = $enc.GetString($bytes, $(if ($bom) { 3 } else { 0 }), $bytes.Length - $(if ($bom) { 3 } else { 0 }))
+    $pattern = '(?<=<IsEnabled>)false(?=</IsEnabled>\r?\n[ \t]*<Name>' + [regex]::Escape($BigBenItem) + '</Name>\r?\n)'
+    $hits = [regex]::Matches($text, $pattern).Count
+    if ($hits -gt 1) { throw "'$BigBenItem' is disabled $hits times in $PlaylistFile; expected one item." }
+
+    $new = [regex]::Replace($text, $pattern, 'true')
+    [IO.File]::WriteAllBytes($BigBenFile, [byte[]]($enc.GetPreamble() + $enc.GetBytes($new)))
+
+    $old = $text -split "`n"
+    $now = [IO.File]::ReadAllText($BigBenFile, $enc) -split "`n"
+    if ($old.Count -ne $now.Count) { throw "$BigBenFile has $($now.Count) lines, the copy $($old.Count)." }
+    $diff = @(0..($old.Count - 1) | Where-Object { $old[$_] -cne $now[$_] })
+    if ($diff.Count -ne $hits) { throw "$BigBenFile differs from the copy in $($diff.Count) line(s) ($($diff -join ', ')), expected $hits." }
+
+    $x = [xml]($now -join "`n")
+    $items = @($x.PlayerActionCollection.Items.ChildNodes)
+    $ben = @($items | Where-Object { $_.Name -eq $BigBenItem })
+    if ($ben.Count -ne 1 -or $ben[0].IsEnabled -ne 'true') { throw "$BigBenFile does not hold '$BigBenItem' once and enabled." }
+
+    $script:BigBenNote = if ($hits) { "S8 plays $BigBenFile, the copy with line $($diff[0] + 1) changed ('$BigBenItem' enabled), $($items.Count) items." }
+    else { "S8 plays $BigBenFile, identical to the copy ('$BigBenItem' is enabled in HEAD)." }
+    $script:BigBenNote
+}
+
+
+function Use-Player([string]$Playlist) {
+    # Start the player on the given playlist unless it already runs on it; this run's player on another playlist is
+    # stopped first (anyone else's makes the start refuse). A crashed player is started again, so a crash in one
+    # scenario does not block the next.
+    if (Get-PlayerPid) {
+        if ($script:PlayerPlaylist -eq $Playlist) { return }
+        if ($script:PlayerPlaylist) { Stop-SmokePlayer }
+    }
+
+    $script:PlayerPlaylist = $null
+    Start-SmokePlayer $Playlist
+    $script:PlayerPlaylist = $Playlist
     # Other agents may build while the run goes on: every start copies the build output again.
     $script:Builds += (Get-Item 'C:\Temp\next-player\run\Debug\NextPlayer.exe').LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')
 }
@@ -217,11 +266,15 @@ $Scenarios.S6 = @{ Title = 'Edit and automatic save (XML round trip)'; Body = {
         # volume lowers the others. "Decrease" raises the others by the step; only what the loudest of them cannot take
         # at full volume lowers the selected action. 'Flute music' (0.24) takes the raise; other actions are at full
         # volume, so "Decrease" lowers it back: the file holds the old values again. Every save writes a log line.
+        # The others (disabled ones included: the step scales every other action) are compared as one text.
         $before = (Get-Item $PlaylistFile).LastWriteTime
         $volume = { param($n) (Read-Playlist).PlayerActionCollection.Items.ChildNodes | Where-Object { $_.Name -eq $n } | ForEach-Object { [double]$_.Volume } }
+        $others = { @((Read-Playlist).PlayerActionCollection.Items.ChildNodes | Where-Object { $_.Name -ne 'Flute music' -and $_.Volume } | ForEach-Object { "$($_.Name) $([double]$_.Volume)" }) -join '; ' }
         $saves = { @(Get-LogSince $script:ScenarioStart | Where-Object { $_ -match "Saved playlist '.*', 22 items\." }).Count }
         $flute0 = & $volume 'Flute music'
-        $ben0 = & $volume 'Big Ben chime, 5 sec after start'
+        $others0 = & $others
+        $script:Info += "volumes of the other actions: $others0"
+        # Selection only: the volume buttons follow a selection without input (no focus, the user may be typing)
         Select-PlaylistRow 'Flute music*' | Out-Null
         Wait-Pass { Test-Enabled 'Increase relative volume of the selected action' } 5 'volume buttons enabled for the selected file'
         Invoke-Ui -Tip 'Increase relative volume of the selected action'
@@ -230,14 +283,14 @@ $Scenarios.S6 = @{ Title = 'Edit and automatic save (XML round trip)'; Body = {
         $x = Read-Playlist
         Assert-True ($x.PlayerActionCollection.Items.ChildNodes.Count -eq 22) 'saved file parses, 22 items'
         Assert-True (Test-Path "$PlaylistFile.bak") 'previous version kept as .tpl.bak'
-        $ben1 = & $volume 'Big Ben chime, 5 sec after start'
+        $others1 = & $others
         $flute1 = & $volume 'Flute music'
         Assert-True ([math]::Abs($flute1 - $flute0 * 1.05) -lt 0.0001) "selected action raised: 'Flute music' $flute0 -> $flute1 (x 1.05)"
-        Assert-True ($ben1 -eq $ben0) "other action unchanged: 'Big Ben' $ben0 -> $ben1"
+        Assert-True ($others0 -and $others1 -eq $others0) "the other actions unchanged$(if ($others1 -ne $others0) { ": $others1" })"
         Save-Shot "$Out\S6-saved.png"
         $mid = (Get-Item $PlaylistFile).LastWriteTime
         Invoke-Ui -Tip 'Decrease relative volume of the selected action'
-        Wait-Pass { (Get-Item $PlaylistFile).LastWriteTime -gt $mid -and (& $volume 'Flute music') -eq $flute0 -and (& $volume 'Big Ben chime, 5 sec after start') -eq $ben0 } 10 "after 'Decrease': saved again, 'Flute music' back to $flute0, 'Big Ben' still $ben0"
+        Wait-Pass { (Get-Item $PlaylistFile).LastWriteTime -gt $mid -and (& $volume 'Flute music') -eq $flute0 -and (& $others) -eq $others0 } 10 "after 'Decrease': saved again, 'Flute music' back to $flute0, the other actions still unchanged"
         Wait-Pass { (& $saves) -ge 2 } 5 'log: a second "Saved playlist" line for the second change'
     }
 }
@@ -268,6 +321,10 @@ $Scenarios.S7 = @{ Title = 'Playback: next, pause, resume, next, reset (plays so
         Wait-Pass { (Get-NowName) -eq 'Love letters' } 5 "after next: Now panel 'Love letters'"
         Wait-Pass { Get-LogSince $script:ScenarioStart | Where-Object { $_ -match "Started main action 'Love letters'" } } 5 'log: "Started main action ''Love letters''"'
         Save-Shot "$Out\S7c-next.png"
+        # "Big Ben chime" (trigger at playlist clock 5 s) is disabled in the committed example: it must not start
+        $clock = Get-ClockSeconds
+        $ben = @(Get-LogSince $script:ScenarioStart | Where-Object { $_ -match "Started parallel action 'Big Ben chime, 5 sec after start'" })
+        Assert-True ($ben.Count -eq 0) "disabled 'Big Ben chime' not started (clock at $clock s, its trigger at 5 s$(if ($ben.Count) { ": $($ben[0])" }))"
 
         Invoke-Ui -Tip 'Reset the list'
         Wait-Pass { (Get-NowName) -eq 'No action' } 5 "after reset: Now panel 'No action'"
@@ -278,7 +335,9 @@ $Scenarios.S7 = @{ Title = 'Playback: next, pause, resume, next, reset (plays so
     }
 }
 
-$Scenarios.S8 = @{ Title = 'Triggered start: "Big Ben chime" at playlist clock 5 s (plays sound)'; Body = {
+$Scenarios.S8 = @{ Title = 'Triggered start: "Big Ben chime" at playlist clock 5 s (plays sound)'; Playlist = $BigBenFile; Body = {
+        # A player of its own on the copy with "Big Ben chime" enabled (disabled in the committed example)
+        $script:Info += $script:BigBenNote
         Invoke-Ui -Tip 'Start the playlist in passive mode'
         Wait-Pass { Get-LogSince $script:ScenarioStart | Where-Object { $_ -match 'Playlist started in waiting mode' } } 5 'log: "Playlist started in waiting mode."'
         Wait-Pass { Get-LogSince $script:ScenarioStart | Where-Object { $_ -match "Trigger 'Big Ben chime, 5 sec after start' activated because 'playlist clock' position is between .* must be 5000\." } } 9 'log: trigger of "Big Ben chime" activated at 5000 ms'
@@ -325,6 +384,8 @@ foreach ($s in $Scenario) {
         if ($def.Output) {
             # One pass through "Output levels.tpl" for all of S9 to S16, judged scenario by scenario
             if (-not $script:OL) {
+                # It stops the example's player and starts one of its own; a later Use-Player stops that one
+                $script:PlayerPlaylist = 'output'
                 Start-OutputBlock $Out
                 $script:Builds += (Get-Item 'C:\Temp\next-player\run\Debug\NextPlayer.exe').LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')
             }
@@ -334,7 +395,7 @@ foreach ($s in $Scenario) {
             if ($script:OL.Error) { $script:Info += "pass aborted at $($script:OL.Error)" }
         }
         else {
-            Use-Player
+            Use-Player $(if ($def.Playlist) { $def.Playlist } else { $PlaylistFile })
         }
 
         & $def.Body
@@ -387,7 +448,7 @@ $branch = git -C $SourceTree rev-parse --abbrev-ref HEAD
 $head = git -C $SourceTree log -1 --format='%h %s'
 $md = @("# UI smoke tests, $($runStart.ToString('yyyy-MM-dd HH:mm'))", '',
     "Build: NextPlayer.exe of $(($script:Builds | Select-Object -Unique) -join ', ') (one entry per build the player started from), tree $SourceTree, branch $branch, HEAD $head (plus its working tree; the example playlist as in HEAD of $($script:Repo)).",
-    "Run from the copy C:\Temp\next-player\run\Debug; playlist $PlaylistFile$(if ($DropWasapiEnvironment) { ' without its WASAPI environment' })$(if ($script:OL) { "; S9 to S16: $($script:OL.Playlist) with -Levels, level lines in $(Join-Path $Out 'levels.txt')" })."
+    "Run from the copy C:\Temp\next-player\run\Debug; playlist $PlaylistFile$(if ($DropWasapiEnvironment) { ' without its WASAPI environment' })$(if ($Scenario -contains 'S8') { "; S8: $BigBenFile" })$(if ($script:OL) { "; S9 to S16: $($script:OL.Playlist) with -Levels, level lines in $(Join-Path $Out 'levels.txt')" })."
     "Windows $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion).", '',
     '| Scenario | Result | Time |', '|---|---|---|')
 $md += $results | ForEach-Object { "| $($_.Id) $($_.Title) | $($_.Result) | $($_.Seconds) s |" }

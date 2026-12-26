@@ -73,9 +73,10 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   run (580 ms; 1268 of 1269) and passed alone and in the next five full runs. Probably the 250 ms bound of
   `BoundedFileCheck.Default.Exists` on a loaded machine (the check then answers "not reachable", not "File not
   found"). Message not kept (see the entry above). Run 2026-12-26, Claus.
-- After an aborted scenario `run-smoke.ps1` goes on without a reset: S8 after the aborted S7 failed because
-  "Big Ben chime" had already played in S7 and the playlist was still active (in Steve's run S8 passed, although the
-  log holds only S7's start of "Big Ben chime" at 16:52:03). `.claude/tests/ui/run-smoke.ps1:288-329`. Run, Vibeke.
+- After an aborted scenario `run-smoke.ps1` goes on without a reset: a scenario after an aborted S7 in the same
+  player (S7 listed twice, or S7 before S1) finds the list still playing. S8 is no longer affected: it runs in a
+  player of its own on the copy with "Big Ben chime" enabled. `.claude/tests/ui/run-smoke.ps1` (run loop). Run,
+  Vibeke.
 - Smoke S1 "no error in the message list" matches the error pattern against the whole line, so the "--- Loading
   <path>" line fails it when the `-Out` folder's name contains "error" (`ui-thread-errors\round1\smoke` failed S1,
   the same build passed under `ui-thread-faults`). `.claude/tests/ui/run-smoke.ps1:109`. Run 2026-12-25, Wendy.

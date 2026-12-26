@@ -152,7 +152,7 @@
 	<DataTemplate x:Key="StopBarTemplate" DataType="{x:Type act:AutomationPointCollection}">
 		<Border Name="StopLine"
 				HorizontalAlignment="Right" Width="2"
-				Background="{DynamicResource AttentionBrush}"
+				Background="{DynamicResource GraphicsMarkBrush}"
 				Visibility="{Binding ShowEndBar, RelativeSource={RelativeSource AncestorType={x:Type res:PointListProgressVisualizer}}, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"/>
 	</DataTemplate>
 
@@ -210,8 +210,8 @@
 	<!-- Curves of a 3D panning effect that are not edited: thin lines with an edge, named at their right end -->
 	<Style x:Key="PointListReferenceCurvesStyle" TargetType="{x:Type res:PointListReferenceCurves}">
 		<Setter Property="Stroke" Value="{DynamicResource GraphicsMarkBrush}"/>
-		<Setter Property="OutlineBrush" Value="{DynamicResource ButtonTextBrush}"/>
-		<Setter Property="Foreground" Value="{DynamicResource MainTextBrush}"/>
+		<Setter Property="OutlineBrush" Value="{DynamicResource GraphicsBrush}"/>
+		<Setter Property="Foreground" Value="{DynamicResource GraphicsMarkBrush}"/>
 		<Setter Property="FontSize" Value="{res:SkinBinding MainFontSize}"/>
 		<Setter Property="FontWeight" Value="Bold"/>
 		<Setter Property="IsHitTestVisible" Value="False"/>
@@ -242,12 +242,12 @@
 				</Ellipse.ToolTip>
 			</Ellipse>
 
-			<!-- A disc of the background colour behind the ring, so the point stays visible on the graph area
+			<!-- A disc in the ink that contrasts with the effect colour behind the ring, so the point stays visible on the graph area
 			     whatever the graph's colour -->
 			<Ellipse Name="Outline" Width="12" Height="12"
 					 IsHitTestVisible="False"
 					 HorizontalAlignment="Center" VerticalAlignment="Center"
-					 Fill="{DynamicResource BackgroundBrush}"/>
+					 Fill="{DynamicResource EffectInkBrush}"/>
 
 			<Ellipse Name="Ring" Width="8" Height="8"
 					 IsHitTestVisible="False"

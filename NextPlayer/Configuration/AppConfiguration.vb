@@ -932,8 +932,12 @@ Public Class AppConfiguration
             skinStream = File.OpenRead(path)
         End If
 
-        Skin.Load(skinStream)
+        Dim ignored = Skin.Load(skinStream)
         skinStream.Close()
+
+        For Each name In ignored
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError("Skin: setting ""{0}"" not known or not readable, ignored.", name)
+        Next
     End Sub
 
 #End Region

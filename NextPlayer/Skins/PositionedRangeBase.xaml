@@ -89,9 +89,9 @@
 
 	<Style x:Key="PositionedRangeBaseStyle" TargetType="{x:Type res:PositionedRangeBase}">
 		<Setter Property="Template" Value="{DynamicResource PathSliderControlTemplate}"/>
-		<Setter Property="Foreground" Value="{DynamicResource ActionButtonPlainBrush}"/>
+		<Setter Property="Foreground" Value="{DynamicResource ProducerPlainBrush}"/>
 		<Setter Property="Background" Value="{DynamicResource GraphicsBrush}"/>
-		<Setter Property="BorderBrush" Value="{DynamicResource GraphicsFrameBrush}"/>
+		<Setter Property="BorderBrush" Value="Transparent"/>
 		<Setter Property="ForegroundBorderBrush" Value="{Binding BorderBrush, RelativeSource={RelativeSource Self}}"/>
 		<Setter Property="MouseOverToolTip"
 				Value="{Binding MouseOverValue, RelativeSource={RelativeSource Self},

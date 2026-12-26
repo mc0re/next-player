@@ -5,7 +5,8 @@
 	xmlns:system="clr-namespace:System;assembly=mscorlib">
 
 	<res:ColorChangerConverter x:Key="ColorChangerConverter"/>
-	
+	<res:ContrastingInkConverter x:Key="ContrastingInkConverter"/>
+
 	
 	<!-- General opacity settings -->
 	<system:Double x:Key="DisabledElementOpacity">0.6</system:Double>
@@ -22,7 +23,6 @@
 	<SolidColorBrush x:Key="BackgroundBrush" Color="{res:SkinColorBinding MainBackgroundColor}"/>
 	<SolidColorBrush x:Key="FrameBrush" Color="{res:SkinColorBinding FrameColor}"/>
 	<SolidColorBrush x:Key="GraphicsBrush" Color="{res:SkinColorBinding GraphicsColor}"/>
-	<SolidColorBrush x:Key="GraphicsFrameBrush" Color="{res:SkinColorBinding GraphicsFrameColor}"/>
 	<SolidColorBrush x:Key="GraphicsMarkBrush" Color="{res:SkinColorBinding GraphicsMarkColor}"/>
 	<SolidColorBrush x:Key="MainTextBrush" Color="{res:SkinColorBinding MainTextColor}"/>
 	<SolidColorBrush x:Key="AttentionBrush" Color="{res:SkinColorBinding AttentionColor}"/>
@@ -48,7 +48,121 @@
 	<SolidColorBrush x:Key="PlayFromMarkBrush" Color="{res:SkinColorBinding PlayFromMarkColor}"/>
 	
 	<SolidColorBrush x:Key="DisabledTextBrush" Color="{res:SkinColorBinding DisabledTextColor}"/>
-	
+
+
+	<!-- Switches and icons: frame and image of a switch, the fill of one that is on, the group's icons on a row -->
+
+	<SolidColorBrush x:Key="TimelineBrush" Color="{res:SkinColorBinding TimelineColor}"/>
+	<SolidColorBrush x:Key="DelayReferenceBrush" Color="{res:SkinColorBinding DelayReferenceColor}"/>
+	<SolidColorBrush x:Key="EffectTargetBrush" Color="{res:SkinColorBinding EffectTargetColor}"/>
+	<SolidColorBrush x:Key="SwitchBrush" Color="{res:SkinColorBinding SwitchColor}"/>
+
+
+	<!-- Inks: on a fill without a pair of its own, the window's text or back colour, whichever contrasts more -->
+
+	<SolidColorBrush x:Key="TimelineInkBrush">
+		<SolidColorBrush.Color>
+			<MultiBinding Converter="{StaticResource ContrastingInkConverter}">
+				<res:SkinBinding Path="Skin.TimelineColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainTextColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainBackgroundColor" Mode="OneWay"/>
+			</MultiBinding>
+		</SolidColorBrush.Color>
+	</SolidColorBrush>
+
+
+	<SolidColorBrush x:Key="DelayReferenceInkBrush">
+		<SolidColorBrush.Color>
+			<MultiBinding Converter="{StaticResource ContrastingInkConverter}">
+				<res:SkinBinding Path="Skin.DelayReferenceColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainTextColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainBackgroundColor" Mode="OneWay"/>
+			</MultiBinding>
+		</SolidColorBrush.Color>
+	</SolidColorBrush>
+
+
+	<SolidColorBrush x:Key="EffectTargetInkBrush">
+		<SolidColorBrush.Color>
+			<MultiBinding Converter="{StaticResource ContrastingInkConverter}">
+				<res:SkinBinding Path="Skin.EffectTargetColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainTextColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainBackgroundColor" Mode="OneWay"/>
+			</MultiBinding>
+		</SolidColorBrush.Color>
+	</SolidColorBrush>
+
+
+	<SolidColorBrush x:Key="SwitchInkBrush">
+		<SolidColorBrush.Color>
+			<MultiBinding Converter="{StaticResource ContrastingInkConverter}">
+				<res:SkinBinding Path="Skin.SwitchColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainTextColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainBackgroundColor" Mode="OneWay"/>
+			</MultiBinding>
+		</SolidColorBrush.Color>
+	</SolidColorBrush>
+
+
+	<!-- Edge of the playing and next marks -->
+	<SolidColorBrush x:Key="PlayIndicatorInkBrush">
+		<SolidColorBrush.Color>
+			<MultiBinding Converter="{StaticResource ContrastingInkConverter}">
+				<res:SkinBinding Path="Skin.PlayIndicatorColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainTextColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainBackgroundColor" Mode="OneWay"/>
+			</MultiBinding>
+		</SolidColorBrush.Color>
+	</SolidColorBrush>
+
+
+	<!-- Edge of the "play from here" mark: line, pennant, image -->
+	<SolidColorBrush x:Key="PlayFromMarkInkBrush">
+		<SolidColorBrush.Color>
+			<MultiBinding Converter="{StaticResource ContrastingInkConverter}">
+				<res:SkinBinding Path="Skin.PlayFromMarkColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainTextColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainBackgroundColor" Mode="OneWay"/>
+			</MultiBinding>
+		</SolidColorBrush.Color>
+	</SolidColorBrush>
+
+
+	<!-- Image of "Remove all marks" on its round fill in the mark's colour -->
+	<SolidColorBrush x:Key="PlayFromMarkButtonInkBrush">
+		<SolidColorBrush.Color>
+			<MultiBinding Converter="{StaticResource ContrastingInkConverter}" ConverterParameter="Round">
+				<res:SkinBinding Path="Skin.PlayFromMarkColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainTextColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainBackgroundColor" Mode="OneWay"/>
+			</MultiBinding>
+		</SolidColorBrush.Color>
+	</SolidColorBrush>
+
+
+	<!-- Digit of an armed or playing parallel file -->
+	<SolidColorBrush x:Key="ProducerInkBrush">
+		<SolidColorBrush.Color>
+			<MultiBinding Converter="{StaticResource ContrastingInkConverter}" ConverterParameter="Round">
+				<res:SkinBinding Path="Skin.ProducerColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainTextColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainBackgroundColor" Mode="OneWay"/>
+			</MultiBinding>
+		</SolidColorBrush.Color>
+	</SolidColorBrush>
+
+
+	<!-- Digit of an armed or playing parallel effect; the disc under a point of an effect graph -->
+	<SolidColorBrush x:Key="EffectInkBrush">
+		<SolidColorBrush.Color>
+			<MultiBinding Converter="{StaticResource ContrastingInkConverter}" ConverterParameter="Round">
+				<res:SkinBinding Path="Skin.EffectButtonBackgroundColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainTextColor" Mode="OneWay"/>
+				<res:SkinBinding Path="Skin.MainBackgroundColor" Mode="OneWay"/>
+			</MultiBinding>
+		</SolidColorBrush.Color>
+	</SolidColorBrush>
+
 	
 	<!-- Buttons -->
 	
@@ -93,18 +207,6 @@
 		<GradientStop Color="{res:SkinColorBinding ActionButtonBackgroundColor, ConverterParameter=0}" Offset="0.7"/>
 		<GradientStop Color="{res:SkinColorBinding ActionButtonBackgroundColor, ConverterParameter=0.5}" Offset="0.85"/>
 		<GradientStop Color="{res:SkinColorBinding ActionButtonBackgroundColor, ConverterParameter=-0.2}" Offset="1"/>
-	</RadialGradientBrush>
-
-	
-	<RadialGradientBrush x:Key="ButtonPlayingBackgroundBrush" RadiusY="1" RadiusX="1" Center="0.5,1" >
-		<RadialGradientBrush.RelativeTransform>
-			<RotateTransform Angle="-18" CenterY="0.5" CenterX="0.5"/>
-		</RadialGradientBrush.RelativeTransform>
-
-		<GradientStop Color="{res:SkinColorBinding AttentionColor, ConverterParameter=0}" Offset="0"/>
-		<GradientStop Color="{res:SkinColorBinding AttentionColor, ConverterParameter=0.24}" Offset="0.7"/>
-		<GradientStop Color="{res:SkinColorBinding AttentionColor, ConverterParameter=0.7}" Offset="0.85"/>
-		<GradientStop Color="{res:SkinColorBinding AttentionColor, ConverterParameter=0}" Offset="1"/>
 	</RadialGradientBrush>
 
 
@@ -198,5 +300,41 @@
 		<GradientStop Color="{res:SkinColorBinding SecondaryActionButtonColor, ConverterParameter=-0.1}" Offset="0.22"/>
 		<GradientStop Color="{res:SkinColorBinding SecondaryActionButtonColor, ConverterParameter=-0.4}" Offset="1"/>
 	</LinearGradientBrush>
-	
+
+
+	<!-- A square toggle that is on: lit with its symbol colour -->
+	<LinearGradientBrush x:Key="RectButtonLitBackgroundBrush" EndPoint="0.5,1" StartPoint="0.5,0">
+		<GradientStop Color="{res:SkinColorBinding SecondaryButtonTextColor, ConverterParameter=0}" Offset="0"/>
+		<GradientStop Color="{res:SkinColorBinding SecondaryButtonTextColor, ConverterParameter=0.4}" Offset="0.1"/>
+		<GradientStop Color="{res:SkinColorBinding SecondaryButtonTextColor, ConverterParameter=0.1}" Offset="0.22"/>
+		<GradientStop Color="{res:SkinColorBinding SecondaryButtonTextColor, ConverterParameter=-0.2}" Offset="1"/>
+	</LinearGradientBrush>
+
+
+	<!-- Buttons of the marks: "Start", "Stop", "Set next", "Set mark", "Remove mark" -->
+
+	<LinearGradientBrush x:Key="MarkButtonBackgroundBrush" EndPoint="0.5,1" StartPoint="0.5,0">
+		<GradientStop Color="{res:SkinColorBinding MarkButtonColor, ConverterParameter=0}" Offset="0"/>
+		<GradientStop Color="{res:SkinColorBinding MarkButtonColor, ConverterParameter=0.4}" Offset="0.1"/>
+		<GradientStop Color="{res:SkinColorBinding MarkButtonColor, ConverterParameter=0.1}" Offset="0.22"/>
+		<GradientStop Color="{res:SkinColorBinding MarkButtonColor, ConverterParameter=-0.2}" Offset="1"/>
+	</LinearGradientBrush>
+
+
+	<LinearGradientBrush x:Key="MarkButtonPressedBackgroundBrush" EndPoint="0.5,1" StartPoint="0.5,0">
+		<GradientStop Color="{res:SkinColorBinding MarkButtonColor, ConverterParameter=-0.2}" Offset="0"/>
+		<GradientStop Color="{res:SkinColorBinding MarkButtonColor, ConverterParameter=0.2}" Offset="0.1"/>
+		<GradientStop Color="{res:SkinColorBinding MarkButtonColor, ConverterParameter=-0.1}" Offset="0.22"/>
+		<GradientStop Color="{res:SkinColorBinding MarkButtonColor, ConverterParameter=-0.4}" Offset="1"/>
+	</LinearGradientBrush>
+
+
+	<!-- "Start" and "Set next" that are on: lit with the playing colour -->
+	<LinearGradientBrush x:Key="PlayIndicatorLitBackgroundBrush" EndPoint="0.5,1" StartPoint="0.5,0">
+		<GradientStop Color="{res:SkinColorBinding PlayIndicatorColor, ConverterParameter=0}" Offset="0"/>
+		<GradientStop Color="{res:SkinColorBinding PlayIndicatorColor, ConverterParameter=0.4}" Offset="0.1"/>
+		<GradientStop Color="{res:SkinColorBinding PlayIndicatorColor, ConverterParameter=0.1}" Offset="0.22"/>
+		<GradientStop Color="{res:SkinColorBinding PlayIndicatorColor, ConverterParameter=-0.2}" Offset="1"/>
+	</LinearGradientBrush>
+
 </ResourceDictionary>

@@ -376,6 +376,76 @@ Public Class ConverterTest
 
 
     <TestMethod(), TestCategory("Converters")>
+    Public Sub ContrastingInkConverter_DarkFill_FirstInk()
+        Dim target As New ContrastingInkConverter()
+        Dim fill = CType(ColorConverter.ConvertFromString("#FF282828"), Color)
+        Dim first = CType(ColorConverter.ConvertFromString("#FFD3D3D3"), Color)
+        Dim second = CType(ColorConverter.ConvertFromString("#FF000000"), Color)
+
+        Dim actual = target.Convert(New Object() {fill, first, second}, GetType(Color), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(first, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ContrastingInkConverter_LightFill_SecondInk()
+        Dim target As New ContrastingInkConverter()
+        Dim fill = CType(ColorConverter.ConvertFromString("#FFEAFC56"), Color)
+        Dim first = CType(ColorConverter.ConvertFromString("#FFD3D3D3"), Color)
+        Dim second = CType(ColorConverter.ConvertFromString("#FF282828"), Color)
+
+        Dim actual = target.Convert(New Object() {fill, first, second}, GetType(Color), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(second, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ContrastingInkConverter_FlatViolet_FirstInk()
+        Dim target As New ContrastingInkConverter()
+        Dim fill = CType(ColorConverter.ConvertFromString("#FF7F19FA"), Color)
+        Dim first = CType(ColorConverter.ConvertFromString("#FFD3D3D3"), Color)
+        Dim second = CType(ColorConverter.ConvertFromString("#FF282828"), Color)
+
+        Dim actual = target.Convert(New Object() {fill, first, second}, GetType(Color), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(first, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ContrastingInkConverter_RoundViolet_SecondInk()
+        Dim target As New ContrastingInkConverter()
+        Dim fill = CType(ColorConverter.ConvertFromString("#FF7F19FA"), Color)
+        Dim first = CType(ColorConverter.ConvertFromString("#FFD3D3D3"), Color)
+        Dim second = CType(ColorConverter.ConvertFromString("#FF282828"), Color)
+
+        Dim actual = target.Convert(New Object() {fill, first, second}, GetType(Color), "Round", CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(second, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ContrastingInkConverter_NotAColour_Unset()
+        Dim target As New ContrastingInkConverter()
+        Dim fill = CType(ColorConverter.ConvertFromString("#FF282828"), Color)
+        Dim second = CType(ColorConverter.ConvertFromString("#FF000000"), Color)
+
+        Dim actual = target.Convert(New Object() {fill, Nothing, second}, GetType(Color), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(DependencyProperty.UnsetValue, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ContrastingInkConverter_BlackWhite_21()
+        Assert.AreEqual(21.0, ContrastingInkConverter.ContrastRatio(Colors.Black, Colors.White), 0.001)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
     Public Sub CapsCentringConverter_SegoeUI_Up()
         Dim target As New CapsCentringConverter()
 

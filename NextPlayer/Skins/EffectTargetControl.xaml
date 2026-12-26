@@ -10,24 +10,24 @@
 
 	<ControlTemplate x:Key="EffectTargetControlTemplate" TargetType="{x:Type res:EffectTargetControl}">
 		<StackPanel Orientation="Horizontal">
-			<ToggleButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+			<ToggleButton Style="{DynamicResource EffectTargetSwitchStyle}"
 						  Content="{DynamicResource EffectToLastMainImage}"
 						  IsChecked="{Binding EffectTargetMain, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Last}"
 						  ToolTip="Target last main-line producer"/>
 
-			<ToggleButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+			<ToggleButton Style="{DynamicResource EffectTargetSwitchStyle}"
 						  Content="{DynamicResource EffectToAllMainImage}"
 						  IsChecked="{Binding EffectTargetMain, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=All}"
 						  ToolTip="Target all playing main-line producers"/>
 
 			<Grid Width="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource MarginBetweenGroupsConverter}}"/>
 			
-			<ToggleButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+			<ToggleButton Style="{DynamicResource EffectTargetSwitchStyle}"
 						  Content="{DynamicResource EffectToLastParallelImage}"
 						  IsChecked="{Binding EffectTargetParallel, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Last}"
 						  ToolTip="Target last parallel-line producer"/>
 
-			<ToggleButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+			<ToggleButton Style="{DynamicResource EffectTargetSwitchStyle}"
 						  Content="{DynamicResource EffectToAllParallelImage}"
 						  IsChecked="{Binding EffectTargetParallel, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=All}"
 						  ToolTip="Target all playing parallel-line producers"/>

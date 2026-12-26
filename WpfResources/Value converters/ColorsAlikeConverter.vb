@@ -87,7 +87,7 @@ Public Class ColorsAlikeConverter
     ''' The mean colour of a gradient along its axis from offset 0 to 1; before the first and after the last stop the
     ''' end colours continue.
     ''' </summary>
-    Private Shared Function MeanColor(stops As GradientStopCollection) As Color
+    Friend Shared Function MeanColor(stops As GradientStopCollection) As Color
         Dim sorted = stops.OrderBy(Function(s) s.Offset).ToList()
         Dim offsets As New List(Of Double) From {0.0}
         Dim colors As New List(Of Color) From {sorted.First().Color}

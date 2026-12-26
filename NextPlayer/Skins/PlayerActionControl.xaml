@@ -271,13 +271,13 @@
                                    ToolTip="Playback position"/>
 
 						<StackPanel Grid.Column="1" Orientation="Horizontal">
-							<Button Name="SetMarkButton" Style="{DynamicResource SquareImageButtonStyle}" Height="22"
+							<Button Name="SetMarkButton" Style="{DynamicResource MarkButtonStyle}" Height="22"
 									Content="{DynamicResource PlayFromMarkImage}"
 									Command="{StaticResource SetPlayFromMarkCommand}" CommandParameter="{Binding}"
 									ToolTipService.ShowOnDisabled="True"
 									ToolTip="Set &quot;play from here&quot; mark at the playback position"/>
 
-							<Button Style="{DynamicResource SquareImageButtonStyle}" Height="22"
+							<Button Style="{DynamicResource MarkButtonStyle}" Height="22"
 									Content="{DynamicResource PlayFromMarkRemoveImage}"
 									Command="{StaticResource RemovePlayFromMarkCommand}" CommandParameter="{Binding}"
 									ToolTipService.ShowOnDisabled="True"

@@ -28,9 +28,6 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
 - Level meter in the "Physical channel" editor: the measurement exists (`output-smoke-test.md`); Anna designs,
   Wendy builds. The smoke test on the output: Vibeke (playlist with tones, scenarios; `player.ps1 start -Copy
   -Levels` and `Get-OutputLevels` exist).
-- Skin colours: Anna's review (`C:\Temp\next-player\skin-colours\round1\skin-colours.md`), eight numbered
-  decisions pending (the "Remove selected point" button on a window-colour fill, the mark buttons the same, a grey
-  graph colour for Black and white, pressed setting toggles inverted, the skin editor's captions and groups).
 - A disabled number field draws its text in the frame colour instead of the disabled text colour
   (`NextPlayer/Skins/NumericUpDown.xaml:131`). Reading, Anna. To be corrected with the next view change.
 - Task files not started: `recent-playlists.md` (Anna first), `sound-outside-room.md`.
@@ -170,12 +167,6 @@ built.
 
 ## UI
 
-- The icon of "Big Ben chime, 5 sec after start" in the playlist looks faded although the item is enabled; the text
-  of the row is normal; when the item is disabled the icon is faded even more (the user, 2026-12-26, "All features
-  example"). Cause (Wendy): it is the "reference icon" of a parallel item that starts by itself (clock, tool tip
-  "After playing for 00:00:05"), drawn at `ReferenceIconOpacity` (default 0.6, since the first commit); a disabled
-  row dims everything by `DisabledElementOpacity` on top (`NextPlayer/Skins/PlaylistControl.xaml:92-153`, `:556`).
-  To decide: show the icon at full strength on enabled rows (default 1).
 - A right click on a playing waveform sets the control's `Value` to 0 without seeking
   (`PositionedRangeBase.RightButtonPressed`, overridable now; `PlayPositionControl` does not override it). Reading,
   Anna.
@@ -234,10 +225,19 @@ built.
 - The message list always shows its horizontal scroll bar (`ScrollViewer.HorizontalScrollBarVisibility="Visible"`,
   `NextPlayer/Skins/MessageLogControl.xaml:154`): at its smallest height (80 DIP, when it gives way to the editor of
   a file in a low window) only about two lines are left. Run 2026-12-23 (`play-from-here-mark\round5\07-*`), Wendy.
-- `AppConfiguration.ReferenceIconOpacity` (a `Double`, default 0.6) returns `CInt(GetValue(...))`, i.e. 0 or 1: the
-  playlist's reference icons bind to the dependency property and show 0.6, but any code reading the CLR property
-  (a property grid, a serializer) sees 1; whether the settings save reads it was not checked.
-  `NextPlayer/Configuration/AppConfiguration.vb:139`. Reading, Wendy.
+- `AppConfiguration.ReferenceIconOpacity` is no longer read: the reference icons of the playlist are drawn at full
+  strength (skin streamlining). The property is still saved in the user settings and its getter returns
+  `CInt(GetValue(...))`, i.e. 0 or 1. It can go (Claus). `NextPlayer/Configuration/AppConfiguration.vb:128-150`.
+  Wendy.
+- A skin file loaded at start-up reports its ignored attributes to nobody: `LoadSkinFromAppConfig` runs in the
+  constructor of `AppConfiguration.Instance`, before `PlayerWindow` registers the `IMessageLog`
+  (`PlayerWindow.xaml.vb:498`); only a skin chosen later in the settings dialog lists them in the message list.
+  `NextPlayer/Configuration/AppConfiguration.vb:938`. Reading, Wendy.
+- The 12 px effect buttons on a file row (`EffectListControl.xaml`) use the playing template of the large parallel
+  button scaled down: band, gap and cut are below a pixel each, the digit unreadable (off-screen
+  `C:\Temp\next-player\skin-streamline\round3\*-controls.png`, last two buttons). The design wanted "a ring in the
+  playing colour around the dot" without the gap; needs its own small template. `NextPlayer/Skins/Buttons.xaml`
+  (`ParallelPlayingEffectTemplate`). Wendy.
 - A text action with "Scroll" and "Hide" on and a hide time of 0 hides the text at the first tick of its timer,
   although the tool tip says "Hide the text after this period (0 means 'forever')"; without "Scroll" a 0 keeps it
   shown. `PlayerActions/Data models/PlayerActionText.vb:287, 366`. Reading, not run, Donald.
@@ -254,32 +254,10 @@ built.
   the engine holds the first point's value from the start. The panning graph holds it
   (`PointsToPathConverter.HoldsFirstValue`); the volume graph was left as it was.
   `WpfResources/Value converters/PointsToPathConverter.vb:88`. Reading, Anna; Wendy.
-- In the "Black and white" skin a playing parallel's round button looks exactly like an idle one: producer,
-  effect and attention colours are all white, so `ButtonPlayingBackgroundBrush` equals the idle fill (off-screen
-  renders identical). An inverted disc (black fill, white number) would look like the inactive ring, so a third look
-  for a two-colour skin needs a design (Anna). `NextPlayer/Skins/Buttons.xaml:136` (`IsPlaying` trigger of
-  `ParallelPlayFileButtonStyle`), `NextPlayer/Resources/Skins/Black and white.tps`. Off-screen render
-  (`C:\Temp\next-player\bw-toggles\round1\offscreen-after\bw-sheet.png`, rows "parallel"), Wendy.
-- In the "Black and white" skin the next row of the playlist has no frame (`NextFrameColor="#00FFFFFF"`): it is
-  marked only by its status icon and the "Next" panel. `NextPlayer/Resources/Skins/Black and white.tps:10`. Reading,
+- In the "Black and white" skin the lines over the played part of an effect graph (panning centre line, stop bar,
+  both `GraphicsMarkBrush`) are white on the white played part (`EffectPlainBrush`); on the grey area (#808080) they
+  show. Not rendered since the skin streamlining. `NextPlayer/Skins/PointListEditor.xaml:155`, `:162-164`, `:195`.
   Wendy.
-- Effect graph points: every point now sits on a disc of the background colour in every skin (user, 2026-12-26).
-  Left: in Rainbow the point colour #7F19FA has a contrast of only 2.4 on that background (see Anna's skin colour
-  review). `NextPlayer/Skins/PointListEditor.xaml` (`PointControlTemplate`). Wendy.
-- In the "Black and white" skin the effect graphs show no progress and no marks: the played part
-  (`EffectPlainBrush`), the area (`GraphicsBrush`), the panning centre line (`GraphicsMarkBrush`) and the stop bar
-  (`AttentionBrush`) are all white, so only the panning position line can be seen. Needs a colour decision (a darker
-  played part would change the effect buttons too). `NextPlayer/Skins/PointListEditor.xaml:162-164`, `:195`, `:155`.
-  Off-screen render `C:\Temp\next-player\voice-tab\round1\points-after2\bw-points.png`; Wendy.
-- Framed toggles (`ToggleRectButtonTemplate`) shown while a skin is loaded keep their look until toggled: after
-  loading Black and white a pressed X / Start / Next stays black on black (off-screen
-  `C:\Temp\next-player\toggle-bw\round1\real-skin-loaded-later\`); the setting toggles do follow. The converter's
-  inputs are gradient brushes changed in place. `NextPlayer/Skins/Buttons.xaml:327`. Wendy.
-- In DarkSkin the image of a pressed setting toggle (effect operations, modes, line and start types) has a contrast
-  of only 1.4 on its fill: orange `ActionButtonPlainBrush` (#EF8316) on grey `FrameBrush` (#8B8681), 5.6 on the
-  background. Thin images such as `**` and `++` suffer most; the pressed state itself is carried by the fill.
-  `NextPlayer/Skins/Buttons.xaml:281` (`ToggleImageSettingButtonStyle`). Measured by Anna on
-  `C:\Temp\next-player\bw-toggles\round1\after\dark-04-volume-effect.png`.
 - The export window opens at 300 x 300 DIP with a large empty area above the "Export..." button
   (`NextPlayer/Windows/ExportListWindow.xaml:9`); the manual's picture (6.2) shows it so. Donald.
 - A paused track is not marked as paused: its row and the "Now" panel lose the play triangle and look like an idle

@@ -53,6 +53,25 @@
 	</res:TypedTemplateSelector>
 
 	
+	<!-- Tint of the icons of a playlist row: shown on the next or the selected row, in that row's text colour, the
+	     selected one's last. The icons are its opacity mask (a VisualBrush of a box with a transparent back). -->
+	<Style x:Key="RowIconInkStyle" TargetType="{x:Type Rectangle}">
+		<Setter Property="IsHitTestVisible" Value="False"/>
+		<Setter Property="Visibility" Value="Collapsed"/>
+
+		<Style.Triggers>
+			<Trigger Property="res:PlaylistItem.IsNextItem" Value="True">
+				<Setter Property="Fill" Value="{DynamicResource NextForegroundBrush}"/>
+				<Setter Property="Visibility" Value="Visible"/>
+			</Trigger>
+			<Trigger Property="res:PlaylistItem.IsSelectedItem" Value="True">
+				<Setter Property="Fill" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter Property="Visibility" Value="Visible"/>
+			</Trigger>
+		</Style.Triggers>
+	</Style>
+
+
 	<ControlTemplate x:Key="ActionStatusIndicatorTemplate" TargetType="{x:Type res:ActionStatusIndicator}">
 		<Grid Margin="2">
 			<Grid.RowDefinitions>
@@ -64,7 +83,13 @@
 				<ColumnDefinition/>
 			</Grid.ColumnDefinitions>
 
-			<!-- Play status -->
+			<!-- The icons of the row's settings; a transparent back, so that the tint below covers exactly this box -->
+			<Grid x:Name="Icons" Grid.Row="0" Grid.Column="0" Grid.RowSpan="2" Background="Transparent">
+				<Grid.RowDefinitions>
+					<RowDefinition/>
+					<RowDefinition/>
+				</Grid.RowDefinitions>
+
             <Image Grid.Row="0"
                    Source="{DynamicResource ParallelLineImage}"
                    Visibility="{Binding ExecutionType, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=Parallel}"
@@ -90,19 +115,6 @@
 				   Visibility="{Binding ExecutionType, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=MainCrossFade}"
 				   ToolTip="Main, crossfade with previous main"/>
 
-			<Grid Grid.Row="0" Grid.Column="0"
-                  Visibility="{Binding ExecutionType, Converter={StaticResource EnumToCollapsedVisibleConverter}, ConverterParameter=Parallel}">
-					
-				<Image Source="{DynamicResource PlayingImage}"
-					   Visibility="{Binding IsPlaying, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
-					   ToolTip="{Binding PlayPosition,
-									Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='Playing at {0:mm\\:ss}'}"/>
-
-				<Image Source="{DynamicResource NextImage}"
-					   Visibility="{Binding IsNext, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
-					   ToolTip="Next to play"/>
-			</Grid>
-			
 			<!-- Delay type -->
             <Grid Grid.Row="1" Grid.Column="0">
 				<Image Source="{DynamicResource ManualDelayImage}"
@@ -135,7 +147,29 @@
 										Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='End + {0:mm\\:ss}'}"/>
 				</Grid>
 			</Grid>
-			
+			</Grid>
+
+			<!-- On the next or the selected row the icons take that row's text colour -->
+			<Rectangle Grid.Row="0" Grid.Column="0" Grid.RowSpan="2" Style="{DynamicResource RowIconInkStyle}">
+				<Rectangle.OpacityMask>
+					<VisualBrush Visual="{Binding ElementName=Icons}"/>
+				</Rectangle.OpacityMask>
+			</Rectangle>
+
+			<!-- Play status: the marks keep the playing colour, edged in the contrasting ink -->
+			<Grid Grid.Row="0" Grid.Column="0"
+                  Visibility="{Binding ExecutionType, Converter={StaticResource EnumToCollapsedVisibleConverter}, ConverterParameter=Parallel}">
+
+				<Image Source="{DynamicResource PlayingImage}"
+					   Visibility="{Binding IsPlaying, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
+					   ToolTip="{Binding PlayPosition,
+									Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='Playing at {0:mm\\:ss}'}"/>
+
+				<Image Source="{DynamicResource NextImage}"
+					   Visibility="{Binding IsNext, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
+					   ToolTip="Next to play"/>
+			</Grid>
+
 			<ContentControl Grid.Row="0" Grid.Column="1" Grid.RowSpan="2"
 							Content="{Binding}" ContentTemplateSelector="{DynamicResource VolumeBarSelector}"
 							Foreground="{TemplateBinding Foreground}"/>

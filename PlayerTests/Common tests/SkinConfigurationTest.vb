@@ -1,4 +1,5 @@
 ﻿Imports System.IO
+Imports System.Text
 Imports System.Text.RegularExpressions
 Imports System.Windows.Markup
 Imports System.Windows.Media
@@ -74,6 +75,137 @@ Public Class SkinConfigurationTest
         Assert.AreNotEqual(skin.MainTextColor, skin.DisabledTextColor)
     End Sub
 
+
+    <TestMethod>
+    <DataRow("DarkSkin")>
+    <DataRow("Rainbow")>
+    <DataRow("Black and white")>
+    Public Sub SkinLoad_ShippedSkin_NothingIgnored(skinName As String)
+        Dim ignored As IList(Of String) = Nothing
+
+        LoadSkin(File.ReadAllText(SkinFilePath(skinName)), ignored)
+
+        Assert.AreEqual(0, ignored.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SkinLoad_ShippedSkin_NewColoursRead()
+        Dim ignored As IList(Of String) = Nothing
+
+        Dim skin = LoadSkin(File.ReadAllText(SkinFilePath("DarkSkin")), ignored)
+
+        Assert.AreEqual(CType(ColorConverter.ConvertFromString("#FF6FA3FF"), Color), skin.TimelineColor)
+        Assert.AreEqual(CType(ColorConverter.ConvertFromString("#FF76D672"), Color), skin.DelayReferenceColor)
+        Assert.AreEqual(CType(ColorConverter.ConvertFromString("#FF63C9C0"), Color), skin.EffectTargetColor)
+        Assert.AreEqual(CType(ColorConverter.ConvertFromString("#FFEF8316"), Color), skin.SwitchColor)
+        Assert.AreEqual(CType(ColorConverter.ConvertFromString("#FF403E3B"), Color), skin.MarkButtonColor)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SkinLoad_UnknownAttribute_Ignored()
+        Dim text = File.ReadAllText(SkinFilePath("Black and white")).Replace("<SkinConfiguration", "<SkinConfiguration NoSuchColor=""#FF010203""")
+        Dim ignored As IList(Of String) = Nothing
+
+        Dim skin = LoadSkin(text, ignored)
+
+        CollectionAssert.AreEqual(New String() {"NoSuchColor"}, ignored.ToArray())
+        Assert.AreEqual(Colors.Black, skin.MainBackgroundColor)
+        Assert.AreEqual(Colors.White, skin.PlayIndicatorColor)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SkinLoad_UnreadableValue_DefaultKept()
+        Dim fileText = File.ReadAllText(SkinFilePath("Black and white"))
+        Dim text = fileText.Replace(vbTab & "FrameColor=""#FFFFFFFF""", vbTab & "FrameColor=""no colour""")
+        Assert.AreNotEqual(fileText, text)
+        Dim ignored As IList(Of String) = Nothing
+
+        Dim skin = LoadSkin(text, ignored)
+
+        CollectionAssert.AreEqual(New String() {"FrameColor"}, ignored.ToArray())
+        Assert.AreEqual(New SkinConfiguration().FrameColor, skin.FrameColor)
+        Assert.AreEqual(Colors.White, skin.MainTextColor)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SkinLoad_MissingColour_DefaultOfNewSkin()
+        Dim fileText = File.ReadAllText(SkinFilePath("Black and white"))
+        Dim text = Regex.Replace(fileText, "\s+FrameColor=""[^""]*""", String.Empty)
+        Assert.AreNotEqual(fileText, text)
+        Dim ignored As IList(Of String) = Nothing
+
+        Dim skin = LoadSkin(text, ignored)
+
+        Assert.AreEqual(0, ignored.Count)
+        Assert.AreEqual(New SkinConfiguration().FrameColor, skin.FrameColor)
+        Assert.AreEqual(Colors.White, skin.SelectedFrameColor)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SkinLoad_OldFile_NewColoursFromOldPlaces()
+        Dim text = File.ReadAllText(SkinFilePath("Rainbow"))
+
+        For Each name In New String() {"TimelineColor", "DelayReferenceColor", "EffectTargetColor", "SwitchColor", "MarkButtonColor"}
+            Dim reduced = Regex.Replace(text, "\s+" & name & "=""[^""]*""", String.Empty)
+            Assert.AreNotEqual(text, reduced)
+            text = reduced
+        Next
+
+        Dim ignored As IList(Of String) = Nothing
+
+        Dim skin = LoadSkin(text, ignored)
+
+        Assert.AreEqual(skin.AttentionColor, skin.TimelineColor)
+        Assert.AreEqual(skin.ActionButtonBackgroundColor, skin.DelayReferenceColor)
+        Assert.AreEqual(skin.EffectButtonBackgroundColor, skin.EffectTargetColor)
+        Assert.AreEqual(skin.ActionButtonBackgroundColor, skin.SwitchColor)
+        Assert.AreEqual(skin.SecondaryActionButtonColor, skin.MarkButtonColor)
+        Assert.AreEqual(CType(ColorConverter.ConvertFromString("#FFFF0004"), Color), skin.TimelineColor)
+        Assert.AreEqual(CType(ColorConverter.ConvertFromString("#FF704378"), Color), skin.MarkButtonColor)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SkinSave_GraphicsFrameColor_NotWritten()
+        Dim bytes As Byte()
+        Dim saved As New SkinConfiguration()
+
+        Using strm As New MemoryStream()
+            saved.Save(strm)
+            bytes = strm.ToArray()
+        End Using
+
+        Dim xml = Encoding.UTF8.GetString(bytes)
+        Assert.IsFalse(xml.Contains("GraphicsFrameColor"))
+        StringAssert.Contains(xml, "TimelineColor=""#FF6FA3FF""")
+        StringAssert.Contains(xml, "MarkButtonColor=")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SkinSave_SaveAndLoad_Kept()
+        Dim saved As New SkinConfiguration() With {.TimelineColor = Color.FromRgb(1, 2, 3), .SwitchColor = Color.FromRgb(4, 5, 6)}
+        Dim bytes As Byte()
+
+        Using strm As New MemoryStream()
+            saved.Save(strm)
+            bytes = strm.ToArray()
+        End Using
+
+        Dim ignored As IList(Of String) = Nothing
+
+        Dim skin = LoadSkin(Encoding.UTF8.GetString(bytes), ignored)
+
+        Assert.AreEqual(Color.FromRgb(1, 2, 3), skin.TimelineColor)
+        Assert.AreEqual(Color.FromRgb(4, 5, 6), skin.SwitchColor)
+        Assert.AreEqual(0, ignored.Count)
+    End Sub
+
 #End Region
 
 
@@ -82,6 +214,18 @@ Public Class SkinConfigurationTest
     ' Reads a skin as SkinConfiguration.Load does, without its message box on failure.
     Private Shared Function ParseSkin(text As String) As SkinConfiguration
         Return CType(XamlReader.Parse(text), SkinConfiguration)
+    End Function
+
+
+    ' Reads a skin with SkinConfiguration.Load.
+    Private Shared Function LoadSkin(text As String, ByRef ignored As IList(Of String)) As SkinConfiguration
+        Dim skin As New SkinConfiguration()
+
+        Using strm As New MemoryStream(Encoding.UTF8.GetBytes(text))
+            ignored = skin.Load(strm)
+        End Using
+
+        Return skin
     End Function
 
 

@@ -387,7 +387,6 @@
 								ToolTipService.ShowOnDisabled="True" ToolTip="Start the playlist in passive mode"/>
 
                         <Button Style="{DynamicResource RemoveAllMarksButtonStyle}"
-								Content="{DynamicResource RemoveAllMarksButtonImage}"
 								Command="{StaticResource RemoveAllPlayFromMarksCommand}"
 								ToolTipService.ShowOnDisabled="True" ToolTip="Remove all &quot;play from here&quot; marks"/>
                     </StackPanel>

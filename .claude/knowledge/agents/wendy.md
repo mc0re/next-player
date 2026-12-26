@@ -193,9 +193,9 @@
   lane `SetValue` by UI Automation, buttons enabled within 0.3 s, no input.
 - Playlist row look: title colour from `PlaylistTextStyle` (`Skins/Texts.xaml`): `MainTextBrush`, `ManualStartBrush`
   for manual main items, `ActiveTextBrush` for `IsActiveParallel` (manual parallels with a key), `IsActive`,
-  `IsPlaying`; a disabled item dims the whole row (`Opacity` 0.6, `PlaylistItemContainerStyle`). Reference icons of
-  triggered parallels are always at `ReferenceIconOpacity` 0.6; the play triangle of the status indicator is shown
-  for main items only.
+  `IsPlaying`; on the next and the selected row the row's text colour wins (font kept); a disabled item dims the
+  whole row (`Opacity` 0.6, `PlaylistItemContainerStyle`). Reference icons of triggered parallels are at full
+  strength; the play triangle of the status indicator is shown for main items only.
 - Add bar (`PlayerWindow.xaml`, left pane row 2; `.claude/tasks/add-bar.md`): `AddFlyoutButton` / `AddFlyoutRow` /
   `AddPlaceButton` (`WpfResources/Controls`). A flyout's rows are logical children of the window (property element
   `FlyoutContent`), so the window's bindings (`AddPlacement.DefaultPlace`) and routed commands reach them; they live
@@ -304,11 +304,9 @@
 
 ## Skins and toggles
 
-- Toggle looks: setting toggles (`ToggleSettingButtonTemplate`) fill with `FrameBrush`; text and image toggles with a
-  frame (`ToggleRectButtonTemplate`) switch between `RectButtonBackgroundBrush` and `RectButtonPressedBackgroundBrush`.
-  Where those colours cannot be told apart (Black and white), `ColorsAlikeConverter` (`WpfResources`) switches on an
-  inverted look: `InvertedContent`, a rectangle masked by a `VisualBrush` of the content box (transparent background,
-  so the brush bounds are the layout box), laid over the content. Skins with distinct colours stay byte-identical.
+- Toggle looks (see "Skin colours after the streamlining"): the inverted content is always used when on:
+  `InvertedContent`, a rectangle masked by a `VisualBrush` of the content box (transparent background, so the brush
+  bounds are the layout box), laid over the content. `ColorsAlikeConverter` is left only in `AddPlaceButton.xaml`.
 - `ElementName` does not resolve in the conditions of `ControlTemplate` triggers (they bind on the templated parent):
   bind the value on a template element (`Tag`) and trigger with `SourceName`; a typed value needs a resource
   (`TrueValue`, `system:Boolean`), the string "True" does not equal a Boolean `Tag`.
@@ -399,9 +397,6 @@
   skin, element tree with brushes; `MaxDropDownWidth` 250). Toolkit theme templates resolve there (app-load's
   `AssemblyResolve`); a bare PowerShell without it gets no template. Never `Window.Show()` for a dump: it takes the
   foreground.
-- Playlist reference icons (clock / action / producer for parallels with an automatic start) are at
-  `ReferenceIconOpacity` 0.6 by design since the first commit; a disabled row multiplies with
-  `DisabledElementOpacity`.
 - UI Automation of the pop-up: it is a `Popup` HWND of the process, not under any window element; find it among the
   visible windows (`FromHandle`, class `Popup`, holding `PART_HexadecimalTextBox`; tool tips are `Popup`s too). R G B
   A fields are `PART_TextBox` (ValuePattern works, colour applies at once). Open by `TogglePattern.Toggle` on the
@@ -459,7 +454,42 @@
 - Other sessions may edit the tree while I work (audio, manual and wording files changed during this task): check
   `git status` before reporting and name only my own files.
 
+## Skin colours after the streamlining
+
+- 35 colours. `SkinConfiguration.Load` is forgiving (returns the ignored attribute names); every colour field has
+  DarkSkin's value as initializer; the five later colours (`TimelineColor`, `DelayReferenceColor`,
+  `EffectTargetColor`, `SwitchColor`, `MarkButtonColor`) take the colour drawn in their place before when a file
+  lacks them (`SetLaterColors`). `GraphicsFrameColor` is kept but `DesignerSerializationVisibility.Hidden` (not
+  saved, not drawn, no brush). A new colour: property + initializer + `SetLaterColors` if old files need a look, the
+  three `.tps`, a brush in `Colors.xaml`, a row in the skin editor.
+- Inks (rule 4): `ContrastingInkConverter` (values fill, text, back; "Round" judges the round gradient's mean) in
+  `Colors.xaml` brushes `*InkBrush` (MultiBinding of `<res:SkinBinding Path="Skin.X" Mode="OneWay"/>`).
+- Flat switch (`ToggleSettingButtonTemplate`): frame = `BorderBrush` (the group brush), image draws in its own pen
+  (the images use the group brushes), on = filled with `BorderBrush`, content masked in `Foreground` (the ink).
+  Group styles `TimelineSwitchStyle`, `DelayReferenceSwitchStyle`, `EffectTargetSwitchStyle`; text switches
+  (`ToggleTextButtonStyle`) draw their text in `BorderBrush`, so a local content template must bind that, not
+  `Foreground`. Raised toggle (`ToggleRectButtonTemplate`): on = `ToggleLook.LitBackground`, content in the
+  toggle's `Background`.
+- Rule 3 (next / selected row): `PlaylistItem.IsNextItem` / `IsSelectedItem` are inherited attached properties set
+  by the container style; `MainTextStyle`, `PlaylistTextStyle`, the inactive parallel button and `RowIconInkStyle`
+  (a rectangle masked by a `VisualBrush` of a transparent-back icon box) react to them. Trigger on them with
+  `<Trigger Property="res:PlaylistItem.IsNextItem">`: a `DataTrigger` with the binding path
+  `(res:PlaylistItem.IsNextItem)` stayed unresolved off-screen (the path keeps the prefix as text; it worked only
+  after some other XAML with the `res` prefix had been parsed), the plain trigger compiles and works.
+- Off-screen sheet of rows (fake data context with the real enums), switches, mark buttons, parallel buttons and the
+  skin editor in the three skins: `C:\Temp\next-player\skin-streamline\round3\scripts\render-round3.ps1`. The
+  editor's `SkinEditorStyle` binds `DataContext` TwoWay to `IConfiguration.Skin`, which the skill's `FakeConfig`
+  cannot set: render with `SkinEditorTemplate` and `Skin` set directly. Real controls in a render need
+  `Command = $null` and local `Visibility`/`IsEnabled`/`Content` where their style binds them to an action.
+- The skin editor's preview is a horizontal row of samples per colour row, real controls where a control shows the
+  combination (switches, lit toggles, mark buttons, parallel buttons), wrapped in a `Border` with the tool tip
+  (`SkinPreviewControlTileStyle`) and `IsHitTestVisible="False"` on the control.
+
+
 ## Files and checks
+
+- A long block of a tracked XAML file (the skin editor template, 500 lines) is replaced best by a scratch script:
+  probe write access, `.bak`, check anchor lines, splice, write with the original BOM and CRLF, count bare LF.
 
 - The Write tool creates files without BOM and with LF: convert new files to UTF-8 with BOM and CRLF with a
   scratch script, then check every touched file for BOM and bare LF.

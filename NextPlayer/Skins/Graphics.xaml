@@ -17,13 +17,28 @@
 		 EndLineCap="Square"  StartLineCap="Square"/>
 
 	
-	<Pen x:Key="IconOutlinePen"
-		 Brush="{DynamicResource ButtonTextBrush}" LineJoin="Round"
+	<!-- Edge of the playing and next marks: the contrasting ink, so that the mark shows on a row, a graph and a fill -->
+	<Pen x:Key="PlayIndicatorOutlinePen"
+		 Brush="{DynamicResource PlayIndicatorInkBrush}"
+		 Thickness="9" LineJoin="Round"
 		 EndLineCap="Round" StartLineCap="Round"/>
 
-	
+
+	<Pen x:Key="PlayFromMarkOutlinePen"
+		 Brush="{DynamicResource PlayFromMarkInkBrush}"
+		 Thickness="9" LineJoin="Round"
+		 EndLineCap="Round" StartLineCap="Round"/>
+
+
+	<!-- Switches and icons that are no timeline, delay reference or effect target -->
 	<Pen x:Key="PlaylistIconPen"
-		 Brush="{DynamicResource ActionButtonPlainBrush}"
+		 Brush="{DynamicResource SwitchBrush}"
+		 Thickness="20" LineJoin="Round"
+		 EndLineCap="Round" StartLineCap="Round"/>
+
+
+	<Pen x:Key="DelayReferenceIconPen"
+		 Brush="{DynamicResource DelayReferenceBrush}"
 		 Thickness="20" LineJoin="Round"
 		 EndLineCap="Round" StartLineCap="Round"/>
 
@@ -41,13 +56,13 @@
 
 
 	<Pen x:Key="ExecutionTypePen"
-		 Brush="{DynamicResource AttentionBrush}"
+		 Brush="{DynamicResource TimelineBrush}"
 		 Thickness="20" LineJoin="Miter"
 		 EndLineCap="Square" StartLineCap="Square"/>
 
 
 	<Pen x:Key="EffectThinPen"
-		 Brush="{DynamicResource EffectPlainBrush}"
+		 Brush="{DynamicResource EffectTargetBrush}"
 		 Thickness="1" LineJoin="Miter"
 		 EndLineCap="Square" StartLineCap="Square"/>
 
@@ -358,6 +373,26 @@
 	</DrawingImage>
 
 
+	<!-- The same on the button's fill in the mark's colour, in the contrasting ink -->
+	<DrawingImage x:Key="RemoveAllMarksButtonInkImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<GeometryDrawing>
+					<GeometryDrawing.Pen>
+						<Pen Brush="{DynamicResource PlayFromMarkButtonInkBrush}"
+							 Thickness="20" LineJoin="Round"
+							 EndLineCap="Round" StartLineCap="Round"/>
+					</GeometryDrawing.Pen>
+
+					<GeometryDrawing.Geometry>
+						<PathGeometry Figures="M 0,0 V 100  M 35,5 V 95 L 100,50 Z  M -10,100 L 110,0"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
+
     <DrawingImage x:Key="RelativeVolumeUpButtonImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
@@ -421,7 +456,7 @@
 	<DrawingImage x:Key="PlayingImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Brush="{DynamicResource PlayIndicatorBrush}" Pen="{DynamicResource IconOutlinePen}">
+				<GeometryDrawing Brush="{DynamicResource PlayIndicatorBrush}" Pen="{DynamicResource PlayIndicatorOutlinePen}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 0,0 V 100 L 83,50 Z"/>
 					</GeometryDrawing.Geometry>
@@ -434,7 +469,7 @@
     <DrawingImage x:Key="StopImage">
         <DrawingImage.Drawing>
             <DrawingGroup>
-                <GeometryDrawing Brush="{DynamicResource PlayIndicatorBrush}" Pen="{DynamicResource IconOutlinePen}">
+                <GeometryDrawing Brush="{DynamicResource PlayIndicatorBrush}" Pen="{DynamicResource PlayIndicatorOutlinePen}">
                     <GeometryDrawing.Geometry>
                         <PathGeometry Figures="M 0,0 V 100 H 100 V 0 Z"/>
                     </GeometryDrawing.Geometry>
@@ -447,7 +482,7 @@
     <DrawingImage x:Key="NextImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Brush="{DynamicResource PlayIndicatorBrush}" Pen="{DynamicResource IconOutlinePen}">
+				<GeometryDrawing Brush="{DynamicResource PlayIndicatorBrush}" Pen="{DynamicResource PlayIndicatorOutlinePen}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 0,0 V 100 L 83,50 Z  M 85,0 V 100 H 110 V 0 H 85"/>
 					</GeometryDrawing.Geometry>
@@ -461,7 +496,7 @@
 	<DrawingImage x:Key="PlayFromMarkImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Brush="{DynamicResource PlayFromMarkBrush}" Pen="{DynamicResource IconOutlinePen}">
+				<GeometryDrawing Brush="{DynamicResource PlayFromMarkBrush}" Pen="{DynamicResource PlayFromMarkOutlinePen}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 0,0 V 100 H 25 V 0 Z  M 27,0 V 100 L 110,50 Z"/>
 					</GeometryDrawing.Geometry>
@@ -637,7 +672,7 @@
 	<DrawingImage x:Key="DelayReferencePlayClockImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Pen="{DynamicResource PlaylistIconPen}">
+				<GeometryDrawing Pen="{DynamicResource DelayReferenceIconPen}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 50,0 A 50,50,180,1,0,50,100 A 50,50,180,1,0,50,0
 											   V 50 H 70
@@ -652,7 +687,7 @@
 	<DrawingImage x:Key="DelayReferenceWallClockImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Pen="{DynamicResource PlaylistIconPen}">
+				<GeometryDrawing Pen="{DynamicResource DelayReferenceIconPen}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 50,0 A 50,50,180,1,0,50,100 A 50,50,180,1,0,50,0
 											   V 50 H 70
@@ -667,7 +702,7 @@
 	<DrawingImage x:Key="DelayReferenceActionImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Pen="{DynamicResource PlaylistIconPen}">
+				<GeometryDrawing Pen="{DynamicResource DelayReferenceIconPen}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M -50,100 V 0
 											   M -80,30  L -50,0 L -20,30
@@ -682,7 +717,7 @@
 	<DrawingImage x:Key="DelayReferenceProducerImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Pen="{DynamicResource PlaylistIconPen}">
+				<GeometryDrawing Pen="{DynamicResource DelayReferenceIconPen}">
 					<GeometryDrawing.Geometry>
                         <PathGeometry Figures="M -50,100 V 0
 											   M -80,30  L -50,0 L -20,30
@@ -956,7 +991,7 @@
 	<DrawingImage x:Key="EffectApplyImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Brush="{DynamicResource ActionButtonPlainBrush}" Pen="{DynamicResource PlaylistIconPen}">
+				<GeometryDrawing Brush="{DynamicResource SwitchBrush}" Pen="{DynamicResource PlaylistIconPen}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 0,25 L 50,0 L 100,25 L 50,50 Z"/>
 					</GeometryDrawing.Geometry>
@@ -970,7 +1005,7 @@
 	<DrawingImage x:Key="EffectChainApplyImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Brush="{DynamicResource ActionButtonPlainBrush}" Pen="{DynamicResource PlaylistIconPen}">
+				<GeometryDrawing Brush="{DynamicResource SwitchBrush}" Pen="{DynamicResource PlaylistIconPen}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 0,25 L 50,0 L 100,25 L 50,50 Z"/>
 					</GeometryDrawing.Geometry>
@@ -1022,7 +1057,7 @@
 	<DrawingImage x:Key="EffectToNoneImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Pen="{DynamicResource EffectThinPen}" Brush="{DynamicResource EffectPlainBrush}">
+				<GeometryDrawing Pen="{DynamicResource EffectThinPen}" Brush="{DynamicResource EffectTargetBrush}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 0,45 H 100 V 55 H 0 V 45  M 0,90 H 100 V 100 H 0 V 90"/>
 					</GeometryDrawing.Geometry>
@@ -1035,7 +1070,7 @@
 	<DrawingImage x:Key="EffectToLastMainImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Pen="{DynamicResource EffectThinPen}" Brush="{DynamicResource EffectPlainBrush}">
+				<GeometryDrawing Pen="{DynamicResource EffectThinPen}" Brush="{DynamicResource EffectTargetBrush}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 0,45 H 100 V 55 H 0 V 45  M 10,45 V 0 L 36,22 L 10,45
 									           M 0,90 H 100 V 100 H 0 V 90"/>
@@ -1049,7 +1084,7 @@
 	<DrawingImage x:Key="EffectToAllMainImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Pen="{DynamicResource EffectThinPen}" Brush="{DynamicResource EffectPlainBrush}">
+				<GeometryDrawing Pen="{DynamicResource EffectThinPen}" Brush="{DynamicResource EffectTargetBrush}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 0,45 H 100 V 55 H 0 V 45  M 10,45 V 0 L 36,22 L 10,45  M 60,45 V 0 L 86,22 L 60,45
 									           M 0,90 H 100 V 100 H 0 V 90"/>
@@ -1063,7 +1098,7 @@
 	<DrawingImage x:Key="EffectToLastParallelImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Pen="{DynamicResource EffectThinPen}" Brush="{DynamicResource EffectPlainBrush}">
+				<GeometryDrawing Pen="{DynamicResource EffectThinPen}" Brush="{DynamicResource EffectTargetBrush}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 0,45 H 100 V 55 H 0 V 45
 									           M 0,90 H 100 V 100 H 0 V 90  M 10,90 V 50 L 36,75 L 10,90"/>
@@ -1077,7 +1112,7 @@
 	<DrawingImage x:Key="EffectToAllParallelImage">
 		<DrawingImage.Drawing>
 			<DrawingGroup>
-				<GeometryDrawing Pen="{DynamicResource EffectThinPen}" Brush="{DynamicResource EffectPlainBrush}">
+				<GeometryDrawing Pen="{DynamicResource EffectThinPen}" Brush="{DynamicResource EffectTargetBrush}">
 					<GeometryDrawing.Geometry>
 						<PathGeometry Figures="M 0,45 H 100 V 55 H 0 V 45
 									           M 0,90 H 100 V 100 H 0 V 90   M 10,90 V 50 L 36,75 L 10,90   M 60,90 V 50 L 86,75 L 60,90"/>
@@ -1172,7 +1207,7 @@
 		<DrawingImage.Drawing>
 			<DrawingGroup>
 				<DrawingGroup.Children>
-					<GeometryDrawing Pen="{DynamicResource PlaylistIconPen}">
+					<GeometryDrawing Pen="{DynamicResource ActionButtonImagePen}">
 						<GeometryDrawing.Geometry>
 							<PathGeometry Figures="M -50,-50 L 50,50 M 50,-50 L -50,50"/>
 						</GeometryDrawing.Geometry>

@@ -101,10 +101,11 @@
                     </MultiBinding>
                 </Grid.Visibility>
 
+				<!-- A transparent back, so that the tint below covers exactly this box -->
+				<Grid x:Name="ReferenceIcons" Background="Transparent">
                 <Image Margin="5"
                        Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=MainClock}"
-					   Source="{DynamicResource DelayReferencePlayClockImage}"
-                       Opacity="{res:ConfigBinding ReferenceIconOpacity, Mode=OneWay}">
+					   Source="{DynamicResource DelayReferencePlayClockImage}">
                     <Image.ToolTip>
                         <TextBlock>
                             <Run Text="After playing for"/>
@@ -115,8 +116,7 @@
 
                 <Image Margin="5"
                        Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=WallClock}"
-					   Source="{DynamicResource DelayReferenceWallClockImage}"
-                       Opacity="{res:ConfigBinding ReferenceIconOpacity, Mode=OneWay}">
+					   Source="{DynamicResource DelayReferenceWallClockImage}">
                     <Image.ToolTip>
                         <TextBlock>
                             <Run Text="At time"/>
@@ -127,8 +127,7 @@
 
                 <Image Margin="5"
                        Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=LastAction}"
-					   Source="{DynamicResource DelayReferenceActionImage}"
-                       Opacity="{res:ConfigBinding ReferenceIconOpacity, Mode=OneWay}">
+					   Source="{DynamicResource DelayReferenceActionImage}">
                     <Image.ToolTip>
                         <TextBlock>
 							<Run Text="{Binding DelayBefore}"/>
@@ -140,8 +139,7 @@
 
                 <Image Margin="5"
                        Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=LastProducer}"
-					   Source="{DynamicResource DelayReferenceProducerImage}"
-                       Opacity="{res:ConfigBinding ReferenceIconOpacity, Mode=OneWay}">
+					   Source="{DynamicResource DelayReferenceProducerImage}">
                     <Image.ToolTip>
                         <TextBlock>
 							<Run Text="{Binding DelayBefore}"/>
@@ -150,6 +148,14 @@
                         </TextBlock>
                     </Image.ToolTip>
                 </Image>
+				</Grid>
+
+				<!-- On the next or the selected row the icon takes that row's text colour -->
+				<Rectangle Style="{DynamicResource RowIconInkStyle}">
+					<Rectangle.OpacityMask>
+						<VisualBrush Visual="{Binding ElementName=ReferenceIcons}"/>
+					</Rectangle.OpacityMask>
+				</Rectangle>
             </Grid>
 
             <TextBlock Name="textName" Grid.Row="0" Grid.Column="2"
@@ -171,7 +177,25 @@
 					   Style="{DynamicResource PlaylistTextStyle}" HorizontalAlignment="Right" Margin="5,0,0,0"
 					   Text="{Binding Duration, Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='{}{0:mm\\:ss}'}"
                        ToolTip="Duration (minutes:seconds)" ToolTipService.ShowOnDisabled="True"/>
-			
+
+			<!-- A failed file has no duration: the warning triangle takes its place; on the next or the selected row in
+			     that row's text colour -->
+			<Grid Name="imageFailed" Grid.Row="0" Grid.Column="3"
+				  Height="16" Margin="5,1,0,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+				  Visibility="Collapsed"
+				  ToolTip="File could not be loaded" ToolTipService.ShowOnDisabled="True">
+
+				<Grid x:Name="FailedIcon" Background="Transparent">
+					<Image Source="{DynamicResource EffectTargetsWarningImage}"/>
+				</Grid>
+
+				<Rectangle Style="{DynamicResource RowIconInkStyle}">
+					<Rectangle.OpacityMask>
+						<VisualBrush Visual="{Binding ElementName=FailedIcon}"/>
+					</Rectangle.OpacityMask>
+				</Rectangle>
+			</Grid>
+
 			<TextBlock Name="textPosition" HorizontalAlignment="Right" VerticalAlignment="Center" Grid.Column="3" Grid.Row="1"
 					   Style="{DynamicResource MainTextStyle}"
 					   Text="{Binding PlayPosition, Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='{}{0:mm\\:ss}'}"
@@ -186,6 +210,7 @@
 			<DataTrigger Binding="{Binding IsLoadingFailed}" Value="True">
 				<Setter Property="Style" TargetName="textName" Value="{DynamicResource FailedTextStyle}"/>
 				<Setter Property="Visibility" TargetName="textDuration" Value="Collapsed"/>
+				<Setter Property="Visibility" TargetName="imageFailed" Value="Visible"/>
 			</DataTrigger>
 			<!-- Paused: the position where "Resume" continues -->
 			<DataTrigger Binding="{Binding IsPaused}" Value="True">
@@ -548,7 +573,8 @@
 		<Setter Property="Template" Value="{DynamicResource PlaylistItemContainerTemplate}"/>
 		<Setter Property="BorderBrush" Value="{x:Null}"/>
 		<Setter Property="IsSelectedItem" Value="{Binding IsSelected, RelativeSource={RelativeSource Self}}"/>
-		<Setter Property="DragPositionBrush" Value="{DynamicResource ActionButtonPlainBrush}"/>
+		<Setter Property="IsNextItem" Value="{Binding IsNext}"/>
+		<Setter Property="DragPositionBrush" Value="{DynamicResource SwitchBrush}"/>
 		<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
 		
 		<Style.Triggers>
@@ -630,7 +656,7 @@
 
 					<Border Visibility="{Binding IsDraggingToEnd, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
 							Height="2"
-							Background="{DynamicResource ActionButtonPlainBrush}"/>
+							Background="{DynamicResource SwitchBrush}"/>
 				</StackPanel>
 
 				<!-- The gap where the next add lands: drawn over the rows, moves none of them -->
@@ -641,11 +667,11 @@
 						  SnapsToDevicePixels="True"
 						  Visibility="{Binding IsAddMarkShown, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibleCollapsedConverter}}">
 
-						<Rectangle Height="2" VerticalAlignment="Center" Fill="{DynamicResource ActionButtonPlainBrush}"/>
+						<Rectangle Height="2" VerticalAlignment="Center" Fill="{DynamicResource SwitchBrush}"/>
 						<Path HorizontalAlignment="Left" Data="M 0,0 L 7,5 L 0,10 Z"
-							  Fill="{DynamicResource ActionButtonPlainBrush}" Stroke="{DynamicResource BackgroundBrush}" StrokeThickness="1"/>
+							  Fill="{DynamicResource SwitchBrush}" Stroke="{DynamicResource BackgroundBrush}" StrokeThickness="1"/>
 						<Path HorizontalAlignment="Right" Data="M 7,0 L 0,5 L 7,10 Z"
-							  Fill="{DynamicResource ActionButtonPlainBrush}" Stroke="{DynamicResource BackgroundBrush}" StrokeThickness="1"/>
+							  Fill="{DynamicResource SwitchBrush}" Stroke="{DynamicResource BackgroundBrush}" StrokeThickness="1"/>
 					</Grid>
 				</Canvas>
 				</Grid>

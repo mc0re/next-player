@@ -177,6 +177,7 @@
     <Compile Include="Value converters\ClipRectConverter.vb" />
     <Compile Include="Value converters\ColorsAlikeConverter.vb" />
     <Compile Include="Value converters\ColorChangerConverter.vb" />
+    <Compile Include="Value converters\ContrastingInkConverter.vb" />
     <Compile Include="Value converters\EnumToBooleanConverter.vb" />
     <Compile Include="Value converters\EnumToVisibilityConverter.vb" />
     <Compile Include="Value converters\FontStyleToBooleanConverter.vb" />
@@ -205,6 +206,7 @@
     <Compile Include="WPF Utility\OutsideTextKeyBinding.vb" />
     <Compile Include="WPF Utility\OutsideTextKeyGesture.vb" />
     <Compile Include="WPF Utility\ParseException.vb" />
+    <Compile Include="WPF Utility\ToggleLook.vb" />
     <Compile Include="WPF Utility\TypedTemplateSelector.vb" />
     <Compile Include="WPF Utility\WaitCursor.vb" />
     <Compile Include="WPF Utility\WindowFrame.vb" />

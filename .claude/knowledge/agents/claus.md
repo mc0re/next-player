@@ -478,12 +478,13 @@
   the user's settings): two outputs on the two channels of one WaveOut device, X -1 / 1, links mapping both source
   channels with link panning -1 / +1. A balance of -1 / +1 there gives the far output about 0.05 of the near one's
   level (`FilePlaybackTest.PanEffect_Runs_OutputGainsMove` reads it from the output providers).
-- Driver level of a physical channel: `OutputLevelReader` (UI thread: `Update()` per timer tick, `Peak`, `Source`,
-  `IsDriverLevel`, `Dispose`). Endpoint from `AudioOutputInterfaceBase.FindEndpointId()` (WASAPI `DeviceId`;
+- Levels of a physical channel for a view: `OutputLevelReader` (UI thread: `Update()` per timer tick, `Dispose`)
+  gives both figures at once (user, 2026-12-26: player's figure main, device's a thin marker): `PlayerPeak` (the
+  channel's `OutputLevelMeter.ReadDisplayPeak()`, every update), `DevicePeak` (0 without a meter), `DeviceSource`
+  (`OutputLevelSource.None` / `EndpointChannel` / `EndpointMaster`), `HasDeviceLevel`. Endpoint from `AudioOutputInterfaceBase.FindEndpointId()` (WASAPI `DeviceId`;
   DirectSound `PKEY_AudioEndpoint_GUID` = the DirectSound GUID, empty = default console endpoint; Wave Out
   `waveOutMessage` DRV_QUERYFUNCTIONINSTANCEID(SIZE) &H811/&H812 gives the endpoint ID string, -1 = default; ASIO and
-  test interfaces Nothing = player's own `OutputLevelMeter.ReadDisplayPeak`, a second slot independent of
-  `ReadAndReset`). `EndpointMeter` declares its own COM interfaces because NAudio's `MMDevice.Dispose` releases neither
+  test interfaces Nothing = no device level; `ReadDisplayPeak` is a second slot independent of `ReadAndReset`). `EndpointMeter` declares its own COM interfaces because NAudio's `MMDevice.Dispose` releases neither
   the device nor the activated `AudioMeterInformation`; release with `ReleaseComObject` (not Final: an RCW can be shared).
 - Measured on the user's machine (Realtek "Speakers", hardware meter, volume 0 and muted): the endpoint meter reads the
   full level (0.986 for a full-scale test tone, 0.347 for a 0.25 sine: the driver's effects change it) - it is before

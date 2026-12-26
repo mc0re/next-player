@@ -5,8 +5,8 @@ Imports Common
 
 
 ''' <summary>
-''' The current peak level of a physical channel for a view: as Windows reports it for the endpoint the channel plays
-''' to, or the player's own samples where Windows reports none (ASIO, endpoint not found).
+''' The current peak levels of a physical channel for a view: what the player sends to it, and what Windows reports for
+''' the endpoint the channel plays to, where it reports one (not for ASIO or an endpoint not found).
 ''' </summary>
 ''' <remarks>
 ''' Created, polled (<see cref="Update"/>) and disposed on the UI thread, typically by a timer 20 to 30 times a second.
@@ -42,7 +42,7 @@ Public Class OutputLevelReader
 
 
     ''' <summary>
-    ''' The endpoint meter; Nothing while the player's level is read.
+    ''' The endpoint meter; Nothing while there is no device level.
     ''' </summary>
     Private mMeter As IEndpointMeter
 
@@ -73,54 +73,77 @@ Public Class OutputLevelReader
 #End Region
 
 
-#Region " Peak notifying property "
+#Region " PlayerPeak notifying property "
 
-    Private mPeak As Single
+    Private mPlayerPeak As Single
 
 
     ''' <summary>
-    ''' The peak at the last update, 0..1 (linear, 1 = full scale).
+    ''' The peak of what the player sent to the channel since the previous update, 0..1 (linear, 1 = full scale).
     ''' </summary>
-    Public Property Peak As Single
+    Public Property PlayerPeak As Single
         Get
-            Return mPeak
+            Return mPlayerPeak
         End Get
         Private Set(value As Single)
-            SetField(mPeak, value, Function() Peak)
+            SetField(mPlayerPeak, value, Function() PlayerPeak)
         End Set
     End Property
 
 #End Region
 
 
-#Region " Source notifying property "
+#Region " DevicePeak notifying property "
 
-    Private mSource As OutputLevelSource = OutputLevelSource.Player
+    Private mDevicePeak As Single
 
 
     ''' <summary>
-    ''' Where <see cref="Peak"/> came from at the last update.
+    ''' The peak Windows reported for the endpoint at the last update, 0..1; 0 without a device level.
     ''' </summary>
-    Public Property Source As OutputLevelSource
+    ''' <remarks>
+    ''' Before the Windows volume and mute, all programs, after whatever mixing the driver does before its meter.
+    ''' </remarks>
+    Public Property DevicePeak As Single
         Get
-            Return mSource
+            Return mDevicePeak
+        End Get
+        Private Set(value As Single)
+            SetField(mDevicePeak, value, Function() DevicePeak)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " DeviceSource notifying property "
+
+    Private mDeviceSource As OutputLevelSource = OutputLevelSource.None
+
+
+    ''' <summary>
+    ''' Where <see cref="DevicePeak"/> came from at the last update: the endpoint's channel, the whole endpoint or none.
+    ''' </summary>
+    Public Property DeviceSource As OutputLevelSource
+        Get
+            Return mDeviceSource
         End Get
         Private Set(value As OutputLevelSource)
-            If mSource = value Then Return
+            If mDeviceSource = value Then Return
 
-            mSource = value
-            RaisePropertyChanged(Function() Source)
-            RaisePropertyChanged(Function() IsDriverLevel)
+            mDeviceSource = value
+            RaisePropertyChanged(Function() DeviceSource)
+            RaisePropertyChanged(Function() HasDeviceLevel)
         End Set
     End Property
 
 
     ''' <summary>
-    ''' Whether <see cref="Peak"/> is what Windows reports for the endpoint, not the player's own samples.
+    ''' Whether Windows reports a level for the channel's endpoint (<see cref="DevicePeak"/>).
     ''' </summary>
-    Public ReadOnly Property IsDriverLevel As Boolean
+    Public ReadOnly Property HasDeviceLevel As Boolean
         Get
-            Return mSource <> OutputLevelSource.Player
+            Return mDeviceSource <> OutputLevelSource.None
         End Get
     End Property
 
@@ -199,9 +222,9 @@ Public Class OutputLevelReader
 #Region " API "
 
     ''' <summary>
-    ''' Read the level now: sets <see cref="Peak"/> and <see cref="Source"/>.
+    ''' Read the levels now: sets <see cref="PlayerPeak"/>, <see cref="DevicePeak"/> and <see cref="DeviceSource"/>.
     ''' </summary>
-    ''' <remarks>UI thread. Never throws for a device failure: the player's level is read until the endpoint works.</remarks>
+    ''' <remarks>UI thread. Never throws for a device failure: there is no device level until the endpoint works.</remarks>
     Public Sub Update()
         If mIsDisposed Then Return
 
@@ -212,15 +235,8 @@ Public Class OutputLevelReader
             If mRetryCountdown = 0 Then OpenEndpoint()
         End If
 
-        Dim value = If(mMeter Is Nothing, ReadPlayerPeak(), ReadEndpointPeak())
-
-        If Single.IsNaN(value) OrElse value < SilencePeak Then
-            value = 0
-        ElseIf value > 1 Then
-            value = 1
-        End If
-
-        Peak = value
+        PlayerPeak = Limit(mChannel.LevelMeter.ReadDisplayPeak())
+        DevicePeak = Limit(ReadDevicePeak())
     End Sub
 
 
@@ -238,14 +254,11 @@ Public Class OutputLevelReader
 #Region " Utility "
 
     ''' <summary>
-    ''' Find the channel's endpoint and open its meter; without one the player's level is read.
+    ''' Find the channel's endpoint and open its meter; without one there is no device level.
     ''' </summary>
     Private Sub OpenEndpoint()
         ReleaseMeter()
         mRetryCountdown = 0
-
-        ' Start the player's peak afresh: it collected while the endpoint was read
-        mChannel.LevelMeter.ReadDisplayPeak()
 
         Dim endpointId As String = Nothing
 
@@ -268,39 +281,46 @@ Public Class OutputLevelReader
     End Sub
 
 
-    Private Function ReadPlayerPeak() As Single
-        Source = OutputLevelSource.Player
-        Return mChannel.LevelMeter.ReadDisplayPeak()
-    End Function
-
-
     ''' <summary>
-    ''' The peak of the endpoint channel the physical channel plays on, else of the whole endpoint.
+    ''' The peak of the endpoint channel the physical channel plays on, else of the whole endpoint; 0 without a meter.
     ''' </summary>
-    ''' <remarks>A failure (the endpoint is gone) drops the meter and retries later.</remarks>
-    Private Function ReadEndpointPeak() As Single
+    ''' <remarks>Sets <see cref="DeviceSource"/>. A failure (the endpoint is gone) drops the meter and retries later.</remarks>
+    Private Function ReadDevicePeak() As Single
+        If mMeter Is Nothing Then
+            DeviceSource = OutputLevelSource.None
+            Return 0
+        End If
+
         Try
             Dim channelIdx = mChannel.DeviceChannel - 1
 
             If channelIdx >= 0 AndAlso channelIdx < mChannelPeaks.Length Then
                 mMeter.ReadChannelPeaks(mChannelPeaks)
-                Source = OutputLevelSource.EndpointChannel
+                DeviceSource = OutputLevelSource.EndpointChannel
                 Return mChannelPeaks(channelIdx)
             End If
 
             Dim master = mMeter.ReadMasterPeak()
-            Source = OutputLevelSource.EndpointMaster
+            DeviceSource = OutputLevelSource.EndpointMaster
             Return master
 
         Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
             ReleaseMeter()
             mRetryCountdown = RetryUpdates
-
-            ' The player's peak collected while the endpoint was read
-            mChannel.LevelMeter.ReadDisplayPeak()
-            Source = OutputLevelSource.Player
+            DeviceSource = OutputLevelSource.None
             Return 0
         End Try
+    End Function
+
+
+    ''' <summary>
+    ''' A peak for the view: NaN and values below <see cref="SilencePeak"/> are 0, values above 1 are 1.
+    ''' </summary>
+    Private Shared Function Limit(value As Single) As Single
+        If Single.IsNaN(value) OrElse value < SilencePeak Then Return 0
+        If value > 1 Then Return 1
+
+        Return value
     End Function
 
 

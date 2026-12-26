@@ -65,27 +65,14 @@
 
 	<!-- Caption of the level in the physical channel window. Data context: AudioChannelEditorWindow. -->
 	<Style x:Key="OutputLevelCaptionStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MainTextStyle}">
-		<Setter Property="Text" Value="Output level (player)"/>
-		<Style.Triggers>
-			<DataTrigger Binding="{Binding LevelReader.IsDriverLevel}" Value="True">
-				<Setter Property="Text" Value="Output level (device)"/>
-			</DataTrigger>
-		</Style.Triggers>
+		<Setter Property="Text" Value="Output level"/>
 	</Style>
 
 
-	<!-- Bar, ticks and caption of the level in the physical channel window: the tool tip says where the figure comes
-	     from. Data context: AudioChannelEditorWindow. -->
+	<!-- Bar, ticks and caption of the level in the physical channel window: the bar shows the player's figure (the
+	     device's figure, LevelReader.DevicePeak, is not shown yet). Data context: AudioChannelEditorWindow. -->
 	<Style x:Key="OutputLevelPanelStyle" TargetType="{x:Type StackPanel}">
-		<Setter Property="ToolTip" Value="Peak level of the player's own signal; this device reports none"/>
-		<Style.Triggers>
-			<DataTrigger Binding="{Binding LevelReader.Source}" Value="{x:Static audioch:OutputLevelSource.EndpointChannel}">
-				<Setter Property="ToolTip" Value="Peak level the audio device reports, all programs, before the Windows volume"/>
-			</DataTrigger>
-			<DataTrigger Binding="{Binding LevelReader.Source}" Value="{x:Static audioch:OutputLevelSource.EndpointMaster}">
-				<Setter Property="ToolTip" Value="Peak level of the whole audio device, all programs, before the Windows volume"/>
-			</DataTrigger>
-		</Style.Triggers>
+		<Setter Property="ToolTip" Value="Peak level the player sends to this output"/>
 	</Style>
 
 </ResourceDictionary>

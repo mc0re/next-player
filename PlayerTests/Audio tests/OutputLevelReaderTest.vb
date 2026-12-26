@@ -101,7 +101,7 @@ Public Class OutputLevelReaderTest
 #Region " Tests "
 
     <TestMethod>
-    Public Sub OutputLevelReader_NoEndpoint_PlayerLevel()
+    Public Sub OutputLevelReader_NoEndpoint_PlayerLevelOnly()
         Dim channel = CreateChannel(Nothing)
         Dim reader = CreateReader(channel)
         reader.Update()
@@ -109,9 +109,10 @@ Public Class OutputLevelReaderTest
 
         reader.Update()
 
-        Assert.AreEqual(0.5F, reader.Peak)
-        Assert.AreEqual(OutputLevelSource.Player, reader.Source)
-        Assert.IsFalse(reader.IsDriverLevel)
+        Assert.AreEqual(0.5F, reader.PlayerPeak)
+        Assert.AreEqual(0F, reader.DevicePeak)
+        Assert.AreEqual(OutputLevelSource.None, reader.DeviceSource)
+        Assert.IsFalse(reader.HasDeviceLevel)
         Assert.AreEqual(0, mOpened.Count)
     End Sub
 
@@ -138,7 +139,7 @@ Public Class OutputLevelReaderTest
 
         reader.Update()
 
-        Assert.AreEqual(0.5F, reader.Peak)
+        Assert.AreEqual(0.5F, reader.PlayerPeak)
     End Sub
 
 
@@ -149,23 +150,25 @@ Public Class OutputLevelReaderTest
 
         reader.Update()
 
-        Assert.AreEqual(0F, reader.Peak)
-        Assert.AreEqual(OutputLevelSource.Player, reader.Source)
+        Assert.AreEqual(0F, reader.PlayerPeak)
+        Assert.AreEqual(OutputLevelSource.None, reader.DeviceSource)
     End Sub
 
 
     <TestMethod>
-    Public Sub OutputLevelReader_EndpointChannel_PeakOfDeviceChannel()
+    Public Sub OutputLevelReader_EndpointChannel_BothFigures()
         Dim channel = CreateChannel("endpoint-1")
         channel.DeviceChannel = 2
         mNextChannelPeaks = {0.2F, 0.7F}
+        channel.LevelMeter.Add(0.9F, 1.0, 4)
         Dim reader = CreateReader(channel)
 
         reader.Update()
 
-        Assert.AreEqual(0.7F, reader.Peak)
-        Assert.AreEqual(OutputLevelSource.EndpointChannel, reader.Source)
-        Assert.IsTrue(reader.IsDriverLevel)
+        Assert.AreEqual(0.7F, reader.DevicePeak)
+        Assert.AreEqual(OutputLevelSource.EndpointChannel, reader.DeviceSource)
+        Assert.IsTrue(reader.HasDeviceLevel)
+        Assert.AreEqual(0.9F, reader.PlayerPeak)
         CollectionAssert.AreEqual({"endpoint-1"}, mOpened)
     End Sub
 
@@ -179,22 +182,8 @@ Public Class OutputLevelReaderTest
 
         reader.Update()
 
-        Assert.AreEqual(0.4F, reader.Peak)
-        Assert.AreEqual(OutputLevelSource.EndpointMaster, reader.Source)
-    End Sub
-
-
-    <TestMethod>
-    Public Sub OutputLevelReader_Endpoint_PlayerLevelIgnored()
-        Dim channel = CreateChannel("endpoint-1")
-        channel.DeviceChannel = 1
-        mNextChannelPeaks = {0.1F, 0.1F}
-        channel.LevelMeter.Add(0.9F, 1.0, 4)
-        Dim reader = CreateReader(channel)
-
-        reader.Update()
-
-        Assert.AreEqual(0.1F, reader.Peak)
+        Assert.AreEqual(0.4F, reader.DevicePeak)
+        Assert.AreEqual(OutputLevelSource.EndpointMaster, reader.DeviceSource)
     End Sub
 
 
@@ -203,7 +192,7 @@ Public Class OutputLevelReaderTest
     <DataRow(1.5F, 1.0F)>
     <DataRow(Single.NaN, 0F)>
     <DataRow(0.5F, 0.5F)>
-    Public Sub OutputLevelReader_PeakOutOfRange_Clamped(value As Single, expected As Single)
+    Public Sub OutputLevelReader_DevicePeakOutOfRange_Clamped(value As Single, expected As Single)
         Dim channel = CreateChannel("endpoint-1")
         channel.DeviceChannel = 2
         mNextChannelPeaks = {0F, value}
@@ -211,12 +200,27 @@ Public Class OutputLevelReaderTest
 
         reader.Update()
 
-        Assert.AreEqual(expected, reader.Peak)
+        Assert.AreEqual(expected, reader.DevicePeak)
     End Sub
 
 
     <TestMethod>
-    Public Sub OutputLevelReader_MeterFails_PlayerLevelThenRetry()
+    <DataRow(1.0E-7F, 0F)>
+    <DataRow(1.5F, 1.0F)>
+    <DataRow(0.5F, 0.5F)>
+    Public Sub OutputLevelReader_PlayerPeakOutOfRange_Clamped(value As Single, expected As Single)
+        Dim channel = CreateChannel(Nothing)
+        Dim reader = CreateReader(channel)
+        channel.LevelMeter.Add(value, 1.0, 4)
+
+        reader.Update()
+
+        Assert.AreEqual(expected, reader.PlayerPeak)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputLevelReader_MeterFails_DeviceLevelDroppedThenRetry()
         Dim channel = CreateChannel("endpoint-1")
         channel.DeviceChannel = 1
         Dim reader = CreateReader(channel)
@@ -226,15 +230,16 @@ Public Class OutputLevelReaderTest
 
         reader.Update()
 
-        Assert.AreEqual(0F, reader.Peak)
-        Assert.AreEqual(OutputLevelSource.Player, reader.Source)
+        Assert.AreEqual(0F, reader.DevicePeak)
+        Assert.AreEqual(OutputLevelSource.None, reader.DeviceSource)
+        Assert.AreEqual(0.9F, reader.PlayerPeak)
         Assert.AreEqual(1, mMeters(0).DisposeCount)
 
         channel.LevelMeter.Add(0.3F, 1.0, 4)
         reader.Update()
 
-        Assert.AreEqual(0.3F, reader.Peak)
-        Assert.AreEqual(OutputLevelSource.Player, reader.Source)
+        Assert.AreEqual(0.3F, reader.PlayerPeak)
+        Assert.AreEqual(OutputLevelSource.None, reader.DeviceSource)
 
         For i = 1 To OutputLevelReader.RetryUpdates - 2
             reader.Update()
@@ -245,7 +250,7 @@ Public Class OutputLevelReaderTest
         reader.Update()
 
         Assert.AreEqual(2, mOpened.Count)
-        Assert.AreEqual(OutputLevelSource.EndpointChannel, reader.Source)
+        Assert.AreEqual(OutputLevelSource.EndpointChannel, reader.DeviceSource)
     End Sub
 
 
@@ -258,7 +263,8 @@ Public Class OutputLevelReaderTest
 
         reader.Update()
 
-        Assert.AreEqual(OutputLevelSource.Player, reader.Source)
+        Assert.AreEqual(0.5F, reader.PlayerPeak)
+        Assert.AreEqual(OutputLevelSource.None, reader.DeviceSource)
         Assert.AreEqual(1, mOpened.Count)
 
         For i = 1 To OutputLevelReader.RetryUpdates
@@ -277,7 +283,7 @@ Public Class OutputLevelReaderTest
 
         reader.Update()
 
-        Assert.AreEqual(OutputLevelSource.Player, reader.Source)
+        Assert.AreEqual(OutputLevelSource.None, reader.DeviceSource)
         Assert.AreEqual(0, mOpened.Count)
     End Sub
 
@@ -344,7 +350,7 @@ Public Class OutputLevelReaderTest
 
 
     <TestMethod>
-    Public Sub OutputLevelReader_SourceChange_RaisesIsDriverLevel()
+    Public Sub OutputLevelReader_DeviceSourceChange_RaisesHasDeviceLevel()
         Dim channel = CreateChannel("endpoint-1")
         Dim reader = CreateReader(channel)
         Dim names As New List(Of String)
@@ -352,8 +358,8 @@ Public Class OutputLevelReaderTest
 
         reader.Update()
 
-        CollectionAssert.Contains(names, NameOf(OutputLevelReader.Source))
-        CollectionAssert.Contains(names, NameOf(OutputLevelReader.IsDriverLevel))
+        CollectionAssert.Contains(names, NameOf(OutputLevelReader.DeviceSource))
+        CollectionAssert.Contains(names, NameOf(OutputLevelReader.HasDeviceLevel))
     End Sub
 
 #End Region

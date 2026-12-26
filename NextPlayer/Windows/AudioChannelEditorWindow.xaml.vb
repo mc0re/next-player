@@ -117,7 +117,7 @@ Public Class AudioChannelEditorWindow
 
 		Dim now = mLevelClock.Elapsed
 
-		OutputLevel.Update(reader.Peak, (now - mLastLevelTime).TotalSeconds)
+		OutputLevel.Update(reader.PlayerPeak, (now - mLastLevelTime).TotalSeconds)
 		mLastLevelTime = now
 	End Sub
 

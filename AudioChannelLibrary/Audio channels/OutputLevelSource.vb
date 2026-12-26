@@ -1,12 +1,12 @@
 ﻿''' <summary>
-''' Where the level read for a physical channel comes from.
+''' Where the device's level of a physical channel comes from.
 ''' </summary>
 Public Enum OutputLevelSource
 
     ''' <summary>
-    ''' The samples the player sends to the channel: ASIO, or no Windows endpoint found or readable.
+    ''' No device level: ASIO, or no Windows endpoint found or readable.
     ''' </summary>
-    Player
+    None
 
 
     ''' <summary>

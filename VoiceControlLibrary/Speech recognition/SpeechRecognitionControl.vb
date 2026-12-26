@@ -200,33 +200,36 @@ Public Class SpeechRecognitionControl
             If Not cmdDef.Setting.IsEnabled Then Continue For
             commandFound = True
 
-            If cmdDef.Definition.ParameterType = CommandParameterTypes.None Then
-                Dim cmd As New VoiceOperation() With {
-                    .Setting = cmdDef.Setting,
-                    .Command = cmdDef.Command,
-                    .RecognizedText = cmdDef.Setting.RecognitionText
-                }
-
-                mVoiceControls.Add(cmd.RecognizedText, cmd)
-            Else
-                Dim maxIndex As Integer
-                If cmdDef.Definition.ParameterType = CommandParameterTypes.ParallelIndex Then
-                    maxIndex = maxPars
-                Else
-                    maxIndex = maxItems
-                End If
-
-                For Each idx In Enumerable.Range(1, maxIndex)
+            ' Each phrase of the command triggers it; a phrase used by another command too fails the grammar (Add throws)
+            For Each phrase In cmdDef.Setting.GetPhrases()
+                If cmdDef.Definition.ParameterType = CommandParameterTypes.None Then
                     Dim cmd As New VoiceOperation() With {
                         .Setting = cmdDef.Setting,
                         .Command = cmdDef.Command,
-                        .Parameter = idx,
-                        .RecognizedText = String.Format("{0} {1}", cmdDef.Setting.RecognitionText, idx).Trim()
+                        .RecognizedText = phrase
                     }
 
                     mVoiceControls.Add(cmd.RecognizedText, cmd)
-                Next
-            End If
+                Else
+                    Dim maxIndex As Integer
+                    If cmdDef.Definition.ParameterType = CommandParameterTypes.ParallelIndex Then
+                        maxIndex = maxPars
+                    Else
+                        maxIndex = maxItems
+                    End If
+
+                    For Each idx In Enumerable.Range(1, maxIndex)
+                        Dim cmd As New VoiceOperation() With {
+                            .Setting = cmdDef.Setting,
+                            .Command = cmdDef.Command,
+                            .Parameter = idx,
+                            .RecognizedText = String.Format("{0} {1}", phrase, idx).Trim()
+                        }
+
+                        mVoiceControls.Add(cmd.RecognizedText, cmd)
+                    Next
+                End If
+            Next
         Next
 
         ' All commands are disabled

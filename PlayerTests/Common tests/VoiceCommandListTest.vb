@@ -46,6 +46,57 @@ Public Class VoiceCommandListTest
         Next
     End Sub
 
+
+    <TestMethod>
+    Public Sub CommandList_Pause_TwoDefaultPhrases()
+        Dim cmd = CommandList.GetCommandDescription("StopCommand")
+
+        Assert.AreEqual("Pause; Stop", cmd.DefaultText)
+        Assert.AreEqual("Pause all actions", cmd.Description)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow("Stop")>
+    <DataRow(" Stop ")>
+    Public Sub UpgradePhrase_FormerDefault_NewDefault(stored As String)
+        Assert.AreEqual("Pause; Stop", CommandList.UpgradePhrase("StopCommand", stored))
+    End Sub
+
+
+    <TestMethod>
+    <DataRow("Halt")>
+    <DataRow("Stop; Halt")>
+    <DataRow("Pause; Stop")>
+    Public Sub UpgradePhrase_UserPhrase_Kept(stored As String)
+        Assert.AreEqual(stored, CommandList.UpgradePhrase("StopCommand", stored))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub UpgradePhrase_OtherCommand_Kept()
+        Assert.AreEqual("Stop", CommandList.UpgradePhrase("PlayNextCommand", "Stop"))
+        Assert.AreEqual("Stop", CommandList.UpgradePhrase("NoSuchCommand", "Stop"))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CommandList_DefaultPhrases_NoDuplicates()
+        Dim phrases As New List(Of String)()
+
+        For Each appGroup In CommandList.AppCommandList
+            For Each appCmd In appGroup
+                For Each phrase In VoiceCommandConfigItem.SplitPhrases(appCmd.DefaultText)
+                    If phrase <> "" Then phrases.Add(phrase)
+                Next
+            Next
+        Next
+
+        Dim repeated = phrases.GroupBy(Function(p) p, StringComparer.OrdinalIgnoreCase).Where(Function(g) g.Count() > 1).Select(Function(g) g.Key).ToList()
+
+        Assert.AreEqual(0, repeated.Count, String.Join(", ", repeated))
+    End Sub
+
 #End Region
 
 End Class

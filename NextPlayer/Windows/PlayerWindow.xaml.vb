@@ -1607,12 +1607,14 @@ Class PlayerWindow
         Dim commands = mVoiceControl.VoiceOperationList.
             Where(Function(v) v.Setting.IsEnabled AndAlso Not v.Definition.Flags.HasFlag(CommandFlags.HideFromList)).
             Select(Function(v)
+                       Dim phrases = String.Join(" or ", v.Setting.GetPhrases())
+
                        If (v.Definition.ParameterType = CommandParameterTypes.ItemIndex) Then
-                           Return IIf(ActionList.Items.Count > 0, $"{v.Setting.RecognitionText} 1 to {ActionList.Items.Count}", "")
+                           Return IIf(ActionList.Items.Count > 0, $"{phrases} 1 to {ActionList.Items.Count}", "")
                        ElseIf (v.Definition.ParameterType = CommandParameterTypes.ParallelIndex) Then
-                           Return IIf(ActionList.MaxParallels > 0, $"{v.Setting.RecognitionText} 1 to {ActionList.MaxParallels}", "")
+                           Return IIf(ActionList.MaxParallels > 0, $"{phrases} 1 to {ActionList.MaxParallels}", "")
                        Else
-                           Return v.Setting.RecognitionText
+                           Return phrases
                        End If
                    End Function)
 

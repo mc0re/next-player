@@ -16,7 +16,7 @@
             {"PlayAgainCommand", "Replay the active action", "Replay"},
             {"ResetPlaylistCommand", "Stop all actions and reset the playlist", "Reset playlist"},
             {"StartPlaylistCommand", "Start playlist in passive mode", "Start passive"},
-            {"StopCommand", "Pause all actions", "Stop"},
+            {"StopCommand", "Pause all actions", "Pause; Stop"},
             {"ResumeCommand", "Resume paused actions", "Resume"},
             {"PlayStopParallelCommand", "Play and stop parallel action; index appended", "", CommandParameterTypes.ParallelIndex}
         }},
@@ -81,6 +81,28 @@
         }}
     }
 #Enable Warning CC0108 ' You should use nameof instead of the parameter element name string
+
+
+    ''' <summary>
+    ''' The former default phrases of the commands whose default has changed.
+    ''' </summary>
+    Private ReadOnly sFormerDefaults As New Dictionary(Of String, String()) From {
+        {"StopCommand", {"Stop"}}
+    }
+
+
+    ''' <summary>
+    ''' The phrase a stored setting keeps: the command's default when the stored phrase is a former default (the user
+    ''' never changed it), otherwise the stored phrase.
+    ''' </summary>
+    ''' <param name="cmdName">System-used command name (e.g. StopCommand)</param>
+    Public Function UpgradePhrase(cmdName As String, storedText As String) As String
+        Dim former As String() = Nothing
+        Dim desc = GetCommandDescription(cmdName)
+        If desc Is Nothing OrElse Not sFormerDefaults.TryGetValue(cmdName, former) Then Return storedText
+
+        Return If(former.Contains(If(storedText, String.Empty).Trim()), desc.DefaultText, storedText)
+    End Function
 
 
     ''' <summary>

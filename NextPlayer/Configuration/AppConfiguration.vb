@@ -944,7 +944,8 @@ Public Class AppConfiguration
     ''' <summary>
     ''' In case the app has changed, and the settings need to be updated.
     ''' Compare <paramref name="cmdList"/> with the commands in the application (see <see cref="AppCommandList"/>).
-    ''' Add missing commands, remove non-existing ones.
+    ''' Add missing commands, remove non-existing ones; a stored phrase that is a former default takes the new default
+    ''' (<see cref="CommandList.UpgradePhrase"/>).
     ''' Modifies <paramref name="cmdList"/>.
     ''' </summary>
     Private Shared Sub CheckVoiceCommands(cmdList As VoiceCommandConfigItemCollection)
@@ -959,6 +960,7 @@ Public Class AppConfiguration
                         .IsEnabled = False
                     })
 
+                toAdd.RecognitionText = UpgradePhrase(appCmd.CommandName, toAdd.RecognitionText)
                 toAdd.Definition = appCmd
 
                 newList.Add(toAdd)

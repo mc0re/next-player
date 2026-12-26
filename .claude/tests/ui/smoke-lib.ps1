@@ -7,8 +7,10 @@
     another recorded player runs). What player.ps1 cannot do is here: refuse to run beside an unrecorded player of
     the copy folder, wait for the loaded playlist, find controls by exact tool tip, name, automation id and type,
     read texts, the message list, the playlist rows and combo box items, select a playlist row or a tab, toggle a
-    check box, close a dialog, read the log since the start, detect a crash, send a key only while the player is the
-    foreground window. Set $script:SmokeExe to start another build (another worktree's NextPlayer.exe).
+    check box, close a dialog, read the log since the start and the output levels in it (Get-OutputLevels, for a
+    player started with -Levels), detect a crash, send a key only while the player is the foreground window. Set
+    $script:SmokeExe to start another build (another worktree's NextPlayer.exe), $script:SmokeLevels to a number of
+    milliseconds to start with "-Levels -LevelInterval <ms>".
 #>
 
 $ErrorActionPreference = 'Stop'
@@ -28,6 +30,7 @@ $script:Ct = [System.Windows.Automation.ControlType]
 $script:StartTime = $null
 $script:Owner = 'run-smoke'
 $script:SmokeExe = $null
+$script:SmokeLevels = 0
 
 
 #region Process and windows
@@ -387,9 +390,10 @@ function Wait-Until([scriptblock]$Condition, [int]$Seconds = 10, [string]$What =
 function Start-SmokePlayer([string]$Playlist) {
     Assert-PlayerFree
     $script:StartTime = Get-Date
-    $exe = @{}
-    if ($script:SmokeExe) { $exe.Exe = $script:SmokeExe }
-    $out = & $script:Player start $Playlist -Copy -Owner $script:Owner @exe
+    $extra = @{}
+    if ($script:SmokeExe) { $extra.Exe = $script:SmokeExe }
+    if ($script:SmokeLevels -gt 0) { $extra.Levels = $true; $extra.LevelInterval = $script:SmokeLevels }
+    $out = & $script:Player start $Playlist -Copy -Owner $script:Owner @extra
     if ($LASTEXITCODE -ne 0) { throw "player.ps1 start failed: $out" }
 
     $name = [IO.Path]::GetFileNameWithoutExtension($Playlist)
@@ -430,6 +434,32 @@ function Get-LogSince([Nullable[datetime]]$Since = $script:StartTime) {
 
 function Get-LogErrors([Nullable[datetime]]$Since = $script:StartTime) {
     Get-LogSince $Since | Where-Object { $_ -match '\[(ERR|FTL|WRN)\]|Exception' }
+}
+
+
+function Get-OutputLevels([Nullable[datetime]]$Since = $script:StartTime) {
+    # The "Output levels: 1 'Left' 0.5000/0.3536; 2 'Right' 0.0250/0.0177" lines of a player started with
+    # "player.ps1 start -Copy -Levels" since the given time: one object per channel and line (Time, Channel, Name,
+    # Peak, Rms; 1 = full scale). The lines of one reading share their Time. No line for a while means silence.
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    $channel = "(?<n>\d+) '(?<name>.*?)' (?<peak>[0-9.]+|NaN)/(?<rms>[0-9.]+|NaN)(?=; \d+ '|$)"
+
+    foreach ($l in (Get-LogSince $Since)) {
+        if ($l -notmatch '^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) .*?\] Output levels: (.*)$') { continue }
+
+        $time = [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss.fff', $inv)
+        if ($Since -and $time -lt $Since) { continue }
+
+        foreach ($m in [regex]::Matches($Matches[2], $channel)) {
+            [pscustomobject]@{
+                Time    = $time
+                Channel = [int]::Parse($m.Groups['n'].Value, $inv)
+                Name    = $m.Groups['name'].Value
+                Peak    = [double]::Parse($m.Groups['peak'].Value, $inv)
+                Rms     = [double]::Parse($m.Groups['rms'].Value, $inv)
+            }
+        }
+    }
 }
 
 

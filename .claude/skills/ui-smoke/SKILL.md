@@ -22,7 +22,8 @@ triggered start) are described step by step in `.claude/tests/ui/smoke-tests.md`
    - `-PlayerExe <NextPlayer.exe>` runs against another build (a worktree of another branch, see
      `.claude/knowledge/agents/steve.md`); `-Out <folder>` writes the results elsewhere. From `pwsh -File`, pass
      the scenarios as one string: `-Scenario 'S7,S8'`.
-4. The runner copies `Examples\` to `C:\Temp\next-player\<task>\round<N>\`, starts the player with `-Copy` (own
+4. The runner copies `Examples\` to `C:\Temp\next-player\<task>\round<N>\` (the playlist as committed in HEAD; a
+   warning names local changes of `Examples`), starts the player with `-Copy` (own
    default settings, the user's are not touched), prints PASS or FAIL per scenario and writes `results.md` and a
    screenshot per scenario there. A scenario also fails on a Windows crash event and on an ERR, WRN or exception
    line in `C:\Temp\NextPlayer.log`.

@@ -1,4 +1,4 @@
-Status: 2026-12-26 - the level measurement and its log for test runs are built (Claus). Next: the switch in `player.ps1 start -Copy` (Steve), the playlist with generated tones and the scenarios (Vibeke), the level meter in the "Physical channel" editor (Anna, Wendy).
+Status: 2026-12-26 - the level measurement and its log for test runs are built (Claus); `player.ps1 start -Copy -Levels` and `Get-OutputLevels` in `smoke-lib.ps1` are built (Steve). Next: the playlist with generated tones and the scenarios (Vibeke), the level meter in the "Physical channel" editor (Anna, Wendy).
 
 # Smoke test on the real output
 
@@ -47,7 +47,10 @@ reads the signal.
 - The log rolls at 100 KB (`app.config`): a line is about 80 bytes plus 40 per channel, so at 4 lines a second a
   file lasts a few minutes; read all `NextPlayer*.log` files. The time stamps of the level lines and of the start
   lines ("Started main action ...") come from the same log, so a script can attribute levels to starts.
-- Wanted from Steve: `player.ps1 start -Copy -Levels [ms]` writing the setting into the copy's config.
+- `player.ps1 start <tpl> -Copy -Levels [-LevelInterval <ms>]` (default 250) writes the setting into the copy's
+  config; `status` shows `levels: logged every 250 ms`. In a smoke script `$script:SmokeLevels = 250` before
+  `Start-SmokePlayer` does the same, and `Get-OutputLevels [since]` (`smoke-lib.ps1`) returns the lines as objects,
+  one per channel and line: `Time`, `Channel`, `Name`, `Peak`, `Rms`.
 
 ## The tests (built)
 

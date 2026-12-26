@@ -79,12 +79,12 @@ What reaches the outputs is not visible in the UI. A test copy can log the outpu
   `outputLevels:logIntervalMs` = 250 in the copy's `NextPlayer.exe.config` makes the player write lines such as
   `Output levels: 1 'Left' 0.5000/0.3536; 2 'Right' 0.0250/0.0177` (peak/rms per channel) while anything sounds.
   These lines sit in the same log as the start lines.
-- `start -Copy` mirrors the build output over the copy at each start, so set it like this:
-  1. `start -Copy` once, then `stop`.
-  2. Write the setting into `C:\Temp\next-player\run\<Configuration>\NextPlayer.exe.config`.
-  3. Start that exe in place: `start <tpl> -Exe <copy exe> -Owner <you>`.
-
-  This holds until `player.ps1` gets a switch for it.
+- Start with `player.ps1 start <tpl> -Copy -Levels -Owner <you>` (`-LevelInterval <ms>` for another interval than
+  250): it writes the setting into the copy's `NextPlayer.exe.config` after the mirror; a start without `-Levels`
+  restores the built config. `status` shows `levels: logged every 250 ms`, and the log has
+  `Output levels are logged every 250 ms` after the start.
+- `Get-OutputLevels [since]` (`.claude/tests/ui/smoke-lib.ps1`) returns the lines as objects, one per channel and
+  line: `Time`, `Channel`, `Name`, `Peak`, `Rms`.
 - Never put the setting into `NextPlayer/app.config`.
 
 ## Message boxes (Win32)

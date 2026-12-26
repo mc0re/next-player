@@ -6,7 +6,9 @@
     run-smoke.ps1 [-Scenario S1,S2,...] [-Task update-nuget-packages] [-Round 1] [-Out <folder>] [-Silent]
                   [-DropWasapiEnvironment] [-PlayerExe <NextPlayer.exe>]
 
-    Copies Examples\ to C:\Temp\next-player\<Task>\round<Round>\Examples (or <Out>\Examples), starts the built
+    Copies Examples\ to C:\Temp\next-player\<Task>\round<Round>\Examples (or <Out>\Examples), the example playlist
+    as committed in HEAD (a warning names local changes of Examples, which the run ignores for the playlist only),
+    starts the built
     player (Debug) with "player.ps1 start -Copy -Owner run-smoke" on that copy, runs the scenarios (see
     smoke-tests.md in this folder; a scenario may be listed more than once), takes one screenshot per scenario into
     the round folder, writes results.md there and stops the player.
@@ -41,11 +43,24 @@ if ($Silent) { $Scenario = @($Scenario | Where-Object { $_ -notin 'S7', 'S8' }) 
 
 
 function Initialize-WorkCopy {
+    # The source files come from the working tree, the playlist from the last commit: the working tree's copy may
+    # hold the user's edits or those of a player run on it.
     New-Item -ItemType Directory -Force $Out | Out-Null
     robocopy (Join-Path $script:Repo 'Examples') $Examples /MIR /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Copying the examples failed (robocopy $LASTEXITCODE)." }
     $global:LASTEXITCODE = 0
     Remove-Item "$PlaylistFile.bak" -ErrorAction Ignore
+    $changed = git -C $script:Repo status --short -- Examples
+    if ($changed) { Write-Warning "The repository's Examples differ from HEAD; the playlist is taken from HEAD, the other files as they are:`n$($changed -join "`n")" }
+
+    # cmd's redirection keeps the bytes (PowerShell's may re-encode); the hash proves it
+    $blob = 'HEAD:Examples/Playlists/All features example.tpl'
+    cmd /c "git -C `"$($script:Repo)`" show `"$blob`" > `"$PlaylistFile`""
+    if ($LASTEXITCODE) { throw "git show $blob failed." }
+    $want = git -C $script:Repo rev-parse $blob
+    $got = git -C $script:Repo hash-object --no-filters $PlaylistFile
+    if ($want -ne $got) { throw "The copied playlist is not byte-identical to $blob ($got, expected $want)." }
+
     if (-not $DropWasapiEnvironment) { return }
 
     $x = [xml](Get-Content $PlaylistFile -Raw)
@@ -337,7 +352,7 @@ Stop-SmokePlayer
 $branch = git -C $SourceTree rev-parse --abbrev-ref HEAD
 $head = git -C $SourceTree log -1 --format='%h %s'
 $md = @("# UI smoke tests, $($runStart.ToString('yyyy-MM-dd HH:mm'))", '',
-    "Build: NextPlayer.exe of $(($script:Builds | Select-Object -Unique) -join ', ') (one entry per build the player started from), tree $SourceTree, branch $branch, HEAD $head (plus its working tree).",
+    "Build: NextPlayer.exe of $(($script:Builds | Select-Object -Unique) -join ', ') (one entry per build the player started from), tree $SourceTree, branch $branch, HEAD $head (plus its working tree; the example playlist as in HEAD of $($script:Repo)).",
     "Run from the copy C:\Temp\next-player\run\Debug; playlist $PlaylistFile$(if ($DropWasapiEnvironment) { ' without its WASAPI environment' })."
     "Windows $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion).", '',
     '| Scenario | Result | Time |', '|---|---|---|')

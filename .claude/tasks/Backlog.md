@@ -26,8 +26,8 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
 - A point table or keyboard access for the effect graphs; the HelixToolkit version; the numbers on disabled
   parallel buttons (hide them?).
 - Level meter in the "Physical channel" editor: the measurement exists (`output-smoke-test.md`); Anna designs,
-  Wendy builds. The smoke test on the output: Steve (`player.ps1 start -Copy -Levels`), Vibeke (playlist with
-  tones, scenarios).
+  Wendy builds. The smoke test on the output: Vibeke (playlist with tones, scenarios; `player.ps1 start -Copy
+  -Levels` and `Get-OutputLevels` exist).
 - Skin colours: Anna's review (`C:\Temp\next-player\skin-colours\round1\skin-colours.md`), eight numbered
   decisions pending (the "Remove selected point" button on a window-colour fill, the mark buttons the same, a grey
   graph colour for Black and white, pressed setting toggles inverted, the skin editor's captions and groups).
@@ -102,9 +102,6 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
 - When the track whose parallels are on offer is deleted and "Next" becomes an effect row (now attached to the track
   above), only the global parallels are offered until the next main start: the offer reads the parallels of "Next",
   and an effect row owns none. `AudioPlaybackLibrary.OfferParallels`. Reading, Claus.
-- The UI smoke test reads the working copy of `Examples/Playlists/All features example.tpl`: a local edit of the
-  example (the user disabled "Big Ben chime" on 2026-12-26) fails S8. The smoke test needs a playlist of its own
-  (see `output-smoke-test.md`). `.claude/tests/ui/run-smoke.ps1:36`.
 - A main start that fails still stops the track before it: with "Love letters" missing, "Next" on it ends "Flute
   music" and the hall is silent until the operator presses "Next" again ("Now: No action"). Keeping the previous track
   (or saying in the message line that it was stopped) would leave the operator time to react. Run 2026-12-26

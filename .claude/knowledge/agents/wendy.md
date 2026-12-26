@@ -413,7 +413,18 @@
 - Output level bar of the physical channel window: `LevelBarControl` (parts `PART_Track`, `PART_Level`, `PART_Hold`;
   the hold mark is right-aligned in `PART_Hold`) + `LevelBarBallistics` (dB, 20 dB/s fall, 1.5 s hold, read-out;
   tested in `LevelBarBallisticsTest`), driven by the window's 30 Hz `DispatcherTimer` over `OutputLevelReader`.
-  "Test channel" is a `ToggleButton` with a command: `TogglePattern.Toggle` flips the look only and plays nothing; a
+  Two figures since the user's choice (group "Output level" first, device as a thin bar in a lane, player bar
+  `PlayIndicatorBrush`, device `MainTextBrush`): a second ballistics `DeviceOutputLevel`, control DPs `DeviceLevel`,
+  `HasDeviceLevel` (lane collapsed, control keeps 21 DIP), `IsDeviceFullScale`, part `PART_Device`; legend is a
+  `WrapPanel` (both parts need about 205 DIP: one line at 250, two at the minimum 200); tool tip switched on
+  `LevelReader.DeviceSource`; `AutomationProperties.ItemStatus` = `OutputLevelStatus` ("Player -9 dB; device -15 dB",
+  `LevelBarBallistics.FormatStatus`). Number ids `OutputLevelText`, `DeviceLevelText`.
+- Off-screen render of a whole window that has `x:Class`: parse the window's XAML from source with `x:Class`, `Icon`
+  and the `RelativeSource AncestorType=Window` data contexts removed, take its `Content` out of the (never shown)
+  window into a copy of the frame and give it a fake data context (C# class with the window's and the model's
+  properties, real helper objects): `C:\Temp\next-player\level-bar\round2\scripts\render-window.ps1`. In `Add-Type`
+  reference WindowsBase by `[Windows.DependencyObject].Assembly.Location`, not by name.
+- "Test channel" is a `ToggleButton` with a command: `TogglePattern.Toggle` flips the look only and plays nothing; a
   posted Space (SetFocus first) runs the command. The default endpoint here is muted at volume 0 (read with
   `IAudioEndpointVolume`, never set; scratch `endpoint-volume.ps1`), and the device meter reads the test tone at
   0 dB anyway.

@@ -5,43 +5,58 @@
 	xmlns:audioch="clr-namespace:AudioChannelLibrary;assembly=AudioChannelLibrary">
 
 
-	<!-- Bar: box 10 high (1 px frame), the level from the left, the hold mark at the right end of PART_Hold; ticks every
-	     10 dB below it (-60 to 0) -->
+	<!-- Bar: a box with the level from the left (10 high) and the hold mark at the right end of PART_Hold; below it in
+	     the same box, with 1 px of the window colour above and below, a lane with the second figure (the device's) as a
+	     thin bar (4 high), its right end in the attention colour at full scale. Without a second figure the lane goes and
+	     the control keeps its height. Ticks every 10 dB under the box (-60 to 0). -->
 	<ControlTemplate x:Key="LevelBarTemplate" TargetType="{x:Type res:LevelBarControl}">
-		<StackPanel>
-			<Border Height="10" SnapsToDevicePixels="True"
-					BorderThickness="1" BorderBrush="{DynamicResource FrameBrush}"
-					Background="{DynamicResource BackgroundBrush}">
+		<Grid Height="21">
+			<StackPanel VerticalAlignment="Top">
+				<Border SnapsToDevicePixels="True"
+						BorderThickness="1" BorderBrush="{DynamicResource FrameBrush}"
+						Background="{DynamicResource BackgroundBrush}">
 
-				<Grid x:Name="PART_Track">
-					<Rectangle x:Name="PART_Level" HorizontalAlignment="Left" Width="0"
-							   Fill="{DynamicResource ActionButtonPlainBrush}"/>
+					<StackPanel>
+						<Grid x:Name="PART_Track" Height="10">
+							<Rectangle x:Name="PART_Level" HorizontalAlignment="Left" Width="0"
+									   Fill="{DynamicResource PlayIndicatorBrush}"/>
 
-					<Grid x:Name="PART_Hold" HorizontalAlignment="Left" Width="0">
-						<Rectangle x:Name="HoldMark" HorizontalAlignment="Right" Width="2"
-								   Fill="{DynamicResource MainTextBrush}"/>
-					</Grid>
+							<Grid x:Name="PART_Hold" HorizontalAlignment="Left" Width="0">
+								<Rectangle x:Name="HoldMark" HorizontalAlignment="Right" Width="2"
+										   Fill="{DynamicResource MainTextBrush}"/>
+							</Grid>
+						</Grid>
+
+						<Grid x:Name="DeviceLane" Height="4" Margin="0,1" Visibility="Collapsed">
+							<Rectangle x:Name="PART_Device" HorizontalAlignment="Left" Width="0"
+									   Fill="{DynamicResource MainTextBrush}"/>
+
+							<Rectangle x:Name="DeviceFullScaleMark" HorizontalAlignment="Right" Width="4"
+									   Visibility="Collapsed"
+									   Fill="{DynamicResource AttentionBrush}"/>
+						</Grid>
+					</StackPanel>
+				</Border>
+
+				<Grid Height="3" Margin="1,0" SnapsToDevicePixels="True">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="*"/>
+						<ColumnDefinition Width="*"/>
+						<ColumnDefinition Width="*"/>
+						<ColumnDefinition Width="*"/>
+						<ColumnDefinition Width="*"/>
+						<ColumnDefinition Width="*"/>
+					</Grid.ColumnDefinitions>
+
+					<Border Grid.Column="0" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
+					<Border Grid.Column="1" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
+					<Border Grid.Column="2" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
+					<Border Grid.Column="3" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
+					<Border Grid.Column="4" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
+					<Border Grid.Column="5" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,1,0"/>
 				</Grid>
-			</Border>
-
-			<Grid Height="3" Margin="1,0" SnapsToDevicePixels="True">
-				<Grid.ColumnDefinitions>
-					<ColumnDefinition Width="*"/>
-					<ColumnDefinition Width="*"/>
-					<ColumnDefinition Width="*"/>
-					<ColumnDefinition Width="*"/>
-					<ColumnDefinition Width="*"/>
-					<ColumnDefinition Width="*"/>
-				</Grid.ColumnDefinitions>
-
-				<Border Grid.Column="0" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
-				<Border Grid.Column="1" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
-				<Border Grid.Column="2" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
-				<Border Grid.Column="3" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
-				<Border Grid.Column="4" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
-				<Border Grid.Column="5" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,1,0"/>
-			</Grid>
-		</StackPanel>
+			</StackPanel>
+		</Grid>
 
 		<ControlTemplate.Triggers>
 			<Trigger Property="IsFullScale" Value="True">
@@ -51,6 +66,12 @@
 			<Trigger Property="HoldLevel" Value="0">
 				<Setter TargetName="HoldMark" Property="Visibility" Value="Hidden"/>
 			</Trigger>
+			<Trigger Property="HasDeviceLevel" Value="True">
+				<Setter TargetName="DeviceLane" Property="Visibility" Value="Visible"/>
+			</Trigger>
+			<Trigger Property="IsDeviceFullScale" Value="True">
+				<Setter TargetName="DeviceFullScaleMark" Property="Visibility" Value="Visible"/>
+			</Trigger>
 		</ControlTemplate.Triggers>
 	</ControlTemplate>
 
@@ -59,20 +80,73 @@
 		<Setter Property="Template" Value="{DynamicResource LevelBarTemplate}"/>
 		<Setter Property="Focusable" Value="False"/>
 		<Setter Property="IsTabStop" Value="False"/>
-		<Setter Property="Margin" Value="2,6,2,0"/>
+		<Setter Property="Margin" Value="2,2,2,0"/>
 	</Style>
 
 
-	<!-- Caption of the level in the physical channel window. Data context: AudioChannelEditorWindow. -->
-	<Style x:Key="OutputLevelCaptionStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MainTextStyle}">
-		<Setter Property="Text" Value="Output level"/>
-	</Style>
-
-
-	<!-- Bar, ticks and caption of the level in the physical channel window: the bar shows the player's figure (the
-	     device's figure, LevelReader.DevicePeak, is not shown yet). Data context: AudioChannelEditorWindow. -->
+	<!-- Bar and legend of the output level in the physical channel window; the tool tip's last line follows where the
+	     device's figure comes from. Data context: AudioChannelEditorWindow. -->
 	<Style x:Key="OutputLevelPanelStyle" TargetType="{x:Type StackPanel}">
-		<Setter Property="ToolTip" Value="Peak level the player sends to this output"/>
+		<Setter Property="ToolTip" Value="Output level (peak), -60 to 0 dB&#x0a;Bar: what the player sends to this channel&#x0a;No thin bar: this audio device reports no level"/>
+
+		<Style.Triggers>
+			<DataTrigger Binding="{Binding LevelReader.DeviceSource}" Value="{x:Static audioch:OutputLevelSource.EndpointChannel}">
+				<Setter Property="ToolTip" Value="Output level (peak), -60 to 0 dB&#x0a;Bar: what the player sends to this channel&#x0a;Thin bar: what the audio device reports for it, all programs, before the Windows volume"/>
+			</DataTrigger>
+			<DataTrigger Binding="{Binding LevelReader.DeviceSource}" Value="{x:Static audioch:OutputLevelSource.EndpointMaster}">
+				<Setter Property="ToolTip" Value="Output level (peak), -60 to 0 dB&#x0a;Bar: what the player sends to this channel&#x0a;Thin bar: what the whole audio device reports, all programs, before the Windows volume"/>
+			</DataTrigger>
+		</Style.Triggers>
+	</Style>
+
+
+	<!-- Legend line under the bar: the player's figure, then the device's; in a narrow window the device's goes to a second line -->
+	<Style x:Key="OutputLevelLegendStyle" TargetType="{x:Type WrapPanel}">
+		<Setter Property="Margin" Value="2,2,2,0"/>
+	</Style>
+
+
+	<!-- The player's part of the legend -->
+	<Style x:Key="PlayerLevelLegendStyle" TargetType="{x:Type StackPanel}">
+		<Setter Property="Orientation" Value="Horizontal"/>
+		<Setter Property="Margin" Value="0,0,12,0"/>
+	</Style>
+
+
+	<!-- The device's part of the legend, shown while the device reports a level. Data context: AudioChannelEditorWindow. -->
+	<Style x:Key="DeviceLevelLegendStyle" TargetType="{x:Type StackPanel}">
+		<Setter Property="Orientation" Value="Horizontal"/>
+		<Setter Property="Visibility" Value="Collapsed"/>
+
+		<Style.Triggers>
+			<DataTrigger Binding="{Binding LevelReader.HasDeviceLevel}" Value="True">
+				<Setter Property="Visibility" Value="Visible"/>
+			</DataTrigger>
+		</Style.Triggers>
+	</Style>
+
+
+	<!-- Samples of the two marks in the legend -->
+	<Style x:Key="PlayerLevelSampleStyle" TargetType="{x:Type Rectangle}">
+		<Setter Property="Width" Value="10"/>
+		<Setter Property="Height" Value="10"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+		<Setter Property="Margin" Value="0,1,5,0"/>
+		<Setter Property="Fill" Value="{DynamicResource PlayIndicatorBrush}"/>
+	</Style>
+
+
+	<Style x:Key="DeviceLevelSampleStyle" TargetType="{x:Type Rectangle}" BasedOn="{StaticResource PlayerLevelSampleStyle}">
+		<Setter Property="Height" Value="4"/>
+		<Setter Property="Fill" Value="{DynamicResource MainTextBrush}"/>
+	</Style>
+
+
+	<!-- A number of the legend, right-aligned so that it does not jump -->
+	<Style x:Key="OutputLevelReadOutStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MainTextStyle}">
+		<Setter Property="MinWidth" Value="40"/>
+		<Setter Property="Margin" Value="4,0,0,0"/>
+		<Setter Property="TextAlignment" Value="Right"/>
 	</Style>
 
 </ResourceDictionary>

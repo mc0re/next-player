@@ -190,6 +190,17 @@ Public Class LevelBarBallistics
         Return String.Format(CultureInfo.InvariantCulture, "{0} dB", CInt(Math.Round(decibels)))
     End Function
 
+
+    ''' <summary>
+    ''' Both figures for scripts and screen readers: "Player -9 dB; device -15 dB", "Player silent; no device level".
+    ''' </summary>
+    Public Shared Function FormatStatus(playerReadOut As String, deviceReadOut As String, hasDeviceLevel As Boolean) As String
+        Dim player = "Player " & If(String.IsNullOrEmpty(playerReadOut), "silent", playerReadOut)
+        If Not hasDeviceLevel Then Return player & "; no device level"
+
+        Return player & "; device " & If(String.IsNullOrEmpty(deviceReadOut), "silent", deviceReadOut)
+    End Function
+
 #End Region
 
 End Class

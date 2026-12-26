@@ -2,7 +2,8 @@
 
 
 ''' <summary>
-''' A horizontal level bar with a peak hold mark; the positions are shares of the bar (0..1).
+''' A horizontal level bar with a peak hold mark and, in a lane under it, a thin bar of a second figure (the device's).
+''' The positions are shares of the bar (0..1).
 ''' </summary>
 Public Class LevelBarControl
     Inherits Control
@@ -17,6 +18,9 @@ Public Class LevelBarControl
 
     Private Const HoldPartName As String = "PART_Hold"
 
+
+    Private Const DevicePartName As String = "PART_Device"
+
 #End Region
 
 
@@ -29,6 +33,9 @@ Public Class LevelBarControl
 
 
     Private mHoldPart As FrameworkElement
+
+
+    Private mDevicePart As FrameworkElement
 
 #End Region
 
@@ -98,6 +105,66 @@ Public Class LevelBarControl
 #End Region
 
 
+#Region " DeviceLevel dependency property "
+
+    Public Shared ReadOnly DeviceLevelProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(DeviceLevel), GetType(Double), GetType(LevelBarControl),
+        New PropertyMetadata(0.0, AddressOf OnPositionChanged))
+
+
+    <Category("Common Properties"), Description("Level of the second figure (the device's) as a share of the bar")>
+    Public Property DeviceLevel As Double
+        Get
+            Return CDbl(GetValue(DeviceLevelProperty))
+        End Get
+        Set(value As Double)
+            SetValue(DeviceLevelProperty, value)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " HasDeviceLevel dependency property "
+
+    Public Shared ReadOnly HasDeviceLevelProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(HasDeviceLevel), GetType(Boolean), GetType(LevelBarControl),
+        New PropertyMetadata(False))
+
+
+    <Category("Common Properties"), Description("Whether the second figure exists; without it the lane is not shown")>
+    Public Property HasDeviceLevel As Boolean
+        Get
+            Return CBool(GetValue(HasDeviceLevelProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(HasDeviceLevelProperty, value)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " IsDeviceFullScale dependency property "
+
+    Public Shared ReadOnly IsDeviceFullScaleProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(IsDeviceFullScale), GetType(Boolean), GetType(LevelBarControl),
+        New PropertyMetadata(False))
+
+
+    <Category("Common Properties"), Description("Whether the second figure's held peak is at full scale")>
+    Public Property IsDeviceFullScale As Boolean
+        Get
+            Return CBool(GetValue(IsDeviceFullScaleProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(IsDeviceFullScaleProperty, value)
+        End Set
+    End Property
+
+#End Region
+
+
 #Region " Init and clean-up "
 
     Public Overrides Sub OnApplyTemplate()
@@ -106,6 +173,7 @@ Public Class LevelBarControl
         mTrack = TryCast(GetTemplateChild(TrackPartName), FrameworkElement)
         mLevelPart = TryCast(GetTemplateChild(LevelPartName), FrameworkElement)
         mHoldPart = TryCast(GetTemplateChild(HoldPartName), FrameworkElement)
+        mDevicePart = TryCast(GetTemplateChild(DevicePartName), FrameworkElement)
 
         UpdateParts()
     End Sub
@@ -131,6 +199,10 @@ Public Class LevelBarControl
 
         mLevelPart.Width = Limit(Level) * width
         mHoldPart.Width = Limit(HoldLevel) * width
+
+        If mDevicePart IsNot Nothing Then
+            mDevicePart.Width = Limit(DeviceLevel) * width
+        End If
     End Sub
 
 

@@ -173,4 +173,15 @@ Public Class LevelBarBallisticsTest
         CollectionAssert.Contains(names, NameOf(LevelBarBallistics.ReadOut))
     End Sub
 
+
+    <TestMethod>
+    <DataRow("-9 dB", "-15 dB", True, "Player -9 dB; device -15 dB")>
+    <DataRow("-9 dB", "", True, "Player -9 dB; device silent")>
+    <DataRow("", "", True, "Player silent; device silent")>
+    <DataRow("-9 dB", "-15 dB", False, "Player -9 dB; no device level")>
+    <DataRow("", Nothing, False, "Player silent; no device level")>
+    Public Sub LevelBarBallistics_FormatStatus_Ok(player As String, device As String, hasDevice As Boolean, expected As String)
+        Assert.AreEqual(expected, LevelBarBallistics.FormatStatus(player, device, hasDevice))
+    End Sub
+
 End Class

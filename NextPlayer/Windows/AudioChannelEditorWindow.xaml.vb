@@ -64,7 +64,7 @@ Public Class AudioChannelEditorWindow
 	Public Shared ReadOnly LevelReaderProperty As DependencyProperty = LevelReaderPropertyKey.DependencyProperty
 
 
-	<Description("The output level of the channel, as read from the device or the player")>
+	<Description("The output levels of the channel: what the player sends and what the device reports")>
 	Public ReadOnly Property LevelReader As OutputLevelReader
 		Get
 			Return CType(GetValue(LevelReaderProperty), OutputLevelReader)
@@ -74,12 +74,38 @@ Public Class AudioChannelEditorWindow
 #End Region
 
 
+#Region " OutputLevelStatus read-only dependency property "
+
+	Private Shared ReadOnly OutputLevelStatusPropertyKey As DependencyPropertyKey = DependencyProperty.RegisterReadOnly(
+		NameOf(OutputLevelStatus), GetType(String), GetType(AudioChannelEditorWindow),
+		New PropertyMetadata(String.Empty))
+
+
+	Public Shared ReadOnly OutputLevelStatusProperty As DependencyProperty = OutputLevelStatusPropertyKey.DependencyProperty
+
+
+	<Description("Both figures of the output level as text, for scripts and screen readers")>
+	Public ReadOnly Property OutputLevelStatus As String
+		Get
+			Return CStr(GetValue(OutputLevelStatusProperty))
+		End Get
+	End Property
+
+#End Region
+
+
 #Region " Properties "
 
 	''' <summary>
-	''' The output level as the bar shows it.
+	''' The player's output level as the bar shows it.
 	''' </summary>
 	Public ReadOnly Property OutputLevel As New LevelBarBallistics()
+
+
+	''' <summary>
+	''' The device's output level as the thin bar and the legend show it.
+	''' </summary>
+	Public ReadOnly Property DeviceOutputLevel As New LevelBarBallistics()
 
 #End Region
 
@@ -116,9 +142,13 @@ Public Class AudioChannelEditorWindow
 		reader.Update()
 
 		Dim now = mLevelClock.Elapsed
-
-		OutputLevel.Update(reader.PlayerPeak, (now - mLastLevelTime).TotalSeconds)
+		Dim elapsed = (now - mLastLevelTime).TotalSeconds
 		mLastLevelTime = now
+
+		OutputLevel.Update(reader.PlayerPeak, elapsed)
+		DeviceOutputLevel.Update(reader.DevicePeak, elapsed)
+		SetValue(OutputLevelStatusPropertyKey,
+			LevelBarBallistics.FormatStatus(OutputLevel.ReadOut, DeviceOutputLevel.ReadOut, reader.HasDeviceLevel))
 	End Sub
 
 #End Region

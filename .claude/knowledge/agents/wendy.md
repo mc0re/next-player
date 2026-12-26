@@ -154,6 +154,11 @@
   under the frame there (seen with 388). Right pane minus the expander content of an editor = 22.4 DIP. Panning row A
   (4 operations, 4 DIP, 2D / 3D, targets) needs 352.5 DIP at 100 % (208 + 144.5; with the old 8 DIP gap 356.5 did not
   fit the about 353 there); `MinWidth` is 375. Check in the player: skill `window-check` (`min-width-check.ps1`).
+  Gaps of the effect bars (DIP, button margins included): 2 inside a group, 4.4 between the main and parallel target
+  groups (`MarginBetweenGroupsConverter` 0.07 x 34 + 2), 6 from the operations to 2D / 3D, at least 8.2 before the
+  targets (`EffectTargetControlStyle` margin 6 in an `Auto` column of its own; before, a right-aligned control in
+  the same cell left 2 DIP there at the minimum). Measured off-screen by
+  `C:\Temp\next-player\voice-tab\round1\scripts\render-effect-bar.ps1` (`-Columns` = the current layout).
   100 % layout: measure off-screen (`offscreen-style-check`; example for the panning row:
   `C:\Temp\next-player\effect-operations\round4\scripts\measure-row.ps1`). A group gap bound to `ActualHeight` needs
   the real row height (34).
@@ -314,6 +319,17 @@
 - The theme style still applies under an explicit `Style`: a `RadioButton` gets `HorizontalContentAlignment` Left from
   it (a `ToggleButton` gets Center), so a toggle style meant for both sets both content alignments itself. Text in a
   `Viewbox` in a left-aligned presenter shrinks to its own width and sits at the left (the X / Y / Z axis buttons).
+- Skin brushes change colour in place when a skin loads: a converter over brushes is not evaluated again (a
+  `MultiBinding` over `Ellipse.Stroke` and a brush in `Tag` stayed False); bind their `Color` (`Stroke.Color`,
+  `Tag.Color`) and check with `-Order after`. Effect graph points in Black and white: `Outline` disc of
+  `BackgroundBrush` behind the ring when point and graph colours are alike (`PointControlTemplate`).
+- Settings, tab "Voice control": template in `VoiceControlLibrary/Skins/VoiceConfiguration.xaml`. "Allow voice control"
+  is per environment (off in every user's settings here); the command list is global and stays enabled. Off-screen
+  render of the tab with a `FakeVoice : IVoiceConfiguration` registered in `$PreLoad` (VoiceConfigBinding captures its
+  source while the dictionary is parsed): `C:\Temp\next-player\voice-tab\round1\scripts\render-voice.ps1` (lists every
+  text's foreground). Grey text in a settings tab = `DisabledTextBrush` from `MainTextStyle`'s `IsEnabled` trigger.
+- Transport "Pause" button: `PauseButtonImage` (two bars), tool tip "Pause playback"; transport bar render:
+  `C:\Temp\next-player\voice-tab\round1\scripts\render-transport.ps1`.
 - Capitals sit low in a text line: Segoe UI leaves 0.064 em more room above them than below the baseline.
   `ToggleButtonTextStyle` (`Skins/Texts.xaml`) shifts the text by `CapsCentringConverter` (font family metrics:
   line spacing, baseline, caps height); `ToggleTextButtonStyle` uses it through `ToggleTextContentTemplate`, the skin
@@ -354,5 +370,8 @@
 - New skin dictionary: `Page` in `NextPlayer.vbproj` and a `ResourceDictionary` line in `Application.xaml` (order
   matters only for `StaticResource`, e.g. `BasedOn`). New control: `Compile` in `WpfResources.vbproj`;
   automation providers need the `UIAutomationProvider` and `UIAutomationTypes` references (present now).
+- A player running from `bin\Debug` (the user's) locks `NextPlayer.exe`: the build compiles but fails on the copy
+  (MSB3027); the fresh exe is in `NextPlayer\obj\Debug`. Leave the player alone and report it.
+- `rm -rf` of a relative path is refused by a safety check: write renders into new folders instead of deleting.
 - `player.ps1` keeps one player for all agents; when `status` shows one I did not start, work from the build and
   the XAML. XAML errors of resources and triggers show only at run time, not in the build.

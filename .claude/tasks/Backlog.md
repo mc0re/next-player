@@ -5,6 +5,43 @@ Every agent adds what it finds and does not fix; an entry leaves the list when i
 One entry: what happens, where (`file:line`), how it was found (test, harness, reading), who found it.
 
 
+## Open decisions and loose ends
+
+Not defects: things waiting for the user's word or for a free moment. An entry leaves when decided or done.
+
+- Relative volume: "down" raises the other actions while they can take it and lowers the selected action only
+  for the rest (seen in the live run: "This action lowered by 4.8%."). To be confirmed by the user, or "down" does
+  nothing then. Below the maxima up-then-down leaves everything one step louder with the ratios restored.
+- The voice phrase "Stop" pauses (the pause command answers to "Pause; Stop"); ending everything is "Reset
+  playlist". The user may prefer "Stop" on the reset.
+- "Reset playlist" ends the slide show but leaves the PowerPoint application open (closing it could lose unsaved
+  work). User said "potentially close the application": not done.
+- `Examples/Playlists/All features example.tpl` carries the user's local edits of 2026-12-26 (two items disabled, a
+  pan point, a delay, window positions): restore it or keep it? Not to be committed as it is.
+- Rene has not reviewed the commits after `7f0a56c` (fixes of his second review, relative volume, the live-run
+  fixes, the start-position fix, pause for parallels, the level measurement). Only on the user's word.
+- The rest of threading step 3 (`playback-threading.md`, Rene's narrower plan). Not urgent.
+- Merging `feature/review-fixes` and `feature/window-frame` into `master`: waits for the user.
+- Wording still open: "Out ch" or "device channel"; the position editor's list "Outputs" or "Physical channels".
+- A point table or keyboard access for the effect graphs; the HelixToolkit version; the numbers on disabled
+  parallel buttons (hide them?).
+- Level meter in the "Physical channel" editor: the measurement exists (`output-smoke-test.md`); Anna designs,
+  Wendy builds. The smoke test on the output: Steve (`player.ps1 start -Copy -Levels`), Vibeke (playlist with
+  tones, scenarios).
+- Skin colours: Anna's review (`C:\Temp\next-player\skin-colours\round1\skin-colours.md`), eight numbered
+  decisions pending (the "Remove selected point" button on a window-colour fill, the mark buttons the same, a grey
+  graph colour for Black and white, pressed setting toggles inverted, the skin editor's captions and groups).
+- A disabled number field draws its text in the frame colour instead of the disabled text colour
+  (`NextPlayer/Skins/NumericUpDown.xaml:131`). Reading, Anna. To be corrected with the next view change.
+- Task files not started: `recent-playlists.md` (Anna first), `sound-outside-room.md`.
+- `.claude/worktrees/` and the `worktree-agent-*` branches are left-overs of agent runs: remove.
+- Never verified by anyone: the sound by ear (cross-fade, fades, pan, stacked shifts, a start at a mark); a real
+  mouse or touch (window drag / resize / snap, seek on a paused waveform, flyout hover, the landing mark at "end",
+  the balance bar and its number field, the file dialog); voice commands; PowerPoint and text windows; an
+  unreachable network share; a deleted logical channel; the closing box after a worker failure; a survived
+  UI-thread error in a live player; daylight saving; a real double key press of "Next" (decided: left as it is).
+
+
 ## Playback and triggers
 
 - `BackgroundWorkerPool` keeps its duplicate list in a `ConcurrentBag` and removes with `TryTake(workItem)`, which
@@ -12,8 +49,7 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
   asked again, while another one is forgotten. `Common/NET Utility/BackgroundWorkerPool.vb` (`Worker`). Reading,
   Claus.
 - A `System.Timers.Timer` swallows every exception of its `Elapsed` handler without a trace: the PowerPoint refresh
-  (`PlayerActionPowerPoint.RefreshTimerElapsed`, COM calls) and the automatic save
-  (`PlayerWindow.SaveTimerElapsedHandler`) can fail unnoticed. Reading, Claus.
+  (`PlayerActionPowerPoint.RefreshTimerElapsed`, COM calls, no Try) can fail unnoticed. Reading, Claus.
 - With ASIO outputs an exception in the sample chain after `VolumeProvider.Read`'s own try block (for example its
   "Read samples must be a multiple of channels") reaches NAudio's `AsioOut` buffer callback on the driver's thread;
   whether NAudio catches it there (WaveOut, WASAPI and DirectSound do, and stop with `PlaybackStopped`) is not
@@ -142,7 +178,7 @@ built.
   output of `MillisecondsToTimeSpanConverter`, which inside a `MultiBinding` probably returns a string already
   (`mm:ss.fff`), so the `mm\\:ss` format is ignored. Reading, not checked in a run, Wendy.
 - The editor command handlers take `Playlist.SelectedItem` instead of the command parameter (only
-  `ReplaceFileCommandExecuted` reads `args.Parameter`). Reading, Anna.
+  `ReplaceFileCommandExecuted` and the mark commands read the parameter). Reading, Anna.
 - A modal dialog blocks a normal close of the main window. Seen with `player.ps1 stop`.
 - A phrase used by two enabled voice commands stops voice control as a whole: `PrepareGrammar` adds every phrase to
   a dictionary, the second `Add` throws, the message list shows "Error when preparing voice recognition: An item with
@@ -216,11 +252,14 @@ built.
 - In the "Black and white" skin the next row of the playlist has no frame (`NextFrameColor="#00FFFFFF"`): it is
   marked only by its status icon and the "Next" panel. `NextPlayer/Resources/Skins/Black and white.tps:10`. Reading,
   Wendy.
-- In the "Black and white" skin the points of an effect graph are white rings on the white graph area
-  (`EffectButtonBackgroundColor` = `GraphicsColor` = #FFFFFF): the part of a ring inside the area cannot be seen.
-  In Rainbow the point colour #7F19FA has a contrast of 1.9 on the graph (#8C8FAD). `NextPlayer/Skins/PointListEditor.xaml:348`
-  (`BorderBrush` of `PointListEditorStyle`), `:162` (`Background` of the graph). Found from the skin colours and an
-  off-screen render (`C:\Temp\next-player\toggle-bw\round1\remove-point\`), not seen in the player; Wendy.
+- Effect graph points: every point now sits on a disc of the background colour in every skin (user, 2026-12-26).
+  Left: in Rainbow the point colour #7F19FA has a contrast of only 2.4 on that background (see Anna's skin colour
+  review). `NextPlayer/Skins/PointListEditor.xaml` (`PointControlTemplate`). Wendy.
+- In the "Black and white" skin the effect graphs show no progress and no marks: the played part
+  (`EffectPlainBrush`), the area (`GraphicsBrush`), the panning centre line (`GraphicsMarkBrush`) and the stop bar
+  (`AttentionBrush`) are all white, so only the panning position line can be seen. Needs a colour decision (a darker
+  played part would change the effect buttons too). `NextPlayer/Skins/PointListEditor.xaml:162-164`, `:195`, `:155`.
+  Off-screen render `C:\Temp\next-player\voice-tab\round1\points-after2\bw-points.png`; Wendy.
 - Framed toggles (`ToggleRectButtonTemplate`) shown while a skin is loaded keep their look until toggled: after
   loading Black and white a pressed X / Start / Next stays black on black (off-screen
   `C:\Temp\next-player\toggle-bw\round1\real-skin-loaded-later\`); the setting toggles do follow. The converter's
@@ -304,15 +343,13 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - No test loads a `.tpl`: the file format has no guard in the suite. Rene.
 - `PlayerTests/Audio tests/AudioLibraryTest.vb` and `AudioManagerTest.vb` are `<None Include>`: not compiled and
   stale against the API. Delete or revive. Telma, Rene.
-- Doc comments that contradict the code, typos ("THe", region " Uiogger property "), block guard clauses, one
-  `And` on Booleans (`AudioPlaybackLibrary.AdjustPlaybackTime`): Karen's pass of 2026-12-23 over the trigger
-  files; only the members touched by the trigger fix were corrected.
+- Typo "THe" in doc comments (`AudioPlaybackLibrary.vb`, `ISoundProducer.vb`, `NotificationInfo.vb`,
+  `TriggerReference.vb`); doc comments that contradict the code and block guard clauses in the trigger files were
+  not all corrected (Karen's pass of 2026-12-23).
 - `PlayerActionCollection.ArrangeStructure` ignores `data.GlobalParallelCount` and `data.MaxActions`. Karen.
 - `PlayerActionFile.Stop` tests `intendedResume And mPlayer IsNot Nothing` (`And` on Booleans), and
   `CommandMessages.StartPassive` (with its text in `WpfResources/Controls/MessageLogControl.vb:465`) is no longer
   used since "Next" does nothing without a next action. Reading, Claus.
-- `PlaybackControlsTest.PlaySelected_ParallelPlaying_OneEntry` has no `<TestMethod>` attribute: it never runs.
-  `PlayerTests/Audio tests/PlaybackControlsTest.vb` (region " Starts by the operator "). Reading, Claus.
 - Mixed tabs and spaces within files (19 of 547 `.vb` files). Measured.
 - Every build of `GeometryVisualizers` copies its DLL into `%USERPROFILE%\Documents\Visual Studio 2019\Visualizers`
   (post-build event, `GeometryVisualizers/GeometryVisualizers.vbproj:258-262`): a build of another branch or

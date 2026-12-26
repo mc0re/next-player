@@ -32,7 +32,7 @@
   (minutes:seconds)", on screen only while playing (row and "Now" panel).
 - "Now" panel = the first `textName` (or "No action") after the Text "Now". The next action is in the tool tip of
   the next button: `Start next action "<name>"` (no next: "No next action").
-- Transport tips: `Start next action "<name>"`, `Pause playback`, `Resume playback (main line only)`,
+- Transport tips: `Start next action "<name>"`, `Pause playback`, `Resume playback`,
   `Reset the list`, `Start the playlist in passive mode`, `Restart "<name>"`. "Pause playback" pauses the main line
   and the parallels. Tool bar: `Open settings dialog`,
   `Open about dialog`, `Print playlist`, `Export playlist`. Parallels: Button name `1`..`n`, tip

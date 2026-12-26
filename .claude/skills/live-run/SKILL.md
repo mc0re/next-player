@@ -143,7 +143,7 @@ Close a few seconds after a load as well as after a long session.
 ## Pitfalls
 
 - **Transport tips:**
-  - "Pause playback" pauses the main line and the parallels. The resume tip is "Resume playback (main line only)".
+  - "Pause playback" pauses the main line and the parallels. The resume tip is "Resume playback"; it resumes the parallels too.
   - The next button's tip is `Start next action "<name>"`, or `No next action`; it stays enabled then.
   - `Restart "<name>"` appears once something has played.
   - Find buttons by their current tip.

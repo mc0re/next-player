@@ -30,6 +30,39 @@ Scripts in this folder (all for `powershell.exe -NoProfile -STA -File ...`, afte
 - `compare-cells.ps1 -A <out1> -B <out2>` - per cell PNG the number of differing pixels ("identical" when none);
   works on the `cells\` of either render script.
 
+## With the player's own compiled dictionaries
+
+The scripts above parse copies of the skin sources and replace `SkinColorBinding` by literal colours. When the
+question is how the shipped dictionaries behave, in particular when a skin is loaded while a control already exists
+(brushes change colour in place), load the real ones instead:
+
+- `app-load.ps1` (dot-source it after setting `$Bin`): registers a `FakeConfig : IConfiguration` whose `Skin` is a
+  real `SkinConfiguration` before any brush is resolved, creates a plain `System.Windows.Application` with
+  `Application.ResourceAssembly` = `NextPlayer.exe`, and merges every `Source` of `Application.xaml` as
+  `pack://application:,,,/...`. `Load-Skin <tps>` loads a skin as the player does; `Render`, `Save-Png` as usual.
+  A script block `$PreLoad` set before dot-sourcing runs before the dictionaries are parsed; register further fakes
+  there with `Register-Fake ([Common.IX]) $obj` (`IEffectDurationConfiguration` for `PointListEditor`,
+  `IVoiceConfiguration` for `{res:VoiceConfigBinding}`: such markup extensions capture their source at parse time).
+- `render-real-points.ps1 -Bin <copy> -Out <dir> [-Order before|after]` - the example: effect graph points in every
+  skin. `-Order after` creates the controls in DarkSkin and loads the skin afterwards, the case a skin change in the
+  settings dialog produces; render both orders and compare.
+
+Pitfalls:
+
+- Load from a copy of `bin\Debug` (`-Bin`): the process locks every DLL it loads until it ends. If a running player
+  locks `bin\Debug\NextPlayer.exe`, the build still compiles: take the fresh exe from `NextPlayer\obj\Debug`.
+- `$rd.Source = ...` on a `ResourceDictionary` adds a dictionary entry in PowerShell: call `$rd.set_Source(...)`.
+- Do not create `NextPlayer.Application`: its unexpected-error handler shows the start-up box and exits.
+- Radio buttons in one panel form one group: give each its own `GroupName`, or only the last stays checked.
+- `IsVisible` is False without a presentation source: filter laid-out elements by `ActualWidth` instead.
+- A skin load changes the colours of the brushes in place, the brush objects stay. A `MultiBinding` over an
+  `Ellipse.Stroke` and a `Tag` holding a brush was not evaluated again after the load (the point outline stayed
+  off); bound to their `Color` (`Path="Stroke.Color"`) it was. Check every converter over skin brushes with
+  `-Order after`.
+- Template parts: read them after a layout pass (`$ctl.Template.FindName('Part', $ctl)`); item containers exist only
+  after a layout pass too (`ItemContainerGenerator.ContainerFromIndex`).
+
+
 ## Rules that made the loading work
 
 - Load `Common.dll`, `PlayerActions.dll`, `WpfResources.dll` (and `AudioChannelLibrary`, `AudioPlayerLibrary`,

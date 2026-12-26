@@ -234,6 +234,29 @@
   the "next" row. In "Black and white" greys appear only through opacity (dimmers, disabled images); in "Rainbow"
   `ButtonTextBrush` is light peach and the skin's own button images have a contrast below 2.
 - Mouse-over convention: the content of a button fades to `MouseOverOpacity`; there is no hover background brush.
+- Pairs: only six skin entries are pairs (window, main buttons, secondary buttons, graphical elements, selected,
+  next). Every other colour is a single swatch whose implied background is the window colour: a mark that must show
+  on another surface (graph, played part, a button fill, a next / selected row) gets a disc or a fill of
+  `BackgroundBrush`, or an edge in `ButtonTextBrush` (mark line, pennant, reference curves use a 3 px casing under
+  a 1 px line). The points of the effect graphs carry a 12 px disc of `BackgroundBrush` in every skin.
+- Gradients: every gradient brush of `Colors.xaml` is one skin colour plus fixed HSL lightness shifts (square
+  button 0 / +0.4 / +0.1 / -0.2 at 0 / 0.1 / 0.22 / 1; pressed -0.2 / +0.2 / -0.1 / -0.4; round 0 / +0.24 / +0.7 /
+  0). Black clips to a #666 band, white to flat; text on a square button has no single contrast (DarkSkin 1.0 to
+  2.9, mean 1.3). A button in another base colour is a derived brush (no skin colour, no file change).
+- Contrast by luminance in DarkSkin: orange on the grey square button 1.3, on a pressed toggle 1.4, on the slider
+  track 1.4; teal on the graph 1.8; red on the graph 1.1 - all carried by hue. On the window colour everything is
+  above 3.6. Black and white: graph, producer, effect, marks and attention are all white, so no progress shows
+  anywhere (waveform, effect graph, volume level). Rainbow: button text (peach) on five fills, 1.3 on orange; no
+  single violet works on window, graph and effect button at once.
+- Nothing can be removed or renamed in `SkinConfiguration` without breaking saved skins; font sizes and `NextBorder`
+  are in the file but not in the skin editor. `MouseOverOpacity` and `DisabledElementOpacity` are both 0.6.
+- Review with all numbers and pictures: `C:\Temp\next-player\skin-colours\round1\skin-colours.md`; `src\contrast.js`
+  there computes every drawn pair per skin from the `.tps` files (gradient means as `ColorsAlikeConverter`).
+- Candidates of a control are best judged on the real styles: `offscreen-style-check\app-load.ps1`, then a real
+  `Button` with the style and local values for what the candidate changes (`Background`, `BorderBrush`, a
+  `DrawingImage` built from the live brushes), a skin value set on `$skin` after `Load-Skin`; render at 288 DPI and
+  at 120 DPI (real size). Examples: `C:\Temp\next-player\skin-colours\round1\src\render-*.ps1`. Needs a copy of
+  `bin\Debug`, no build.
 - Per-environment safety switches exist ("Allow click on progress bar in playlist", "Allow drag-and-drop on
   playlist", `SettingsWindow.xaml`); the kinds of configuration are in `NextPlayer/Configuration/Readme.txt`.
 

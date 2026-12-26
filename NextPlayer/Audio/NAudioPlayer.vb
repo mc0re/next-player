@@ -147,26 +147,42 @@ Public NotInheritable Class NAudioPlayer
 #Region " Position property "
 
     ''' <summary>
+    ''' The position last set and not yet applied on the player thread, in ticks; -1 when none.
+    ''' </summary>
+    Private mPendingPositionTicks As Long = -1
+
+
+    ''' <summary>
     ''' Gets or sets playback position.
     ''' </summary>
     ''' <remarks>
-    ''' The player must be opened for this to have effect.
+    ''' The player must be opened for this to have effect. A position set is read back at once, also while the player
+    ''' thread has not yet applied it (an open still pending); read on any thread.
     ''' </remarks>
     Public Property Position As TimeSpan Implements IAudioPlayer.Position
         Get
+            Dim pending = Interlocked.Read(mPendingPositionTicks)
+            If pending >= 0 Then Return TimeSpan.FromTicks(pending)
+
             Dim info = mInfoList.FirstOrDefault(Function(i) i.Reader IsNot Nothing)
             Return If(info Is Nothing, TimeSpan.Zero, info.Reader.CurrentTime)
         End Get
         Set(value As TimeSpan)
+            Interlocked.Exchange(mPendingPositionTicks, value.Ticks)
             BeginExecute(Sub() SetPositionUnsafe(value))
         End Set
     End Property
 
 
+    ''' <summary>
+    ''' Move every reader to the position; a later position set meanwhile stays pending.
+    ''' </summary>
     Private Sub SetPositionUnsafe(value As TimeSpan)
         For Each info In mInfoList.Where(Function(i) i.Reader IsNot Nothing)
             info.Reader.CurrentTime = value
         Next
+
+        Interlocked.CompareExchange(mPendingPositionTicks, -1, value.Ticks)
     End Sub
 
 #End Region

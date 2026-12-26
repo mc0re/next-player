@@ -323,6 +323,42 @@ Public Class NAudioPlayerOutputTest
         Assert.AreEqual(storageBefore, CountHandlers(storage), "Handlers on the environment")
     End Sub
 
+
+    <TestMethod>
+    Public Sub NAudioPlayer_PositionSetNotApplied_ReadBack()
+        CreateStorage(New TestFailingOutputInterface())
+        Dim pl As New NAudioPlayer()
+        Dim events As New PlayerEvents(pl)
+        pl.Open("Any name.wav", 1)
+        Assert.IsTrue(events.WaitOpen(), events.Reason)
+        Dim position As TimeSpan
+
+        ' On the player thread the set cannot be applied before the read
+        pl.Execute(Sub()
+                       pl.Position = TimeSpan.FromMilliseconds(10)
+                       position = pl.Position
+                   End Sub)
+
+        Assert.AreEqual(TimeSpan.FromMilliseconds(10), position)
+        pl.Dispose()
+    End Sub
+
+
+    <TestMethod>
+    Public Sub NAudioPlayer_PositionSetBeforeOpened_PlaysThere()
+        Dim output As New TestFailingOutputInterface()
+        CreateStorage(output)
+        Dim pl As New NAudioPlayer()
+
+        pl.Open("Any name.wav", 1)
+        pl.Position = TimeSpan.FromMilliseconds(10)
+        pl.Play()
+
+        Assert.IsTrue(SpinWait.SpinUntil(Function() output.Players.Any(Function(p) p.IsPlaying), 5000), "Not playing.")
+        Assert.AreEqual(10, pl.Position.TotalMilliseconds, 0.1)
+        pl.Dispose()
+    End Sub
+
 #End Region
 
 End Class

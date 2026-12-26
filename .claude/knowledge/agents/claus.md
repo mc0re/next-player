@@ -152,7 +152,9 @@
 - Operator commands vs the library: "Stop" (button, S, MediaStop / MediaPlayPause, voice "Stop") is `PauseAll`, never
   a stop-all; "Play again" goes through `Restart` with `MainStopPrev` (the `MainStopAll` it passes is dropped);
   "Start playlist" / `StartWaiting` passes `MainStopAll` with no action, which stops nothing. So `MainStopAll` acts
-  only as an item's own execution type (and in tests as an interrupt).
+  only as an item's own execution type (and in tests as an interrupt). "Next" (button, keys, voice, parallel key 0)
+  is disabled and does nothing without a next action (user's decision 2026-12-26; it used to start the waiting mode
+  when the list has global parallels, which ended a pause).
 - Decided (user): a triggered main-line effect row replaces the operator's chosen "Next" (Rene's R7): "until a main
   start" stands. Do not raise it again.
 - An end cut short (`NotifyEndReached` more than `mTickStep` before the anchor's predicted end, or a target of a
@@ -250,6 +252,20 @@
   `Balance`/`X`/`Y`/`Z`; `PrepareStartAt` and a `SoundPositionMode` change reset them. An effect moves only targets
   of its own mode (`ISoundProducer.PositionMode`: Nothing for a file fixed to channels); the others count in
   `HasUnaffectedTargets` (user's rule: mixed modes are ignored).
+- A start runs over three threads: `PrepareStartAt` (UI) creates the `NAudioPlayer`, sets `PlayPosition` in an
+  `Execute` and queues `Open`; the non-producers of the batch start (an effect's `Start` reads its target's
+  `PlayPosition` for `TimelineStart`; a slide cue may open PowerPoint, an effect's `Execute` waits for the queued open);
+  only then `Start` puts the player at `PlayPosition` and plays. A tick in that window used to read the not yet
+  positioned player (0) into `PlayPosition`: every start at a position began at 0 and its effect rows lagged by the
+  start position. Now `mIsStartPending` stops the reads until `Start`, and `NAudioPlayer.Position` reads back a set
+  position until the player thread applied it. Test doubles (`TestPlayerProducer`, `TestAudioPlayer`) are
+  synchronous and cannot show such races: `FilePlaybackTest` plays real `PlayerActionFile`s on a real `NAudioPlayer`
+  through the driver (shared `NAudioPlayer` instance via `SetInstance`, so one started file per test; a
+  `PlayerActionCollection` maps itself as `IAudioChannelStorage`: set `TestAudioChannelStorage` after creating it;
+  `TestPlayerCue.StartHook` = a tick while a cue holds the UI thread; `TestFailingWavePlayer.Provider` lets a test
+  read what an output would play).
+- `NAudioPlayer.Execute` is `Dispatcher.Invoke` (Send priority): it runs before queued `Open` / position / `Play`
+  operations, so a read in it sees the state before them.
 - `PlayerActionFile` can "play" in a test without a player: a path that does not exist, `PrepareStart`, `Start`
   (IsPlaying True, `mPlayer` Nothing, `StartFailed` raised to nobody), then move `PlayPosition` by hand. Through
   the library (driver, manager) such a file is passed over instead.
@@ -430,5 +446,9 @@
   their default mappings pan 0: give the mapping in the definition (`"1:0:+|-1,++|-1"`).
 - `New PlayerActionFile(fileName)` is the constructor of a new action (add dialog, drag and drop); the
   parameterless one is the serializer's. `SoundPositionMode` has no `DefaultValue`: always written to the `.tpl`.
+- The example's environment on the user's computer is "Default" / MC-ASPIRE (chosen by machine id and the name in
+  the user's settings): two outputs on the two channels of one WaveOut device, X -1 / 1, links mapping both source
+  channels with link panning -1 / +1. A balance of -1 / +1 there gives the far output about 0.05 of the near one's
+  level (`FilePlaybackTest.PanEffect_Runs_OutputGainsMove` reads it from the output providers).
 - `Room2DLayouter` publishes a finished `LayoutState` (one reference) so player threads never see a half-built
   layout; `Polygon2D.Contains` counts a point on a side as outside (walls are handled in the layouter).

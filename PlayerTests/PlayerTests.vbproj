@@ -335,6 +335,7 @@
     <Compile Include="Audio tests\NotificationCollectionTest.vb" />
     <None Include="app.config" />
     <None Include="Audio tests\AudioManagerTest.vb" />
+    <Compile Include="Audio tests\FilePlaybackTest.vb" />
     <Compile Include="Audio tests\FixedModelTests.vb" />
     <Compile Include="Audio tests\AudioPhysicalChannelTests.vb" />
     <Compile Include="Audio tests\ConstantPowerModelTests.vb" />

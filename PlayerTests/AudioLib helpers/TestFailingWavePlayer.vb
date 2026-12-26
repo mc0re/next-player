@@ -34,6 +34,12 @@ Friend Class TestFailingWavePlayer
 
     Public Property IsDisposed As Boolean
 
+
+    ''' <summary>
+    ''' What the player was given to play: a test reads from it what the device would get.
+    ''' </summary>
+    Public Property Provider As IWaveProvider
+
 #End Region
 
 
@@ -63,6 +69,8 @@ Friend Class TestFailingWavePlayer
     Public Sub Init(waveProvider As IWaveProvider) Implements IWavePlayer.Init
         InitCount += 1
         If InitCount > 1 Then Throw New InvalidOperationException("Init called a second time.")
+
+        Provider = waveProvider
     End Sub
 
 

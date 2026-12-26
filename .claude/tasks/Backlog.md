@@ -70,22 +70,18 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 - When the track whose parallels are on offer is deleted and "Next" becomes an effect row (now attached to the track
   above), only the global parallels are offered until the next main start: the offer reads the parallels of "Next",
   and an effect row owns none. `AudioPlaybackLibrary.OfferParallels`. Reading, Claus.
-- Two "Next" 0.1 to 0.2 s apart start two items: from idle "Flute music" and 213 ms later "Love letters"; on
-  "Love letters" the second press started the cross-fade item 120 ms later (and cut "Love letters"). The guard of
-  "'Next' twice on the item just started is ignored" only catches a second press that still names the started
-  item; a nervous double press skips a cue. Needs a decision (a short lock-out after a "Next" start?). Run
-  2026-12-26 (UI Automation invokes, live-run S4b), Vibeke. Unchanged on 1f022da with two Space keys posted 100 ms
-  apart: "Flute music", then "Love letters" 475 ms later; on the cross-fade item the second Space finds no next
-  action and logs "Playlist started in waiting mode" (live-run round 2).
-- "Next" with no next action during a pause stops the paused track: the button stays enabled (tip "No next
-  action"), runs `StartWaiting` (`NextPlayer/Windows/PlayerWindow.xaml.vb:1771`), which ends the pause and stops
-  "Undiscovered creature" and its effects; the message list shows nothing. At the end of a show a habitual "Next"
-  in a pause kills the last cue. Run 2026-12-26 (live-run S4b), Vibeke. Unchanged on 1f022da: it stopped the
-  fading "Love letters", "Undiscovered creature" and all their effects (live-run round 2).
+- The UI smoke test reads the working copy of `Examples/Playlists/All features example.tpl`: a local edit of the
+  example (the user disabled "Big Ben chime" on 2026-12-26) fails S8. The smoke test needs a playlist of its own
+  (see `output-smoke-test.md`). `.claude/tests/ui/run-smoke.ps1:36`.
 - A main start that fails still stops the track before it: with "Love letters" missing, "Next" on it ends "Flute
   music" and the hall is silent until the operator presses "Next" again ("Now: No action"). Keeping the previous track
   (or saying in the message line that it was stopped) would leave the operator time to react. Run 2026-12-26
   (live-run round 1 and 2, S3), Vibeke.
+- A starting file waits for every cue of its batch: `AudioManager.ApplyActions` starts the non-producers between the
+  producers' prepare and start (so effects apply at once), and a slide cue opens PowerPoint synchronously on the UI
+  thread (`PlayerActionPowerPoint.Start` -> `OpenApplication`): the sound of a track whose slide starts with it is late
+  by as long as PowerPoint takes. `PlayerActions/Audio manager/AudioManager.vb:747-766`. Reading (start-position
+  defect), Claus.
 
 
 ## Audio output, channels and 3D
@@ -218,6 +214,15 @@ built.
 - In the "Black and white" skin the next row of the playlist has no frame (`NextFrameColor="#00FFFFFF"`): it is
   marked only by its status icon and the "Next" panel. `NextPlayer/Resources/Skins/Black and white.tps:10`. Reading,
   Wendy.
+- In the "Black and white" skin the points of an effect graph are white rings on the white graph area
+  (`EffectButtonBackgroundColor` = `GraphicsColor` = #FFFFFF): the part of a ring inside the area cannot be seen.
+  In Rainbow the point colour #7F19FA has a contrast of 1.9 on the graph (#8C8FAD). `NextPlayer/Skins/PointListEditor.xaml:348`
+  (`BorderBrush` of `PointListEditorStyle`), `:162` (`Background` of the graph). Found from the skin colours and an
+  off-screen render (`C:\Temp\next-player\toggle-bw\round1\remove-point\`), not seen in the player; Wendy.
+- Framed toggles (`ToggleRectButtonTemplate`) shown while a skin is loaded keep their look until toggled: after
+  loading Black and white a pressed X / Start / Next stays black on black (off-screen
+  `C:\Temp\next-player\toggle-bw\round1\real-skin-loaded-later\`); the setting toggles do follow. The converter's
+  inputs are gradient brushes changed in place. `NextPlayer/Skins/Buttons.xaml:327`. Wendy.
 - In DarkSkin the image of a pressed setting toggle (effect operations, modes, line and start types) has a contrast
   of only 1.4 on its fill: orange `ActionButtonPlainBrush` (#EF8316) on grey `FrameBrush` (#8B8681), 5.6 on the
   background. Thin images such as `**` and `++` suffer most; the pressed state itself is carried by the fill.
@@ -298,6 +303,9 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   `And` on Booleans (`AudioPlaybackLibrary.AdjustPlaybackTime`): Karen's pass of 2026-12-23 over the trigger
   files; only the members touched by the trigger fix were corrected.
 - `PlayerActionCollection.ArrangeStructure` ignores `data.GlobalParallelCount` and `data.MaxActions`. Karen.
+- `PlayerActionFile.Stop` tests `intendedResume And mPlayer IsNot Nothing` (`And` on Booleans), and
+  `CommandMessages.StartPassive` (with its text in `WpfResources/Controls/MessageLogControl.vb:465`) is no longer
+  used since "Next" does nothing without a next action. Reading, Claus.
 - Mixed tabs and spaces within files (19 of 547 `.vb` files). Measured.
 - Every build of `GeometryVisualizers` copies its DLL into `%USERPROFILE%\Documents\Visual Studio 2019\Visualizers`
   (post-build event, `GeometryVisualizers/GeometryVisualizers.vbproj:258-262`): a build of another branch or

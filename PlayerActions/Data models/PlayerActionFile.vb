@@ -832,6 +832,13 @@ Public Class PlayerActionFile
     Private mPlaylistAudioConfig As IAudioChannelStorage
 
 
+    ''' <summary>
+    ''' Whether a start is prepared and not yet started: the player is still opening the file and is not where the
+    ''' start begins, so its position is not read.
+    ''' </summary>
+    ''' <remarks>Written on the UI thread, read on the player thread (<see cref="UpdatePlayPosition"/>).</remarks>
+    Private mIsStartPending As Boolean
+
 
     ''' <summary>
     ''' Override it to update the playback position from inside the action.
@@ -839,7 +846,8 @@ Public Class PlayerActionFile
     ''' </summary>
     ''' <remarks>
     ''' Runs on a pool thread (the tick) while the UI and the player thread may clear <see cref="mPlayer"/>:
-    ''' the player is read once.
+    ''' the player is read once. Between a prepared start and the start the player is not read: it is not yet at the
+    ''' start position.
     ''' </remarks>
     Public Overrides Sub UpdatePlayPosition()
         Dim player = mPlayer
@@ -847,7 +855,7 @@ Public Class PlayerActionFile
 
         player.Execute(
             Sub()
-                If mPlayer IsNot player Then Return
+                If mPlayer IsNot player OrElse Volatile.Read(mIsStartPending) Then Return
                 SetPlayPosition(player.Position)
                 If StopPositionMilliseconds > 0 AndAlso player.Position >= Duration - StopPosition Then StopPlayer(False)
             End Sub)
@@ -933,6 +941,7 @@ Public Class PlayerActionFile
     ''' A start plays at the own position and volume: its effects start after it and change them from there.
     ''' </remarks>
     Public Sub PrepareStartAt(position As TimeSpan) Implements ISoundProducer.PrepareStartAt
+        Volatile.Write(mIsStartPending, True)
         MyBase.PrepareStart()
         mEffectivePosition = Nothing
         mEffectiveVolume = mVolume
@@ -990,6 +999,7 @@ Public Class PlayerActionFile
 
         ' Can happen here that the player is stopped due to a loading error
         mPlayer?.Execute(Sub() mPlayer.Position = PlayPosition)
+        Volatile.Write(mIsStartPending, False)
 
         ' Can also happen here that the player is stopped due to a loading error
         Dim player = mPlayer
@@ -1005,6 +1015,8 @@ Public Class PlayerActionFile
     ''' Stop producing the sound.
     ''' </summary>
     Public Overrides Sub [Stop](intendedResume As Boolean)
+        Volatile.Write(mIsStartPending, False)
+
         If intendedResume And mPlayer IsNot Nothing Then
             mPlayer.Pause()
             MyBase.Stop(intendedResume)

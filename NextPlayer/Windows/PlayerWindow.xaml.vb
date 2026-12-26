@@ -1490,7 +1490,7 @@ Class PlayerWindow
 
 
     Private Sub HasNextActionCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = NextAction IsNot Nothing OrElse ActionList.GlobalParallelList.Any()
+        args.CanExecute = NextAction IsNot Nothing
     End Sub
 
 
@@ -1756,18 +1756,15 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Play next main action.
+    ''' Play next main action; nothing when there is none.
     ''' Parallel actions are left untouched.
     ''' </summary>
     Private Sub PlayNextCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        If NextAction IsNot Nothing Then
-            SetItemActiveAndPlay(NextAction, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
-            LogStarted(NextAction, ManualStarts.PlayNext)
-            SetPlaylistInFocus()
-        ElseIf ActionList.GlobalParallelList.Any() Then
-            mAudioMgr.StartWaiting()
-            MessageLog.LogCommandExecuted(CommandMessages.StartPassive)
-        End If
+        If NextAction Is Nothing Then Return
+
+        SetItemActiveAndPlay(NextAction, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        LogStarted(NextAction, ManualStarts.PlayNext)
+        SetPlaylistInFocus()
     End Sub
 
 

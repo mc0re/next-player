@@ -268,6 +268,17 @@ Public Class AudioPhysicalChannel
 #End Region
 
 
+#Region " Properties "
+
+    ''' <summary>
+    ''' The level played on this output, measured by the sample providers that play on it.
+    ''' </summary>
+    <XmlIgnore>
+    Public ReadOnly Property LevelMeter As New OutputLevelMeter()
+
+#End Region
+
+
 #Region " Init and clean-up "
 
     Shared Sub New()

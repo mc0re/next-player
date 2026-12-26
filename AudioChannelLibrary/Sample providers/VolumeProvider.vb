@@ -307,6 +307,7 @@ Public Class VolumeProvider
         End If
 
         Dim dest = mDestChannel
+        MeasureLevel(buffer, offset, framesRead, dest)
 
         If mTestWriter IsNot Nothing AndAlso dest IsNot Nothing Then
             mTestWriter.Write(dest, buffer, offset, count, samplesProduced)
@@ -367,6 +368,29 @@ Public Class VolumeProvider
                 Next
             Next
         Next
+    End Sub
+
+
+    ''' <summary>
+    ''' Add the level of what this read has written for the output to the output's meter
+    ''' (<see cref="AudioPhysicalChannel.LevelMeter"/>); silence counts too.
+    ''' </summary>
+    ''' <remarks>Runs on the playback thread; allocates nothing.</remarks>
+    Private Sub MeasureLevel(buffer As Single(), offset As Integer, framesRead As Integer, dest As AudioPhysicalChannel)
+        If dest Is Nothing OrElse framesRead <= 0 Then Return
+
+        Dim peak = 0F
+        Dim sumOfSquares = 0.0
+
+        If mDestChannelIndex >= 0 AndAlso mDestChannelIndex < mNofDestChannels Then
+            For frameIdx = 0 To framesRead - 1
+                Dim sample = buffer(offset + frameIdx * mNofDestChannels + mDestChannelIndex)
+                peak = Math.Max(peak, Math.Abs(sample))
+                sumOfSquares += CDbl(sample) * sample
+            Next
+        End If
+
+        dest.LevelMeter.Add(peak, sumOfSquares, framesRead)
     End Sub
 
 

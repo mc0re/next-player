@@ -134,6 +134,8 @@
     <Compile Include="Audio channels\AudioPhysicalChannel.vb" />
     <Compile Include="Audio channels\IAudioChannelStorage.vb" />
     <Compile Include="Audio channels\IAudioEnvironmentStorage.vb" />
+    <Compile Include="Audio channels\OutputLevel.vb" />
+    <Compile Include="Audio channels\OutputLevelMeter.vb" />
     <Compile Include="Audio interfaces\WasapiAudioInterface.vb" />
     <Compile Include="Audio interfaces\WasapiInterfaceInfo.vb" />
     <Compile Include="Room layout\Distances.vb" />

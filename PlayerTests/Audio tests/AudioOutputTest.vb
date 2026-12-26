@@ -194,6 +194,73 @@ Public Class AudioOutputTest
 
 
     <TestMethod>
+    Public Sub VolumeProvider_NotRead_LevelZero()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        CreateProvider(storage, 0, CreateSource(ReadFrames))
+
+        Dim level = storage.Physical(0).LevelMeter.ReadAndReset()
+
+        Assert.AreEqual(0F, level.Peak)
+        Assert.AreEqual(0F, level.Rms)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_Read_LevelOfWrittenSamples()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 2))
+        ReadOnce(provider)
+
+        Dim level = storage.Physical(0).LevelMeter.ReadAndReset()
+
+        Assert.AreEqual(1, level.Peak, 0.0001)
+        Assert.AreEqual(1, level.Rms, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_VolumeHalved_LevelFollows()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 5), info)
+        Dim meter = storage.Physical(0).LevelMeter
+        ReadOnce(provider)
+        Dim full = meter.ReadAndReset()
+
+        ' As the player does: a volume change brings a new coefficient generator
+        info.Volume = 0.5F
+        info.CoefficientGenerator = New PanningCoefficientGeneratorFactory(storage.LastLogicalChannel, storage, 1).Create(info)
+        ReadOnce(provider)
+        meter.ReadAndReset()
+        ReadOnce(provider)
+        Dim half = meter.ReadAndReset()
+
+        Assert.AreEqual(full.Peak / 2, half.Peak, 0.0001)
+        Assert.AreEqual(full.Rms / 2, half.Rms, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_Muted_SilenceMeasured()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 5), info)
+        Dim meter = storage.Physical(0).LevelMeter
+        ReadOnce(provider)
+        meter.ReadAndReset()
+
+        info.IsMuted = True
+        ReadOnce(provider)
+        meter.ReadAndReset()
+        ReadOnce(provider)
+        Dim level = meter.ReadAndReset()
+
+        Assert.AreEqual(0F, level.Peak)
+        Assert.AreEqual(0F, level.Rms)
+    End Sub
+
+
+    <TestMethod>
     Public Sub VolumeProvider_LinkDisabled_Ramps()
         Dim storage As New TestAudioEnvironmentStorage("1")
         Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 3))

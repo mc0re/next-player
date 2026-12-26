@@ -440,6 +440,7 @@
     <Compile Include="Audio tests\RelativeVolumeTest.vb" />
     <Compile Include="Audio tests\AudioOutputTest.vb" />
     <Compile Include="Audio tests\NAudioPlayerOutputTest.vb" />
+    <Compile Include="Audio tests\OutputLevelMeterTest.vb" />
     <Compile Include="Audio tests\PositionOutputTest.vb" />
     <Compile Include="Audio tests\WaveOutDeviceListTest.vb" />
     <Compile Include="AudioLib helpers\TestFailingOutputInterface.vb" />

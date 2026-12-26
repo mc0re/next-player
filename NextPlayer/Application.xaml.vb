@@ -35,6 +35,12 @@ Class Application
     ''' </summary>
     Private mIsStarted As Boolean
 
+
+    ''' <summary>
+    ''' The log of the output levels for test runs; Nothing unless the configuration asks for it.
+    ''' </summary>
+    Private mLevelLog As OutputLevelLog
+
 #End Region
 
 
@@ -63,10 +69,13 @@ Class Application
         MyBase.OnStartup(e)
         AddHandler AppDomain.CurrentDomain.UnhandledException, AddressOf UnhandledAppDomainException
         AddHandler TaskScheduler.UnobservedTaskException, AddressOf UnhandledTaskException
+        mLevelLog = OutputLevelLog.StartIfConfigured(mLogger)
     End Sub
 
 
     Protected Overrides Sub OnExit(e As ExitEventArgs)
+        mLevelLog?.Dispose()
+
         If UnexpectedErrors.HasErrors Then
             mLogger.Warning("Unexpected errors this session: {Distinct} different, {Total} in all: {Summary:l}",
                             UnexpectedErrors.DistinctCount, UnexpectedErrors.TotalCount, UnexpectedErrors.GetSummary())

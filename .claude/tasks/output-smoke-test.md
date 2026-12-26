@@ -1,4 +1,4 @@
-Status: 2026-12-26 - requested, not started. Next: the level measurement in the library (Claus), then the scenarios (Vibeke) and the script (Steve).
+Status: 2026-12-26 - the level measurement and its log for test runs are built (Claus). Next: the switch in `player.ps1 start -Copy` (Steve), the playlist with generated tones and the scenarios (Vibeke), the level meter in the "Physical channel" editor (Anna, Wendy).
 
 # Smoke test on the real output
 
@@ -17,13 +17,48 @@ Unit tests and the smoke test passed while the user could not hear the panning e
 manual start ignored its marks (2026-12-26). The present scenarios read row states, positions and log lines; none
 reads the signal.
 
-## Approach (proposed, to be confirmed by Claus)
+## The measurement (built)
 
-- The library measures the level (peak, per physical channel) at the last point before the device, after volume,
-  panning, links and delays. The same value feeds the level meter the user asked for in the "Physical channel"
-  editor, so one measurement serves both.
-- The test reads the levels without the UI thread being in the way: a log line on request or a small automation
-  value; decided when the measurement exists.
+- Each physical channel has a meter: `AudioPhysicalChannel.LevelMeter` (`OutputLevelMeter`,
+  `AudioChannelLibrary/Audio channels`). Every `VolumeProvider.Read` adds the samples it has just written for its
+  device channel (after volume, effects, panning, link volume, delay and mute; silence counts too): the peak and the
+  sum of squares, once per buffer, lock-free, without allocation, on NAudio's playback thread. Files, the test tone
+  of the channel editor and the voice feedback all play through a `VolumeProvider`, so all are measured.
+- `LevelMeter.ReadAndReset()` (any thread) returns an `OutputLevel` (`Peak`, `Rms`, 1 = full scale) of everything
+  played since the last read and starts again from silence. With one source on the channel both values are exact;
+  with several at once the peak is the largest of their samples and the RMS that of all their samples together, not
+  of the mix the device makes.
+- One reader at a time: a second reader takes away what the first would have seen. The level log below and a meter
+  in the editor must not run together; if both are wanted, a sampler that reads every channel on a timer and keeps
+  the last values for any number of readers goes in between.
+
+## How a script reads it (built)
+
+- The application setting `outputLevels:logIntervalMs` in `NextPlayer.exe.config` (`<appSettings>`) switches on
+  `NextPlayer/Audio/OutputLevelLog.vb`: every that many milliseconds (250 is a good value) it reads all meters of
+  the current audio environment on a pool thread and writes a Debug line to the Serilog log
+  (`C:\Temp\NextPlayer*.log`). Without the setting nothing runs. Set it only in a test copy
+  (`C:\Temp\next-player\run\<Configuration>\NextPlayer.exe.config`), never in `NextPlayer/app.config`.
+- At start: `Output levels are logged every 250 ms (peak/rms per physical channel).` Then lines like
+  `Output levels: 1 'Left' 0.5000/0.3536; 2 'Right' 0.0250/0.0177`: per physical channel its number, its
+  description in quotes and `peak/rms` with four decimals (invariant culture), separated by `; `.
+- A line is written while any channel has a level above zero, and once more after all have fallen silent (also the
+  first line after the start). No line for a while means silence.
+- The log rolls at 100 KB (`app.config`): a line is about 80 bytes plus 40 per channel, so at 4 lines a second a
+  file lasts a few minutes; read all `NextPlayer*.log` files. The time stamps of the level lines and of the start
+  lines ("Started main action ...") come from the same log, so a script can attribute levels to starts.
+- Wanted from Steve: `player.ps1 start -Copy -Levels [ms]` writing the setting into the copy's config.
+
+## The tests (built)
+
+- `OutputLevelMeterTest`: peak, RMS, reset, NaN, many threads at once.
+- `AudioOutputTest.VolumeProvider_*Level*`, `_Muted_SilenceMeasured`: level 0 before a read, the level of the
+  written samples, the level follows the volume (half the volume, half the peak and RMS), muted is silence.
+- `FilePlaybackTest.OutputLevel_*`: the example's set-up (a real `NAudioPlayer`, two test outputs left and right):
+  zero before the start; the panning effect moves the level from the left channel to the right one.
+
+## Approach of the smoke test (proposed)
+
 - A playlist of its own with generated tones (a different frequency or a one-sided file per action), so a level on
   the left or right output can be attributed: silence before the start, level while playing, the level following
   the volume effect's curve, the left/right ratio following the panning effect's curve, for main and for parallel.
@@ -34,3 +69,4 @@ reads the signal.
 - Is a loopback capture of the device wanted as well (proves the device really received the signal, but depends on
   the device and on the volume setting)?
 - Tolerances of the level comparison on a loaded or locked machine.
+- Does the editor's meter need a peak hold or a decay? The meter gives the raw values per read; the view decides.

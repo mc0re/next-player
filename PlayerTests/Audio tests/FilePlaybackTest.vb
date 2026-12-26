@@ -39,6 +39,9 @@ Public Class FilePlaybackTest
     Private mRight As TestFailingOutputInterface
 
 
+    Private mStorage As TestAudioEnvironmentStorage
+
+
     Private mTempFile As String
 
 #End Region
@@ -83,16 +86,16 @@ Public Class FilePlaybackTest
 
         ' The example's set-up on the user's computer: the two channels of one stereo device, left and right, the
         ' stereo sides kept apart by the links
-        Dim storage As New TestAudioEnvironmentStorage("1:0:++|-1,+|-1;1:0:++|1,+|1")
+        mStorage = New TestAudioEnvironmentStorage("1:0:++|-1,+|-1;1:0:++|1,+|1")
         mLeft = New TestFailingOutputInterface With {.Channels = 2}
         mRight = New TestFailingOutputInterface With {.Channels = 2}
-        storage.Physical(0).AudioInterface = mLeft
-        storage.Physical(0).DeviceChannel = 1
-        storage.Physical(0).X = -1
-        storage.Physical(1).AudioInterface = mRight
-        storage.Physical(1).DeviceChannel = 2
-        storage.Physical(1).X = 1
-        InterfaceMapper.SetInstance(Of IAudioEnvironmentStorage)(storage)
+        mStorage.Physical(0).AudioInterface = mLeft
+        mStorage.Physical(0).DeviceChannel = 1
+        mStorage.Physical(0).X = -1
+        mStorage.Physical(1).AudioInterface = mRight
+        mStorage.Physical(1).DeviceChannel = 2
+        mStorage.Physical(1).X = 1
+        InterfaceMapper.SetInstance(Of IAudioEnvironmentStorage)(mStorage)
         InterfaceMapper.SetInstance(Of IInputStreamProvider)(New TestInputStreamProvider(2, "0.5,0.25 x 132300"))
 
         mPlayer = New NAudioPlayer()
@@ -170,14 +173,48 @@ Public Class FilePlaybackTest
         PlayedPosition("Love")
 
         MoveTo("Love", 500)
-        Dim leftAt500 = OutputLevel(mLeft, 1)
-        Dim rightAt500 = OutputLevel(mRight, 2)
+        Dim leftAt500 = LastSampleLevel(mLeft, 1)
+        Dim rightAt500 = LastSampleLevel(mRight, 2)
         MoveTo("Love", 1500)
-        Dim leftAt1500 = OutputLevel(mLeft, 1)
-        Dim rightAt1500 = OutputLevel(mRight, 2)
+        Dim leftAt1500 = LastSampleLevel(mLeft, 1)
+        Dim rightAt1500 = LastSampleLevel(mRight, 2)
 
         Assert.IsTrue(leftAt500 > 5 * rightAt500, $"At -1: left {leftAt500}, right {rightAt500}")
         Assert.IsTrue(rightAt1500 > 5 * leftAt1500, $"At 1: left {leftAt1500}, right {rightAt1500}")
+    End Sub
+
+#End Region
+
+
+#Region " Output level "
+
+    <TestMethod>
+    Public Sub OutputLevel_BeforeStart_Zero()
+        CreateExample(False)
+
+        Dim levels = ReadLevels()
+
+        Assert.AreEqual(0F, levels(0).Peak)
+        Assert.AreEqual(0F, levels(1).Peak)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(False)>
+    <DataRow(True)>
+    Public Sub OutputLevel_PanEffect_LeftThenRight(isTickFirst As Boolean)
+        CreateExample(isTickFirst)
+        Play("Love", ManualStarts.PlayNext)
+        PlayedPosition("Love")
+
+        MoveTo("Love", 500)
+        Dim atLeft = MeasureLevels()
+        MoveTo("Love", 1500)
+        Dim atRight = MeasureLevels()
+
+        Assert.IsTrue(atLeft(0).Peak > 5 * atLeft(1).Peak, $"At -1: left {atLeft(0)}, right {atLeft(1)}")
+        Assert.IsTrue(atRight(1).Peak > 5 * atRight(0).Peak, $"At 1: left {atRight(0)}, right {atRight(1)}")
+        Assert.IsTrue(atLeft(0).Rms > 0, $"At -1: left {atLeft(0)}")
     End Sub
 
 #End Region
@@ -302,7 +339,7 @@ Public Class FilePlaybackTest
     ''' The level the output plays on its device channel now: the last sample of the second of two reads (the first
     ''' ramps to the new gains).
     ''' </summary>
-    Private Shared Function OutputLevel(output As TestFailingOutputInterface, deviceChannel As Integer) As Single
+    Private Shared Function LastSampleLevel(output As TestFailingOutputInterface, deviceChannel As Integer) As Single
         Dim provider = output.Players.Last().Provider
         ' 20 ms of two float channels
         Dim buffer = New Byte(882 * 2 * 4 - 1) {}
@@ -311,6 +348,37 @@ Public Class FilePlaybackTest
 
         Return Math.Abs(BitConverter.ToSingle(buffer, buffer.Length - 8 + (deviceChannel - 1) * 4))
     End Function
+
+
+    ''' <summary>
+    ''' The levels of the two physical channels since the last read.
+    ''' </summary>
+    Private Function ReadLevels() As OutputLevel()
+        Return mStorage.Physical.Select(Function(p) p.LevelMeter.ReadAndReset()).ToArray()
+    End Function
+
+
+    ''' <summary>
+    ''' Read both outputs past the ramp to their current gains, then the levels of one more read of each.
+    ''' </summary>
+    Private Function MeasureLevels() As OutputLevel()
+        ReadOutput(mLeft)
+        ReadOutput(mRight)
+        ReadLevels()
+        ReadOutput(mLeft)
+        ReadOutput(mRight)
+
+        Return ReadLevels()
+    End Function
+
+
+    ''' <summary>
+    ''' One read of 20 ms from the output's last player.
+    ''' </summary>
+    Private Shared Sub ReadOutput(output As TestFailingOutputInterface)
+        Dim buffer = New Byte(882 * 2 * 4 - 1) {}
+        output.Players.Last().Provider.Read(buffer, 0, buffer.Length)
+    End Sub
 
 #End Region
 

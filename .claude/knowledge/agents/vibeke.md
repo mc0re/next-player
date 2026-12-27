@@ -71,8 +71,8 @@
 - The user may be at the machine and unmute or raise the speakers mid-run (2026-12-26: muted at 13:02, 0.26 at
   13:05, 0.48 at 13:08). Re-read the default endpoint (`IAudioEndpointVolume` via NAudio from the build output,
   read-only; scratchpad `vibeke-endpoint.ps1`) right before every press that plays, not only at the start.
-- `Select-Like` / `Select-PlaylistRow` call UIA `SetFocus` on a row, which can make the player the foreground
-  window while the user types elsewhere: on 2026-12-26 typed text reached the playlist (" player." = Space Next
+- `Select-Like` / `Select-PlaylistRow` no longer call `SetFocus` (only with `-AllowFocus`), but other pattern calls
+  still bring the player to the front (see "Foreground on an unlocked desktop"). Before that change they did: on 2026-12-26 typed text reached the playlist (" player." = Space Next
   started a track, R reset, "." added a volume effect "Fade out"). When the desktop is unlocked, select with
   `SelectionItemPattern` only, check the foreground process after every focus step, and stop the scenario if it is
   the player.
@@ -85,6 +85,26 @@
   the desktop is unlocked a screen capture (`Graphics.CopyFromScreen` of the window rectangle) in PowerShell 7 shows
   flyouts; check the lock first (a capture of the lock screen holds private data: delete it).
 - Another agent may rebuild during a run: `player.ps1 status` shows the build time of each start.
+
+## Foreground on an unlocked desktop (2026-12-27)
+
+- Measure, do not assume: poll the foreground process every 20-50 ms around each step. Safe (never took it):
+  `FindAll`, property reads, `player.ps1 shot` (PrintWindow), posted keys. Took it: Toggle of "Follow: Producer"
+  (calls `SetPlaylistInFocus`), TransformPattern resize (`Save-FreshShot`, `Load-Skin`'s callers), ScrollPattern on
+  the editor, some `SelectionItemPattern` row selections. Starting the player did not take it.
+- Once the player has the foreground, `SetForegroundWindow` back to the terminal fails from the script's process
+  tree while it runs (`LockSetForegroundWindow` did not help); it works from a fresh PowerShell tool call (handle of
+  the terminal: `(Get-Process -Id <WindowsTerminal pid>).MainWindowHandle`).
+- What works: run every pattern call only while locked (`LogonUI` running; check before each step and abort when
+  it unlocks), restore the window to Normal at the start of a batch and minimise it at the end
+  (`WindowPattern.SetWindowVisualState`): an unlock then finds another window in front. Idle time of the user:
+  `GetLastInputInfo`. This user locked and unlocked every 5 to 15 minutes at night: batches of 1 to 2 minutes.
+- Posted keys need keyboard focus inside the player: posted to a window that was never active they did nothing;
+  after locked batches (the window had been activated) Ctrl+M arrived.
+- `player.ps1 shot` / `Save-Shot` print `MainWindowHandle`, which can be a tool tip window (a tool tip opens on a
+  radio button selected by UI Automation): print the handle of the UI Automation window instead
+  (`Save-MainShot` in the round scripts `C:\Temp\next-player\skin-streamline-live\round1\scripts\`).
+- PowerShell variables are case-insensitive: `$o` in a helper overwrote the output folder `$O`.
 
 ## Locked desktop (check first: foreground process `LockApp`)
 
@@ -150,10 +170,26 @@
 - "Play from here" lane: automation id `PlayFromMarkLane` (Slider, RangeValue in ms; Max = duration). The peer
   refuses values outside the played part ("out of range"); a mark outside it arises by moving "Start at" / "Stop by"
   afterwards (the fields have no tool tip: find them by their value).
+- The lane accepts any value between "Start at" and the end minus "Stop by", also on a never-started item: the
+  scripted path to a mark without sound is `RangeValuePattern.SetValue(ms)` on `PlayFromMarkLane`. Ctrl+M posted
+  (Post-KeyMod) on a never-started item writes "No playback position: mark not set."; the Set mark button stays
+  disabled with the tip "No playback position: play or pause the file, or click the lane above the waveform".
+- Skin editor (Appearance tab): swatches are `PART_ColorPickerToggleButton` (no tip, find by index inside the Group
+  of the section: Buttons 0-2 main back/frame/colour, 3-5 secondary; Playlist 0-2 selected, 3-5 next, 6 manual,
+  7 active, 8 playing, 9 comment). Toggle opens the pop-up also while locked; it is a window of its own
+  (`AutomationElement.FromHandle`), with R/G/B/A sliders (RangeValue, Maximum 255) and buttons "Close and keep the
+  colour" / "Close and put back the previous colour"; Esc posted to the pop-up window cancels. Closing the settings
+  window reloads the skin file (edits gone). A skin's ignored attribute shows in the message list as
+  `Skin: setting "X" not known or not readable, ignored.`
+- File dialogs: `WM_GETTEXT` on the Edit in control 1148 returned an empty name; take a PrintWindow of the dialog.
+- Physical channel window: "Setup channel" (tip) in Audio output opens `Audio <n>`; read-outs `OutputLevelText`,
+  `DeviceLevelText` (empty when idle); the level bar itself is not in the tree.
+- Playlist row names in UI Automation: effects `Effect '<name>'`, panning `PanningAutomation '<name>'`, slide
+  `PowerPoint '<name>' SetByIndex <n>`, parallels `(<n>) <name><file>`.
 - Mark controls in the editor: button tips `Set "play from here" mark at the playback position` / `Remove "play from
   here" mark`, position text tip `Playback position`, mark field tip `"Play from here" mark
-  (minutes:seconds.milliseconds)` (ValuePattern). The button and Ctrl+M need PlayPosition > StartPosition, so they are
-  disabled on a never-started item (position 00:00.000; Ctrl+M then does nothing, no message). On a paused item
+  (minutes:seconds.milliseconds)` (ValuePattern). The button needs PlayPosition > StartPosition, so it is disabled on a
+  never-started item; Ctrl+M there writes "No playback position: mark not set.". On a paused item
   (2026-12-26) button, Ctrl+M on the focused row and lane all set the mark at the paused position; the row's mark
   text is hidden while playing or paused (the pennant on the row waveform shows). Probe script: scratchpad
   `vibeke-mark-lib.ps1` (copy in `C:\Temp\next-player\mark-paused\round1\scripts\`).

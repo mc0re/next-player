@@ -139,6 +139,28 @@
 - Loading `All features example.tpl` took 35 seconds on a cold first start and 2 seconds afterwards: wait for the
   title `All features example - NexT Player` (`status`) before driving the list.
 
+## Output level smoke test, part 2 (S17 to S20, `Output levels 2.tpl`)
+
+- A second playlist in a second player (`Use-OutputBlock <n>`, `$script:OutputBlocks`, `$script:OutputPasses`;
+  `$script:OL` is the pass being judged): S16's reset makes "A main" next again, and no runner step can set another
+  next action without focus (the row's "Set as next" is a toggle button; UIA Toggle does not run its command).
+- A section of fixed settings is one "Next": a main, then parallels `TimedFromStart` / `LastProducer` 3000 ms, each
+  referring to the parallel above (chains work); 2.5 s items every 3 s give 5 lines in the window 0.75 to 2 s and
+  one source per output, so the RMS can be judged.
+- Pause and resume log `Playback paused: N action(s).` / `Playback resumed: N action(s).` (the anchors). The step
+  tone (`step-441Hz-14s.wav`, level halves at 10 s) shows the playing position in the level. The pause press is
+  called at tI + 3.5 s and may land up to tI + 8.25 s (locked desktop: 2.3 to 2.5 s a press, up to 6 s seen).
+- A "from start" trigger follows the play position of its reference, which begins with the sound: on the first
+  start after a load that is 0.6 to 0.95 s after the start log line, so the dependant's start line comes that much
+  later than the delay (3.86 s for 3 s). Bound such gaps -0.25/+1.0.
+- The player loads `Output levels 2.tpl` without saving it (byte-identical after a run); the `.tpl` was written as
+  text (item XML copied from the first playlist), LF, no BOM, like the first.
+- Expected gains come from a scratch C# harness on the `PlayerTests` doubles (`TestAudioEnvironmentStorage
+  "1:0:++|-1,+|-1;1:0:++|1,+|1"`, `SetRoom(Room3D 1/1/1/1/1/0)`, a real `VolumeProvider` per link; compiled with
+  VS 18 `csc -platform:x86` against `PlayerTests\bin\Debug`). With two outputs at X -1 / 1, 3D puts any source left
+  of the centre on the left output alone (gain 1, times (1 / distance)^2 when farther than 1 m), the centre at
+  0.5 / 0.5. Stereo: each file channel keeps to its output; the balance scales each side like a mono source.
+
 ## Playlist XML without the player (`.tpl`)
 
 - Windows PowerShell 5.1 (`powershell.exe`, .NET Framework) loads the built assemblies: copy `NextPlayer\bin\Debug`

@@ -1,22 +1,60 @@
 <#
 .SYNOPSIS
-    The output level scenarios S9 to S16 of the UI smoke tests; dot-sourced by run-smoke.ps1 after smoke-lib.ps1.
+    The output level scenarios S9 to S20 of the UI smoke tests; dot-sourced by run-smoke.ps1 after smoke-lib.ps1.
 
 .DESCRIPTION
-    Start-OutputBlock copies "Output levels.tpl" with fresh tones (make-tones.ps1) into <Out>\output, starts the
-    player on it with "-Copy -Levels" (250 ms), plays the whole list once - A to E, then "Reset the list" - and stops
-    it. On the way it notes the anchors (the log times of the starts), the press times and what the UI showed, takes
-    the screenshots and writes every level line into <Out>\levels.txt. The scenario bodies (Add-OutputScenarios) then
-    judge that one pass; a selection of them still plays the whole list.
-    Rules and numbers: smoke-tests.md, "Output level scenarios (S9 to S16)". Channel 1 is left, 2 is right.
+    Two blocks, each one pass through a playlist in a player of its own:
+    - Block 1, S9 to S16: "Output levels.tpl" - A to E (main, parallel, volume and panning effects), then "Reset
+      the list"; level lines in <Out>\levels.txt.
+    - Block 2, S17 to S20: "Output levels 2.tpl" - F to H (a stereo file, the item's own volume and balance, 3D
+      positions; each section one "Next", its parallels start by themselves), then I (pause and resume of a main with
+      a parallel); level lines in <Out>\levels2.txt. A playlist of its own because "Reset the list" (S16) makes
+      "A main" the next action again, and nothing in the runner can set another one without the focus.
+    Use-OutputBlock (called by run-smoke.ps1 for an output scenario) plays the block's list once when it has not run
+    yet: Start-OutputBlock copies the playlist with fresh tones (make-tones.ps1) into <Out>\output, starts the player
+    on it with "-Copy -Levels" (250 ms), plays it, notes the anchors (the log times of the starts), the press times
+    and what the UI showed, takes the screenshots, writes every level line into the block's file and stops the
+    player. It then makes that pass the current one ($script:OL), which the scenario bodies (Add-OutputScenarios)
+    judge; a selection of them still plays the whole list of its block.
+    Rules and numbers: smoke-tests.md, "Output level scenarios". Channel 1 is left, 2 is right.
     The scenario bodies call Assert-True and Set-NotValid of run-smoke.ps1.
 #>
 
 $script:OutputDir = $PSScriptRoot
 $script:OL = $null
+$script:OutputPasses = @{}
 $script:Inv = [Globalization.CultureInfo]::InvariantCulture
 # Seconds from a press to the start it causes: on a locked desktop a UI Automation press alone takes 2.5 to 6 s
 $script:PressWait = 10
+# RMS of a sine = peak x this
+$script:SineRms = [math]::Sqrt(0.5)
+
+$script:OutputBlocks = @{
+    1 = @{ Playlist = 'Output levels.tpl'; Items = 18; LevelFile = 'levels.txt'; Scenarios = 'S9 to S16'; Pass = 'Invoke-OutputPass' }
+    2 = @{ Playlist = 'Output levels 2.tpl'; Items = 20; LevelFile = 'levels2.txt'; Scenarios = 'S17 to S20'; Pass = 'Invoke-OutputPass2' }
+}
+
+# Sections F to H of "Output levels 2.tpl": one "Next" each, the parallels start 3 s after the item above, every
+# item plays 2.5 s with fixed settings. L and R are the expected peaks (smoke-tests.md, S17 to S19), computed with
+# the library's own coefficient generators (amplitude 0.7071; the stereo file's right channel 0.3536).
+$script:StaticSections = @(
+    @{ Id = 'S17'; Key = 'F'; Shot = 'S17-stereo.png'; Items = @(
+            @{ Key = 'F1'; Name = 'F stereo centre'; What = 'balance 0'; L = 0.5; R = 0.25 }
+            @{ Key = 'F2'; Name = 'F stereo half left'; What = 'balance -0.5'; L = 0.5303; R = 0.1531 }
+            @{ Key = 'F3'; Name = 'F stereo left'; What = 'balance -1'; L = 0.5; R = 0 }
+            @{ Key = 'F4'; Name = 'F stereo right'; What = 'balance 1'; L = 0; R = 0.25 }) }
+    @{ Id = 'S18'; Key = 'G'; Shot = 'S18-volume-balance.png'; Items = @(
+            @{ Key = 'G1'; Name = 'G volume 0.8'; What = 'volume 0.8, balance 0'; L = 0.4; R = 0.4 }
+            @{ Key = 'G2'; Name = 'G volume 0.2'; What = 'volume 0.2, balance 0'; L = 0.1; R = 0.1 }
+            @{ Key = 'G3'; Name = 'G half left'; What = 'balance -0.5'; L = 0.5303; R = 0.3062 }
+            @{ Key = 'G4'; Name = 'G half right'; What = 'balance 0.5'; L = 0.3062; R = 0.5303 }
+            @{ Key = 'G5'; Name = 'G left'; What = 'balance -1'; L = 0.5; R = 0 }
+            @{ Key = 'G6'; Name = 'G right'; What = 'balance 1'; L = 0; R = 0.5 }) }
+    @{ Id = 'S19'; Key = 'H'; Shot = 'S19-3d.png'; Items = @(
+            @{ Key = 'H1'; Name = 'H at left output'; What = '3D (-1, 0, 0)'; L = 0.7071; R = 0 }
+            @{ Key = 'H2'; Name = 'H front right'; What = '3D (0.5, 1, 0)'; L = 0; R = 0.5657 }
+            @{ Key = 'H3'; Name = 'H centre'; What = '3D (0, 0, 0)'; L = 0.3536; R = 0.3536 }) }
+)
 
 
 #region Reading the log
@@ -38,6 +76,12 @@ function Get-LogTime([string]$Pattern, [datetime]$Since) {
     }
 
     $null
+}
+
+
+function Get-LogText([string]$Pattern, [datetime]$Since) {
+    # The first log line since $Since that matches $Pattern; $null when there is none.
+    @(Get-LogSince $Since | Where-Object { $_ -match $Pattern }) | Select-Object -First 1
 }
 
 
@@ -95,33 +139,59 @@ function Wait-SectionEnd([datetime]$Anchor, [double]$Length) {
 
 #region The pass through the playlist
 
-function Start-OutputBlock([string]$Out) {
-    # Plays the playlist once and keeps what the scenarios judge in $script:OL.
+function Use-OutputBlock([int]$Block, [string]$Out) {
+    # Makes the pass of the block the current one ($script:OL), playing it first when it has not run yet; $true when
+    # it played it now (a player of its own was started and stopped).
+    $new = -not $script:OutputPasses.ContainsKey($Block)
+    if ($new) { Start-OutputBlock $Out $Block | Out-Host }
+    $script:OL = $script:OutputPasses[$Block]
+    $new
+}
+
+
+function Start-OutputBlock([string]$Out, [int]$Block = 1) {
+    # Plays the block's playlist once and keeps what the scenarios judge in $script:OutputPasses[$Block].
+    $def = $script:OutputBlocks[$Block]
     $folder = Join-Path $Out 'output'
     New-Item -ItemType Directory -Force $folder | Out-Null
-    $tpl = Join-Path $folder 'Output levels.tpl'
-    Copy-Item (Join-Path $script:OutputDir 'Output levels.tpl') $tpl -Force
+    $tpl = Join-Path $folder $def.Playlist
+    Copy-Item (Join-Path $script:OutputDir $def.Playlist) $tpl -Force
     Remove-Item "$tpl.bak" -ErrorAction Ignore
     & (Join-Path $script:OutputDir 'make-tones.ps1') -Folder $folder | Out-Null
 
-    $d = [ordered]@{ Playlist = $tpl; Start = $null; End = $null; Error = $null; Step = 'start'; Invalid = @()
-        Press = @{}; T = [ordered]@{}; Ends = @{}; Ui = @{}; Rows = @(); Windows = @{} }
+    $d = [ordered]@{ Block = $Block; Scenarios = $def.Scenarios; Playlist = $tpl; Start = $null; End = $null; Error = $null
+        Step = 'start'; Invalid = @(); Press = @{}; T = [ordered]@{}; Ends = @{}; Ui = @{}; Rows = @(); Windows = @{} }
     $script:OL = $d
+    $script:OutputPasses[$Block] = $d
 
     try {
         if (Get-PlayerPid) { Stop-SmokePlayer }
         $script:SmokeLevels = 250
         try { Start-SmokePlayer $tpl } finally { $script:SmokeLevels = 0 }
         $d.Start = $script:StartTime
-        Invoke-OutputPass $d $Out
+        & $def.Pass $d $Out
     }
     catch { $d.Error = "$($d.Step): $($_.Exception.Message)" }
     finally {
         $d.End = Get-Date
         if ($d.Start) { $d.Rows = Get-LevelRows $d.Start }
         Stop-SmokePlayer
-        Write-LevelFile $d (Join-Path $Out 'levels.txt')
+        Write-LevelFile $d (Join-Path $Out $def.LevelFile)
     }
+}
+
+
+function Test-Environment($d, [datetime]$Since) {
+    # The first level line after the load names the playlist's channels (it comes only after the first start); false
+    # (and the pass NOT VALID) when it lists others.
+    $loaded = if ($d.LoadLine) { $d.LoadLine } else { $Since }
+    $d.EnvRow = $null
+    try { $d.EnvRow = Wait-Until -Seconds 5 -What 'the first level line after the load' { @(Get-LevelRows $loaded.AddMilliseconds(1)) | Select-Object -First 1 } }
+    catch { $d.Invalid += "no level line within 5 s of the first start"; return $false }
+
+    if ($d.EnvRow.Names -eq "1 'Left'; 2 'Right'") { return $true }
+    $d.Invalid += "the first level line after the load lists $($d.EnvRow.Names), not 1 'Left'; 2 'Right': the playlist's environment is not in use"
+    $false
 }
 
 
@@ -213,9 +283,68 @@ function Invoke-OutputPass($d, [string]$Out) {
 }
 
 
+function Invoke-OutputPass2($d, [string]$Out) {
+    # Block 2: sections F to H (one "Next" each, the parallels start by themselves), then I (pause and resume).
+    $d.Step = 'S17 load'
+    $d.LogLine = Get-LogTime 'Output levels are logged every 250 ms \(peak/rms per physical channel\)\.' $d.Start
+    if (-not $d.LogLine) { $d.Invalid += 'no line "Output levels are logged every 250 ms" after the start: the copy runs without -Levels'; return }
+
+    $d.LoadLine = Get-LogTime "Loaded playlist '.*Output levels 2\.tpl', 20 items\." $d.Start
+    $d.Ui.NextAtLoad = Get-NextName
+
+    foreach ($sec in $script:StaticSections) {
+        $items = $sec.Items
+        $d.Step = "$($sec.Id) $($items[0].Name)"
+        $d.Press[$sec.Key] = Get-Date
+        Invoke-Ui -Tip "Start next action `"$($items[0].Name)`""
+        $since = $d.Press[$sec.Key]
+
+        for ($i = 0; $i -lt $items.Count; $i++) {
+            $kind = if ($i -eq 0) { 'main' } else { 'parallel' }
+            $wait = if ($i -eq 0) { $script:PressWait } else { 5 }
+            $d.T[$items[$i].Key] = Wait-LogTime "Started $kind action '$([regex]::Escape($items[$i].Name))'\." $since $wait
+            $since = $d.T[$items[$i].Key]
+            if ($sec.Key -eq 'F' -and $i -eq 0 -and -not (Test-Environment $d $since)) { return }
+            if ($i -eq 1) { Save-Shot "$Out\$($sec.Shot)" }
+        }
+
+        $d.Ends[$sec.Key] = Wait-SectionEnd $since 2.5
+    }
+
+    $d.Step = 'S20 I main'
+    $d.Press.I = Get-Date
+    Invoke-Ui -Tip 'Start next action "I main"'
+    $d.T.I = Wait-LogTime "Started main action 'I main'\." $d.Press.I $script:PressWait
+    $d.T.Ip = Wait-LogTime "Started parallel action 'I parallel'\." $d.T.I 5
+
+    # The pause must land between tIp + 2.5 and tI + 8.25 s; a press reaches the player at once on an unlocked
+    # desktop, 2.3 to 6 s later on a locked one
+    $d.Step = 'S20 pause'
+    Wait-Clock $d.T.I.AddSeconds(3.5)
+    $d.Press.Pause = Get-Date
+    Invoke-Ui -Tip 'Pause playback'
+    $d.T.Pause = Wait-LogTime 'Playback paused: \d+ action\(s\)\.' $d.Press.Pause $script:PressWait
+    $d.PauseLine = Get-LogText 'Playback paused: \d+ action\(s\)\.' $d.Press.Pause
+    Wait-Clock $d.T.Pause.AddSeconds(1)
+    $d.Ui.ResumeEnabled = Test-Enabled 'Resume playback'
+    Save-Shot "$Out\S20-paused.png"
+
+    $d.Step = 'S20 resume'
+    Wait-Clock $d.T.Pause.AddSeconds(2.5)
+    $d.Press.Resume = Get-Date
+    Invoke-Ui -Tip 'Resume playback'
+    $d.T.Resume = Wait-LogTime 'Playback resumed: \d+ action\(s\)\.' $d.Press.Resume $script:PressWait
+    $d.ResumeLine = Get-LogText 'Playback resumed: \d+ action\(s\)\.' $d.Press.Resume
+    # "I main" (14 s) has 14 s minus what it played before the pause left; the log times give that to some tenths
+    # of a second, so the wait for its silent line begins 0.75 s early
+    $d.Ends.I = Wait-SectionEnd $d.T.Resume (14 - ($d.T.Pause - $d.T.I).TotalSeconds - 0.5)
+    $d.Step = 'done'
+}
+
+
 function Write-LevelFile($d, [string]$File) {
     $anchors = @($d.T.GetEnumerator() | Where-Object { $_.Value } | Sort-Object Value)
-    $text = @("Output level lines of S9 to S16 since the player start $(if ($d.Start) { $d.Start.ToString('HH:mm:ss.fff') })"
+    $text = @("Output level lines of $($d.Scenarios) since the player start $(if ($d.Start) { $d.Start.ToString('HH:mm:ss.fff') })"
         "Playlist: $($d.Playlist)")
     if ($d.Error) { $text += "Aborted: $($d.Error)" }
     $text += $d.Invalid | ForEach-Object { "Not valid: $_" }
@@ -354,6 +483,49 @@ function Test-SectionEnd([datetime]$Anchor, [double]$Length, $Next, [string]$Wha
 }
 
 
+function Get-WindowMedian([datetime]$Anchor, [double]$From, [double]$To, [int]$Ch) {
+    # Median peak of a channel on the lines From <= t <= To (silent lines left out); $null with fewer than 2 lines.
+    $rows = Get-Window $Anchor $From $To "median $From to $To" -Quiet
+    if ($rows.Count -lt 2) { return $null }
+    Get-Median ($rows | ForEach-Object { $_."P$Ch" })
+}
+
+
+function Test-StaticSection($Sec, $Next) {
+    # Every item of one of the sections F to H: it starts 3 s after the item above; on the lines 0.75 to 2 s after
+    # its start both outputs are at the expected peak and, where not 0, at its RMS (one source plays at a time); the
+    # section ends 2.5 s after its last start.
+    $d = $script:OL
+    $items = $Sec.Items
+    if (-not (Assert-Anchors @($items | ForEach-Object { $_.Key }))) { return }
+    $first = $d.T[$items[0].Key]
+    $delay = ($first - $d.Press[$Sec.Key]).TotalSeconds
+    Assert-True ($delay -le $script:PressWait) "log: Started main action '$($items[0].Name)' $(Format-Seconds $delay) s after the press (at most $script:PressWait)"
+
+    for ($i = 0; $i -lt $items.Count; $i++) {
+        $it = $items[$i]
+        $t = $d.T[$it.Key]
+
+        if ($i -gt 0) {
+            # The trigger follows the play position of the item above, which begins with its sound: 0.06 to 0.95 s
+            # after its start line (the first start after the load is the slow one)
+            $gap = ($t - $d.T[$items[$i - 1].Key]).TotalSeconds
+            Assert-True ($gap -ge 2.75 -and $gap -le 4) "log: Started parallel action '$($it.Name)' $(Format-Seconds $gap) s after '$($items[$i - 1].Name)' (3.0 plus the sound's delay: 2.75 to 4.0)"
+        }
+
+        foreach ($ch in 1, 2) {
+            $peak = if ($ch -eq 1) { $it.L } else { $it.R }
+            $rms = if ($peak -gt 0) { [math]::Round($peak * $script:SineRms, 4) } else { $null }
+            Test-Level $t 0.75 2 $ch $peak $rms "$($it.Name) ($($it.What))"
+        }
+    }
+
+    $last = $items[-1]
+    Test-SectionEnd $d.T[$last.Key] 2.5 $Next "end of $($Sec.Key) ('$($last.Name)', 2.5 s)"
+    $script:Info += "offset t$($items[0].Key) to the first level: $(Format-Seconds (Get-Offset $first)) s"
+}
+
+
 function Get-Offset([datetime]$Anchor, [int]$Ch, [double]$Above = 0) {
     # Seconds from the anchor to its first non-silent level line (with $Ch: the first whose peak on that channel is
     # above $Above, for a parallel that joins a playing main).
@@ -379,7 +551,8 @@ function Assert-Anchors([string[]]$Names) {
 function Get-OutputWindow([string]$Id) {
     # From and until of a scenario in the pass (for its log and crash checks).
     $d = $script:OL
-    $bounds = @{ S9 = 'Start', 'A'; S10 = 'A', 'Ap'; S11 = 'Ap', 'B'; S12 = 'B', 'C'; S13 = 'C', 'D'; S14 = 'D', 'E'; S15 = 'E', 'R'; S16 = 'R', 'End' }
+    $bounds = @{ S9 = 'Start', 'A'; S10 = 'A', 'Ap'; S11 = 'Ap', 'B'; S12 = 'B', 'C'; S13 = 'C', 'D'; S14 = 'D', 'E'; S15 = 'E', 'R'; S16 = 'R', 'End'
+        S17 = 'Start', 'G'; S18 = 'G', 'H'; S19 = 'H', 'I'; S20 = 'I', 'End' }
     $from = if ($bounds[$Id][0] -eq 'Start') { $d.Start } else { $d.Press[$bounds[$Id][0]] }
     $until = if ($bounds[$Id][1] -eq 'End') { $d.End } else { $d.Press[$bounds[$Id][1]] }
     if (-not $from) { $from = $d.Start }
@@ -393,7 +566,7 @@ function Get-OutputWindow([string]$Id) {
 #region Scenarios
 
 function Add-OutputScenarios($Scenarios) {
-    $Scenarios.S9 = @{ Output = $true; Title = 'Output: silence before the start'; Body = {
+    $Scenarios.S9 = @{ Output = 1;Title = 'Output: silence before the start'; Body = {
             $d = $script:OL
             if (-not (Assert-Anchors @())) { return }
             Assert-True $true "log: 'Output levels are logged every 250 ms' at $($d.LogLine.ToString('HH:mm:ss.fff'))"
@@ -408,7 +581,7 @@ function Add-OutputScenarios($Scenarios) {
         }
     }
 
-    $Scenarios.S10 = @{ Output = $true; Title = 'Output: main playback (A main)'; Body = {
+    $Scenarios.S10 = @{ Output = 1;Title = 'Output: main playback (A main)'; Body = {
             $d = $script:OL
             if (-not (Assert-Anchors 'A')) { return }
             $delay = ($d.T.A - $d.Press.A).TotalSeconds
@@ -420,7 +593,7 @@ function Add-OutputScenarios($Scenarios) {
         }
     }
 
-    $Scenarios.S11 = @{ Output = $true; Title = 'Output: parallel playback (A parallel, button 1)'; Body = {
+    $Scenarios.S11 = @{ Output = 1;Title = 'Output: parallel playback (A parallel, button 1)'; Body = {
             $d = $script:OL
             if (-not (Assert-Anchors 'A', 'Ap')) { return }
             $late = ($d.T.Ap - $d.T.A).TotalSeconds
@@ -437,7 +610,7 @@ function Add-OutputScenarios($Scenarios) {
         }
     }
 
-    $Scenarios.S12 = @{ Output = $true; Title = 'Output: volume effect on the main (B)'; Body = {
+    $Scenarios.S12 = @{ Output = 1;Title = 'Output: volume effect on the main (B)'; Body = {
             $d = $script:OL
             if (-not (Assert-Anchors 'B')) { return }
             foreach ($ch in 1, 2) {
@@ -466,7 +639,7 @@ function Add-OutputScenarios($Scenarios) {
         }
     }
 
-    $Scenarios.S13 = @{ Output = $true; Title = 'Output: panning effect on the main (C)'; Body = {
+    $Scenarios.S13 = @{ Output = 1;Title = 'Output: panning effect on the main (C)'; Body = {
             $d = $script:OL
             if (-not (Assert-Anchors 'C')) { return }
             Test-Level $d.T.C 0.75 1.5 1 0.5 0.3536 'C hard left'
@@ -495,7 +668,7 @@ function Add-OutputScenarios($Scenarios) {
         }
     }
 
-    $Scenarios.S14 = @{ Output = $true; Title = 'Output: volume effect on the parallel (D)'; Body = {
+    $Scenarios.S14 = @{ Output = 1;Title = 'Output: volume effect on the parallel (D)'; Body = {
             $d = $script:OL
             if (-not (Assert-Anchors 'D', 'Dp')) { return }
             Assert-True ($null -ne $d.T.DTrigger) "log: Trigger 'D parallel' activated$(if ($d.T.DTrigger) { ' at ' + $d.T.DTrigger.ToString('HH:mm:ss.fff') })"
@@ -516,7 +689,7 @@ function Add-OutputScenarios($Scenarios) {
         }
     }
 
-    $Scenarios.S15 = @{ Output = $true; Title = 'Output: panning effect on the parallel (E)'; Body = {
+    $Scenarios.S15 = @{ Output = 1;Title = 'Output: panning effect on the parallel (E)'; Body = {
             $d = $script:OL
             if (-not (Assert-Anchors 'E', 'Ep')) { return }
             $gap = ($d.T.Ep - $d.T.E).TotalSeconds
@@ -538,7 +711,7 @@ function Add-OutputScenarios($Scenarios) {
         }
     }
 
-    $Scenarios.S16 = @{ Output = $true; Title = 'Output: silence after "Reset the list"'; Body = {
+    $Scenarios.S16 = @{ Output = 1;Title = 'Output: silence after "Reset the list"'; Body = {
             $d = $script:OL
             if (-not (Assert-Anchors 'Ep', 'R')) { return }
             $r = ($d.T.R - $d.T.Ep).TotalSeconds
@@ -556,6 +729,107 @@ function Add-OutputScenarios($Scenarios) {
             Assert-True ($d.Ui.NowAfterReset -eq 'No action') "Now panel 'No action' (found '$($d.Ui.NowAfterReset)')"
             Assert-True ($d.Ui.NextAfterReset -eq 'A main') "next action 'A main' (found '$($d.Ui.NextAfterReset)')"
             Assert-True ($d.Ui.PositionsAfterReset.Count -eq 0) "no playing position on screen ($($d.Ui.PositionsAfterReset -join ','))"
+        }
+    }
+
+    $Scenarios.S17 = @{ Output = 2; Title = 'Output: a stereo file at four balances (F)'; Body = {
+            $d = $script:OL
+            if (-not (Assert-Anchors @())) { return }
+            Assert-True ($null -ne $d.LoadLine) "log: Loaded playlist '...Output levels 2.tpl', 20 items.$(if ($d.LoadLine) { ' at ' + $d.LoadLine.ToString('HH:mm:ss.fff') })"
+            Assert-True ($d.Ui.NextAtLoad -eq 'F stereo centre') "next action at the load 'F stereo centre' (found '$($d.Ui.NextAtLoad)')"
+            Assert-True $true "first level line after the load (after the first press) lists $($d.EnvRow.Names)"
+            Test-StaticSection $script:StaticSections[0] $d.T.G1
+            # The rule: each channel of the file keeps to its own output; a fold-down at balance -1 would lift the left
+            $l = Get-WindowMedian $d.T.F3 0.75 2 1; $c = Get-WindowMedian $d.T.F1 0.75 2 1
+            if ($null -ne $l -and $null -ne $c) { $script:Info += "left output at balance -1 $(Format-Level $l), at balance 0 $(Format-Level $c): the file's right channel is dropped, not moved to the left" }
+        }
+    }
+
+    $Scenarios.S18 = @{ Output = 2; Title = 'Output: item volume and balance of a mono file (G)'; Body = {
+            if (-not (Assert-Anchors @())) { return }
+            Test-StaticSection $script:StaticSections[1] $script:OL.T.H1
+        }
+    }
+
+    $Scenarios.S19 = @{ Output = 2; Title = 'Output: 3D positions (H)'; Body = {
+            $d = $script:OL
+            if (-not (Assert-Anchors @())) { return }
+            Test-StaticSection $script:StaticSections[2] $d.T.I
+            # Relations: the centre 6 dB below a source at an output; 1.118 m away (front right) 1.9 dB below
+            $at = Get-WindowMedian $d.T.H1 0.75 2 1
+            $centre = @((Get-WindowMedian $d.T.H3 0.75 2 1), (Get-WindowMedian $d.T.H3 0.75 2 2))
+            $front = Get-WindowMedian $d.T.H2 0.75 2 2
+            $db = { param($a, $b) Format-Seconds (20 * [math]::Log10($a / $b)) }
+
+            if ($at -gt 0 -and $centre[0] -gt 0 -and $centre[1] -gt 0) {
+                foreach ($ch in 0, 1) {
+                    Assert-True ([math]::Abs($centre[$ch] / $at - 0.5) -le 0.05) "centre $(Get-ChannelName ($ch + 1)) $(Format-Level $centre[$ch]) is $(& $db $centre[$ch] $at) dB against $(Format-Level $at) at the left output (expected -6.02 dB, ratio 0.5 +- 0.05)"
+                }
+            }
+
+            if ($at -gt 0 -and $front -gt 0) {
+                Assert-True ([math]::Abs($front / $at - 0.8) -le 0.05) "front right $(Format-Level $front) is $(& $db $front $at) dB against $(Format-Level $at) at the left output (expected -1.94 dB, ratio 0.8 +- 0.05: 1.118 m instead of 1 m)"
+            }
+        }
+    }
+
+    $Scenarios.S20 = @{ Output = 2; Title = 'Output: pause and resume of a main with a parallel (I)'; Body = {
+            $d = $script:OL
+            if (-not (Assert-Anchors 'I', 'Ip', 'Pause', 'Resume')) { return }
+            $delay = ($d.T.I - $d.Press.I).TotalSeconds
+            Assert-True ($delay -le $script:PressWait) "log: Started main action 'I main' $(Format-Seconds $delay) s after the press (at most $script:PressWait)"
+            $gap = ($d.T.Ip - $d.T.I).TotalSeconds
+            Assert-True ([math]::Abs($gap - 1) -le 0.5) "tIp - tI = $(Format-Seconds $gap) s (expected 1.0 +- 0.5)"
+            $pm = ($d.T.Pause - $d.T.I).TotalSeconds
+            $pp = ($d.T.Pause - $d.T.Ip).TotalSeconds
+            $paused = ($d.T.Resume - $d.T.Pause).TotalSeconds
+            $script:Info += "played before the pause (log times): I main $(Format-Seconds $pm) s, I parallel $(Format-Seconds $pp) s; paused $(Format-Seconds $paused) s; pause press took $(Format-Seconds ($d.T.Pause - $d.Press.Pause).TotalSeconds) s, resume press $(Format-Seconds ($d.T.Resume - $d.Press.Resume).TotalSeconds) s"
+            # A restart must lie at least 1 s outside the bounds of the position checks below: pp >= 2.5
+            if ($pm -gt 8.25 -or $pp -lt 2.5) { Set-NotValid "paused at tI + $(Format-Seconds $pm) s, tIp + $(Format-Seconds $pp) s: needs tIp + 2.5 to tI + 8.25 s"; return }
+
+            $count = { param($Line) if ($Line -match ': (\d+) action\(s\)') { [int]$Matches[1] } else { -1 } }
+            Assert-True ((& $count $d.PauseLine) -eq 2) "log: 'Playback paused: 2 action(s).' (found '$($d.PauseLine -replace '^.*?\] ', '')')"
+            Assert-True ([bool]$d.Ui.ResumeEnabled) '"Resume playback" enabled while paused'
+            Test-Level $d.T.Ip 0.75 ($pp - 0.1) 1 0.5 $null 'I parallel before the pause'
+            Test-Level $d.T.Ip 0.75 ($pp - 0.1) 2 0.5 $null 'I main before the pause'
+
+            # Silent at once, and silent until the resume
+            $silent = @($d.Rows | Where-Object { $_.Time -gt $d.T.Pause -and $_.Silent } | Select-Object -First 1)
+            $at = if ($silent.Count) { ($silent[0].Time - $d.T.Pause).TotalSeconds } else { $null }
+            Assert-True ($null -ne $at -and $at -le 1) "a silent line within 1 s after the pause log line ($(if ($null -ne $at) { 'tPause + ' + (Format-Seconds $at) + ' s' } else { 'none' }))"
+
+            if ($silent.Count) {
+                $loud = @($d.Rows | Where-Object { $_.Time -gt $silent[0].Time -and $_.Time -le $d.T.Resume -and -not $_.Silent })
+                Assert-True ($loud.Count -eq 0) "no line with sound after it until the resume log line, $(Format-Seconds ($d.T.Resume - $silent[0].Time).TotalSeconds) s later ($($loud.Count) found)"
+            }
+
+            Assert-True ((& $count $d.ResumeLine) -eq 2) "log: 'Playback resumed: 2 action(s).' (found '$($d.ResumeLine -replace '^.*?\] ', '')')"
+
+            # After the resume: both where they stopped, so the step and the ends come after what was left to play
+            $step = 10 - $pm; $endP = 10 - $pp; $endM = 14 - $pm
+            Test-Level $d.T.Resume 0.75 ([math]::Min($step, $endP) - 0.5) 1 0.5 $null 'I parallel after the resume'
+            Test-Level $d.T.Resume 0.75 ($step - 0.5) 2 0.5 $null 'I main after the resume, before its step'
+            Test-Level $d.T.Resume ($step + 0.75) ($endM - 0.5) 2 0.25 $null 'I main after its step'
+
+            $after = @($d.Rows | Where-Object { ($_.Time - $d.T.Resume).TotalSeconds -ge 0.75 -and -not $_.Silent })
+            $seen = {
+                param($Rows, $Expected, $Restart, [string]$What)
+                $t = if ($Rows.Count) { ($Rows[0].Time - $d.T.Resume).TotalSeconds } else { $null }
+                $ok = $null -ne $t -and $t -ge $Expected - 0.75 -and $t -le $Expected + 1.5
+                Assert-True $ok ("{0} at tResume + {1} s: expected {2} -0.75/+1.5 (it went on where it stopped; a restart would give {3})" -f
+                    $What, $(if ($null -ne $t) { Format-Seconds $t } else { 'never' }), (Format-Seconds $Expected), (Format-Seconds $Restart))
+            }
+            & $seen @($after | Where-Object { $_.P2 -lt 0.375 }) $step 10 "I main's step (right peak below 0.375)"
+            & $seen @($after | Where-Object { $_.P1 -le 0.01 }) $endP 10 "I parallel's end (left peak at most 0.01)"
+
+            $rows = @($d.Rows | Where-Object { $_.Time -gt $d.T.Resume })
+            $last = if ($rows.Count) { $rows[-1] } else { $null }
+            $tl = if ($last) { ($last.Time - $d.T.Resume).TotalSeconds } else { $null }
+            $ok = $last -and $last.Silent -and $tl -ge $endM - 0.75 -and $tl -le $endM + 1.5
+            Assert-True $ok ("end of I main: the last line is {0} at tResume + {1} s (expected silent at {2} -0.75/+1.5; a restart would end at 14.00)" -f
+                $(if (-not $last) { 'missing' } elseif ($last.Silent) { 'silent' } else { "not silent (L $(Format-Level $last.P1), R $(Format-Level $last.P2))" }),
+                $(if ($null -ne $tl) { Format-Seconds $tl } else { '-' }), (Format-Seconds $endM))
+            $script:Info += "offset tResume to the first level: $(Format-Seconds (Get-Offset $d.T.Resume)) s"
         }
     }
 }

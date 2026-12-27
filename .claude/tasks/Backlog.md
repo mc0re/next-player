@@ -51,6 +51,12 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   "Read samples must be a multiple of channels") reaches NAudio's `AsioOut` buffer callback on the driver's thread;
   whether NAudio catches it there (WaveOut, WASAPI and DirectSound do, and stop with `PlaybackStopped`) is not
   verified: it may end the process. `AudioChannelLibrary/Sample providers/VolumeProvider.vb:279-282`. Reading, Claus.
+- The first start after a playlist load sounds late: its first level line comes 0.6 to 0.95 s after "Started main
+  action" (later starts 0.06 to 0.5 s), and a "from start" dependant of it, which follows its play position, starts
+  as late (smoke S17 2026-12-27: 'F stereo half left' 3.84 and 3.86 s after the start line of the 3 s trigger's
+  reference, later gaps 3.05 to 3.2 s; S10 "A main" the same). For the operator the first cue of a show may come up
+  to a second after "Next". Not looked into (device open, first buffer, decoding?). Run
+  (`output-smoke\round4\final`, `final2`), Steve.
 - The smoke start waits only 10 s for the tool bar after the "Loaded playlist" log line: on a slow first start of a
   fresh copy (S1 took 78.7 s, S2 42.5 s in that run) S1 failed with "Timed out after 10 s waiting for the tool
   bar", alone and in the next whole run it passed in 28 s. `.claude/tests/ui/smoke-lib.ps1:392`. Run
@@ -291,6 +297,36 @@ built.
   peer) nor by its number field (a collapsed `TextBox` that commits on losing the focus, opened by a mouse-up), and
   "Panning left / right" have no key or button (voice only): the balance limits are not testable in a scripted run.
   Reading and run (live-run round 2), Vibeke.
+- UI Automation calls make the player the foreground window on an unlocked desktop: Toggle of "Follow: Producer"
+  (`FollowActionTypeChanged` calls `SetPlaylistInFocus`, `NextPlayer/Windows/PlayerWindow.xaml.vb:363`), the 1 px
+  resize of `Save-FreshShot` (TransformPattern), a ScrollPattern scroll of the editor and some row selections. Once
+  it has the foreground, a `SetForegroundWindow` back from a script fails while the script runs (the player had it
+  for 5 s at a time). So `Set-Check`, `Save-FreshShot` and `Load-Skin` (`smoke-lib.ps1`,
+  `skills/player-screenshots/shot-lib.ps1`) are not safe while the user types. Run 2026-12-27 (skin-streamline-live
+  round 1), Vibeke.
+- The level bar of the physical channel window is not in the UI Automation tree (`LevelBarControl` has no automation
+  peer, `WpfResources/Controls/LevelBarControl.vb:8`): its `AutomationProperties.Name` "Output level" and the
+  `ItemStatus` "Player silent; device ..." (`AudioChannelEditorWindow.xaml:26-28`) reach neither scripts nor screen
+  readers. Idle, the two read-outs are empty text: nothing says "silent". Run 2026-12-27, Vibeke.
+- Skin editor: edits are lost without a word when the settings window closes (`SettingsWindow.xaml.vb:93` reloads
+  the skin from its file); only "Save skin to file" keeps them. "Save skin to file" suggests the file loaded last,
+  which is a shipped skin (`Rainbow.tps` in the skins folder): Save plus "Yes" replaces it. Reading and run
+  2026-12-27, Vibeke.
+- Skin editor: the swatches have no captions any more (Back / Frame / Colour): a row with three swatches is read by
+  position only, its tool tip sits on the grid around the swatch. The colour pop-up does not name what it edits, and
+  for the lower rows it opens upwards over the row names. The frame of "Secondary buttons" also frames the mark
+  buttons, the "Now" / "Next" arrows and "Clear message log"; the row "Buttons of the marks" does not say so. Run
+  2026-12-27 (`skin-streamline-live\round1\rainbow-E-secframe-*`), Vibeke.
+- Volume wedge of a playlist row: in Rainbow its fill is the file colour `#FF000000` (`Rainbow.tps:53`) on the row's
+  `#FF282828`, the level cannot be read; in "Black and white" the wedge of the next item is white on its white back.
+  Run 2026-12-27 (`crop-rainbow-rows.png`, `crop-bw-rows.png`), Vibeke.
+- "Play from here" mark: a click on the lane sets the mark and "Remove mark" removes it without a line in the message
+  list, while the button and Ctrl+M write one. Run 2026-12-27 (lane by RangeValue), Vibeke.
+- UI Automation names show type names: rows `PanningAutomation 'Pan effect'`, `PowerPoint '...' SetByIndex 2`, device
+  items `AudioChannelLibrary.WaveOutInterfaceInfo`, image buttons `System.Windows.Media.DrawingImage`; the skin
+  editor's samples are exposed as working buttons ("1", "Press to start / stop"). Run 2026-12-27, Vibeke.
+- Settings, "Audio output" at the default width: the physical channel's description and device are cut ("Default
+  devic", "Default wi"). Run 2026-12-27 (`rainbow-G-audio-tab.png`), Vibeke.
 
 
 - A file dropped on the middle band of a playlist row, before either drop mark appears, is inserted before that row

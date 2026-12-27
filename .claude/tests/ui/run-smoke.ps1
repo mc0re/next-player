@@ -18,9 +18,11 @@
     Nothing takes the keyboard focus or the foreground (smoke-lib.ps1): the user can type beside a run.
     S9 to S16 (output/output-levels.ps1) need a player of their own: "Output levels.tpl" with generated tones in
     <Out>\output, started with -Levels. Any of them plays that list once (about 2 minutes) and judges the pass; the
-    level lines go to <Out>\levels.txt. NOT VALID: the measurement could not be judged (no level log, another
-    environment, a starved reader, a press too late); the exit code is 1 then as well.
-    S7 to S16 play sound: the computer's volume must be down. -Silent skips them.
+    level lines go to <Out>\levels.txt. S17 to S20 do the same with "Output levels 2.tpl" (stereo file, item volume
+    and balance, 3D positions, pause and resume; about 80 s) in another player; their lines go to <Out>\levels2.txt.
+    NOT VALID: the measurement could not be judged (no level log, another environment, a starved reader, a press too
+    late); the exit code is 1 then as well.
+    S7 to S20 play sound: the computer's volume must be down. -Silent skips them.
     -DropWasapiEnvironment removes from the copy the one environment that holds a WASAPI output: with it the player
     crashed in MMDevAPI.dll about a second after any playback started (2026-12-23, see .claude/tasks/wasapi-crash.md).
     -PlayerExe starts another build, for example C:\Temp\next-player\master-check\NextPlayer\bin\Debug\NextPlayer.exe
@@ -28,7 +30,8 @@
     Build first ("player.ps1 build"). Exit code 0 when every scenario passed.
 #>
 param(
-    [string[]]$Scenario = @('S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16'),
+    [string[]]$Scenario = @('S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16',
+        'S17', 'S18', 'S19', 'S20'),
     [string]$Task = 'update-nuget-packages',
     [int]$Round = 1,
     [string]$Out,
@@ -51,7 +54,7 @@ $BigBenFile = Join-Path $Examples 'Playlists\Big Ben enabled.tpl'
 $ErrorPattern = 'error|fail|cannot|could not|not found|exception|missing'
 # "pwsh -File run-smoke.ps1 -Scenario S7,S8" passes one string: split it
 $Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-if ($Silent) { $Scenario = @($Scenario | Where-Object { $_ -notin 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16' }) }
+if ($Silent) { $Scenario = @($Scenario | Where-Object { $_ -notin 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16', 'S17', 'S18', 'S19', 'S20' }) }
 
 
 function Initialize-WorkCopy {
@@ -351,7 +354,7 @@ $Scenarios.S8 = @{ Title = 'Triggered start: "Big Ben chime" at playlist clock 5
     }
 }
 
-# S9 to S16: output\output-levels.ps1
+# S9 to S20: output\output-levels.ps1
 Add-OutputScenarios $Scenarios
 
 #endregion
@@ -382,11 +385,10 @@ foreach ($s in $Scenario) {
 
     try {
         if ($def.Output) {
-            # One pass through "Output levels.tpl" for all of S9 to S16, judged scenario by scenario
-            if (-not $script:OL) {
-                # It stops the example's player and starts one of its own; a later Use-Player stops that one
-                $script:PlayerPlaylist = 'output'
-                Start-OutputBlock $Out
+            # One pass per output playlist ("Output levels.tpl" for S9 to S16, "Output levels 2.tpl" for S17 to S20),
+            # judged scenario by scenario. A pass stops the example's player and starts one of its own.
+            $script:PlayerPlaylist = 'output'
+            if (Use-OutputBlock $def.Output $Out) {
                 $script:Builds += (Get-Item 'C:\Temp\next-player\run\Debug\NextPlayer.exe').LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')
             }
 
@@ -448,7 +450,7 @@ $branch = git -C $SourceTree rev-parse --abbrev-ref HEAD
 $head = git -C $SourceTree log -1 --format='%h %s'
 $md = @("# UI smoke tests, $($runStart.ToString('yyyy-MM-dd HH:mm'))", '',
     "Build: NextPlayer.exe of $(($script:Builds | Select-Object -Unique) -join ', ') (one entry per build the player started from), tree $SourceTree, branch $branch, HEAD $head (plus its working tree; the example playlist as in HEAD of $($script:Repo)).",
-    "Run from the copy C:\Temp\next-player\run\Debug; playlist $PlaylistFile$(if ($DropWasapiEnvironment) { ' without its WASAPI environment' })$(if ($Scenario -contains 'S8') { "; S8: $BigBenFile" })$(if ($script:OL) { "; S9 to S16: $($script:OL.Playlist) with -Levels, level lines in $(Join-Path $Out 'levels.txt')" })."
+    "Run from the copy C:\Temp\next-player\run\Debug; playlist $PlaylistFile$(if ($DropWasapiEnvironment) { ' without its WASAPI environment' })$(if ($Scenario -contains 'S8') { "; S8: $BigBenFile" })$(($script:OutputPasses.Keys | Sort-Object | ForEach-Object { $p = $script:OutputPasses[$_]; "; $($p.Scenarios): $($p.Playlist) with -Levels, level lines in $(Join-Path $Out $script:OutputBlocks[$_].LevelFile)" }) -join '')."
     "Windows $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion).", '',
     '| Scenario | Result | Time |', '|---|---|---|')
 $md += $results | ForEach-Object { "| $($_.Id) $($_.Title) | $($_.Result) | $($_.Seconds) s |" }

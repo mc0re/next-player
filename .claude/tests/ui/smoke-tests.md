@@ -7,15 +7,16 @@ rerun them after every change of packages, the build or the output code.
 
 S9 to S16 check the signal itself: main and parallel playback, a volume effect and a panning effect on each, read
 from the level of each output (`.claude/tasks/output-smoke-test.md`), on a playlist of generated tones of their own
-(see "Output level scenarios" below).
+(see "Output level scenarios" below). S17 to S20 do the same for fixed settings without effects (a stereo file, the
+item's volume and balance, 3D positions) and for pause and resume, on a second playlist.
 
 ## How to run
 
 ```powershell
 & .\.claude\scripts\player.ps1 build                                   # the scenarios run the last Debug build
-& .\.claude\tests\ui\run-smoke.ps1 -Task update-nuget-packages -Round 2   # all S1 to S16; about 4 minutes
+& .\.claude\tests\ui\run-smoke.ps1 -Task update-nuget-packages -Round 2   # all S1 to S20; about 5.5 minutes
 & .\.claude\tests\ui\run-smoke.ps1 -Scenario S1,S2 -Round 2               # some
-& .\.claude\tests\ui\run-smoke.ps1 -Silent -Round 2                       # without the two that play sound
+& .\.claude\tests\ui\run-smoke.ps1 -Silent -Round 2                       # without S7 to S20, which play sound
 ```
 
 Builds before the fix of `.claude/tasks/wasapi-crash.md` die in `MMDevAPI.dll` about a second after a playback
@@ -43,12 +44,13 @@ to `round<N>\no-wasapi\`) for such a build.
   `Examples\` copy. Exit code 0 when all passed. The console prints `PASS`/`FAIL` per scenario and the failed checks.
 - **S7 and S8 play sound** (`All features example.tpl` and its S8 copy, quietly): turn the computer's volume down
   first or use `-Silent`. Both end with "Reset the list".
-- **S9 to S16 play sound** (generated tones at -3 dBFS, louder than the example): the computer's volume can stay 0,
-  the measurement sits before the device. `-Silent` leaves them out. They run as one block in one player of their
-  own (`output/output-levels.ps1`): selecting any of them plays the whole list once (about 2 minutes, the start
-  included) and judges the selected ones; the level lines go to `levels.txt` in the round folder, with each line's
-  time after the latest anchor. Besides PASS and FAIL a scenario can be NOT VALID (the measurement is missing or
-  does not apply; the reasons are listed); the exit code is 1 then as well.
+- **S9 to S20 play sound** (generated tones at -3 dBFS, louder than the example): the computer's volume can stay 0,
+  the measurement sits before the device. `-Silent` leaves them out. They run as two blocks, each in one player of
+  its own (`output/output-levels.ps1`): selecting any of S9 to S16 plays `Output levels.tpl` once (about 2 minutes,
+  the start included), any of S17 to S20 plays `Output levels 2.tpl` once (about 80 s); the selected ones are judged
+  on that pass. The level lines go to `levels.txt` (S9 to S16) and `levels2.txt` (S17 to S20) in the round folder,
+  with each line's time after the latest anchor. Besides PASS and FAIL a scenario can be NOT VALID (the measurement
+  is missing or does not apply; the reasons are listed); the exit code is 1 then as well.
 - Every scenario also fails when the player crashes (Windows "Application Error" or ".NET Runtime" event for
   `NextPlayer.exe` since the scenario started) or when `C:\Temp\NextPlayer.log` gets an `[ERR]`, `[WRN]` or
   exception line in that time. The log is shared: a player another agent runs at the same time can add lines.
@@ -357,6 +359,155 @@ The effects hold their last value. Comment rows head each section; the only numb
    is `Start next action "A main"`, no `Playing position` text is on screen. Evidence: `S16-reset.png`.
 3. `player.ps1 stop -Owner run-smoke`.
 
+## Output level scenarios, part 2 (S17 to S20)
+
+**They play sound** (about 80 s with the player's start, generated tones). Fixed settings of an item, without
+effects, and pause and resume, measured and judged as S9 to S16 ("Judging the lines" above: anchors, windows, median,
+tolerance 0.01 + 3 %, gaps, NOT VALID). They run in a player of their own on a second playlist: S16 ends with "Reset
+the list", which makes "A main" the next action again, and the runner cannot choose another next action without the
+keyboard focus. The environment is the same as in `Output levels.tpl` (outputs `1 'Left'` at X -1 and `2 'Right'` at
+X 1, links panned -1 and 1, room 1 m to each side, front, back and up).
+
+### The playlist and its set-up
+
+1. Copy `.claude/tests/ui/output/Output levels 2.tpl` beside the first (`<round>\output\`); `make-tones.ps1` writes
+   its tones as well: `main-441Hz-2.5s.wav`, `stereo-441Hz-L-882Hz-R-2.5s.wav` (left channel 441 Hz at 0.7071, right
+   channel 882 Hz at 0.3536), `step-441Hz-14s.wav` (441 Hz at 0.7071 for 10 s, then 0.3536, so the level shows the
+   playing position), `parallel-882Hz-10s.wav`.
+2. `player.ps1 start "<round>\output\Output levels 2.tpl" -Copy -Levels -Owner run-smoke`. Wait for the window
+   `Output levels 2 - NexT Player` and `Loaded playlist '...Output levels 2.tpl', 20 items.` The player leaves this
+   copy as it is (no save, no `.bak`; checked 2026-12-27).
+3. The first level line after the load must list `1 'Left'; 2 'Right'` (else S17 to S20 are NOT VALID); as in S9 it
+   comes only after the first press.
+
+| Item | Kind, how it starts | File | Volume | Position |
+|---|---|---|---|---|
+| F stereo centre | main, Next | stereo, 2.5 s | 1 | balance 0 |
+| F stereo half left | parallel, 3 s after the item above | stereo, 2.5 s | 1 | balance -0.5 |
+| F stereo left | parallel, 3 s after the item above | stereo, 2.5 s | 1 | balance -1 |
+| F stereo right | parallel, 3 s after the item above | stereo, 2.5 s | 1 | balance 1 |
+| G volume 0.8 | main, Next | 441 Hz, 2.5 s | 0.8 | balance 0 |
+| G volume 0.2 | parallel, 3 s after the item above | 441 Hz, 2.5 s | 0.2 | balance 0 |
+| G half left, G half right | parallel, 3 s after the item above | 441 Hz, 2.5 s | 1 | balance -0.5, 0.5 |
+| G left, G right | parallel, 3 s after the item above | 441 Hz, 2.5 s | 1 | balance -1, 1 |
+| H at left output | main, Next | 441 Hz, 2.5 s | 1 | 3D (-1, 0, 0) |
+| H front right | parallel, 3 s after the item above | 441 Hz, 2.5 s | 1 | 3D (0.5, 1, 0) |
+| H centre | parallel, 3 s after the item above | 441 Hz, 2.5 s | 1 | 3D (0, 0, 0) |
+| I main | main, Next | step, 14 s | 1 | balance 1 |
+| I parallel | parallel, 1 s after I main | 882 Hz, 10 s | 1 | balance -1 |
+
+The parallels of F to H start "from start" of the sound producer above them (`TimedFromStart`, `LastProducer`, 3000
+ms), so each section takes one press and its items play one after another, never two at once: one source per
+output, so the RMS is judged as well (peak x 0.7071) wherever the peak is not 0.
+
+### Where the numbers come from
+
+The gains were read from a real `VolumeProvider` with the library's own coefficient generators and this environment
+(a scratch harness on the `PlayerTests` doubles, 2026-12-27, the `review-harness` way), not taken from a run. The
+2D ones agree with S13 and with Claus's earlier harness (balance +-0.7: 0.7433 / 0.3122).
+
+- Mono, 2D (`PanningCoefficientGenerator`): gain of an output = `model(|p| / 2) x ConstantPower(|s - p / 2|)`, s =
+  the output's place (-0.5 left, 0.5 right). Balance 0: 0.7071 / 0.7071; -0.5: 0.75 / 0.4330; -1: 0.7071 / 0; and
+  mirrored. Peak = 0.7071 x volume x gain.
+- Stereo, 2D: the source channels reach an output through its link's mapping (`SoundPositionUtility.CreatePanningInfo`);
+  the links are panned -1 (left output) and 1 (right), so the file's left channel goes to the left output only and
+  its right channel to the right one only. The balance then scales each output by the gain a mono source would get:
+  the image moves as a whole. At balance -1 the right channel is gone, not folded into the left (the left output
+  keeps 0.5, a fold-down would raise it); at 1 the left channel is gone.
+- 3D (`PositionCoefficientGenerator`, `Room3DFlattenedLayouter`): the room is divided among the outputs; with two
+  outputs on the X axis a source left of the centre lies in the left output's part only, right of it in the right
+  one's, exactly at the centre in both, shared by the distances of the outputs to its projection (0.5 each). A
+  source farther from the listener than its output is attenuated by (output distance / source distance) squared, a
+  nearer one is not raised (factor at most 1). (-1, 0, 0): 1 on the left; (0.5, 1, 0), 1.118 m away: 1 / 1.25 = 0.8
+  on the right; (0, 0, 0): 0.5 on each, 6 dB below a source at an output (intended).
+
+### S17 Stereo file at four balances (F)
+
+1. `invoke 'Start next action "F stereo centre"'`; tF1 from `Started main action 'F stereo centre'.` (within 10 s).
+   The others start by themselves: tF2 to tF4 from `Started parallel action '<name>'.`, each 2.75 to 4.0 s after the
+   one before. The trigger follows the play position of the item above, which begins with its sound, 0.06 to 0.95 s
+   after its start line: the first start after the load is the slow one (tF2 - tF1 = 3.86 s was seen, with the
+   sound of F stereo centre 0.8 s after its line; later gaps 3.05 to 3.2 s).
+2. Pass when the log has `Loaded playlist '...Output levels 2.tpl', 20 items.`, the next action at the load was
+   `F stereo centre`, and on the lines 0.75 to 2 s after each item's anchor:
+
+   | Item | Left | Right |
+   |---|---|---|
+   | F stereo centre (0) | 0.5000/0.3536 | 0.2500/0.1768 |
+   | F stereo half left (-0.5) | 0.5303/0.3750 | 0.1531/0.1083 |
+   | F stereo left (-1) | 0.5000/0.3536 | at most 0.01 |
+   | F stereo right (1) | at most 0.01 | 0.2500/0.1768 |
+
+3. End of F: the last line before tG1 is silent, 2.25 to 4 s after tF4. Evidence `S17-stereo.png` (taken after the
+   second start).
+
+   Swapped channels (left 0.25, right 0.5), a fold-down to mono (the 0.5 tone on both outputs) or a balance that
+   moves only one channel all fail here.
+
+### S18 Item volume and balance of a mono file (G)
+
+1. `invoke 'Start next action "G volume 0.8"'`; tG1 to tG6 as in S17.
+2. Pass when, on the lines 0.75 to 2 s after each item's anchor:
+
+   | Item | Left | Right |
+   |---|---|---|
+   | G volume 0.8 (balance 0) | 0.4000/0.2828 | 0.4000/0.2828 |
+   | G volume 0.2 (balance 0) | 0.1000/0.0707 | 0.1000/0.0707 |
+   | G half left (-0.5) | 0.5303/0.3750 | 0.3062/0.2165 |
+   | G half right (0.5) | 0.3062/0.2165 | 0.5303/0.3750 |
+   | G left (-1) | 0.5000/0.3536 | at most 0.01 |
+   | G right (1) | at most 0.01 | 0.5000/0.3536 |
+
+3. End of G: the last line before tH1 is silent, 2.25 to 4 s after tG6. Evidence `S18-volume-balance.png`.
+
+### S19 3D positions (H)
+
+1. `invoke 'Start next action "H at left output"'`; tH1 to tH3 as in S17.
+2. Pass when, on the lines 0.75 to 2 s after each item's anchor:
+
+   | Item | Left | Right |
+   |---|---|---|
+   | H at left output (-1, 0, 0) | 0.7071/0.5000 | at most 0.01 |
+   | H front right (0.5, 1, 0) | at most 0.01 | 0.5657/0.4000 |
+   | H centre (0, 0, 0) | 0.3536/0.2500 | 0.3536/0.2500 |
+
+   and the relations, on the medians: the centre on each output is 0.5 +- 0.05 of the left output's level at the
+   left output (-6.02 dB), front right 0.8 +- 0.05 of it (-1.94 dB).
+3. End of H: the last line before tI is silent, 2.25 to 4 s after tH3. Evidence `S19-3d.png`.
+
+### S20 Pause and resume of a main with a parallel (I)
+
+1. `invoke 'Start next action "I main"'` (tI); `Started parallel action 'I parallel'.` follows 1.0 +- 0.5 s later
+   (tIp). I main plays on the right output, I parallel on the left.
+2. At tI + 3.5 s `invoke "Pause playback"`; tPause from the log `Playback paused: 2 action(s).` (within 10 s): both
+   are paused. pm = tPause - tI and pp = tPause - tIp are what each had played. NOT VALID unless pp >= 2.5 and
+   pm <= 8.25 (a press reaches the player at once on an unlocked desktop, 2.3 to 6 s later on a locked one: presses
+   up to about 4.7 s fit).
+3. At tPause + 1 s: "Resume playback" is enabled; evidence `S20-paused.png`.
+4. At tPause + 2.5 s `invoke "Resume playback"`; tResume from `Playback resumed: 2 action(s).`
+5. Pass when (peaks only: each output also carries the other source's silent samples, so no RMS):
+
+   | Lines | Left (I parallel) | Right (I main) |
+   |---|---|---|
+   | tIp + 0.75 to tPause - 0.1 (before the pause) | 0.5000 | 0.5000 |
+   | after tPause | a silent line within 1 s, then no line with sound until tResume | the same |
+   | tResume + 0.75 to the step or the parallel's end - 0.5 | 0.5000 | 0.5000 |
+   | tResume + (10 - pm) + 0.75 to tResume + (14 - pm) - 0.5 (after the step) | | 0.2500 |
+
+   and both went on where they stopped (a restart would put each of these at the full length after tResume):
+   - the first line from tResume + 0.75 with a right peak below 0.375 (the step) comes at tResume + (10 - pm),
+     -0.75 / +1.5 s; a restart: + 10;
+   - the first line with sound and a left peak of at most 0.01 (the parallel's end) at tResume + (10 - pp),
+     -0.75 / +1.5 s; a restart: + 10;
+   - the last line of the pass is silent at tResume + (14 - pm), -0.75 / +1.5 s; a restart: + 14.
+
+   The bounds are wider late than early: pm and pp come from log times, the sound starts 0.06 to 0.5 s after a start
+   line and stops or resumes a little after the pause and resume lines, and a line shows a change up to 0.28 s late.
+   With pp >= 2.5 a restart lies at least 1 s outside them (the parallel's end; the main's step and end 2 s).
+   Measured (2026-12-27, locked desktop, presses 2.3 to 2.5 s): silence 0.21 s after the pause line, sound 0.22 s
+   after the resume line, the step and the ends 0.2 to 0.3 s after their computed times.
+6. `player.ps1 stop -Owner run-smoke`.
+
 ## Not covered
 
 - The text window ("Show text line after 10 seconds") and the PowerPoint slide: both come only with "Undiscovered
@@ -370,9 +521,14 @@ The effects hold their last value. Comment rows head each section; the only numb
 - Voice control (System.Speech, no NuGet package), the 3D position editor (HelixToolkit: "Define channel locations"
   in the settings), ASIO and WASAPI output, the export itself (asks for a file name).
 - Whether the sound is right: listen once by hand after an NAudio upgrade.
-- S9 to S16 measure what the player hands to NAudio, not what the device plays: a wrong or muted device, the
+- S9 to S20 measure what the player hands to NAudio, not what the device plays: a wrong or muted device, the
   Windows volume, a driver that drops the stream, swapped left and right in the device or the cabling, and clicks,
   distortion or an uneven fade by ear are not seen. Nor are: the mix of two sources on one output (the meter shows
   the larger peak, not the sum, so clipping of the mix is missed), timing finer than half a second, cross-fades,
-  pause and resume, stereo files, the other position modes (fixed to channels, 3D coordinates), more than two
-  outputs, link delay, phase and output volume, and ASIO, WASAPI and DirectSound.
+  the position mode "fixed to channels", more than two outputs, link delay, phase and output volume, and ASIO,
+  WASAPI and DirectSound.
+- Limits of S17 to S20: the stereo file only through links panned -1 and 1 (another mapping, a stereo file in 3D
+  or on one output); 3D only with two outputs on one line (a room divided among more outputs, sources between three
+  of them, Z, the delays of farther outputs, a source outside the room); pause and resume of a main and a parallel
+  without effects (a paused effect or fade, a pause during a cross-fade, a seek while paused, a main start that ends
+  a pause, the media key), and the clock during the pause (S7 checks it on the example).

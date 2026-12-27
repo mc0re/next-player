@@ -1,4 +1,4 @@
-Status: 2026-12-26 - the level measurement and its log (Claus), `player.ps1 start -Copy -Levels`, the playlist of tones and the scenarios S9 to S16 (Vibeke, scripted by Steve) are built; S1 to S16 pass (three passes of S9 to S16 and a full run in a row). Next: the level meter in the "Physical channel" editor (Anna, Wendy).
+Status: 2026-12-27 - the level measurement and its log (Claus), `player.ps1 start -Copy -Levels`, the playlist of tones and the scenarios S9 to S16 (Vibeke, scripted by Steve) are built; S17 to S20 (stereo file, item volume and balance, 3D positions, pause and resume; Steve) added on a second playlist; S9 to S20 pass. Next: the level meter in the "Physical channel" editor (Anna, Wendy).
 
 # Smoke test on the real output
 
@@ -84,6 +84,28 @@ reads the signal.
   effect moves the volume in 150 ms steps of 0.05625, irregularly (a 250 ms window may hold no step); the reset's
   silence 0.2 to 0.4 s after its press returned.
 - Results: `C:\Temp\next-player\output-smoke\round3\` (`run1` to `run3` S9 to S16, `full` S1 to S16, all PASS).
+
+## The smoke scenarios S17 to S20 (built)
+
+- User's wish (2026-12-27): the output level of pause and resume, stereo files and fixed settings (volume, panning,
+  3D). Specification: `smoke-tests.md`, "Output level scenarios, part 2"; playlist `output/Output levels 2.tpl`
+  (20 items, sections F to I), three more tones from `make-tones.ps1` (a 2.5 s tone, a stereo file with 441 Hz at
+  0.7071 left and 882 Hz at 0.3536 right, a 14 s tone whose level halves at 10 s).
+- A second playlist in a second player: "Reset the list" at the end of S16 makes "A main" next again, and the runner
+  has no way to set another next action without the keyboard focus. Same environment as the first, so the same rules.
+- F to H: one "Next" per section, the parallels start 3 s after the item above (`TimedFromStart`, `LastProducer`),
+  2.5 s each: one source at a time, so the RMS is judged too. I: a main hard right and a parallel hard left, paused
+  and resumed by the buttons; anchors from `Playback paused: 2 action(s).` and `Playback resumed: 2 action(s).`;
+  the step of the main's tone and the two ends prove that both went on where they stopped.
+- Expected values from the library itself: a scratch C# harness against the `PlayerTests` doubles reads a real
+  `VolumeProvider` with the playlist's environment (gains per output and source channel for balance and 3D).
+- Measured (2026-12-27, two passes of S17 to S20 and a pass of S9 to S20, locked desktop): every level at its
+  computed value to four digits (stereo 0.5000/0.2500, 0.5303/0.1531; 3D 0.7071, 0.5657, 0.3535 = -6.02 dB);
+  silence 0.21 to 0.30 s after the pause line, nothing until the resume, sound 0.15 to 0.22 s after the resume line;
+  the step and the ends 0.1 to 0.4 s after their computed times. The first start after the load sounds 0.6 to
+  0.95 s after its log line, and a "from start" trigger on it follows the sound (Backlog).
+- Results: `C:\Temp\next-player\output-smoke\round4\` (`dev1` S17 to S20, `final` S9 to S20 with the start-gap bound
+  still too tight, `final2` S9 to S20 all PASS: the baseline).
 
 ## Open questions
 

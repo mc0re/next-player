@@ -108,6 +108,8 @@
 	</Style>
 
 
+	<!-- The number in a framed text box, the spin buttons framed beside it; the two frames share one edge (the spinner's
+	     negative margin), the text box's drawn on top, so its focus frame is whole -->
 	<ControlTemplate x:Key="UpDownTemplate" TargetType="{x:Type xctk:InputBase}">
 		<DockPanel>
 			<xctk:ButtonSpinner x:Name="PART_Spinner" Style="{DynamicResource ButtonSpinnerStyle}"
@@ -119,16 +121,17 @@
 								ShowButtonSpinner="{Binding ShowButtonSpinner, RelativeSource={RelativeSource TemplatedParent}}"
 								Foreground="{TemplateBinding Foreground}"
 								Visibility="{TemplateBinding IsReadOnly, Converter={StaticResource BooleanToCollapsedVisibleConverter}}"
+								Margin="-1,0,0,0"
 								DockPanel.Dock="Right"/>
 
 			<TextBox x:Name="PART_TextBox" Style="{DynamicResource TextBoxStyle}"
-					 IsReadOnly="{TemplateBinding IsReadOnly}" BorderThickness="0"
+					 IsReadOnly="{TemplateBinding IsReadOnly}" VerticalAlignment="Stretch"
 					 HorizontalContentAlignment="Right"/>
 		</DockPanel>
 		
 		<ControlTemplate.Triggers>
 			<Trigger Property="IsEnabled" Value="False">
-				<Setter Property="Foreground" Value="{DynamicResource FrameBrush}"/>
+				<Setter Property="Foreground" Value="{DynamicResource DisabledTextBrush}"/>
 			</Trigger>
 			<Trigger Property="IsFocused" Value="True">
 				<Setter Property="FocusManager.FocusedElement" TargetName="PART_TextBox" Value="{Binding ElementName=PART_TextBox}"/>
@@ -148,6 +151,8 @@
 		<Setter Property="VerticalContentAlignment" Value="Center"/>
 		<Setter Property="TextAlignment" Value="Right"/>
 		<Setter Property="MinWidth" Value="37"/>
+		<!-- Fields one under the other keep their frames apart -->
+		<Setter Property="Margin" Value="0,1"/>
 	</Style>
 
 

@@ -118,9 +118,14 @@ outside level follows the inverse distance law at any fall-off). Delays unchange
   inverse distance law from the audience centre whatever the fall-off: the fall-off shapes how a sound spreads over
   the outputs, a source outside is a real source farther away.
 
+- User, 2026-12-28: the delays follow the sound's position automatically, no switch. Inside the audience area:
+  aligned at the audience centre (as built; right for a source among the listeners). On or outside the shape the
+  outputs border: delays from the source to each output (the output nearest to the source plays first, so every
+  seat gets the first arrival from the source's side). In between: a gradual mix, so a sound moved by a panning
+  effect crosses without a jump. Not built yet.
+- User, 2026-12-28: outside the room the level falls by 6 dB per doubling of the distance (the physical law),
+  whatever the room's fall-off; no setting. Walls and reflections are the task `sound-outside-room.md`.
+
 ## Open questions
 
-- Seats away from the audience centre: the outputs are aligned only at the centre; a seat near the back hears the back
-  outputs first and may pull a front source back (precedence). Delays from the source to each output would hold the
-  image for every seat (theatre delay-matrix practice), but replace the centre as reference.
 - By ear: the 12 dB default and the 0.2 blur have not been heard on real outputs.

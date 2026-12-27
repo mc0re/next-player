@@ -354,7 +354,7 @@ Partial Friend NotInheritable Class MySettings
     
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("400")>  _
+     Global.System.Configuration.DefaultSettingValueAttribute("600")>  _
     Public Property AudioPositionWindowWidth() As Double
         Get
             Return CType(Me("AudioPositionWindowWidth"),Double)
@@ -366,7 +366,7 @@ Partial Friend NotInheritable Class MySettings
     
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("550")>  _
+     Global.System.Configuration.DefaultSettingValueAttribute("650")>  _
     Public Property AudioPositionWindowHeight() As Double
         Get
             Return CType(Me("AudioPositionWindowHeight"),Double)

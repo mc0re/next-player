@@ -4,31 +4,30 @@
     xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
 	xmlns:res="http://nextplayer.nikitins.dk/Resources">
 
+	<!-- The columns are shared with the outputs list of the position editor: the label column as wide as the longest
+	     label, the field as wide as one output field and under the last one, the unit after it -->
 	<ControlTemplate x:Key="CoordinateEditorTemplate" TargetType="{x:Type local:CoordinateEditorControl}">
 		<Grid>
 			<Grid.ColumnDefinitions>
 				<ColumnDefinition Width="Auto" SharedSizeGroup="Name"/>
 				<ColumnDefinition Width="*"/>
-				<ColumnDefinition Width="*" SharedSizeGroup="Coordinates"/>
-				<!-- To align the fields with the outputs, this column is as wide as their scrollbar: a unit up to "dB" reaches
-				     into the margin (the unit's negative right margin); a longer one widens the column in every row -->
-				<ColumnDefinition Width="Auto" SharedSizeGroup="Unit" MinWidth="{DynamicResource {x:Static SystemParameters.VerticalScrollBarWidthKey}}"/>
+				<ColumnDefinition Width="Auto" SharedSizeGroup="Field"/>
+				<ColumnDefinition Width="Auto" SharedSizeGroup="Unit"/>
 			</Grid.ColumnDefinitions>
 
-			<StackPanel Orientation="Horizontal">
-				<TextBlock Style="{DynamicResource MainTextStyle}" VerticalAlignment="Center"
-						   Text="{Binding Label, RelativeSource={RelativeSource TemplatedParent}}"/>
+			<TextBlock Style="{DynamicResource MainTextStyle}" VerticalAlignment="Center"
+					   Text="{Binding Label, RelativeSource={RelativeSource TemplatedParent}}"/>
 
-				<!-- The info mark: shown only with a note. As high as the field (the image stays 16 DIP), so the note opens
-				     below the field, not over its lower edge. The tool tip is the row's short one, the pop-up the long note. -->
-				<res:PopupNoteButton x:Name="NoteMark" Style="{DynamicResource PopupNoteButtonStyle}"
-									 Margin="4,0,0,0" Padding="3,5" VerticalAlignment="Top"
-									 Height="{Binding ActualHeight, ElementName=Field}"
-									 Content="{DynamicResource AboutImage}"
-									 Note="{Binding Note, RelativeSource={RelativeSource TemplatedParent}}"
-									 ToolTip="{Binding ToolTip, RelativeSource={RelativeSource TemplatedParent}}"
-									 AutomationProperties.Name="{Binding Label, RelativeSource={RelativeSource TemplatedParent}, StringFormat='About {0}'}"/>
-			</StackPanel>
+			<!-- The info mark: shown only with a note, after the label column (the marks of all rows line up), left of the
+			     field. As high as the field (the image stays 16 DIP), so the note opens below the field, not over its lower
+			     edge. The tool tip is the row's short one, the pop-up the long note. -->
+			<res:PopupNoteButton x:Name="NoteMark" Grid.Column="1" Style="{DynamicResource PopupNoteButtonStyle}"
+								 Margin="4,1,0,1" Padding="3,5" HorizontalAlignment="Left" VerticalAlignment="Top"
+								 Height="{Binding ActualHeight, ElementName=Field}"
+								 Content="{DynamicResource AboutImage}"
+								 Note="{Binding Note, RelativeSource={RelativeSource TemplatedParent}}"
+								 ToolTip="{Binding ToolTip, RelativeSource={RelativeSource TemplatedParent}}"
+								 AutomationProperties.Name="{Binding Label, RelativeSource={RelativeSource TemplatedParent}, StringFormat='About {0}'}"/>
 
 			<!-- A value typed outside the limits is clipped to them; an empty field shows the value again -->
 			<xctk:SingleUpDown x:Name="Field" Grid.Column="2"
@@ -42,6 +41,8 @@
 					<Style TargetType="{x:Type xctk:SingleUpDown}" BasedOn="{StaticResource SingleUpDownStyle}">
 						<Setter Property="Minimum" Value="{Binding Minimum, RelativeSource={RelativeSource AncestorType={x:Type local:CoordinateEditorControl}}}"/>
 						<Setter Property="Maximum" Value="{Binding Maximum, RelativeSource={RelativeSource AncestorType={x:Type local:CoordinateEditorControl}}}"/>
+						<!-- The editor scrolls: the wheel over a field it has not been clicked into scrolls, not changes the value -->
+						<Setter Property="MouseWheelActiveTrigger" Value="FocusedMouseOver"/>
 
 						<Style.Triggers>
 							<DataTrigger Binding="{Binding CanBeNegative, RelativeSource={RelativeSource AncestorType={x:Type local:CoordinateEditorControl}}}"
@@ -53,16 +54,9 @@
 				</xctk:SingleUpDown.Style>
 			</xctk:SingleUpDown>
 
-			<Grid Grid.Column="3">
-				<Grid.ColumnDefinitions>
-					<ColumnDefinition Width="3"/>
-					<ColumnDefinition Width="*"/>
-				</Grid.ColumnDefinitions>
-
-				<TextBlock Grid.Column="1" Style="{DynamicResource MainTextStyle}"
-						   VerticalAlignment="Center" Margin="0,0,-6,0"
-						   Text="{Binding Unit, RelativeSource={RelativeSource TemplatedParent}}"/>
-			</Grid>
+			<TextBlock Grid.Column="3" Style="{DynamicResource MainTextStyle}"
+					   VerticalAlignment="Center" Margin="3,0,0,0"
+					   Text="{Binding Unit, RelativeSource={RelativeSource TemplatedParent}}"/>
 		</Grid>
 
 		<ControlTemplate.Triggers>

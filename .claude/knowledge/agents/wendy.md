@@ -483,19 +483,31 @@
 
 ## Position editor (AudioPositionEditorWindow)
 
-- Right column: expanders of `CoordinateEditorControl` rows (`NextPlayer/Settings/CoordinateEditorControl.xaml`) in one
-  `Grid.IsSharedSizeScope` with the outputs' `OutputCoordinateTemplate` (shared groups `Name`, `Coordinates`). The
-  unit column is the outputs' scrollbar width (`MinWidth` = `VerticalScrollBarWidthKey`, shared group `Unit`); "dB"
-  (18.5 DIP with the 3 DIP spacer) overflows it by a negative right margin of the unit text, else every row's field
-  sits 1.7 DIP left of the output fields.
+- Right column: an `Auto` grid column holding one `ScrollViewer` (`ScrollViewerAutoStyle`, horizontal `Auto`) around a
+  `StackPanel` with `Grid.IsSharedSizeScope`; the outputs list has no scroll of its own (an outer scroll gives it
+  infinite height, so a nested one never scrolls). Shared groups: `Name` (labels and output names only), `Field`
+  (every field: the single field of a `CoordinateEditorControl` row and X, Y, Z of `OutputCoordinateTemplate` and of
+  the header grid, 3 DIP apart), `Unit` (empty in the outputs and the header). Single fields sit under Z; all right
+  edges line up with or without the scrollbar (it is outside all rows). Natural width of the column 296.5 + 18 bar
+  = 315 DIP in all three skins; window `MinWidth` 480 (views 150), default 600 x 650 (`My.Settings`, three files).
+- Star columns in an `Auto`-sized or horizontally scrolling parent behave as `Auto` in measure and share the extra
+  room in arrange: the info mark column (`*`, between label and field) is as wide as the mark in measure and takes
+  the rest in arrange.
 - A row's info mark (`NoteMark`, `PopupNoteButton`) is as high as the field (`Height` bound to `Field.ActualHeight`,
-  padding 3,5 keeps the image 16 DIP; with `Height` Auto the image grew to its natural size and the row to 34.5):
-  the pop-up opens at the mark's bottom, which was 2 DIP over the field's lower frame with the 22 DIP mark.
+  margin 4,1,0,1 = the field's 0,1 from `BaseUpDownStyle`; padding 3,5 keeps the image 16 DIP; with `Height` Auto
+  the image grew to its natural size): the pop-up opens at the mark's bottom = the field's bottom.
   `PopupNoteButtonStyle` makes the note the tool tip: a long note becomes a one-line tool tip as wide as the screen
   (WPF tool tips do not wrap), so the mark takes the row's `ToolTip` (template trigger: the note when the row has
-  none). The mark widens the shared `Name` column for every row (+47 DIP with "Distance fall-off"); the default
-  window (400 x 550 DIP, `My.Settings`) was already too narrow for the right column (fields clipped; about 470 DIP
-  needed before the "Sound sources" rows, 565 after).
+  none).
+- Mouse wheel: the editor's fields use `MouseWheelActiveTrigger` `FocusedMouseOver`; a wheel event raised on an
+  unfocused field's `PART_TextBox` scrolls the column and leaves the value (checked off-screen with `RaiseEvent`).
+  Off-screen `IsMouseOver` is false, so the `MouseOver` trigger cannot be judged that way.
+- Number fields (`UpDownTemplate`, `NumericUpDown.xaml`): the text box keeps `TextBoxStyle`'s frame, the spinner
+  (docked right, drawn first) has a -1 left margin so the frames share one edge and the text box's focus frame is
+  whole; `BaseUpDownStyle` margin 0,1 keeps stacked fields apart. The text of a disabled field was already
+  `DisabledTextBrush` (the text box's own trigger); the template's `Foreground` reaches only the spin buttons.
+- `ScrollViewerControlTemplate`'s `Corner` rectangle (stroked, 0 x 0 without bars) drew a dot at the lower right of
+  every text box: hidden unless both bars are shown.
 - Spinner: `ClipValueToMinMax` (typed 25 becomes the maximum; without it the text reverted), `DefaultValue` bound one
   way to `Value` with `DisplayDefaultValueOnEmptyText` (empty text shows the value again; without it the field stayed
   empty while the model kept its value). Checked off-screen only: `PlayerTests` has no reference to
@@ -503,13 +515,18 @@
   of the template, ready but out of the tree (reaches the field by `DependencyPropertyDescriptor.FromName`):
   `C:\Temp\next-player\position-editor-fields\round1\CoordinateEditorControlTest.vb`; it needs the package reference
   in `PlayerTests` (Steve).
-- Off-screen render of the whole window: `C:\Temp\next-player\position-editor-fields\round1\scripts\render-editor.ps1
-  -Bin <copy> -Out <dir> [-Xaml <old window xaml>]` (rects of fields, units, marks; notes rendered from the pop-up's
-  `Child`; spinner text tests). Move the window's `Resources` to the host with its content: the application's
+- Off-screen render of the whole window: `C:\Temp\next-player\position-editor-fields\round2\scripts\render-editor.ps1
+  -Bin <copy> -Out <dir> [-Xaml <window xaml>] [-Override 'a.xaml,b.xaml'] [-Sizes '590x615,470x615'] [-Outputs 8]
+  [-Spinner]` (client sizes = window - 10 x 35; rects of labels, marks, fields, units, headers; header-to-field
+  centre offsets; field right edges and widths; scroll extents; typing and wheel tests). `-Override` lays loose copies
+  of skin dictionaries over the compiled ones (later merged dictionaries win; `clr-namespace:NextPlayer` gets
+  `;assembly=NextPlayer`): a layout can be tried without a build, then the prototypes become the hand-over (diff
+  against the tracked file). Lists for `powershell.exe -File` go as one comma-separated string. Number fields of the
+  other windows: `render-spinners.ps1` beside it (enabled, focused by `FocusManager.SetFocusedElement` in a focus
+  scope, disabled, read-only). Move the window's `Resources` to the host with its content: the application's
   `CoordinateUpDownStyle` is a `DoubleUpDown` style, the window's own a `SingleUpDown` one ("TargetType does not
-  match"). `AudioPhysicalChannel`'s constructor needs an `IAudioOutputInterface` type in `InterfaceMapper`: use a fake
-  output class. The skill's `app-load.ps1` lacks `IVolumeConfiguration.EffectStepMilliseconds`; a patched copy is
-  beside the script.
+  match"). `AudioPhysicalChannel`'s constructor needs an `IAudioOutputInterface` type in `InterfaceMapper`: use a
+  fake output class.
 - The division view (combo "Channel to show the room division", `AudioPositionEditorControl.ShowDivision`) draws the
   triangulating layouters, which 3D playback no longer uses (Backlog).
 

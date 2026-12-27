@@ -28,8 +28,6 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
 - Level meter in the "Physical channel" editor: the measurement exists (`output-smoke-test.md`); Anna designs,
   Wendy builds. The smoke test on the output: Vibeke (playlist with tones, scenarios; `player.ps1 start -Copy
   -Levels` and `Get-OutputLevels` exist).
-- A disabled number field draws its text in the frame colour instead of the disabled text colour
-  (`NextPlayer/Skins/NumericUpDown.xaml:131`). Reading, Anna. To be corrected with the next view change.
 - Task files not started: `recent-playlists.md` (Anna first), `sound-outside-room.md`.
 - `.claude/worktrees/` and the `worktree-agent-*` branches are left-overs of agent runs: remove.
 - Never verified by anyone: the sound by ear (cross-fade, fades, pan, stacked shifts, a start at a mark); a real
@@ -427,11 +425,14 @@ built.
   text says "not affected"), 4.4 has no "(Default)" on the panning bullet,
   3.3 does not describe the add bar's groups and places, 6.3.2 "Audio libraries" describes the removed Media Player
   mode and its switch (NAudio is the only player).
-- The position editor's default size (400 x 550 DIP, `AudioPositionWindowWidth` / `Height` in
-  `NextPlayer/My Project/Settings.settings:80`) leaves the right column about 190 DIP wide: the coordinate fields are
-  cut off (they need about 470 DIP of window before the "Sound sources" rows, 565 with "Distance fall-off" and its
-  info mark). No `MinWidth`. Only a fresh settings file shows it. Off-screen render
-  `C:\Temp\next-player\position-editor-fields\round1\render-after\window-400-dark.png`, Wendy.
+- The settings dialog's tabs scroll (`ScrollViewerAutoStyle`), but their number fields take the mouse wheel whenever
+  the pointer is over them (`MouseWheelActiveTrigger` `MouseOver` in `IntegerUpDownStyle` / `SingleUpDownStyle`,
+  `NextPlayer/Skins/NumericUpDown.xaml:163`, `:173`): scrolling a tab past a field may change its value. The position
+  editor's fields take the wheel only after a click into them (`FocusedMouseOver`). Not tried with a real mouse. Wendy.
+- The position editor's hint "Rotate RC, move S+RC, zoom wheel" under the 3D view is cut at the default width (the
+  row is a `UniformGrid` with the division combo, each gets half of the left column; about 410 DIP needed),
+  `NextPlayer/Windows/AudioPositionEditorWindow.xaml` (the bottom `UniformGrid` of `LowerEditor`). Seen in the
+  off-screen renders, Wendy.
 
 ## Manual
 

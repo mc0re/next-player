@@ -128,7 +128,7 @@
 			</ToggleButton>
 
 			<!-- Samples of the row's colours on the surfaces they are drawn on -->
-			<ContentPresenter Grid.Column="6" Margin="4,0,0,0" VerticalAlignment="Center"
+			<ContentPresenter Grid.Column="6" Margin="10,0,0,0" VerticalAlignment="Center"
 							  Content="{TemplateBinding Preview}"/>
 		</Grid>
 	</ControlTemplate>

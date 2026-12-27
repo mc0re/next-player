@@ -4,29 +4,37 @@
     xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
 	xmlns:res="http://nextplayer.nikitins.dk/Resources">
 
-	<res:GridLengthConverter x:Key="GridLengthConverter"/>
-	
-
 	<ControlTemplate x:Key="CoordinateEditorTemplate" TargetType="{x:Type local:CoordinateEditorControl}">
 		<Grid>
 			<Grid.ColumnDefinitions>
 				<ColumnDefinition Width="Auto" SharedSizeGroup="Name"/>
 				<ColumnDefinition Width="*"/>
 				<ColumnDefinition Width="*" SharedSizeGroup="Coordinates"/>
-				<!-- To align the views, the width of this element must match the scrollbar -->
-				<ColumnDefinition Width="{Binding Source={StaticResource {x:Static SystemParameters.VerticalScrollBarWidthKey}},
-										Converter={StaticResource GridLengthConverter}}"/>
+				<!-- To align the views, this column is at least as wide as the scrollbar; a longer unit widens it in every row -->
+				<ColumnDefinition Width="Auto" SharedSizeGroup="Unit" MinWidth="{DynamicResource {x:Static SystemParameters.VerticalScrollBarWidthKey}}"/>
 			</Grid.ColumnDefinitions>
 
-			<TextBlock Style="{DynamicResource MainTextStyle}" VerticalAlignment="Center"
-					   Text="{Binding Label, RelativeSource={RelativeSource TemplatedParent}}"/>
+			<StackPanel Orientation="Horizontal">
+				<TextBlock Style="{DynamicResource MainTextStyle}" VerticalAlignment="Center"
+						   Text="{Binding Label, RelativeSource={RelativeSource TemplatedParent}}"/>
+
+				<!-- The info mark: shown only with a note; the negative margins keep the row as high as without it -->
+				<res:PopupNoteButton x:Name="NoteMark" Style="{DynamicResource PopupNoteButtonStyle}"
+									 Margin="4,-3,0,-3" VerticalAlignment="Center"
+									 Content="{DynamicResource AboutImage}"
+									 Note="{Binding Note, RelativeSource={RelativeSource TemplatedParent}}"
+									 AutomationProperties.Name="{Binding Label, RelativeSource={RelativeSource TemplatedParent}, StringFormat='About {0}'}"/>
+			</StackPanel>
 
 			<xctk:SingleUpDown Grid.Column="2"
 							   Value="{Binding Value, RelativeSource={RelativeSource TemplatedParent}}"
-							   Increment="0.1">
-					
+							   Increment="{Binding Increment, RelativeSource={RelativeSource TemplatedParent}}">
+
 				<xctk:SingleUpDown.Style>
 					<Style TargetType="{x:Type xctk:SingleUpDown}" BasedOn="{StaticResource SingleUpDownStyle}">
+						<Setter Property="Minimum" Value="{Binding Minimum, RelativeSource={RelativeSource AncestorType={x:Type local:CoordinateEditorControl}}}"/>
+						<Setter Property="Maximum" Value="{Binding Maximum, RelativeSource={RelativeSource AncestorType={x:Type local:CoordinateEditorControl}}}"/>
+
 						<Style.Triggers>
 							<DataTrigger Binding="{Binding CanBeNegative, RelativeSource={RelativeSource AncestorType={x:Type local:CoordinateEditorControl}}}"
 										 Value="True">
@@ -45,9 +53,15 @@
 
 				<TextBlock Grid.Column="1" Style="{DynamicResource MainTextStyle}"
 						   VerticalAlignment="Center"
-						   Text="m"/>
+						   Text="{Binding Unit, RelativeSource={RelativeSource TemplatedParent}}"/>
 			</Grid>
 		</Grid>
+
+		<ControlTemplate.Triggers>
+			<Trigger Property="Note" Value="{x:Null}">
+				<Setter TargetName="NoteMark" Property="Visibility" Value="Collapsed"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
 	</ControlTemplate>
 
 

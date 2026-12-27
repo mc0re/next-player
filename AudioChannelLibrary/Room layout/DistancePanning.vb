@@ -10,22 +10,22 @@ Public Module DistancePanning
 #Region " Constants "
 
     ''' <summary>
-    ''' The fall of an output's gain with its distance to the source: amplitude ~ 1 / distance ^ RollOff.
+    ''' The fall-off [dB per doubling of the distance] of the inverse distance law, amplitude ~ 1 / distance: a real
+    ''' source in the open (6.02 dB, called 6 dB by custom).
     ''' </summary>
     ''' <remarks>
-    ''' 1 is 6 dB per doubling of the distance, the free-field law of a real source: wherever a listener sits in the
-    ''' audience, the outputs near them play the source about as loud, relative to the others, as a real source there
-    ''' would sound. 2 (12 dB) would hold a source closer to its nearest outputs.
+    ''' A fall-off of F dB gives amplitude ~ 1 / distance ^ (F / 6), so 6 dB is that law and 12 dB its square.
     ''' </remarks>
-    Public Const RollOff As Double = 1
+    Public Const FreeFieldFalloff As Double = 6
 
 
     ''' <summary>
     ''' The blur, as a part of the spread of the outputs (their mean distance from their centre).
     ''' </summary>
     ''' <remarks>
-    ''' A source within about this distance of an output is heard as at that output (the others 17 dB lower and more
-    ''' with four outputs at the corners), and a source moving past an output changes the gains without a kink.
+    ''' A source within about this distance of an output is heard as at that output (with four outputs at the corners
+    ''' the others are 17 dB lower and more at a fall-off of 6 dB, 34 dB at 12 dB), and a source moving past an output
+    ''' changes the gains without a kink.
     ''' </remarks>
     Public Const BlurFraction As Double = 0.2
 
@@ -59,8 +59,13 @@ Public Module DistancePanning
     ''' The gain of each output for a source at <paramref name="source"/>; the squares add up to 1.
     ''' </summary>
     ''' <param name="blur">Added to every distance (as a square), see <see cref="GetBlur"/></param>
-    Public Function GetGains(source As IPoint3D, outputs As IReadOnlyList(Of IPoint3D), blur As Double) As Double()
-        Dim weights = outputs.Select(Function(o) Math.Pow(GetBlurredDistance(source, o, blur), -RollOff)).ToArray()
+    ''' <param name="falloff">dB per doubling of the distance (<see cref="Room3D.DistanceFalloff"/>)</param>
+    Public Function GetGains(
+        source As IPoint3D, outputs As IReadOnlyList(Of IPoint3D), blur As Double, falloff As Double
+    ) As Double()
+
+        Dim exponent = falloff / FreeFieldFalloff
+        Dim weights = outputs.Select(Function(o) Math.Pow(GetBlurredDistance(source, o, blur), -exponent)).ToArray()
         Dim norm = Math.Sqrt(weights.Sum(Function(w) w * w))
 
         Return weights.Select(Function(w) w / norm).ToArray()
@@ -68,9 +73,13 @@ Public Module DistancePanning
 
 
     ''' <summary>
-    ''' The level of a source outside the room against the same source at the nearest point of the room: the distance
-    ''' law of <see cref="RollOff"/>, counted from the listener; 1 inside the room.
+    ''' The level of a source outside the room against the same source at the nearest point of the room: the inverse
+    ''' distance law (<see cref="FreeFieldFalloff"/>), counted from the listener; 1 inside the room.
     ''' </summary>
+    ''' <remarks>
+    ''' Not the room's fall-off: that one shapes how a sound spreads over the outputs, while a source outside the room
+    ''' sounds like a real source farther away.
+    ''' </remarks>
     ''' <param name="roomPoint">The nearest point of the room (<see cref="Room3D.LimitToRoom"/>)</param>
     ''' <param name="listener">The middle of the audience (<see cref="Room3D.GetAudienceCentre"/>)</param>
     Public Function GetOutsideFactor(
@@ -80,7 +89,7 @@ Public Module DistancePanning
         Dim inside = GetBlurredDistance(roomPoint, listener, blur)
         Dim real = GetBlurredDistance(source, listener, blur)
 
-        Return Math.Min(1, Math.Pow(inside / real, RollOff))
+        Return Math.Min(1, inside / real)
     End Function
 
 

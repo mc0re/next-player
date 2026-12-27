@@ -602,6 +602,12 @@
   `ProjectToAudience` and the layouters' triangles are no longer used by playback (only `GetLayouter(..).Room` and
   the editor's division view). The factory ignores the link's mapping panning in 3D (share 1/sqrt(N) per channel)
   but keeps its channel selection, volume, phase and delay (`SoundPositionUtility.GetOutputVolume`).
+- The fall-off is `Room3D.DistanceFalloff` (dB per doubling, default 12, clamped 3..18, rounded 0.1); the generator
+  reads it per creation and passes it to `DistancePanning.GetGains` (exponent F / 6, so 6 dB reproduces the old k = 1
+  numbers exactly). `GetOutsideFactor` stays the inverse distance law at any fall-off. A test that wants the old
+  6 dB numbers pins `New Room3D With {.DistanceFalloff = 6}` (`PositionModelTests`). The position editor's fields are
+  `CoordinateEditorControl` (Unit, Minimum, Maximum, Increment as Double DPs bound into the `SingleUpDown` through
+  style setters, so `CanBeNegative`'s trigger still wins; `Note` shows a `PopupNoteButton` with `AboutImage`).
 - Effect glide (2026-12-27): an update by a running effect (`PlayerActionFile.SetEffectiveVolume` /
   `SetEffectivePosition` with a sender) sets `AudioPlaybackInfo.GlideMilliseconds` = `IVolumeConfiguration.
   EffectStepMilliseconds` (the playback tick); `VolumeProvider.GetChangeFrames` ramps it over Max(blend, glide, 2 x
@@ -616,7 +622,8 @@
   meters (~16 ms) and can hold a silent stream; `Env.exe <wav> <time> <s> <ms>` prints a peak envelope;
   `run-cap.ps1` / `run-meter.ps1 -Press '<s>:<tip>[|<name>]'` press items while recording.
 - `Room3D` has no `Imports`: an attribute needs its namespace (`<ComponentModel.DefaultValue(...)>`).
-- Gains harness without a build of the app: `C:\Temp\next-player\distance-panning\round1\build-run.ps1` copies
+- Gains harness without a build of the app: `C:\Temp\next-player\distance-panning\round2\build-run.ps1` (runs
+  `DistGains.exe <falloff>` for 3, 6, 12, 18 into `gains-<F>.txt`; round1 is the 6 dB original) copies
   `PlayerTests\bin\Debug\*.dll`, compiles `DistGains.cs` with the VS 18 csc (x86) and writes `gains.txt` (per output
   the coefficient per source channel summed over the modifiers, their delays, and the smoke expectations computed
   as peak = 0.7071 gL + 0.3536 gR). C# calls the VB parameterised `Volume(i)` as `get_Volume(i)`; fill

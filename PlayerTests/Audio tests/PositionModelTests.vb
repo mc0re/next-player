@@ -103,7 +103,7 @@ Public Class PositionModelTests
 
     <TestMethod>
     Public Sub PositionCoef_3ChBelowSrc_SrcAt1_Ok()
-        Dim room As New Room3D()
+        Dim room As New Room3D With {.DistanceFalloff = 6}
         Dim g = CreateGenerator(room,
                                 {
                                     Point3DHelper.Create(-1, 0, 0.5),
@@ -121,7 +121,7 @@ Public Class PositionModelTests
 
     <TestMethod>
     Public Sub PositionCoef_2Ch_MovesSmoothly()
-        Dim room As New Room3D()
+        Dim room As New Room3D With {.DistanceFalloff = 6}
         Dim g = CreateGenerator(room,
                                 {
                                     Point3DHelper.Create(-0.8, 0.5, 0.5),

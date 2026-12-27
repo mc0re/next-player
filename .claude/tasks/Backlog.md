@@ -160,6 +160,13 @@ three entries below are design notes that stay, by design, not changed:
   triangulates per logical channel, and `PositionCoefficientGeneratorFactory` takes only `GetLayouter(..).Room`.
   Decide whether the view goes (then the layouters, their tests and the room handed to the factory directly) or
   shows something of the new model (the gains over the floor). Reading, Claus.
+- The setters of `Room3D` let NaN through (`If value < 0` and `Math.Max` / `Math.Min` keep it): a hand-edited `.tpl`
+  with `<StereoWidth>NaN</StereoWidth>` or `<DistanceFalloff>NaN</DistanceFalloff>` would give NaN gains (silence or
+  noise) in 3D. Only by editing the file. `Common/Positioning/3D/Room3D/Room3D.vb` (all size setters). Reading,
+  Claus.
+- Whether an edit of the room in the position editor (stereo width, distance fall-off, walls) reaches a file that is
+  playing at once depends on the environment raising `PropertyChanged` for it (`NAudioPlayer.AudioConfigChangedHandler`
+  rebuilds the factory); not checked. At the latest the file's next start or position change uses it. Reading, Claus.
 - `VolumeProvider.HeadSize` (0.215 m) is declared and used nowhere. `AudioChannelLibrary/Sample providers/
   VolumeProvider.vb:24`. Reading, Claus.
 - Resume during a cross-fade stalled once: after `Playback resumed: 4 action(s).` (12:26:31.384) the right output

@@ -63,6 +63,60 @@ Public Class Room3DStereoWidthTest
 
 
     <TestMethod>
+    Public Sub Room3D_StereoWidthAboveMaximum_Maximum()
+        Dim room As New Room3D With {.StereoWidth = 25}
+
+        Assert.AreEqual(Room3D.MaximumStereoWidth, room.StereoWidth)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Room3D_LoadedWithoutDistanceFalloff_Default()
+        Dim room = Deserialize("<Room3D><XLeft>2</XLeft></Room3D>")
+
+        Assert.AreEqual(12.0, room.DistanceFalloff)
+        Assert.AreEqual(Room3D.DefaultDistanceFalloff, room.DistanceFalloff)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Room3D_DistanceFalloff_RoundTrip()
+        Dim xml = Serialize(New Room3D With {.DistanceFalloff = 7.5})
+
+        StringAssert.Contains(xml, "<DistanceFalloff>7.5</DistanceFalloff>")
+        Assert.AreEqual(7.5, Deserialize(xml).DistanceFalloff)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Room3D_DefaultDistanceFalloff_NotWritten()
+        Assert.IsFalse(Serialize(New Room3D()).Contains("DistanceFalloff"))
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(1.0, 3.0)>
+    <DataRow(-5.0, 3.0)>
+    <DataRow(3.0, 3.0)>
+    <DataRow(18.0, 18.0)>
+    <DataRow(30.0, 18.0)>
+    <DataRow(6.04, 6.0)>
+    Public Sub Room3D_DistanceFalloff_Clamped(value As Double, expected As Double)
+        Dim room As New Room3D With {.DistanceFalloff = value}
+
+        Assert.AreEqual(expected, room.DistanceFalloff)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Room3D_LoadedFalloffAboveMaximum_Clamped()
+        Dim room = Deserialize("<Room3D><DistanceFalloff>40</DistanceFalloff></Room3D>")
+
+        Assert.AreEqual(18.0, room.DistanceFalloff)
+    End Sub
+
+
+    <TestMethod>
     Public Sub Room3D_GetAudienceCentre_MiddleOfArea()
         Dim room As New Room3D With {.AudienceLeft = 1, .AudienceRight = 3, .AudienceFront = 2, .AudienceBack = 4}
 

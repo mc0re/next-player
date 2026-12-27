@@ -134,9 +134,9 @@ Public Class DistancePanningTest
         Dim after = GetCoefs(CreateGenerator(env, -0.39, 0.4, z), env, 4)
 
         For idx = 0 To 3
-            Assert.IsTrue(Math.Abs(before(idx) - after(idx)) < 0.01, $"Output {idx}: {before(idx)} / {after(idx)}")
-            Assert.IsTrue(before(idx) > 0.2, $"Output {idx}: {before(idx)}")
-            Assert.IsTrue(after(idx) > 0.2, $"Output {idx}: {after(idx)}")
+            Assert.IsTrue(Math.Abs(before(idx) - after(idx)) < 0.02, $"Output {idx}: {before(idx)} / {after(idx)}")
+            Assert.IsTrue(before(idx) > 0.15, $"Output {idx}: {before(idx)}")
+            Assert.IsTrue(after(idx) > 0.15, $"Output {idx}: {after(idx)}")
         Next
     End Sub
 
@@ -160,10 +160,10 @@ Public Class DistancePanningTest
 
         Dim atOutput = GetCoefs(CreateGenerator(env, -1, 1, 0), env, 4)
 
-        Assert.AreEqual(0.976, atOutput(0), Tolerance)
-        Assert.AreEqual(0.137, atOutput(1), Tolerance)
-        Assert.AreEqual(0.137, atOutput(2), Tolerance)
-        Assert.AreEqual(0.097, atOutput(3), Tolerance)
+        Assert.AreEqual(1.0, atOutput(0), Tolerance)
+        Assert.AreEqual(0.0196, atOutput(1), Tolerance)
+        Assert.AreEqual(0.0196, atOutput(2), Tolerance)
+        Assert.AreEqual(0.0099, atOutput(3), Tolerance)
 
         Dim near = GetCoefs(CreateGenerator(env, -0.95, 0.95, 0), env, 4)
 
@@ -177,10 +177,10 @@ Public Class DistancePanningTest
 
         Dim gains = GetCoefs(CreateGenerator(env, 0, 1, 0), env, 4)
 
-        Assert.AreEqual(0.642, gains(0), Tolerance)
-        Assert.AreEqual(0.642, gains(1), Tolerance)
-        Assert.AreEqual(0.296, gains(2), Tolerance)
-        Assert.AreEqual(0.296, gains(3), Tolerance)
+        Assert.AreEqual(0.692, gains(0), Tolerance)
+        Assert.AreEqual(0.692, gains(1), Tolerance)
+        Assert.AreEqual(0.147, gains(2), Tolerance)
+        Assert.AreEqual(0.147, gains(3), Tolerance)
     End Sub
 
 
@@ -194,11 +194,11 @@ Public Class DistancePanningTest
 
         Dim gains = GetCoefs(g, env, 5)
 
-        Assert.AreEqual(0.41, gains(0), Tolerance)
-        Assert.AreEqual(0.571, gains(1), Tolerance)
-        Assert.AreEqual(0.41, gains(2), Tolerance)
-        Assert.AreEqual(0.41, gains(3), Tolerance)
-        Assert.AreEqual(0.41, gains(4), Tolerance)
+        Assert.AreEqual(0.359, gains(0), Tolerance)
+        Assert.AreEqual(0.696, gains(1), Tolerance)
+        Assert.AreEqual(0.359, gains(2), Tolerance)
+        Assert.AreEqual(0.359, gains(3), Tolerance)
+        Assert.AreEqual(0.359, gains(4), Tolerance)
         Assert.AreEqual(1, SumOfSquares(gains), 0.0001)
 
         Assert.AreEqual((Math.Sqrt(2) - 1) / 343 * 1000, GetDelay(g, env, 1), 0.01)
@@ -233,10 +233,10 @@ Public Class DistancePanningTest
 
         Dim gains = GetCoefs(g, env, 4)
 
-        Assert.AreEqual(0.33, gains(0), Tolerance)
-        Assert.AreEqual(0.33, gains(1), Tolerance)
-        Assert.AreEqual(0.152, gains(2), Tolerance)
-        Assert.AreEqual(0.152, gains(3), Tolerance)
+        Assert.AreEqual(0.356, gains(0), Tolerance)
+        Assert.AreEqual(0.356, gains(1), Tolerance)
+        Assert.AreEqual(0.076, gains(2), Tolerance)
+        Assert.AreEqual(0.076, gains(3), Tolerance)
         Assert.AreEqual(0.5145, Math.Sqrt(SumOfSquares(gains)), 0.001)
 
         For idx = 0 To 3
@@ -267,10 +267,10 @@ Public Class DistancePanningTest
         Assert.AreEqual(2, g.Generate(env.Physical(0).Channel).Count)
         Assert.AreEqual(2, g.Generate(env.Physical(1).Channel).Count)
 
-        Assert.AreEqual(0.603, GetCoef(g, env, 0, 0), Tolerance)
-        Assert.AreEqual(0.37, GetCoef(g, env, 0, 1), Tolerance)
-        Assert.AreEqual(0.37, GetCoef(g, env, 1, 0), Tolerance)
-        Assert.AreEqual(0.603, GetCoef(g, env, 1, 1), Tolerance)
+        Assert.AreEqual(0.662, GetCoef(g, env, 0, 0), Tolerance)
+        Assert.AreEqual(0.249, GetCoef(g, env, 0, 1), Tolerance)
+        Assert.AreEqual(0.249, GetCoef(g, env, 1, 0), Tolerance)
+        Assert.AreEqual(0.662, GetCoef(g, env, 1, 1), Tolerance)
 
         Assert.AreEqual(0.5, SumOfSquares(GetCoefs(g, env, 2, 0)), 0.0001)
         Assert.AreEqual(0.5, SumOfSquares(GetCoefs(g, env, 2, 1)), 0.0001)
@@ -283,10 +283,10 @@ Public Class DistancePanningTest
             {Point3DHelper.Create(-1, 1, 0), Point3DHelper.Create(1, 1, 0)}, linkDef:="1:0:++|-1,+|-1;1:0:++|1,+|1")
         Dim g = CreateGenerator(env, -1, 1, 0, 2)
 
-        Assert.AreEqual(0.704, GetCoef(g, env, 0, 0), Tolerance)
-        Assert.AreEqual(0.696, GetCoef(g, env, 0, 1), Tolerance)
-        Assert.AreEqual(0.07, GetCoef(g, env, 1, 0), Tolerance)
-        Assert.AreEqual(0.126, GetCoef(g, env, 1, 1), Tolerance)
+        Assert.AreEqual(0.707, GetCoef(g, env, 0, 0), Tolerance)
+        Assert.AreEqual(0.707, GetCoef(g, env, 0, 1), Tolerance)
+        Assert.AreEqual(0.007, GetCoef(g, env, 1, 0), Tolerance)
+        Assert.AreEqual(0.023, GetCoef(g, env, 1, 1), Tolerance)
 
         For idx = 0 To 1
             Assert.AreEqual((Math.Sqrt(1.25 * 1.25 + 1) - Math.Sqrt(2)) / 343 * 1000, GetDelay(g, env, idx, 0), 0.01)
@@ -322,6 +322,85 @@ Public Class DistancePanningTest
 
         For idx = 0 To 3
             Assert.AreEqual(1, g.Generate(env.Physical(idx).Channel).Count)
+        Next
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(6.0, -1.0, 0.0, 0.642, 0.296, 0.642, 0.296)>
+    <DataRow(12.0, -1.0, 0.0, 0.692, 0.147, 0.692, 0.147)>
+    <DataRow(18.0, -1.0, 0.0, 0.704, 0.069, 0.704, 0.069)>
+    <DataRow(6.0, -1.0, 1.0, 0.976, 0.137, 0.137, 0.097)>
+    <DataRow(12.0, -1.0, 1.0, 1.0, 0.0196, 0.0196, 0.0099)>
+    <DataRow(18.0, -1.0, 1.0, 1.0, 0.0027, 0.0027, 0.001)>
+    <DataRow(6.0, 0.3, 0.3, 0.457, 0.667, 0.369, 0.457)>
+    <DataRow(12.0, 0.3, 0.3, 0.379, 0.807, 0.247, 0.379)>
+    <DataRow(18.0, 0.3, 0.3, 0.289, 0.9, 0.153, 0.289)>
+    Public Sub DistancePanning_Falloff_FourCornerGains(
+        falloff As Double, x As Double, y As Double, fl As Double, fr As Double, bl As Double, br As Double)
+
+        Dim env = CreateEnvironment(FourCorners(), New Room3D With {.DistanceFalloff = falloff})
+
+        Dim gains = GetCoefs(CreateGenerator(env, x, y, 0), env, 4)
+
+        Assert.AreEqual(fl, gains(0), Tolerance)
+        Assert.AreEqual(fr, gains(1), Tolerance)
+        Assert.AreEqual(bl, gains(2), Tolerance)
+        Assert.AreEqual(br, gains(3), Tolerance)
+        Assert.AreEqual(1, SumOfSquares(gains), 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(6.0, 6.724)>
+    <DataRow(12.0, 13.449)>
+    <DataRow(18.0, 20.173)>
+    Public Sub DistancePanning_LeftWall_SidesApartByFalloff(falloff As Double, expectedDb As Double)
+        Dim env = CreateEnvironment(FourCorners(), New Room3D With {.DistanceFalloff = falloff})
+
+        Dim gains = GetCoefs(CreateGenerator(env, -1, 0, 0), env, 4)
+
+        Assert.AreEqual(expectedDb, 20 * Math.Log10(gains(0) / gains(1)), 0.01)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(3.0)>
+    <DataRow(6.0)>
+    <DataRow(12.0)>
+    <DataRow(18.0)>
+    Public Sub DistancePanning_Falloff_PowerOne(falloff As Double)
+        Dim env = CreateEnvironment(FourCorners(), New Room3D With {.DistanceFalloff = falloff})
+        Dim positions = {
+            New Double() {0.3, -0.2, 0.7}, New Double() {-1, 1, 0}, New Double() {0, 1, 0},
+            New Double() {-0.41, 0.4, 1}, New Double() {0.95, -0.3, 0.2}
+        }
+
+        For Each pos In positions
+            Dim gains = GetCoefs(CreateGenerator(env, pos(0), pos(1), pos(2)), env, 4)
+
+            Assert.AreEqual(1, SumOfSquares(gains), 0.0001, $"Position {pos(0)}, {pos(1)}, {pos(2)}")
+        Next
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(3.0)>
+    <DataRow(18.0)>
+    Public Sub DistancePanning_FalloffLimits_Continuous(falloff As Double)
+        Dim env = CreateEnvironment(FourCorners(), New Room3D With {.DistanceFalloff = falloff})
+        Dim starts = {
+            New Double() {-0.4, 0.4, 0}, New Double() {-1, 1, 0}, New Double() {0, 1, 0}, New Double() {0.5, -1, 0}
+        }
+
+        For Each start In starts
+            Dim a = GetCoefs(CreateGenerator(env, start(0), start(1), start(2)), env, 4)
+            Dim b = GetCoefs(CreateGenerator(env, start(0) + 0.001, start(1), start(2)), env, 4)
+
+            For idx = 0 To 3
+                Assert.IsTrue(Math.Abs(a(idx) - b(idx)) < 0.005,
+                              $"Output {idx} at {start(0)}, {start(1)}, {start(2)}: {a(idx)} / {b(idx)}")
+            Next
         Next
     End Sub
 

@@ -3,7 +3,8 @@
 
 ''' <summary>
 ''' Coefficients of a source placed in the room (<see cref="DistancePanning"/>): every output plays it at a gain
-''' from its distance to the source, at the same power wherever the source is in the room.
+''' from its distance to the source and the room's <see cref="Room3D.DistanceFalloff"/>, at the same power wherever the
+''' source is in the room.
 ''' </summary>
 ''' <remarks>
 ''' The channels of a file are points of their own, spread over <see cref="Room3D.StereoWidth"/> along X and centred
@@ -48,6 +49,7 @@ Public Class PositionCoefficientGenerator
         Dim speakers = outputs.Select(Function(o) o.SpeakerPosition).ToList()
         Dim source = room.ConvertRelative(positionControl)
         Dim listener = room.GetAudienceCentre()
+        Dim falloff = room.DistanceFalloff
         Dim volume = volumeControl.Volume * GetOutsideFactor(source, room.LimitToRoom(source), listener, blur)
         Dim modifiers = outputs.Select(Function(o) New ChannelModifierCollection(nofSourceChannels)).ToList()
 
@@ -55,7 +57,7 @@ Public Class PositionCoefficientGenerator
         For srcIdx = 0 To nofSourceChannels - 1
             Dim offset = If(nofSourceChannels = 1, 0, room.StereoWidth * (srcIdx / (nofSourceChannels - 1.0) - 0.5))
             Dim point = Point3DHelper.Create(source.X + offset, source.Y, source.Z)
-            Dim gains = GetGains(room.LimitToRoom(point), speakers, blur)
+            Dim gains = GetGains(room.LimitToRoom(point), speakers, blur, falloff)
             Dim delays = GetDelays(point, speakers, listener)
 
             For outIdx = 0 To outputs.Count - 1

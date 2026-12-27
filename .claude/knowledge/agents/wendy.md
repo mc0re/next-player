@@ -487,7 +487,9 @@
   `StackPanel` with `Grid.IsSharedSizeScope`; the outputs list has no scroll of its own (an outer scroll gives it
   infinite height, so a nested one never scrolls). Shared groups: `Name` (labels and output names only), `Field`
   (every field: the single field of a `CoordinateEditorControl` row and X, Y, Z of `OutputCoordinateTemplate` and of
-  the header grid, 3 DIP apart), `Unit` (empty in the outputs and the header). Single fields sit under Z; all right
+  the header grid, 3 DIP apart), `Unit` ("m" in every output row, not bound to the row's `IsEnabled`, so it does not
+  dim with a disabled name; empty in the header, whose X / Y / Z carry the direction and "in metres" as tool tips).
+  Single fields sit under Z; all right
   edges line up with or without the scrollbar (it is outside all rows). Natural width of the column 296.5 + 18 bar
   = 315 DIP in all three skins; window `MinWidth` 480 (views 150), default 600 x 650 (`My.Settings`, three files).
 - Star columns in an `Auto`-sized or horizontally scrolling parent behave as `Auto` in measure and share the extra
@@ -517,7 +519,10 @@
   in `PlayerTests` (Steve).
 - Off-screen render of the whole window: `C:\Temp\next-player\position-editor-fields\round2\scripts\render-editor.ps1
   -Bin <copy> -Out <dir> [-Xaml <window xaml>] [-Override 'a.xaml,b.xaml'] [-Sizes '590x615,470x615'] [-Outputs 8]
-  [-Spinner]` (client sizes = window - 10 x 35; rects of labels, marks, fields, units, headers; header-to-field
+  [-Spinner]` (round4 copy `C:\Temp\next-player\position-editor-fields\round4\scripts\render-editor.ps1` adds
+  `-DisabledIndex <n>`, the output texts with `IsEnabled` and foreground, every "m" span; at 590 x 615 the outputs are
+  below the fold, a 590 x 800 render shows all 8) (client sizes = window - 10 x 35; rects of labels, marks, fields,
+  units, headers; header-to-field
   centre offsets; field right edges and widths; scroll extents; typing and wheel tests). `-Override` lays loose copies
   of skin dictionaries over the compiled ones (later merged dictionaries win; `clr-namespace:NextPlayer` gets
   `;assembly=NextPlayer`): a layout can be tried without a build, then the prototypes become the hand-over (diff

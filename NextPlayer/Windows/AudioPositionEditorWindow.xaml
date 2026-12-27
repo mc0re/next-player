@@ -35,7 +35,7 @@
 		
 		
 		<!-- Columns shared with the outputs header and the rows above (CoordinateEditorControl): the names, a gap, X, Y and
-		     Z as wide as the fields above, an empty unit column -->
+		     Z as wide as the fields above, the unit as the rows above show it (not dimmed with a disabled output's name) -->
 		<DataTemplate x:Key="OutputCoordinateTemplate" DataType="{x:Type audio:AudioPhysicalChannel}">
 			<Grid>
 				<Grid.ColumnDefinitions>
@@ -60,6 +60,9 @@
 								   Value="{Binding Y}"/>
 				<xctk:SingleUpDown Grid.Column="6" Style="{DynamicResource CoordinateUpDownStyle}"
 								   Value="{Binding Z}"/>
+
+				<TextBlock Grid.Column="7" Style="{DynamicResource MainTextStyle}"
+						   VerticalAlignment="Center" Margin="3,0,0,0" Text="m"/>
 			</Grid>
 		</DataTemplate>
 	</Window.Resources>
@@ -196,9 +199,12 @@
 
 								<TextBlock Style="{StaticResource ColumnHeaderStyle}" HorizontalAlignment="Left"
 										   Text="Channel"/>
-								<TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderStyle}" Text="X (m)"/>
-								<TextBlock Grid.Column="4" Style="{StaticResource ColumnHeaderStyle}" Text="Y (m)"/>
-								<TextBlock Grid.Column="6" Style="{StaticResource ColumnHeaderStyle}" Text="Z (m)"/>
+								<TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderStyle}" Text="X"
+										   ToolTip="Right (+) or left (-), in metres"/>
+								<TextBlock Grid.Column="4" Style="{StaticResource ColumnHeaderStyle}" Text="Y"
+										   ToolTip="In front (+) or behind (-), in metres"/>
+								<TextBlock Grid.Column="6" Style="{StaticResource ColumnHeaderStyle}" Text="Z"
+										   ToolTip="Above (+) or below (-), in metres"/>
 							</Grid>
 
 							<ItemsControl ItemsSource="{Binding Channels}"

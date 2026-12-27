@@ -116,6 +116,9 @@
   delay; cleared by `PlaybackStatus.Reset`, which every new run calls). No grace period; a fired one is not armed
   again in the run (its target is in the past). The time services count local wall time naively (`GetTime(Date.Now)`
   as if UTC), so DST moves the clock, not the target. Time-of-day triggers are never caught up (absolute).
+- The log line "Trigger 'X' activated because 'Y' position is between a and b, must be c" gives the playlist clock
+  (ticks before and after), not Y's play position. Only the main producer's reader drives the clock; a parallel's
+  "from start" dependants run on the clock from the parallel's anchor, so its own open does not delay them.
 - The playlist clock follows the leading main producer from its anchor's start (`GetClockStart`), not from the
   item's `StartTime`: a seek rebases every playing anchor (`RecalculateNotifications`), so a later change of the
   leader (an end, a failed start, a deletion) does not move the clock.
@@ -452,6 +455,24 @@
 - `AudioPlaybackInfo.CoefficientGenerator` notifies; every `VolumeProvider` of a file takes the new generator. Mute
   and disabled link/output give empty coefficients in `UpdateCoefficients`, so they ramp like any change; the ramp
   snapshot (`mOldCoef`) is taken under `mCoefLock` at the start of `Read`.
+- Start latency (measured 2026-12-27, `C:\Temp\next-player\start-delay\round1`): a start opens every link's device
+  (`Init` = `waveOutOpen`) one after the other on the player thread; library start to first buffer read 0.3-0.6 s on
+  the first start of a process, 0.1-0.3 s later (also after a reset or load: nothing is held). Fresh process's first
+  `waveOutOpen` 140-925 ms; then the first output of a start 110-170 ms, others 12-40 ms, 11-60 ms while any output of
+  the process is open (WASAPI shared about the same). `harness\OpenTiming.exe [waveout|wasapi]` times it silently
+  (Init only). `instrumentation.diff` there = the stopwatch marks (`SW.Mark` module in Common) that showed it.
+- WaveOutEvent (300 ms, 2 buffers of 150 ms) reads both buffers at `Play` on a pool thread, then one per 150 ms: the
+  reader (and `PlayPosition`, and the playlist clock that follows the main producer) leads the sound by up to 300 ms
+  and moves in 150 ms steps; at the end it holds at the duration until the buffers have played out (0.3-0.6 s).
+  The level meter counts at read time, not at hearing time. No start ramp exists in the player: the one-read
+  coefficient transition is for changes during playback only (`mHasOutput`), the generated fade-in only for
+  cross-fades; the smoke tones have 10 ms raised-cosine fades (first window RMS 0.3498 instead of 0.3536).
+- A scratch stopwatch build: `git worktree add --detach <scratch>\wt HEAD`, a junction `wt\packages` to the repo's
+  `packages`, `MSBuild wt\NextPlayer.sln -t:restore -p:RestorePackagesConfig=true` (DrawingLibrary's Helix package),
+  then `wt\.claude\scripts\player.ps1 build`; run it with `player.ps1 start <tpl> -Exe wt\...\NextPlayer.exe` (no
+  `-Copy`: that would overwrite `run\Debug`) and put `outputLevels:logIntervalMs` into wt's `NextPlayer.exe.config`
+  by hand. Remove the junction (`cmd /c rmdir`) BEFORE `git worktree remove --force`, or it may delete the repo's
+  packages. Press items with `player.ps1 invoke 'Start next action "<name>"'` (the tip carries the name).
 - Levels: every `VolumeProvider.Read` adds what it wrote for its device channel (peak, sum of squares, frames) to
   `AudioPhysicalChannel.LevelMeter` (`OutputLevelMeter`, CAS on Doubles, no lock, no allocation; NaN left out);
   `ReadAndReset()` is for one reader. `NextPlayer/Audio/OutputLevelLog.vb` logs all meters (Debug, "Output levels:

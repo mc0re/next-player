@@ -443,6 +443,7 @@ switch ($Action) {
         $process = Get-PlayerOrThrow
         $state = Read-State
         Assert-Owner $state 'invoke'
+        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
         $ae = [System.Windows.Automation.AutomationElement]
         $text = New-Object System.Windows.Automation.OrCondition(
             (New-Object System.Windows.Automation.PropertyCondition($ae::HelpTextProperty, $Argument)),

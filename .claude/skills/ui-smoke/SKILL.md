@@ -5,7 +5,7 @@ description: Run the UI smoke tests of NexT Player against the built player and 
 
 # UI smoke tests
 
-Twenty scenarios are described step by step in `.claude/tests/ui/smoke-tests.md` and scripted in
+Thirty scenarios are described step by step in `.claude/tests/ui/smoke-tests.md` and scripted in
 `.claude/tests/ui/run-smoke.ps1` (helpers in `smoke-lib.ps1`, which can be dot-sourced to drive the player by hand):
 
 - S1 to S8 on the example playlist: start and load, settings, about, print preview, export, edit and automatic
@@ -19,7 +19,13 @@ Twenty scenarios are described step by step in `.claude/tests/ui/smoke-tests.md`
 - S17 to S20 the same way on `output/Output levels 2.tpl`, in another player: a stereo file at four balances, the
   item's own volume and balance, 3D positions (at an output, farther off, at the listener), and pause and resume
   of a main with a parallel (silent while paused, both go on where they stopped). Each of S17 to S19 is one "Next";
-  its items start by themselves one after another.
+  its items start by themselves one after another. In the same player S21 to S25: "fixed to channels" and a stereo
+  file in 3D, a cross-fade started before the end, a pause in the middle of it, a main start that ends a pause, a
+  pause during a volume effect.
+- S26 to S29 on `output/Output levels 3.tpl` (four outputs: output volume, output delay, a link taking both
+  channels of a stereo file; balance, stereo, 3D in Y and Z, sources outside the room) and S30 on
+  `output/Output levels 4.tpl` (one output, mono and stereo), each in a player of its own: the outputs belong to
+  the playlist's environment.
 
 1. Build first: `.claude/scripts/player.ps1 build`. The runner tests the last build.
 2. Check that no player runs (`player.ps1 status`); the runner refuses to start beside one. Never stop a player
@@ -32,16 +38,16 @@ Twenty scenarios are described step by step in `.claude/tests/ui/smoke-tests.md`
      passed: UI Automation `SetFocus` brought a test player to the foreground and the user's Space pressed "Next".
      Pass it only when nobody works at the machine; prefer posted keys (`Send-PlayerVirtualKey` without a focus
      element, `live-lib.ps1` `Post-Key`).
-3. Run: `pwsh -NoProfile -File .claude/tests/ui/run-smoke.ps1 -Round <N>` (about 5.5 minutes for all twenty:
-   about 110 s for S1 to S8, S8's own player included, about 2 minutes for S9 to S16 and about 80 s for S17 to
-   S20, each block in a player of its own).
-   - `-Scenario S1,S7` runs a selection. Any of S9 to S16 plays the first output list once, any of S17 to S20 the
-     second, and judges the ones selected.
-   - `-Silent` skips S7 to S20, which press transport buttons and play sound. Run them only when the user has
-     agreed to sound or the volume is known to be 0 (S9 to S20 measure before the device: volume 0 is fine).
-   - Results are PASS, FAIL or NOT VALID (S9 to S20: no level log, another environment than `1 'Left'` and
-     `2 'Right'`, fewer than 2 level lines in a judged window, the button `1` or the pause pressed too late). NOT
-     VALID means the measurement could not be judged; look at `levels.txt` / `levels2.txt` before calling it a
+3. Run: `pwsh -NoProfile -File .claude/tests/ui/run-smoke.ps1 -Round <N>` (about 9 minutes for all thirty:
+   about 110 s for S1 to S8, S8's own player included, about 2 minutes for S9 to S16, about 2.5 minutes for S17 to
+   S25, 45 s for S26 to S29 and 25 s for S30, each block in a player of its own).
+   - `-Scenario S1,S7` runs a selection. Any scenario of an output block plays that block's list once and judges
+     the ones selected.
+   - `-Silent` skips S7 to S30, which press transport buttons and play sound. Run them only when the user has
+     agreed to sound or the volume is known to be 0 (S9 to S30 measure before the device: volume 0 is fine).
+   - Results are PASS, FAIL or NOT VALID (S9 to S30: no level log, another environment than the playlist's outputs,
+     fewer than 2 level lines in a judged window, the button `1` or a pause pressed too early or too late). NOT
+     VALID means the measurement could not be judged; look at `levels.txt` to `levels4.txt` before calling it a
      player defect.
    - `-DropWasapiEnvironment` removes the example's environment that holds a WASAPI interface. Not needed since
      the MMDevAPI crash was fixed (`.claude/tasks/wasapi-crash.md`); use it only to compare with an older build.
@@ -54,7 +60,8 @@ Twenty scenarios are described step by step in `.claude/tests/ui/smoke-tests.md`
    default settings, the user's are not touched), prints PASS or FAIL per scenario and writes `results.md` and a
    screenshot per scenario there. A scenario also fails on a Windows crash event and on an ERR, WRN or exception
    line in `C:\Temp\NextPlayer.log` (S9 to S16: in its own part of the pass).
-   - S9 to S16 also write `levels.txt`, S17 to S20 `levels2.txt`: every level line with its time after the latest
+   - S9 to S16 also write `levels.txt`, S17 to S25 `levels2.txt`, S26 to S29 `levels3.txt`, S30 `levels4.txt`
+     (outputs `FL FR BL BR` and `M` there): every level line with its time after the latest
      anchor (`tA + 1.18`),
      the press times and the anchors. A FAIL there names the window, the channel, the median and the expected
      value; read the lines of that window in `levels.txt` before deciding between the player, the playlist and
@@ -65,7 +72,10 @@ Twenty scenarios are described step by step in `.claude/tests/ui/smoke-tests.md`
    with `-DropWasapiEnvironment`; the cache size and the number of listed Wave Out devices are the values to
    compare) and `C:\Temp\next-player\wasapi-crash\round2\full\results.md` (all eight pass with the full example);
    for S1 to S16 `C:\Temp\next-player\output-smoke\round3\full\results.md` and its `levels.txt` (all sixteen pass);
-   for S9 to S20 `C:\Temp\next-player\output-smoke\round4\final2\results.md` with `levels.txt` and `levels2.txt`. Report the build the run was made on: other work may rebuild the output between runs.
+   for S9 to S20 `C:\Temp\next-player\output-smoke\round4\final2\results.md` with `levels.txt` and `levels2.txt`;
+   for S9 to S30 `C:\Temp\next-player\output-smoke\round5\final2\results.md` with `levels.txt` to `levels4.txt`
+   (all pass but S21, which failed on a log error of a work-in-progress build; see the backlog).
+   Report the build the run was made on: other work may rebuild the output between runs.
    These baselines predate the example change of 2026-12-26 ("Big Ben chime" disabled, S8 on its own copy, S6
    comparing all other volumes, S7's check that the disabled item does not start); the first full run after it is
    the new baseline for S1 to S8 (cache size, the S8 start time).

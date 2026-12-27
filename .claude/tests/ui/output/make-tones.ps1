@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Writes the tone files of "Output levels.tpl" and "Output levels 2.tpl" (the output level smoke tests S9 to S20)
+    Writes the tone files of "Output levels.tpl" to "Output levels 4.tpl" (the output level smoke tests S9 to S30)
     into <Folder>\tones.
 
 .DESCRIPTION
@@ -9,7 +9,7 @@
     window is the amplitude itself and the RMS the amplitude x 0.7071; 10 ms fades at both ends keep the starts free
     of clicks. Besides plain tones: "stereo-..." has 441 Hz at 0.7071 on the left channel and 882 Hz at 0.3536
     (11585) on the right; "step-..." falls from 0.7071 to 0.3536 at 10 s (in 10 ms), so its level shows the playing
-    position. Same bytes on every run, about 8 MB in all: generated for each run, not committed (tones/ is ignored
+    position. Same bytes on every run, about 10 MB in all: generated for each run, not committed (tones/ is ignored
     by git).
 
 .PARAMETER Folder
@@ -37,6 +37,7 @@ $files = @(
     @{ Name = 'main-441Hz-2.5s.wav'; Hz = 441; Seconds = 2.5 }
     @{ Name = 'stereo-441Hz-L-882Hz-R-2.5s.wav'; Hz = 441; Seconds = 2.5; RightHz = 882; RightAmplitude = $half }
     @{ Name = 'step-441Hz-14s.wav'; Hz = 441; Seconds = 14; StepAt = 10; StepAmplitude = $half }
+    @{ Name = 'parallel-882Hz-20s.wav'; Hz = 882; Seconds = 20 }
 )
 
 

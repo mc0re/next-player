@@ -16,7 +16,7 @@
       <DelayBefore>0</DelayBefore>
       <HasDuration>false</HasDuration>
       <Duration>0</Duration>
-      <Description>Test playlist of the UI smoke tests S17 to S20 (.claude/tests/ui/smoke-tests.md). It plays generated tones (make-tones.ps1 writes them into the folder "tones" beside this file) with fixed settings, no effects: a stereo file, the item volume and balance, 3D positions, then pause and resume. Every section is started with NEXT; its parallels start by themselves, 3 s after the item above, each plays 2.5 s. Wait for the end of a section before the next one.
+      <Description>Test playlist of the UI smoke tests S17 to S25 (.claude/tests/ui/smoke-tests.md). It plays generated tones (make-tones.ps1 writes them into the folder "tones" beside this file) with fixed settings: a stereo file, the item volume and balance, 3D positions, pause and resume, fixed to channels and a stereo file in 3D; then a cross-fade paused in the middle, a main start that ends a pause and a pause during a volume effect. Every section is started with NEXT; in F to H and K the parallels start by themselves, 3 s after the item above, each plays 2.5 s. Wait for the end of a section before the next one.
 
 Two outputs at X -1 (left) and X 1 (right). Expected peak per output: amplitude 0.7071 x volume x the gain of the output (balance 0: 0.7071 on both; -0.5: 0.75 left, 0.4330 right; -1: 0.7071 left, 0 right).</Description>
     </PlayerAction>
@@ -378,6 +378,237 @@ Two outputs at X -1 (left) and X 1 (right). Expected peak per output: amplitude 
       <Z>0</Z>
       <StartPosition>0</StartPosition>
       <StopPosition>0</StopPosition>
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionComment">
+      <IsEnabled>true</IsEnabled>
+      <Name>K: fixed to channels, a stereo file in 3D...</Name>
+      <ExecutionType>MainStopPrev</ExecutionType>
+      <DelayType>Manual</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>0</DelayBefore>
+      <HasDuration>false</HasDuration>
+      <Duration>0</Duration>
+      <Description>"Fixed to channels" ignores the stored balance and coordinates (balance -1, X -1 here) and a panning effect ("K pan" sweeps from hard left to hard right): the mono tone stays in the centre, 0.5/0.5, and the stereo file keeps its channels, 0.5/0.25. A stereo file in 3D: each file channel keeps to its own output; left of the centre (-0.5, 0.5, 0) only the left output plays, with the file's left channel at gain 1 (0.7071/0); in front (0, 1, 0) both outputs at gain 0.5 (0.3536/0.1768).</Description>
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionFile">
+      <IsEnabled>true</IsEnabled>
+      <Name>K fixed mono</Name>
+      <ExecutionType>MainStopPrev</ExecutionType>
+      <DelayType>Manual</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>0</DelayBefore>
+      <HasDuration>true</HasDuration>
+      <Duration>2500</Duration>
+      <FileToPlay>tones/main-441Hz-2.5s.wav</FileToPlay>
+      <FileTimestamp>0001-01-01T00:00:00</FileTimestamp>
+      <IsMuted>false</IsMuted>
+      <Volume>1</Volume>
+      <SoundPositionMode>FixedToChannels</SoundPositionMode>
+      <Balance>-1</Balance>
+      <X>-1</X>
+      <Y>0</Y>
+      <Z>0</Z>
+      <StartPosition>0</StartPosition>
+      <StopPosition>0</StopPosition>
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionPanningAutomation">
+      <IsEnabled>true</IsEnabled>
+      <Name>K pan</Name>
+      <ExecutionType>MainContinuePrev</ExecutionType>
+      <DelayType>TimedFromStart</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>0</DelayBefore>
+      <HasDuration>false</HasDuration>
+      <Duration>2500</Duration>
+      <OperationType>Assign</OperationType>
+      <EffectTargetMain>Last</EffectTargetMain>
+      <EffectTargetParallel>None</EffectTargetParallel>
+      <PositionMode>Balance</PositionMode>
+      <AutomationPointList>
+        <AutomationPoint>
+          <X>0</X>
+          <Y>-1</Y>
+        </AutomationPoint>
+        <AutomationPoint>
+          <X>2500</X>
+          <Y>1</Y>
+        </AutomationPoint>
+      </AutomationPointList>
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionFile">
+      <IsEnabled>true</IsEnabled>
+      <Name>K fixed stereo</Name>
+      <ExecutionType>Parallel</ExecutionType>
+      <DelayType>TimedFromStart</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>3000</DelayBefore>
+      <HasDuration>true</HasDuration>
+      <Duration>2500</Duration>
+      <FileToPlay>tones/stereo-441Hz-L-882Hz-R-2.5s.wav</FileToPlay>
+      <FileTimestamp>0001-01-01T00:00:00</FileTimestamp>
+      <IsMuted>false</IsMuted>
+      <Volume>1</Volume>
+      <SoundPositionMode>FixedToChannels</SoundPositionMode>
+      <Balance>1</Balance>
+      <X>1</X>
+      <Y>0</Y>
+      <Z>0</Z>
+      <StartPosition>0</StartPosition>
+      <StopPosition>0</StopPosition>
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionFile">
+      <IsEnabled>true</IsEnabled>
+      <Name>K stereo 3D left front</Name>
+      <ExecutionType>Parallel</ExecutionType>
+      <DelayType>TimedFromStart</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>3000</DelayBefore>
+      <HasDuration>true</HasDuration>
+      <Duration>2500</Duration>
+      <FileToPlay>tones/stereo-441Hz-L-882Hz-R-2.5s.wav</FileToPlay>
+      <FileTimestamp>0001-01-01T00:00:00</FileTimestamp>
+      <IsMuted>false</IsMuted>
+      <Volume>1</Volume>
+      <SoundPositionMode>Coordinates</SoundPositionMode>
+      <Balance>0</Balance>
+      <X>-0.5</X>
+      <Y>0.5</Y>
+      <Z>0</Z>
+      <StartPosition>0</StartPosition>
+      <StopPosition>0</StopPosition>
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionFile">
+      <IsEnabled>true</IsEnabled>
+      <Name>K stereo 3D front</Name>
+      <ExecutionType>Parallel</ExecutionType>
+      <DelayType>TimedFromStart</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>3000</DelayBefore>
+      <HasDuration>true</HasDuration>
+      <Duration>2500</Duration>
+      <FileToPlay>tones/stereo-441Hz-L-882Hz-R-2.5s.wav</FileToPlay>
+      <FileTimestamp>0001-01-01T00:00:00</FileTimestamp>
+      <IsMuted>false</IsMuted>
+      <Volume>1</Volume>
+      <SoundPositionMode>Coordinates</SoundPositionMode>
+      <Balance>0</Balance>
+      <X>0</X>
+      <Y>1</Y>
+      <Z>0</Z>
+      <StartPosition>0</StartPosition>
+      <StopPosition>0</StopPosition>
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionComment">
+      <IsEnabled>true</IsEnabled>
+      <Name>L: cross-fade, paused in the middle...</Name>
+      <ExecutionType>MainStopPrev</ExecutionType>
+      <DelayType>Manual</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>0</DelayBefore>
+      <HasDuration>false</HasDuration>
+      <Duration>0</Duration>
+      <Description>"L fading out" plays 15 s hard left (left output 0.5). "L fading in" cross-fades in 10 s before its end, hard right: over 10 s the left output falls from 0.5 to 0 and the right one rises from 0 to 0.5 (linear: the two add up to 0.5). Pause in the middle: both stand; resume: both go on from where they stood. 2 s after the cross-fade pause again, then start "M main": the paused "L fading in" stops (the right output stays silent).</Description>
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionFile">
+      <IsEnabled>true</IsEnabled>
+      <Name>L fading out</Name>
+      <ExecutionType>MainStopPrev</ExecutionType>
+      <DelayType>Manual</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>0</DelayBefore>
+      <HasDuration>true</HasDuration>
+      <Duration>15000</Duration>
+      <FileToPlay>tones/main-441Hz-15s.wav</FileToPlay>
+      <FileTimestamp>0001-01-01T00:00:00</FileTimestamp>
+      <IsMuted>false</IsMuted>
+      <Volume>1</Volume>
+      <SoundPositionMode>Panning</SoundPositionMode>
+      <Balance>-1</Balance>
+      <X>0</X>
+      <Y>0</Y>
+      <Z>0</Z>
+      <StartPosition>0</StartPosition>
+      <StopPosition>0</StopPosition>
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionFile">
+      <IsEnabled>true</IsEnabled>
+      <Name>L fading in</Name>
+      <ExecutionType>MainCrossFade</ExecutionType>
+      <DelayType>TimedBeforeEnd</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>10000</DelayBefore>
+      <HasDuration>true</HasDuration>
+      <Duration>20000</Duration>
+      <FileToPlay>tones/parallel-882Hz-20s.wav</FileToPlay>
+      <FileTimestamp>0001-01-01T00:00:00</FileTimestamp>
+      <IsMuted>false</IsMuted>
+      <Volume>1</Volume>
+      <SoundPositionMode>Panning</SoundPositionMode>
+      <Balance>1</Balance>
+      <X>0</X>
+      <Y>0</Y>
+      <Z>0</Z>
+      <StartPosition>0</StartPosition>
+      <StopPosition>0</StopPosition>
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionComment">
+      <IsEnabled>true</IsEnabled>
+      <Name>M: pause during a volume effect...</Name>
+      <ExecutionType>MainStopPrev</ExecutionType>
+      <DelayType>Manual</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>0</DelayBefore>
+      <HasDuration>false</HasDuration>
+      <Duration>0</Duration>
+      <Description>"M main" plays 15 s hard left. "M fade" starts with it: 1 for 2 s, then down to 0.25 in 9 s (left output 0.5 to 0.125). Pause during the fall: the level stands; resume: it goes on falling from there and reaches 0.125 as many seconds after the resume as the fall had left.</Description>
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionFile">
+      <IsEnabled>true</IsEnabled>
+      <Name>M main</Name>
+      <ExecutionType>MainStopPrev</ExecutionType>
+      <DelayType>Manual</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>0</DelayBefore>
+      <HasDuration>true</HasDuration>
+      <Duration>15000</Duration>
+      <FileToPlay>tones/main-441Hz-15s.wav</FileToPlay>
+      <FileTimestamp>0001-01-01T00:00:00</FileTimestamp>
+      <IsMuted>false</IsMuted>
+      <Volume>1</Volume>
+      <SoundPositionMode>Panning</SoundPositionMode>
+      <Balance>-1</Balance>
+      <X>0</X>
+      <Y>0</Y>
+      <Z>0</Z>
+      <StartPosition>0</StartPosition>
+      <StopPosition>0</StopPosition>
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionEffect">
+      <IsEnabled>true</IsEnabled>
+      <Name>M fade</Name>
+      <ExecutionType>MainContinuePrev</ExecutionType>
+      <DelayType>TimedFromStart</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>0</DelayBefore>
+      <HasDuration>false</HasDuration>
+      <Duration>15000</Duration>
+      <OperationType>ChainMultiply</OperationType>
+      <EffectTargetMain>All</EffectTargetMain>
+      <EffectTargetParallel>All</EffectTargetParallel>
+      <AutomationPointList>
+        <AutomationPoint>
+          <X>0</X>
+          <Y>1</Y>
+        </AutomationPoint>
+        <AutomationPoint>
+          <X>2000</X>
+          <Y>1</Y>
+        </AutomationPoint>
+        <AutomationPoint>
+          <X>11000</X>
+          <Y>0.25</Y>
+        </AutomationPoint>
+      </AutomationPointList>
     </PlayerAction>
   </Items>
   <UseSettingsForManual>true</UseSettingsForManual>

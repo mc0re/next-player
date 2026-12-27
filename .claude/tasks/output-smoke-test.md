@@ -1,4 +1,4 @@
-Status: 2026-12-27 - the level measurement and its log (Claus), `player.ps1 start -Copy -Levels`, the playlist of tones and the scenarios S9 to S16 (Vibeke, scripted by Steve) are built; S17 to S20 (stereo file, item volume and balance, 3D positions, pause and resume; Steve) added on a second playlist; S9 to S20 pass. Next: the level meter in the "Physical channel" editor (Anna, Wendy).
+Status: 2026-12-27 - the level measurement and its log (Claus), `player.ps1 start -Copy -Levels`, the playlist of tones and the scenarios S9 to S16 (Vibeke, scripted by Steve) are built; S17 to S20 (stereo file, item volume and balance, 3D positions, pause and resume; Steve) added on a second playlist; S21 to S30 (fixed to channels, stereo in 3D, a paused cross-fade, a main start ending a pause, a paused volume effect, four outputs with output volume and delay, sources outside the room, one output; Steve) on the second and two more playlists. Next: the level meter in the "Physical channel" editor (Anna, Wendy).
 
 # Smoke test on the real output
 
@@ -106,6 +106,37 @@ reads the signal.
   0.95 s after its log line, and a "from start" trigger on it follows the sound (Backlog).
 - Results: `C:\Temp\next-player\output-smoke\round4\` (`dev1` S17 to S20, `final` S9 to S20 with the start-gap bound
   still too tight, `final2` S9 to S20 all PASS: the baseline).
+
+## The smoke scenarios S21 to S30 (built)
+
+- User's wish (2026-12-27): cover what S9 to S20 left out, as far as the level log sees it. Specification:
+  `smoke-tests.md`, "Output level scenarios, part 3"; sections K to M appended to `Output levels 2.tpl` (32 items),
+  `output/Output levels 3.tpl` (four outputs, 12 items) and `output/Output levels 4.tpl` (one output, 6 items), each
+  of the last two in a player of its own (the outputs belong to the playlist's environment; every item plays on
+  logical channel 1, its `Channel` is not saved). One more tone: `parallel-882Hz-20s.wav`.
+- Covered: "fixed to channels" (balance 0 gains; stored balance and a panning effect ignored), a stereo file in 3D,
+  a cross-fade started before the end (linear: the two peaks add up to 0.5), a pause in the middle of it, a main
+  start that ends a pause, a pause during a volume effect (stands still, goes on), four outputs (balance, stereo
+  through a link taking both channels, 3D in Y and Z, sources outside the room), an output's volume and delay, one
+  output with mono and stereo files.
+- Expected values from the library through a scratch harness (generators and a real `VolumeProvider` per output).
+  Current rules recorded, not judged right or wrong: the centre of four corner outputs plays on one diagonal
+  (backlog), a source outside the room plays through the nearest point of the room at its own distance
+  (`sound-outside-room.md`).
+- Left out: the phase (the meter takes |sample| and squares), a seek while paused (no seek control), a blend of one
+  read (about 150 ms) at a start or change (below the 250 ms log interval), the mix of outputs on one device channel.
+- No start ramp exists in the player (Claus; the first level line after a start is at the plateau). Claus is adding
+  a blend at the start and a short fade at pause and resume (2026-12-27): the windows start 0.75 s after an anchor
+  and the pause checks use peaks, so neither changes a judged value.
+- Measured (2026-12-27): every new level at its computed value to four digits; the back right output's delay 0.52 s
+  at the start and 0.51 s at the end; cross-fade sums 0.515 to 0.530; the effect and the cross-fade went on within
+  0.015 of where they stood. The first start after a load: the first "from start" gap 3.31 to 4.49 s (F1's sound
+  up to 1.36 s after its start line), so that one gap is bounded by 5 s (the start delay in the backlog). One stall
+  of 1.06 s after a resume in a cross-fade (backlog); S20, S23 and S25 now check for a break after the resume.
+- Results: `C:\Temp\next-player\output-smoke\round5\` (`dev1` S26 to S30, `dev2` S17 to S25, `final` S9 to S30 with
+  block 2 aborted by a start that did not come from the runner, on an unlocked desktop; `final-b2` S17 to S25, S23
+  failed on the stall after the resume; `final2` S9 to S30 in one run, 5 min 22 s, all pass but S21: a log error
+  of the work-in-progress build 12:30:37, see the backlog).
 
 ## Open questions
 

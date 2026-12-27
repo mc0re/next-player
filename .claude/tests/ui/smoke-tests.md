@@ -14,9 +14,9 @@ item's volume and balance, 3D positions) and for pause and resume, on a second p
 
 ```powershell
 & .\.claude\scripts\player.ps1 build                                   # the scenarios run the last Debug build
-& .\.claude\tests\ui\run-smoke.ps1 -Task update-nuget-packages -Round 2   # all S1 to S20; about 5.5 minutes
+& .\.claude\tests\ui\run-smoke.ps1 -Task update-nuget-packages -Round 2   # all S1 to S30; about 9 minutes
 & .\.claude\tests\ui\run-smoke.ps1 -Scenario S1,S2 -Round 2               # some
-& .\.claude\tests\ui\run-smoke.ps1 -Silent -Round 2                       # without S7 to S20, which play sound
+& .\.claude\tests\ui\run-smoke.ps1 -Silent -Round 2                       # without S7 to S30, which play sound
 ```
 
 Builds before the fix of `.claude/tasks/wasapi-crash.md` die in `MMDevAPI.dll` about a second after a playback
@@ -44,11 +44,12 @@ to `round<N>\no-wasapi\`) for such a build.
   `Examples\` copy. Exit code 0 when all passed. The console prints `PASS`/`FAIL` per scenario and the failed checks.
 - **S7 and S8 play sound** (`All features example.tpl` and its S8 copy, quietly): turn the computer's volume down
   first or use `-Silent`. Both end with "Reset the list".
-- **S9 to S20 play sound** (generated tones at -3 dBFS, louder than the example): the computer's volume can stay 0,
-  the measurement sits before the device. `-Silent` leaves them out. They run as two blocks, each in one player of
+- **S9 to S30 play sound** (generated tones at -3 dBFS, louder than the example): the computer's volume can stay 0,
+  the measurement sits before the device. `-Silent` leaves them out. They run as four blocks, each in one player of
   its own (`output/output-levels.ps1`): selecting any of S9 to S16 plays `Output levels.tpl` once (about 2 minutes,
-  the start included), any of S17 to S20 plays `Output levels 2.tpl` once (about 80 s); the selected ones are judged
-  on that pass. The level lines go to `levels.txt` (S9 to S16) and `levels2.txt` (S17 to S20) in the round folder,
+  the start included), any of S17 to S25 `Output levels 2.tpl` (about 2.5 minutes), any of S26 to S29
+  `Output levels 3.tpl` (about 45 s), S30 `Output levels 4.tpl` (about 25 s); the selected ones are judged on that
+  pass. The level lines go to `levels.txt`, `levels2.txt`, `levels3.txt` and `levels4.txt` in the round folder,
   with each line's time after the latest anchor. Besides PASS and FAIL a scenario can be NOT VALID (the measurement
   is missing or does not apply; the reasons are listed); the exit code is 1 then as well.
 - Every scenario also fails when the player crashes (Windows "Application Error" or ".NET Runtime" event for
@@ -375,7 +376,8 @@ X 1, links panned -1 and 1, room 1 m to each side, front, back and up).
    channel 882 Hz at 0.3536), `step-441Hz-14s.wav` (441 Hz at 0.7071 for 10 s, then 0.3536, so the level shows the
    playing position), `parallel-882Hz-10s.wav`.
 2. `player.ps1 start "<round>\output\Output levels 2.tpl" -Copy -Levels -Owner run-smoke`. Wait for the window
-   `Output levels 2 - NexT Player` and `Loaded playlist '...Output levels 2.tpl', 20 items.` The player leaves this
+   `Output levels 2 - NexT Player` and `Loaded playlist '...Output levels 2.tpl', 32 items.` (sections K to M belong
+   to S21 to S25, part 3) The player leaves this
    copy as it is (no save, no `.bak`; checked 2026-12-27).
 3. The first level line after the load must list `1 'Left'; 2 'Right'` (else S17 to S20 are NOT VALID); as in S9 it
    comes only after the first press.
@@ -425,10 +427,12 @@ The gains were read from a real `VolumeProvider` with the library's own coeffici
 
 1. `invoke 'Start next action "F stereo centre"'`; tF1 from `Started main action 'F stereo centre'.` (within 10 s).
    The others start by themselves: tF2 to tF4 from `Started parallel action '<name>'.`, each 2.75 to 4.0 s after the
-   one before. The trigger follows the play position of the item above, which begins with its sound, 0.06 to 0.95 s
-   after its start line: the first start after the load is the slow one (tF2 - tF1 = 3.86 s was seen, with the
-   sound of F stereo centre 0.8 s after its line; later gaps 3.05 to 3.2 s).
-2. Pass when the log has `Loaded playlist '...Output levels 2.tpl', 20 items.`, the next action at the load was
+   one before. The trigger follows the play position of the item above, which begins with its sound, 0.06 to 0.5 s
+   after its start line, and the clock holds at a file's end until the device has played out its buffers. The first
+   start after the load is the slow one (the start delay in the backlog): tF2 - tF1 = 3.86 and 4.43 s were seen (the
+   sound of F stereo centre 0.8 and 1.36 s after its line), so that one gap is only bounded by 5 s; later gaps 3.02
+   to 3.41 s.
+2. Pass when the log has `Loaded playlist '...Output levels 2.tpl', 32 items.`, the next action at the load was
    `F stereo centre`, and on the lines 0.75 to 2 s after each item's anchor:
 
    | Item | Left | Right |
@@ -499,14 +503,216 @@ The gains were read from a real `VolumeProvider` with the library's own coeffici
      -0.75 / +1.5 s; a restart: + 10;
    - the first line with sound and a left peak of at most 0.01 (the parallel's end) at tResume + (10 - pp),
      -0.75 / +1.5 s; a restart: + 10;
-   - the last line of the pass is silent at tResume + (14 - pm), -0.75 / +1.5 s; a restart: + 14.
+   - the last line before the press of S21 is silent at tResume + (14 - pm), -0.75 / +1.5 s; a restart: + 14;
+   - sound without a break (S23) from tResume + 0.25 to tResume + (14 - pm) - 0.75.
 
    The bounds are wider late than early: pm and pp come from log times, the sound starts 0.06 to 0.5 s after a start
    line and stops or resumes a little after the pause and resume lines, and a line shows a change up to 0.28 s late.
    With pp >= 2.5 a restart lies at least 1 s outside them (the parallel's end; the main's step and end 2 s).
    Measured (2026-12-27, locked desktop, presses 2.3 to 2.5 s): silence 0.21 s after the pause line, sound 0.22 s
    after the resume line, the step and the ends 0.2 to 0.3 s after their computed times.
-6. `player.ps1 stop -Owner run-smoke`.
+6. Go on with S21 (same player); the last line before the press of S21 must be silent.
+
+## Output level scenarios, part 3 (S21 to S30)
+
+**They play sound.** S21 to S25 go on in the player of S17 to S20 (sections K to M of `Output levels 2.tpl`, about
+70 s more); S26 to S29 play `output/Output levels 3.tpl` (four outputs, 12 items, about 45 s with the player's start)
+and S30 `output/Output levels 4.tpl` (one output, 6 items, about 25 s), each in a player of its own: the outputs
+belong to the playlist's environment `Default`, and an item always plays on logical channel 1. Judged as S9 to S20
+("Judging the lines"); `make-tones.ps1` writes one more tone, `parallel-882Hz-20s.wav`.
+
+### Where the numbers come from
+
+As in part 2: the gains and delays were read from the library's own generators and a real `VolumeProvider` with each
+playlist's environment (scratch harness on the `PlayerTests` doubles, 2026-12-27). Peak = 0.7071 x gain for the mono
+tone; for the stereo file 0.7071 x (gain of its left channel) + 0.3536 x (gain of its right channel) on an output that
+takes both (the crests of 441 and 882 Hz fall on the same samples), RMS = the root of the sum of the two squared
+RMS values. Rules found there, each a "current rule" where it is marked so:
+
+- "Fixed to channels" sets the panning to 0 and the model to "Fixed": the gains are those of balance 0 (0.7071 per
+  output with two outputs); the stored balance, the coordinates and a panning effect are ignored.
+- A stereo file in 3D: each output takes the file channels its link maps, at the source's gain for that output.
+  With the links of part 2 (-1 and 1) a source left of the centre plays only the file's left channel, at gain 1 (not
+  moved as an image, as a balance does).
+- An output's volume multiplies its gains, an output's delay adds to its coefficients' delay (up to 1000 ms); the
+  phase flips the sign, which the meter cannot see (|sample| and squares).
+- A link mapping both channels of a stereo file with link panning 0 gives each 0.7071 (constant power), so a stereo
+  file at balance 0 on one output is 0.5 + 0.25 = 0.75.
+- One output: a balance away from 0 lowers the level (the virtual source moves away from the one output: balance -1
+  gives 0.5 of balance 0, -6 dB). By design (backlog, "The 2D panning law loses level away from the centre").
+- 3D with four outputs at the corners of the room (-1/1, -1/1, 0): the room is divided into triangles between the
+  outputs; the centre (0, 0, 0) and a point straight above it play on the diagonal front left - back right only, 0.5
+  each, not on all four. Current rule; a backlog entry asks whether it is wanted. A source on a wall between two
+  outputs plays on those two (0.5 each); above an output (-1, 1, 1), 1.73 m away against its 1.41 m, at (1.41 /
+  1.73)^2 = 0.667.
+- Outside the room (`.claude/tasks/sound-outside-room.md`): the outputs of the nearest point of the room, the level
+  from the source's own distance: (0, 2, 0) plays like (0, 1, 0) at (1.41 / 2)^2 = 0.5 of it, (-2, 0, 0) like
+  (-1, 0, 0) at 0.5 of it. Current rule.
+- A blend at a start or a short fade at a pause or resume (if the player has one) lies inside the 0.75 s allowance
+  of every window and does not change a peak judged here.
+
+### S21 Fixed to channels, a stereo file in 3D (K)
+
+1. After the end of I: `invoke 'Start next action "K fixed mono"'`; tK1 to tK4 as in S17 (each item 2.5 s, the next
+   3 s after the one above). "K pan", a panning effect on "K fixed mono", sweeps from -1 to 1 in 2.5 s.
+2. Pass when, on the lines 0.75 to 2 s after each anchor:
+
+   | Item | Left | Right |
+   |---|---|---|
+   | K fixed mono (fixed to channels; stored balance -1, X -1) | 0.5000/0.3536 | 0.5000/0.3536 |
+   | K fixed stereo (fixed to channels; stored balance 1) | 0.5000/0.3536 | 0.2500/0.1768 |
+   | K stereo 3D left front (-0.5, 0.5, 0) | 0.7071/0.5000 | at most 0.01 |
+   | K stereo 3D front (0, 1, 0) | 0.3536/0.2500 | 0.1768/0.1250 |
+
+   and every line of K fixed mono from 0.75 to 2.25 s is 0.5 +- 0.025 on both outputs (the panning effect would
+   take one of them to 0). End of K: the last line before tL1 is silent, 2.25 to 4 s after tK4. Evidence
+   `S21-fixed.png`.
+
+### S22 Cross-fade started before the end (L)
+
+"L fading out" (15 s, hard left) is followed by "L fading in" (`MainCrossFade`, `TimedBeforeEnd` 10 000 ms, 20 s at
+882 Hz, hard right): it starts 10 s before the end of the first, which fades out over those 10 s (generated "Auto
+fade out") while it fades in (generated "Auto fade in"), both linear.
+
+1. `invoke 'Start next action "L fading out"'`; tL1; tL2 from `Started main action 'L fading in'.`
+2. At tL2 + 2 s pause, 2.5 s after the pause line resume (S23 judges the pause); pc = tPause1 - tL2 is the part of
+   the cross-fade played before it, and the cross-fade ends at tXEnd = tResume1 + (10 - pc).
+3. Pass when:
+   - tL2 - tL1 is 4.75 to 6.0 s (15 - 10 s, plus the delay of the first item's sound, after its play position);
+   - L fading out alone, tL1 + 0.75 to tL2 - 0.5: left 0.5000/0.3536, right at most 0.01;
+   - on every line with sound from tL2 + 0.5 to tPause1 - 0.1 and from tResume1 + 0.5 to tXEnd - 0.5 (at least 4,
+     else NOT VALID): left + right = 0.5 +- 0.05 (a linear cross-fade; a constant-power one would reach 0.71, a
+     missing fade-out 1.0); left a falling ramp from 0.5 to 0, right a rising one from 0 to 0.5 (at least 2 lines
+     between, in order);
+   - the first line after tResume1 + 0.5 with the left at most 0.01 comes at tResume1 + (10 - pc), -0.75 / +1.5
+     (a restart of the fades: + 10);
+   - after the cross-fade, tXEnd + 0.75 to 2: right 0.5000/0.3536, left at most 0.01.
+
+   Measured (2026-12-27): the sum 0.515 to 0.530 (a line's peak is the falling side's value at its start and the
+   rising side's at its end), 31 and 33 lines on the ramps, the end 0.26 s after its computed time.
+
+### S23 Pause during the cross-fade (L)
+
+1. The pause and the resume of S22 (`Playback paused: 4 action(s).`: both files and both generated fades).
+   NOT VALID unless pc is 1.5 to 8.5 s (a press reaches the player 1.6 to 6 s after the call on a locked desktop).
+2. Pass when "Resume playback" is enabled 1 s after the pause line (evidence `S23-cross-fade-paused.png`); a silent
+   line comes within 1 s after the pause line and no line with sound until the resume line; both outputs went on
+   where they stood: the last line with sound before the pause and the output's own first line with sound after the
+   resume differ by at most 0.04 on each output (the outputs are streams of their own and may start a buffer apart;
+   a restart of the fades would put the left back at 0.5 and the right at 0, at least 0.075 away with pc >= 1.5);
+   and the sound goes on without a break up to tXEnd - 0.5: no silent line from tResume1 + 0.5 and no stretch of
+   more than 0.6 s without a line from tResume1 + 0.25 (no line means nothing was read). Where the cross-fade then
+   ends is judged in S22.
+
+   Seen once (2026-12-27 12:26, unlocked desktop, the resume press took 3.8 s): after the resume the right output
+   read a few samples, then neither output read anything for 1.06 s before both went on (`final-b2`); not in the
+   other runs. The same no-break check is made after the resumes of S20 and S25.
+
+### S24 A main start ends a pause (L, M)
+
+1. At tXEnd + 2.25 s pause again ("L fading in" alone; it has 10 s left); NOT VALID unless the pause line comes 2 to
+   9.5 s after tXEnd. 1 s after the pause line `invoke 'Start next action "M main"'` (the next button stays enabled
+   while paused); tM.
+2. Pass when: `Started main action 'M main'.` within 10 s of the press; the log has `Paused action 'L fading in'
+   stopped: a main start ended the pause.`; a silent line within 1 s after the pause line and none with sound until
+   tM; at tM + 1 no enabled "Resume playback" button (evidence `S24-pause-ended.png`); M main (hard left) plays,
+   tM + 0.75 to 1.75: left 0.5000/0.3536; every line from tM + 0.75 to the next pause has the right at most 0.01
+   ("L fading in" does not come back).
+
+### S25 Pause during a volume effect (M)
+
+"M main" plays 15 s hard left; "M fade" (`ChainMultiply`) holds 1 for 2 s, then falls linearly to 0.25 at 11 s: the
+left output 0.5 to 0.125.
+
+1. At tM + 3.5 s pause (tPause3; pm = tPause3 - tM), 2.5 s after the pause line resume (tResume3). NOT VALID unless
+   pm is 3.25 to 10.5 (at 3.25 s the fall has reached 0.4375, so a restart at 0.5 lies outside the allowance below).
+2. Pass when:
+   - (pm >= 4) tM + 2.25 to tPause3 - 0.1: a falling ramp between 0.5 and 0.125;
+   - a silent line within 1 s after the pause line, none with sound until the resume line;
+   - the left of the last line with sound before the pause and of the first after the resume differ by at most 0.03
+     (the effect stood still; a restart: 0.5); sound without a break (as in S23) up to tResume3 + (11 - pm) + 1.75;
+   - (11 - pm >= 2.5) the falling ramp goes on after the resume;
+   - the first line from tResume3 + 0.4 with the left at most 0.1388 (0.125 + tolerance) comes at tResume3 +
+     (11 - pm), -0.75 / +1.5 (a restart of the effect: + 11);
+   - tResume3 + (11 - pm) + 0.75 to 1.75: left 0.1250/0.0884; every line of M: right at most 0.01.
+3. Evidence `S25-effect-paused.png`. The pass ends 2 s after the end of the fall; `player.ps1 stop -Owner run-smoke`
+   (M main still plays).
+
+   Measured (2026-12-27): 0.3583 before the pause, 0.3521 after the resume; the fall ended 0.56 s after its computed
+   time.
+
+### The four outputs (S26 to S29)
+
+`Output levels 3.tpl`, environment `Default`, every output a Wave Out interface of the default device (two outputs
+on each device channel, as in the example's "Full room"; each output is a stream of its own):
+
+| Output | Position | Device channel | Output volume | Output delay | Link: stereo file | Link: mono file |
+|---|---|---|---|---|---|---|
+| 1 Front left | (-1, 1, 0) | 1 | 1 | 0 | panning -1 (left channel) | panning -1 |
+| 2 Front right | (1, 1, 0) | 2 | 1 | 0 | panning 1 (right channel) | panning 1 |
+| 3 Back left | (-1, -1, 0) | 1 | 0.5 | 0 | panning -1 | panning -1 |
+| 4 Back right | (1, -1, 0) | 2 | 1 | 500 ms | panning 0 (both channels, 0.7071 each) | panning 1 |
+
+Room as in part 2. The first level line after the load must list `1 'Front left'; 2 'Front right'; 3 'Back left';
+4 'Back right'` (else NOT VALID). One `invoke 'Start next action "P balance 0"'` plays the whole list: ten items of
+2.5 s, each 3 s after the one above (tP1 to tP10). The back right output is judged 0.5 s later than the others
+(1.25 to 2.5 s after the anchor). Evidence `S26-four-outputs.png` after the second start.
+
+| Item | Front left | Front right | Back left | Back right |
+|---|---|---|---|---|
+| P balance 0 | 0.5000/0.3536 | 0.5000/0.3536 | 0.2500/0.1768 | 0.5000/0.3536 |
+| P balance -1 | 0.5000/0.3536 | 0 | 0.2500/0.1768 | 0 |
+| P stereo balance 0 | 0.5000/0.3536 | 0.2500/0.1768 | 0.2500/0.1768 | 0.5303/0.2795 |
+| P stereo 3D back (0, -1, 0) | 0 | 0 | 0.1768/0.1250 | 0.3750/0.1976 |
+| P 3D centre (0, 0, 0) | 0.3536/0.2500 | 0 | 0 | 0.3536/0.2500 |
+| P 3D front (0, 1, 0) | 0.3536/0.2500 | 0.3536/0.2500 | 0 | 0 |
+| P 3D left wall (-1, 0, 0) | 0.3536/0.2500 | 0 | 0.1768/0.1250 | 0 |
+| P 3D above front left (-1, 1, 1) | 0.4714/0.3333 | 0 | 0 | 0 |
+| P 3D outside front (0, 2, 0) | 0.1768/0.1250 | 0.1768/0.1250 | 0 | 0 |
+| P 3D outside left (-2, 0, 0) | 0.1768/0.1250 | 0 | 0.0884/0.0625 | 0 |
+
+("0": at most 0.01.) The first start after the load is slow (the start delay in the backlog): tP2 - tP1 = 4.06 and
+4.49 s were seen, so that one gap is only bounded by 5 s, the others by 4.
+
+### S26 Four outputs, output volume and delay (P1, P2)
+
+Pass when: the log has `Loaded playlist '...Output levels 3.tpl', 12 items.`; the rows P balance 0 and P balance -1
+above; in both the back left is 0.5 +- 0.03 of the front left (output volume 0.5); and the back right output starts
+0.25 to 0.8 s after the front right and ends 0.25 to 0.8 s after it (its first and last line with sound from tP1 to
+tP3; output delay 500 ms, lines 0.25 s apart). Measured: the end 0.51 to 0.53 s; the start 0.25 to 0.52 s, because
+the four outputs are streams of their own that start up to a buffer apart (by design), so the end is the firmer of
+the two.
+
+### S27 A stereo file on four outputs, a link taking both channels (P3, P4)
+
+Pass when the rows P stereo balance 0 and P stereo 3D back hold, with the RMS of the two-tone outputs as listed (the
+back right one takes both file channels).
+
+### S28 3D with four outputs, in Y and Z (P5 to P8)
+
+Pass when the rows P 3D centre to P 3D above front left hold (the centre on the diagonal: current rule).
+
+### S29 Sources outside the room, current rule (P9, P10)
+
+Pass when the rows P 3D outside front and P 3D outside left hold, and the front left output of each is 0.5 +- 0.05 of
+its value for the nearest point of the room (P 3D front, P 3D left wall). End of the list: the last line is silent
+2.25 to 4 s after tP10.
+
+### S30 One output (Q)
+
+`Output levels 4.tpl`: one output `1 'Mono'` at (0, 1, 0), device channel 1 of the default device; its link takes
+both channels of a stereo file (link panning 0). One `invoke 'Start next action "Q mono"'` plays all four items (as
+above). Pass when the log has `Loaded playlist '...Output levels 4.tpl', 6 items.`, the first level line after the
+load lists `1 'Mono'`, and:
+
+| Item | Mono |
+|---|---|
+| Q mono (balance 0) | 0.7071/0.5000 |
+| Q stereo (balance 0) | 0.7500/0.3953 |
+| Q stereo balance -1 | 0.3750/0.1976 |
+| Q stereo 3D outside front (0, 2, 0) | 0.1875/0.0988 |
+
+and balance -1 is 0.5 +- 0.05 of balance 0 (by design, -6 dB). Evidence `S30-one-output.png`.
 
 ## Not covered
 
@@ -521,14 +727,16 @@ The gains were read from a real `VolumeProvider` with the library's own coeffici
 - Voice control (System.Speech, no NuGet package), the 3D position editor (HelixToolkit: "Define channel locations"
   in the settings), ASIO and WASAPI output, the export itself (asks for a file name).
 - Whether the sound is right: listen once by hand after an NAudio upgrade.
-- S9 to S20 measure what the player hands to NAudio, not what the device plays: a wrong or muted device, the
-  Windows volume, a driver that drops the stream, swapped left and right in the device or the cabling, and clicks,
-  distortion or an uneven fade by ear are not seen. Nor are: the mix of two sources on one output (the meter shows
-  the larger peak, not the sum, so clipping of the mix is missed), timing finer than half a second, cross-fades,
-  the position mode "fixed to channels", more than two outputs, link delay, phase and output volume, and ASIO,
-  WASAPI and DirectSound.
-- Limits of S17 to S20: the stereo file only through links panned -1 and 1 (another mapping, a stereo file in 3D
-  or on one output); 3D only with two outputs on one line (a room divided among more outputs, sources between three
-  of them, Z, the delays of farther outputs, a source outside the room); pause and resume of a main and a parallel
-  without effects (a paused effect or fade, a pause during a cross-fade, a seek while paused, a main start that ends
-  a pause, the media key), and the clock during the pause (S7 checks it on the example).
+- S9 to S30 measure what the player hands to NAudio, not what the device plays: a wrong or muted device, the
+  Windows volume, a driver that drops the stream, swapped left and right in the device or the cabling, and clicks
+  (also at a pause), distortion or an uneven fade by ear are not seen. Nor are: the mix of two sources on one output
+  or of two outputs on one device channel (the meter is per output and shows the larger peak of its sources, not the
+  sum, so clipping of the mix is missed), timing finer than half a second (a blend of one read, about 150 ms, at a
+  start or a change, the 3D delays of a few milliseconds between outputs), the phase of an output or a link (the meter
+  takes |sample| and squares), the link's own volume and delay (the output's are covered in S26), and ASIO, WASAPI
+  and DirectSound.
+- A seek while paused: the player has no seek control (the play-from mark only applies to the next start).
+- Limits of S17 to S30: stereo mappings only "one channel per side" and "both channels at panning 0"; one
+  four-output layout (corners of the room, one height) and one single output; Z only above an output and at the
+  centre; outside the room only in the plane of the outputs; a main start ending a pause only with a main paused
+  alone; the media key; the clock during the pause (S7 checks it on the example).

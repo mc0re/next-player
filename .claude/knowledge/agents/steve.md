@@ -161,6 +161,44 @@
   of the centre on the left output alone (gain 1, times (1 / distance)^2 when farther than 1 m), the centre at
   0.5 / 0.5. Stereo: each file channel keeps to its output; the balance scales each side like a mono source.
 
+## Output level smoke test, part 3 (S21 to S30)
+
+- An item always plays on logical channel 1 (`PlayerActionFile.Channel` is `XmlIgnore`), and the outputs are the
+  playlist environment's: another layout needs another playlist and another player (blocks 3 and 4). Several
+  physical channels on one device channel of the default Wave Out device work (one stream each, as the example's
+  "Full room"); each output has its own meter.
+- `$script:StaticSections` carries `Block`, `Press` (one "Next" per press; sections with the same press form one
+  chain), `End`, `P` (peak per output) and `Rms` where it is not peak x 0.7071; `$script:OutputBlocks` carries the
+  channel names, short labels for the level file and per-output `Delays` (the judged window moves by them).
+- Harness `scratchpad\harness\Gains2.cs` (+ `build-run2.ps1`): an environment from a list of outputs (X, Y, Z,
+  volume, delay, link definition of `TestAudioEnvironmentStorage`), prints per output the coefficients and delay of
+  `CoefficientGenerator.Generate(physical)` for mono and stereo and a `VolumeProvider` steady value. From C# a VB
+  parameterised property is `m.get_Volume(i)`.
+- Library rules met there: fixed to channels = balance 0 gains; stereo in 3D keeps each file channel to the
+  outputs its link maps (left of the centre: the right channel is dropped); output volume multiplies, output delay
+  adds; a link with panning 0 gives each stereo channel 0.7071; four corner outputs put the centre on one diagonal;
+  outside the room: nearest room point's outputs, level (speaker distance / source distance)^2.
+- Two tones on one output (stereo downmix): the crests of 441 and 882 Hz from `make-tones.ps1` coincide, so the
+  peak is the sum of the two amplitudes x gains, the RMS the root of the summed squares.
+- A pause press on a locked desktop lands 1.6 to 6 s after the call: time each pause from its log line and give the
+  scenario a NOT VALID range wide enough for both an unlocked (at once) and a locked desktop.
+- "Start next action" stays enabled while paused and ends the pause (`Paused action '...' stopped: a main start
+  ended the pause.`); afterwards no enabled "Resume playback" button (`Get-Buttons`, `Find-One` would throw).
+- The first "from start" gap after a load varies with the cold device open: 3.31 to 4.49 s seen.
+- Each block copies `bin\Debug` when its player starts: a build by another agent during a run gives the blocks
+  different builds (`results.md` line 3 lists one per block). Name them per result.
+- Several outputs start up to a buffer apart: judge an output delay by the end of a sound (0.51 to 0.53 s for
+  500 ms), not by its onset (0.25 to 0.52 s).
+- On an unlocked desktop a run's player can be the foreground window: a key or click of the user at the machine
+  reaches it (a `Started main action` 0.33 s after the runner's pause ended the pause and aborted block 2). Check
+  `Test-DesktopLocked` before a run and say which state a result came from; presses take about 0.8 to 2 s unlocked,
+  1.6 to 6 s locked.
+- A level line with 0.0000 everywhere and no line after it means nothing was read (the log writes one silent line,
+  then nothing): a stall after a resume shows as a silent line plus a time gap, which `Test-NoStall` checks.
+- Many judgements can be replayed offline on a finished run: dot-source `smoke-lib.ps1` and `output-levels.ps1`,
+  define `Assert-True` to print, set `$script:OL = @{ Rows = Get-LevelRows <start>; Channels = ... }` and take the
+  anchors from the `Anchors:` line of the level file (`scratchpad\stall-check.ps1`).
+
 ## Playlist XML without the player (`.tpl`)
 
 - Windows PowerShell 5.1 (`powershell.exe`, .NET Framework) loads the built assemblies: copy `NextPlayer\bin\Debug`

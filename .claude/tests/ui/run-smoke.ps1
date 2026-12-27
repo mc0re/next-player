@@ -18,11 +18,14 @@
     Nothing takes the keyboard focus or the foreground (smoke-lib.ps1): the user can type beside a run.
     S9 to S16 (output/output-levels.ps1) need a player of their own: "Output levels.tpl" with generated tones in
     <Out>\output, started with -Levels. Any of them plays that list once (about 2 minutes) and judges the pass; the
-    level lines go to <Out>\levels.txt. S17 to S20 do the same with "Output levels 2.tpl" (stereo file, item volume
-    and balance, 3D positions, pause and resume; about 80 s) in another player; their lines go to <Out>\levels2.txt.
+    level lines go to <Out>\levels.txt. S17 to S25 do the same with "Output levels 2.tpl" (stereo file, item volume
+    and balance, 3D positions, pause and resume, fixed to channels, a paused cross-fade, a main start ending a pause,
+    a paused volume effect; about 2.5 minutes) in another player, lines in <Out>\levels2.txt; S26 to S29 with
+    "Output levels 3.tpl" (four outputs; about 45 s), lines in levels3.txt; S30 with "Output levels 4.tpl" (one
+    output; about 25 s), lines in levels4.txt.
     NOT VALID: the measurement could not be judged (no level log, another environment, a starved reader, a press too
     late); the exit code is 1 then as well.
-    S7 to S20 play sound: the computer's volume must be down. -Silent skips them.
+    S7 to S30 play sound: the computer's volume must be down. -Silent skips them.
     -DropWasapiEnvironment removes from the copy the one environment that holds a WASAPI output: with it the player
     crashed in MMDevAPI.dll about a second after any playback started (2026-12-23, see .claude/tasks/wasapi-crash.md).
     -PlayerExe starts another build, for example C:\Temp\next-player\master-check\NextPlayer\bin\Debug\NextPlayer.exe
@@ -31,7 +34,7 @@
 #>
 param(
     [string[]]$Scenario = @('S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16',
-        'S17', 'S18', 'S19', 'S20'),
+        'S17', 'S18', 'S19', 'S20', 'S21', 'S22', 'S23', 'S24', 'S25', 'S26', 'S27', 'S28', 'S29', 'S30'),
     [string]$Task = 'update-nuget-packages',
     [int]$Round = 1,
     [string]$Out,
@@ -54,7 +57,7 @@ $BigBenFile = Join-Path $Examples 'Playlists\Big Ben enabled.tpl'
 $ErrorPattern = 'error|fail|cannot|could not|not found|exception|missing'
 # "pwsh -File run-smoke.ps1 -Scenario S7,S8" passes one string: split it
 $Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-if ($Silent) { $Scenario = @($Scenario | Where-Object { $_ -notin 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16', 'S17', 'S18', 'S19', 'S20' }) }
+if ($Silent) { $Scenario = @($Scenario | Where-Object { [int]($_ -replace '\D', '') -lt 7 }) }
 
 
 function Initialize-WorkCopy {
@@ -354,7 +357,7 @@ $Scenarios.S8 = @{ Title = 'Triggered start: "Big Ben chime" at playlist clock 5
     }
 }
 
-# S9 to S20: output\output-levels.ps1
+# S9 to S30: output\output-levels.ps1
 Add-OutputScenarios $Scenarios
 
 #endregion
@@ -385,8 +388,9 @@ foreach ($s in $Scenario) {
 
     try {
         if ($def.Output) {
-            # One pass per output playlist ("Output levels.tpl" for S9 to S16, "Output levels 2.tpl" for S17 to S20),
-            # judged scenario by scenario. A pass stops the example's player and starts one of its own.
+            # One pass per output playlist ("Output levels.tpl" for S9 to S16, "Output levels 2.tpl" for S17 to S25,
+            # "... 3.tpl" for S26 to S29, "... 4.tpl" for S30), judged scenario by scenario. A pass stops the example's
+            # player and starts one of its own.
             $script:PlayerPlaylist = 'output'
             if (Use-OutputBlock $def.Output $Out) {
                 $script:Builds += (Get-Item 'C:\Temp\next-player\run\Debug\NextPlayer.exe').LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')

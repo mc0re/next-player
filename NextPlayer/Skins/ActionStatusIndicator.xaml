@@ -115,8 +115,9 @@
 				   Visibility="{Binding ExecutionType, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=MainCrossFade}"
 				   ToolTip="Main, crossfade with previous main"/>
 
-			<!-- Delay type -->
-            <Grid Grid.Row="1" Grid.Column="0">
+			<!-- Start type; hidden by the setting "Show the start type icons in the playlist" (the cell keeps its size) -->
+            <Grid Grid.Row="1" Grid.Column="0"
+                  Visibility="{res:ConfigBinding ShowStartTypeIcons, Mode=OneWay, Converter={StaticResource BooleanToVisibleCollapsedConverter}}">
 				<Image Source="{DynamicResource ManualDelayImage}"
 						Visibility="{Binding DelayType,
 									Converter={StaticResource EnumToVisibleCollapsedConverter},
@@ -156,18 +157,24 @@
 				</Rectangle.OpacityMask>
 			</Rectangle>
 
-			<!-- Play status: the marks keep the playing colour, edged in the contrasting ink -->
-			<Grid Grid.Row="0" Grid.Column="0"
-                  Visibility="{Binding ExecutionType, Converter={StaticResource EnumToCollapsedVisibleConverter}, ConverterParameter=Parallel}">
+			<!-- Play status of every item; the next mark only on the main line. The marks keep the playing colour, edged in the contrasting ink -->
+			<Grid Grid.Row="0" Grid.Column="0">
 
 				<Image Source="{DynamicResource PlayingImage}"
 					   Visibility="{Binding IsPlaying, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
 					   ToolTip="{Binding PlayPosition,
 									Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='Playing at {0:mm\\:ss}'}"/>
 
-				<Image Source="{DynamicResource NextImage}"
-					   Visibility="{Binding IsNext, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
-					   ToolTip="Next to play"/>
+				<Image Source="{DynamicResource PausedImage}"
+					   Visibility="{Binding IsPaused, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
+					   ToolTip="{Binding PlayPosition,
+									Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='Paused at {0:mm\\:ss}'}"/>
+
+				<Grid Visibility="{Binding ExecutionType, Converter={StaticResource EnumToCollapsedVisibleConverter}, ConverterParameter=Parallel}">
+					<Image Source="{DynamicResource NextImage}"
+						   Visibility="{Binding IsNext, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
+						   ToolTip="Next to play"/>
+				</Grid>
 			</Grid>
 
 			<ContentControl Grid.Row="0" Grid.Column="1" Grid.RowSpan="2"

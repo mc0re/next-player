@@ -466,6 +466,20 @@
 	</DrawingImage>
 
 
+	<!-- A paused item: two upright bars, as wide as the playing mark -->
+	<DrawingImage x:Key="PausedImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<GeometryDrawing Brush="{DynamicResource PlayIndicatorBrush}" Pen="{DynamicResource PlayIndicatorOutlinePen}">
+					<GeometryDrawing.Geometry>
+						<PathGeometry Figures="M 0,0 V 100 H 32 V 0 Z  M 51,0 V 100 H 83 V 0 Z"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
+
     <DrawingImage x:Key="StopImage">
         <DrawingImage.Drawing>
             <DrawingGroup>

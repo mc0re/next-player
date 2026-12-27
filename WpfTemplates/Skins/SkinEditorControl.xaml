@@ -735,6 +735,9 @@
 												Content="{DynamicResource PlayingImage}"
 												ToolTip="Playing mark on a row"/>
 								<ContentControl Style="{DynamicResource SkinPreviewImageTileStyle}"
+												Content="{DynamicResource PausedImage}"
+												ToolTip="Paused mark on a row"/>
+								<ContentControl Style="{DynamicResource SkinPreviewImageTileStyle}"
 												Background="{DynamicResource NextBackgroundBrush}"
 												Content="{DynamicResource NextImage}"
 												ToolTip="Next mark on the next item"/>

@@ -176,7 +176,23 @@
   is shown by a `DataTemplate` trigger on `IsPaused` over the `IsPlaying` binding; the mark text
   (`PlayFromMarkTextStyle`) collapses while paused, since it shares the cell; `PlayPositionWaveformStyle` makes a
   paused file seekable by a style trigger; effect graphs stay `IsIndicatorMoveable="{Binding IsPlaying}"`. A paused
-  row's status indicator shows no play triangle (only the execution type), like an idle row.
+  row's status indicator shows `PausedImage` (two bars, `Graphics.xaml`, same brush and ink pen as `PlayingImage`)
+  bound to `IsPaused`, tool tip "Paused at mm:ss"; the "Now" panel uses the row templates, so it follows. Only the
+  operator's pause (`AudioPlaybackLibrary.PauseAll`) sets `IsPaused`; no item is paused on its own.
+- The playing / paused marks are drawn on every row, parallels too (until this change the whole mark grid was
+  collapsed for `ExecutionType` Parallel, since the initial commit, so triggered parallels showed no playing sign but
+  the title colour); the next mark stays main-line only (its own grid keeps that condition). A numbered parallel
+  also shows playing as the band of its button. Template test: `ActionStatusIndicatorTest` (parses
+  `Graphics.xaml` + `ActionStatusIndicator.xaml`, finds images by `Source` identity with the dictionary entry: a
+  `DynamicResource` yields the same `DrawingImage` instance). Row sheet of playing / paused / idle, main / parallel,
+  plain / next / selected in three skins: `C:\Temp\next-player\paused-icon\round1\scripts\render-paused.ps1`; real
+  file rows (`PlaylistItemFileTemplate` with a fake action, waveform empty) and a `$PreLoad` fake `IConfiguration`
+  with a notifying setting toggled between renders: `C:\Temp\next-player\paused-icon\round2\scripts\render-rows.ps1`.
+- Setting "Show the start type icons in the playlist" (`AppConfiguration.ShowStartTypeIcons`, `<SaveOnChange>`,
+  `My.Settings` default True, check box on the Appearance tab): hides the start type icon (lower cell of the status
+  indicator) and the delay reference icon of triggered parallels (column 1 of the file row); both keep their space.
+  A global `AppConfiguration` DP is bound with `{res:ConfigBinding Name, Mode=OneWay, Converter=...}`; without a
+  registered `IConfiguration` (unit tests) the binding fails silently and the element stays visible.
 - The row waveform is enabled only with "Allow click on progress bar in playlist" (`IsPositionChangeEnabled`, per
   environment, off in a fresh settings file: the `-Copy` runs); the editor waveform is not gated.
 

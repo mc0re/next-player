@@ -245,6 +245,33 @@ Public Class AppConfiguration
 #End Region
 
 
+#Region " ShowStartTypeIcons dependency property "
+
+    Public Shared ReadOnly ShowStartTypeIconsProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(ShowStartTypeIcons), GetType(Boolean), GetType(AppConfiguration),
+        New PropertyMetadata(True, AddressOf ShowStartTypeIconsChanged))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("Whether the playlist rows show how an item starts (start type and delay reference icons)")>
+    Public Property ShowStartTypeIcons As Boolean
+        Get
+            Return CBool(GetValue(ShowStartTypeIconsProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(ShowStartTypeIconsProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub ShowStartTypeIconsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        this.SaveIfNeeded(Function() this.ShowStartTypeIcons)
+    End Sub
+
+#End Region
+
+
 #Region " PowerPointUpdateInterval dependency property "
 
     Public Shared ReadOnly PowerPointUpdateIntervalProperty As DependencyProperty = DependencyProperty.Register(
@@ -727,6 +754,7 @@ Public Class AppConfiguration
             DefaultFollowAction = .DefaultFollowAction
             AddPlace = .AddPlace
             UseUpdateTimer = .UseUpdateTimer
+            ShowStartTypeIcons = .ShowStartTypeIcons
             PowerPointUpdateInterval = .PowerPointUpdateInterval
 
             VoiceCommands.CopyFrom(.VoiceCommands)
@@ -781,6 +809,7 @@ Public Class AppConfiguration
             .DefaultFollowAction = DefaultFollowAction
             .AddPlace = AddPlace
             .UseUpdateTimer = UseUpdateTimer
+            .ShowStartTypeIcons = ShowStartTypeIcons
             .PowerPointUpdateInterval = PowerPointUpdateInterval
             .VoiceCommands = VoiceCommands
         End With

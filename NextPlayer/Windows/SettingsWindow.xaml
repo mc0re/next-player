@@ -144,6 +144,11 @@
 								Content="Use visual settings for manually started items"
 								IsChecked="{res:PlaylistBinding UseSettingsForManual}"/>
 
+                        <CheckBox Style="{DynamicResource CheckBoxStyle}"
+								Content="Show the start type icons in the playlist"
+								ToolTip="How each item starts: manually or after a delay, and what the delay refers to"
+								IsChecked="{res:ConfigBinding ShowStartTypeIcons}"/>
+
 						<res:SkinEditorControl Name="SkinEditor" Style="{DynamicResource SkinEditorStyle}"/>
                     </StackPanel>
                 </ScrollViewer>

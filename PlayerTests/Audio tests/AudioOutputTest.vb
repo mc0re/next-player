@@ -634,6 +634,103 @@ Public Class AudioOutputTest
 
 
     <TestMethod>
+    Public Sub VolumeProvider_GlideShorterThanTwoReads_RampOverTwoReads()
+        UseConfig(30)
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 12), info)
+        Dim first = ReadOnce(provider)
+
+        info.GlideMilliseconds = 100
+        info.Volume = 0.5F
+        info.CoefficientGenerator = New PanningCoefficientGeneratorFactory(storage.LastLogicalChannel, storage, 1).Create(info)
+        Dim second = ReadOnce(provider)
+        Dim third = ReadOnce(provider)
+        Dim fourth = ReadOnce(provider)
+
+        Assert.AreEqual(0.75, second.Last(), 0.01)
+        Assert.AreEqual(0.5, third.Last(), 0.01)
+        Assert.IsTrue(fourth.All(Function(s) Math.Abs(s - 0.5F) <= 0.0001F))
+
+        Dim all As New List(Of Single) From {first.Last()}
+        all.AddRange(second)
+        all.AddRange(third)
+        all.AddRange(fourth)
+        Assert.IsTrue(MaxStep(all.ToArray()) <= 0.001F, $"Largest step {MaxStep(all.ToArray())}")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_Glide300ms_RampOverGlide()
+        UseConfig(30)
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 12), info)
+        Dim first = ReadOnce(provider)
+
+        info.GlideMilliseconds = 300
+        info.Volume = 0.5F
+        info.CoefficientGenerator = New PanningCoefficientGeneratorFactory(storage.LastLogicalChannel, storage, 1).Create(info)
+        Dim second = ReadOnce(provider)
+        Dim third = ReadOnce(provider)
+        Dim fourth = ReadOnce(provider)
+
+        Assert.AreEqual(1 - 0.5 * 4410 / 13230, second.Last(), 0.01)
+        Assert.AreEqual(0.5, fourth.Last(), 0.01)
+
+        Dim all As New List(Of Single) From {first.Last()}
+        all.AddRange(second)
+        all.AddRange(third)
+        all.AddRange(fourth)
+        Assert.IsTrue(MaxStep(all.ToArray()) <= 0.001F, $"Largest step {MaxStep(all.ToArray())}")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_ChangeWithoutGlide_ConfiguredBlend()
+        UseConfig(50)
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 12), info)
+        ReadOnce(provider)
+
+        info.GlideMilliseconds = 0
+        info.Volume = 0.5F
+        info.CoefficientGenerator = New PanningCoefficientGeneratorFactory(storage.LastLogicalChannel, storage, 1).Create(info)
+        Dim second = ReadOnce(provider)
+
+        For idx = 2205 To second.Length - 1
+            Assert.AreEqual(0.5, second(idx), 0.0001, $"Sample {idx}")
+        Next
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_GlideThenManualChange_ConfiguredBlend()
+        UseConfig(30)
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 12), info)
+        ReadOnce(provider)
+
+        info.GlideMilliseconds = 100
+        info.Volume = 0.5F
+        info.CoefficientGenerator = New PanningCoefficientGeneratorFactory(storage.LastLogicalChannel, storage, 1).Create(info)
+        ReadOnce(provider)
+        ReadOnce(provider)
+
+        info.GlideMilliseconds = 0
+        info.Volume = 1
+        info.CoefficientGenerator = New PanningCoefficientGeneratorFactory(storage.LastLogicalChannel, storage, 1).Create(info)
+        Dim next4 = ReadOnce(provider)
+
+        For idx = 1323 To next4.Length - 1
+            Assert.AreEqual(1, next4(idx), 0.0001, $"Sample {idx}")
+        Next
+    End Sub
+
+
+    <TestMethod>
     Public Sub VolumeProvider_Fade100ms_SilentAfter4410Frames()
         UseConfig(100, 100)
         Dim storage As New TestAudioEnvironmentStorage("1")

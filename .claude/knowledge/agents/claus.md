@@ -602,6 +602,19 @@
   `ProjectToAudience` and the layouters' triangles are no longer used by playback (only `GetLayouter(..).Room` and
   the editor's division view). The factory ignores the link's mapping panning in 3D (share 1/sqrt(N) per channel)
   but keeps its channel selection, volume, phase and delay (`SoundPositionUtility.GetOutputVolume`).
+- Effect glide (2026-12-27): an update by a running effect (`PlayerActionFile.SetEffectiveVolume` /
+  `SetEffectivePosition` with a sender) sets `AudioPlaybackInfo.GlideMilliseconds` = `IVolumeConfiguration.
+  EffectStepMilliseconds` (the playback tick); `VolumeProvider.GetChangeFrames` ramps it over Max(blend, glide, 2 x
+  largest read). Own property changes (volume, balance, X/Y/Z, mute) pass 0 = the configured blend. Before it, C main's
+  pan was a staircase in the loopback: 30 ms ramps and 120-270 ms holds, steps at read times (Wave Out reads its two
+  150 ms buffers sometimes back to back, and the effect follows `PlayPosition`, which moves with the reads), the last
+  step 0.117 -> 0 (the 2D square-root law falls steeply at the hard side).
+- The user's default endpoint since 2026-12-27 evening is "Headset Earphone (Jabra Link 370)": a USB dongle (VID
+  0B0E PID 245E) with a Bluetooth link to the headset; loopback shows exact levels (no APO). The dongle's hardware
+  meter follows the engine within 30-50 ms; anything after the dongle (link wake, close) is invisible to every probe.
+  `C:\Temp\next-player\end-click\round1\harness\MeterProbe.exe <s> <out> <pid> [keepalive]` polls endpoint and session
+  meters (~16 ms) and can hold a silent stream; `Env.exe <wav> <time> <s> <ms>` prints a peak envelope;
+  `run-cap.ps1` / `run-meter.ps1 -Press '<s>:<tip>[|<name>]'` press items while recording.
 - `Room3D` has no `Imports`: an attribute needs its namespace (`<ComponentModel.DefaultValue(...)>`).
 - Gains harness without a build of the app: `C:\Temp\next-player\distance-panning\round1\build-run.ps1` copies
   `PlayerTests\bin\Debug\*.dll`, compiles `DistGains.cs` with the VS 18 csc (x86) and writes `gains.txt` (per output

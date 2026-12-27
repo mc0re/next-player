@@ -105,6 +105,12 @@ Public Class AppConfiguration
         New PropertyMetadata(CInt(0.1 * MillisecondsInSecond), AddressOf PlaybackTickChanged))
 
 
+    ''' <summary>
+    ''' The value for the player threads, which cannot read the dependency property.
+    ''' </summary>
+    Private mPlaybackTick As Integer = CInt(0.1 * MillisecondsInSecond)
+
+
     ' ReSharper disable once MemberCanBeInternal
     <Category("Common Properties"), Description("Time and playback progress update interval (milliseconds)")>
     Public Property PlaybackTick As Integer
@@ -119,8 +125,17 @@ Public Class AppConfiguration
 
     Private Shared Sub PlaybackTickChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
         Dim this = CType(obj, AppConfiguration)
+        this.mPlaybackTick = CInt(args.NewValue)
         this.SaveIfNeeded(Function() this.PlaybackTick)
     End Sub
+
+
+    ''' <remarks>Read on any thread: the playback tick, from <see cref="PlaybackTick"/>.</remarks>
+    Public ReadOnly Property EffectStepMilliseconds As Integer Implements IVolumeConfiguration.EffectStepMilliseconds
+        Get
+            Return mPlaybackTick
+        End Get
+    End Property
 
 #End Region
 
@@ -312,7 +327,7 @@ Public Class AppConfiguration
 
 
     ''' <remarks>Read on any thread; set on the UI thread. A start after the change uses it.</remarks>
-    <Category("Common Properties"), Description("How long a start and a change of volume, panning or mute blend in [ms]")>
+    <Category("Common Properties"), Description("How long a start and a manual change of volume, panning or mute blend in [ms]")>
     Public Property VolumeBlendMilliseconds As Integer Implements IVolumeConfiguration.VolumeBlendMilliseconds
         Get
             Return mVolumeBlendMilliseconds

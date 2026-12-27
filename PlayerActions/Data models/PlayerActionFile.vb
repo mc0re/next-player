@@ -470,7 +470,7 @@ Public Class PlayerActionFile
         End If
 
         mEffectiveVolume = newVolume
-        SetEffectivePlayerParameters()
+        SetEffectivePlayerParameters(sender IsNot Nothing)
         RaisePropertyChanged(Function() EffectiveVolume)
     End Sub
 
@@ -576,7 +576,7 @@ Public Class PlayerActionFile
         End If
 
         mEffectivePosition = position
-        SetEffectivePlayerParameters()
+        SetEffectivePlayerParameters(sender IsNot Nothing)
         RaisePropertyChanged(Function() EffectivePosition)
     End Sub
 
@@ -966,7 +966,7 @@ Public Class PlayerActionFile
                             mPlayer.PlaybackInfo = New AudioPlaybackInfo With {
                                 .ActionName = Name
                             }
-                            SetPlaybackInfo(Volume, OwnPosition)
+                            SetPlaybackInfo(Volume, OwnPosition, 0)
                             SetPlayPosition(position)
                         End Sub)
 
@@ -1147,11 +1147,15 @@ Public Class PlayerActionFile
     ''' <summary>
     ''' Set volume and other flags during playback.
     ''' </summary>
-    Private Sub SetEffectivePlayerParameters()
+    ''' <param name="isEffectUpdate">Whether a running effect changed the value: it glides to the next update.</param>
+    Private Sub SetEffectivePlayerParameters(Optional isEffectUpdate As Boolean = False)
         If mPlayer Is Nothing Then Return
 
         Dim position = EffectivePosition
-        mPlayer.Execute(Sub() SetPlaybackInfo(CSng(EffectiveVolume), position))
+        Dim glideMs = If(isEffectUpdate,
+                         If(InterfaceMapper.GetImplementation(Of IVolumeConfiguration)(True)?.EffectStepMilliseconds, 0),
+                         0)
+        mPlayer.Execute(Sub() SetPlaybackInfo(CSng(EffectiveVolume), position, glideMs))
     End Sub
 
 
@@ -1162,10 +1166,12 @@ Public Class PlayerActionFile
     ''' The one place the balance is limited to -1..1 (panning effects may stack beyond); coordinates are passed as
     ''' they are, beyond -1..1 the sound is outside the room.
     ''' </remarks>
-    Private Sub SetPlaybackInfo(actualVolume As Single, position As SoundPosition)
+    ''' <param name="glideMs">How long the change glides [ms]; 0: the configured blend.</param>
+    Private Sub SetPlaybackInfo(actualVolume As Single, position As SoundPosition, glideMs As Integer)
         If mPlayer Is Nothing Then Return
 
         With mPlayer.PlaybackInfo
+            .GlideMilliseconds = glideMs
             .IsMuted = IsMuted
             .Volume = actualVolume
 

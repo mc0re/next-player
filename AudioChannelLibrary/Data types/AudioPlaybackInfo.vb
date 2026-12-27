@@ -147,6 +147,18 @@ Public Class AudioPlaybackInfo
 #End Region
 
 
+#Region " GlideMilliseconds property "
+
+    ''' <summary>
+    ''' How long the changes made now glide [ms]: an update of a running effect glides until the next one comes;
+    ''' 0: the configured blend of a start or a manual change.
+    ''' </summary>
+    ''' <remarks>Set before the change it belongs to; a change of it alone is not announced.</remarks>
+    Public Property GlideMilliseconds As Integer
+
+#End Region
+
+
 #Region " CoefficientGenerator property "
 
     Private mCoefficientGenerator As ICoefficientGenerator

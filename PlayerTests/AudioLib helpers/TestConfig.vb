@@ -16,6 +16,9 @@ Public Class TestConfig
 	Public Property VolumeBlendMilliseconds As Integer = 100 Implements IVolumeConfiguration.VolumeBlendMilliseconds
 
 
+	Public Property EffectStepMilliseconds As Integer = 100 Implements IVolumeConfiguration.EffectStepMilliseconds
+
+
 	Public Property StopFadeMilliseconds As Integer = 30 Implements IVolumeConfiguration.StopFadeMilliseconds
 
 End Class

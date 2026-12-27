@@ -928,6 +928,82 @@ Public Class PanningEffectFileTest
 #End Region
 
 
+#Region " Glide of effect updates "
+
+    <TestMethod>
+    Public Sub PlaybackInfo_PanEffectUpdate_GlidesOverEffectStep()
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, -1), Pt(1000, 1))
+        Attach(file, pan)
+        StartFile(file)
+        StartEffects(pan)
+
+        Tick(file, 500, pan)
+
+        Assert.AreEqual(100, mPlayer.PlaybackInfo.GlideMilliseconds)
+        Assert.AreEqual(0.0F, mPlayer.PlaybackInfo.Panning, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaybackInfo_VolumeEffectUpdate_GlidesOverEffectStep()
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        Dim level = CreateVolume(EffectOperationTypes.Assign, 0.3F)
+        Attach(file, level)
+        StartFile(file)
+        StartEffects(level)
+
+        Tick(file, 100, level)
+
+        Assert.AreEqual(100, mPlayer.PlaybackInfo.GlideMilliseconds)
+        Assert.AreEqual(0.3F, mPlayer.PlaybackInfo.Volume, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaybackInfo_OwnBalanceChangedDuringEffect_NoGlide()
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, -1), Pt(1000, 1))
+        Attach(file, pan)
+        StartFile(file)
+        StartEffects(pan)
+        Tick(file, 500, pan)
+
+        file.Balance = 0.3
+
+        Assert.AreEqual(0, mPlayer.PlaybackInfo.GlideMilliseconds)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaybackInfo_OwnVolumeChanged_NoGlide()
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        StartFile(file)
+
+        file.Volume = 0.5F
+
+        Assert.AreEqual(0, mPlayer.PlaybackInfo.GlideMilliseconds)
+        Assert.AreEqual(0.5F, mPlayer.PlaybackInfo.Volume, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaybackInfo_EffectStepFromConfiguration_Used()
+        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig With {.EffectStepMilliseconds = 40})
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        Dim level = CreateVolume(EffectOperationTypes.Assign, 0.3F)
+        Attach(file, level)
+        StartFile(file)
+        StartEffects(level)
+
+        Tick(file, 100, level)
+
+        Assert.AreEqual(40, mPlayer.PlaybackInfo.GlideMilliseconds)
+    End Sub
+
+#End Region
+
+
 #Region " Utility "
 
     Private Shared Function Pt(timeMs As Double, y As Single) As AutomationPoint

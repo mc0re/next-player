@@ -100,14 +100,14 @@
             <TabItem Style="{DynamicResource TabItemStyle}" Header="Audio output">
                 <ScrollViewer Style="{DynamicResource ScrollViewerAutoStyle}">
                     <StackPanel>
-                        <DockPanel ToolTip="A start and a change of volume, panning or mute come in gradually over this time; 0: at once">
+                        <DockPanel ToolTip="A start and a manual change of volume, panning or mute come in gradually over this time; 0: at once. Effects glide from one update to the next">
                             <xctk:IntegerUpDown DockPanel.Dock="Right" Style="{DynamicResource IntegerUpDownStyle}"
 												Minimum="0" Maximum="2000" Increment="10"
 												Value="{res:ConfigBinding VolumeBlendMilliseconds}"/>
 
                             <TextBlock Style="{DynamicResource MainTextStyle}"
-										HorizontalAlignment="Right" VerticalAlignment="Center"
-										Text="Blend of a start or volume change [ms]"/>
+										HorizontalAlignment="Left" VerticalAlignment="Center"
+										Text="Blend of a start or a manual change [ms]"/>
                         </DockPanel>
 
                         <DockPanel ToolTip="Pause, resume and stop fade out or in over this time, so a sound is not cut off; 0: at once (may click)">
@@ -116,7 +116,7 @@
 												Value="{res:ConfigBinding StopFadeMilliseconds}"/>
 
                             <TextBlock Style="{DynamicResource MainTextStyle}"
-										HorizontalAlignment="Right" VerticalAlignment="Center"
+										HorizontalAlignment="Left" VerticalAlignment="Center"
 										Text="Fade of pause and stop [ms]"/>
                         </DockPanel>
 

@@ -185,6 +185,17 @@ three entries below are design notes that stay, by design, not changed:
   effect row that starts with its track waits there until the track's output has opened (0.1 to 0.9 s on the first
   start of a process; the warm-up shortens it). A queued variant of `IAudioPlayer.Execute` would remove the wait.
   Reading, Claus.
+- Output devices stop between sounds: every end closes the file's device streams, so with nothing else playing the
+  Windows endpoint stops after each sound and starts again with the next. On the user's headset (Jabra Link 370, a
+  USB dongle with a Bluetooth link to the headset) the user heard a click at the end of "A main", late first sounds
+  of sections F and G and "A main" starting about 3 s after its row showed playing. Measured 2026-12-27
+  (`C:\Temp\next-player\end-click\round1`): the engine mix (WASAPI loopback) has the sound 0.09 to 0.15 s after the
+  "Started" log line and the file's own 10 ms end fade without a step; the dongle's hardware meter follows the
+  engine within 30 to 50 ms. So the signal reaches the dongle on time, and what is lost or added lies behind it (the
+  dongle's link waking and closing). Not proven by ear: `listen-ab.ps1` there plays section F twice, the second
+  time with a silent stream keeping the endpoint running. If the symptoms go with it, a fix in the player: keep one
+  silent stream per used output device open while the playlist is active (it also makes later opens faster).
+  Decision for the user. Claus.
 - A numbered parallel pressed while paused starts again from its start point (not where it was paused) while the
   rest stays paused, and "Resume" does not resume it again (`PlayStopParallelCommandExecuted`; pinned by
   `PlayParallel_PausedParallel_StartsAgainPauseKept`). By design, not changed (user, 2026-12-27: restarting is

@@ -84,7 +84,8 @@ Public Class VolumeProvider
 
 
     ''' <summary>
-    ''' Guards <see cref="mCurrentCoef"/>, <see cref="mIsCoefChanged"/> and <see cref="mHasOutput"/>:
+    ''' Guards <see cref="mCurrentCoef"/>, <see cref="mIsCoefChanged"/>, <see cref="mGlideMilliseconds"/> and
+    ''' <see cref="mHasOutput"/>:
     ''' they are changed on the thread of a setting change and read on the audio thread.
     ''' </summary>
     Private ReadOnly mCoefLock As New Object()
@@ -100,6 +101,13 @@ Public Class VolumeProvider
     ''' Whether <see cref="mCurrentCoef"/> changed since the audio thread took it.
     ''' </summary>
     Private mIsCoefChanged As Boolean
+
+
+    ''' <summary>
+    ''' How long the change to <see cref="mCurrentCoef"/> glides [ms] (<see cref="AudioPlaybackInfo.GlideMilliseconds"/>);
+    ''' 0: the configured blend.
+    ''' </summary>
+    Private mGlideMilliseconds As Integer
 
 
     ''' <summary>
@@ -122,7 +130,14 @@ Public Class VolumeProvider
 
 
     ''' <summary>
-    ''' The length of a blend in frames (<see cref="IVolumeConfiguration.VolumeBlendMilliseconds"/>); 0: none.
+    ''' The length of the blend in progress in frames.
+    ''' </summary>
+    Private mBlendLength As Integer
+
+
+    ''' <summary>
+    ''' The length of the blend of a start or a manual change in frames
+    ''' (<see cref="IVolumeConfiguration.VolumeBlendMilliseconds"/>); 0: none.
     ''' </summary>
     Private ReadOnly mBlendFrames As Integer
 
@@ -417,20 +432,22 @@ Public Class VolumeProvider
         ' A change blends in from what is heard now; the first samples come up from silence
         Dim curCoef As ChannelModifierCollection
         Dim isChanged As Boolean
+        Dim glideMs As Integer
         Dim hadOutput As Boolean
 
         SyncLock mCoefLock
             curCoef = mCurrentCoef
             isChanged = mIsCoefChanged
             mIsCoefChanged = False
+            glideMs = mGlideMilliseconds
             hadOutput = mHasOutput
             mHasOutput = mHasOutput OrElse framesRead > 0
         End SyncLock
 
         If Not hadOutput Then
-            StartBlend(sSilence, curCoef)
+            StartBlend(sSilence, curCoef, mBlendFrames)
         ElseIf isChanged Then
-            StartBlend(GetBlendedCoefficients(), curCoef)
+            StartBlend(GetBlendedCoefficients(), curCoef, GetChangeFrames(glideMs))
         End If
 
         Dim isAudible = curCoef.Count > 0 OrElse mBlendFrom IsNot Nothing
@@ -505,9 +522,9 @@ Public Class VolumeProvider
         framesRead As Integer, buffer As Single(), offset As Integer, curCoef As ChannelModifierCollection
     )
         For frameIdx = 0 To framesRead - 1
-            ' To not have jumps in volume and panning, a change blends in over the configured time
+            ' To not have jumps in volume and panning, a change blends in or glides
             Dim coefList = If(mBlendFrom Is Nothing, curCoef,
-                curCoef.Transition(mBlendFrom, CSng(mBlendFrame + frameIdx) / mBlendFrames))
+                curCoef.Transition(mBlendFrom, CSng(mBlendFrame + frameIdx) / mBlendLength))
 
             Dim readIdx = frameIdx * mNofSourceChannels
             Dim outputSample As Single = 0
@@ -664,25 +681,44 @@ Public Class VolumeProvider
 
         Dim isSilent = info.IsMuted OrElse Not link.IsEnabled OrElse Not dest.IsEnabled
         Dim newCoef = If(isSilent, sSilence, info.CoefficientGenerator.Generate(dest.Channel))
+        Dim glideMs = info.GlideMilliseconds
 
         ReportDelayOutOfRange(newCoef, dest)
 
         SyncLock mCoefLock
             mCurrentCoef = newCoef
             mIsCoefChanged = True
+            mGlideMilliseconds = glideMs
         End SyncLock
     End Sub
 
 
     ''' <summary>
-    ''' Begin a blend from <paramref name="fromCoef"/> to <paramref name="toCoef"/>; none when blends are off.
+    ''' Begin a blend of <paramref name="frames"/> from <paramref name="fromCoef"/> to <paramref name="toCoef"/>; none
+    ''' when it has no length.
     ''' </summary>
     ''' <remarks>Audio thread.</remarks>
-    Private Sub StartBlend(fromCoef As ChannelModifierCollection, toCoef As ChannelModifierCollection)
-        mBlendFrom = If(mBlendFrames > 0, fromCoef, Nothing)
+    Private Sub StartBlend(fromCoef As ChannelModifierCollection, toCoef As ChannelModifierCollection, frames As Integer)
+        mBlendFrom = If(frames > 0, fromCoef, Nothing)
         mBlendFrame = 0
+        mBlendLength = frames
         mBlendTarget = toCoef
     End Sub
+
+
+    ''' <summary>
+    ''' The length of the blend of a change in frames: the configured blend, or for a glide (an update of a running
+    ''' effect) until the next update can be heard.
+    ''' </summary>
+    ''' <remarks>
+    ''' Audio thread. A glide lasts at least two of the largest reads: a device that hands back its two buffers together
+    ''' reads twice in a row, and a glide shorter than that would hold between the updates (a staircase).
+    ''' </remarks>
+    Private Function GetChangeFrames(glideMs As Integer) As Integer
+        If glideMs <= 0 Then Return mBlendFrames
+
+        Return Math.Max(Math.Max(mBlendFrames, MillisecondsToFrames(LimitMilliseconds(glideMs))), 2 * mMaxReadFrames)
+    End Function
 
 
     ''' <summary>
@@ -692,7 +728,7 @@ Public Class VolumeProvider
     Private Function GetBlendedCoefficients() As ChannelModifierCollection
         If mBlendFrom Is Nothing Then Return If(mBlendTarget, sSilence)
 
-        Return mBlendTarget.Transition(mBlendFrom, CSng(mBlendFrame) / mBlendFrames)
+        Return mBlendTarget.Transition(mBlendFrom, CSng(mBlendFrame) / mBlendLength)
     End Function
 
 
@@ -705,7 +741,7 @@ Public Class VolumeProvider
 
         mBlendFrame += frames
 
-        If mBlendFrame >= mBlendFrames Then
+        If mBlendFrame >= mBlendLength Then
             mBlendFrom = Nothing
         End If
     End Sub

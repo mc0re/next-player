@@ -77,8 +77,10 @@ Public Class FilePlaybackTest
         InterfaceMapper.SetInstance(Of IEffectGenerator)(New EffectGenerator())
         InterfaceMapper.SetInstance(Of ILogger)(New LoggerConfiguration().CreateLogger())
         InterfaceMapper.SetInstance(Of IMessageLog)(New TestMessageLog())
-        ' A change blends in over one read of 20 ms, as the level helpers read
-        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig With {.VolumeBlendMilliseconds = 20})
+        ' A change blends in over one read of 20 ms, an effect's update glides over two (its step 20 ms), as the level
+        ' helpers read
+        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(
+            New TestConfig With {.VolumeBlendMilliseconds = 20, .EffectStepMilliseconds = 20})
         InterfaceMapper.SetInstance(Of ITestDataWriter)(Nothing)
 
         Dim timeService As New TestTimeService()
@@ -337,8 +339,8 @@ Public Class FilePlaybackTest
 
 
     ''' <summary>
-    ''' The level the output plays on its device channel now: the last sample of the second of two reads (the first
-    ''' ramps to the new gains).
+    ''' The level the output plays on its device channel now: the last sample of the second of two reads (an effect's
+    ''' update glides over both).
     ''' </summary>
     Private Shared Function LastSampleLevel(output As TestFailingOutputInterface, deviceChannel As Integer) As Single
         Dim provider = output.Players.Last().Provider
@@ -360,9 +362,11 @@ Public Class FilePlaybackTest
 
 
     ''' <summary>
-    ''' Read both outputs past the ramp to their current gains, then the levels of one more read of each.
+    ''' Read both outputs past the glide to their current gains (two reads), then the levels of one more read of each.
     ''' </summary>
     Private Function MeasureLevels() As OutputLevel()
+        ReadOutput(mLeft)
+        ReadOutput(mRight)
         ReadOutput(mLeft)
         ReadOutput(mRight)
         ReadLevels()

@@ -27,14 +27,14 @@ Public Class VolumeProvider
     ''' <summary>
     ''' The blend of a start and of a change of volume, panning or mute (ms) without a configuration.
     ''' </summary>
-    Public Const DefaultBlendMilliseconds As Integer = 150
+    Public Const DefaultBlendMilliseconds As Integer = 30
 
 
     ''' <summary>
     ''' The fade of a pause, a resume and a stop (ms) without a configuration: long enough that a cut in the middle of
     ''' a wave does not click, short enough to be heard as immediate.
     ''' </summary>
-    Public Const DefaultFadeMilliseconds As Integer = 30
+    Public Const DefaultFadeMilliseconds As Integer = 20
 
 
     ''' <summary>

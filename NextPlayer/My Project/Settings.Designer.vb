@@ -163,7 +163,7 @@ Partial Friend NotInheritable Class MySettings
 
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("150")>  _
+     Global.System.Configuration.DefaultSettingValueAttribute("30")>  _
     Public Property VolumeBlendMilliseconds() As Integer
         Get
             Return CType(Me("VolumeBlendMilliseconds"),Integer)
@@ -175,7 +175,7 @@ Partial Friend NotInheritable Class MySettings
 
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("30")>  _
+     Global.System.Configuration.DefaultSettingValueAttribute("20")>  _
     Public Property StopFadeMilliseconds() As Integer
         Get
             Return CType(Me("StopFadeMilliseconds"),Integer)

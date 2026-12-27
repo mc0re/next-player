@@ -38,8 +38,8 @@ public class FakeConfig : Common.IConfiguration {
     public float VolumePrecision { get; set; }
     public float BalancePrecision { get; set; }
     public System.TimeSpan DefaultDuration { get; set; }
-    public int VolumeBlendMilliseconds { get { return 150; } }
-    public int StopFadeMilliseconds { get { return 30; } }
+    public int VolumeBlendMilliseconds { get { return 30; } }
+    public int StopFadeMilliseconds { get { return 20; } }
 }
 '@
 

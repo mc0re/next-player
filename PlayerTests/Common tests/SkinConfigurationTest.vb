@@ -268,6 +268,98 @@ Public Class SkinConfigurationTest
         Assert.AreEqual(saved.ActiveTextColor, skin.ActiveTextColor)
     End Sub
 
+
+    <TestMethod>
+    Public Sub HasUnsavedChanges_New_False()
+        Dim skin As New SkinConfiguration()
+
+        Assert.IsFalse(skin.HasUnsavedChanges)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub HasUnsavedChanges_Change_True()
+        Dim skin As New SkinConfiguration()
+
+        skin.PlayFromMarkColor = Color.FromRgb(1, 2, 3)
+
+        Assert.IsTrue(skin.HasUnsavedChanges)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub HasUnsavedChanges_SameValue_False()
+        Dim skin As New SkinConfiguration()
+
+        skin.PlayFromMarkColor = skin.PlayFromMarkColor
+
+        Assert.IsFalse(skin.HasUnsavedChanges)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub HasUnsavedChanges_AfterLoad_False()
+        Dim ignored As IList(Of String) = Nothing
+
+        Dim skin = LoadSkin(File.ReadAllText(SkinFilePath("Rainbow")), ignored)
+
+        Assert.IsFalse(skin.HasUnsavedChanges)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub HasUnsavedChanges_ChangeAfterLoad_True()
+        Dim ignored As IList(Of String) = Nothing
+        Dim skin = LoadSkin(File.ReadAllText(SkinFilePath("Rainbow")), ignored)
+
+        skin.MainTextColor = Color.FromRgb(1, 2, 3)
+
+        Assert.IsTrue(skin.HasUnsavedChanges)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub HasUnsavedChanges_LoadAfterChange_False()
+        Dim skin As New SkinConfiguration()
+        skin.PlayFromMarkColor = Color.FromRgb(1, 2, 3)
+
+        Using strm As New MemoryStream(Encoding.UTF8.GetBytes(File.ReadAllText(SkinFilePath("DarkSkin"))))
+            skin.Load(strm)
+        End Using
+
+        Assert.IsFalse(skin.HasUnsavedChanges)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub HasUnsavedChanges_AfterSave_False()
+        Dim skin As New SkinConfiguration()
+        skin.PlayFromMarkColor = Color.FromRgb(1, 2, 3)
+
+        Using strm As New MemoryStream()
+            skin.Save(strm)
+        End Using
+
+        Assert.IsFalse(skin.HasUnsavedChanges)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SkinSave_HasUnsavedChanges_NotWritten()
+        Dim skin As New SkinConfiguration()
+        skin.PlayFromMarkColor = Color.FromRgb(1, 2, 3)
+        Dim bytes As Byte()
+
+        Using strm As New MemoryStream()
+            skin.Save(strm)
+            bytes = strm.ToArray()
+        End Using
+
+        Dim xml = Encoding.UTF8.GetString(bytes)
+
+        Assert.IsFalse(xml.Contains("HasUnsavedChanges"))
+    End Sub
+
 #End Region
 
 

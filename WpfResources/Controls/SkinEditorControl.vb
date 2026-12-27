@@ -60,36 +60,12 @@ Public Class SkinEditorControl
 #Region " Save and load commands "
 
     ''' <summary>
-    ''' Save to a file.
+    ''' Save to a file, which becomes the current skin.
     ''' </summary>
     Private Sub SaveCommandExecute(param As Object)
-        Dim dlg As New Microsoft.Win32.SaveFileDialog() With {
-            .DefaultExt = SkinDefaultExtension,
-            .Filter = SkinExtensionFilter,
-            .CheckPathExists = True,
-            .CheckFileExists = False,
-            .OverwritePrompt = True
-        }
-
-        SuggestFile(dlg, GetSuggestedSkinFile(mLastSkinFile,
-            InterfaceMapper.GetImplementation(Of IConfiguration)(True)?.CurrentSkinPath))
-
-        ' Show open file dialog box 
-        Dim result? As Boolean = dlg.ShowDialog()
-
-        ' Process open file dialog box results 
-        If result <> True Then Return
-
-        Try
-            Using fstr = File.Create(dlg.FileName)
-                Skin.Save(fstr)
-            End Using
-
-            mLastSkinFile = dlg.FileName
-
-        Catch ex As Exception
-            InterfaceMapper.GetImplementation(Of IMessageLog).LogFileError(ex.Message)
-        End Try
+        If SaveToFile(Skin, Window.GetWindow(Me)) Then
+            SetDefaultSkinCommand.RaiseCanExecuteChanged()
+        End If
     End Sub
 
 
@@ -146,13 +122,56 @@ Public Class SkinEditorControl
 #Region " API "
 
     ''' <summary>
-    ''' The skin file the save dialog suggests: the one loaded or saved last in this session, else the current skin's file.
+    ''' Ask for a file, save <paramref name="skin"/> to it and make that file the current skin.
+    ''' </summary>
+    ''' <param name="owner">Owner of the file dialog; Nothing for the active window.</param>
+    ''' <returns>False when the dialog was cancelled or the file could not be written.</returns>
+    Public Shared Function SaveToFile(skin As SkinConfiguration, owner As Window) As Boolean
+        Dim dlg As New Microsoft.Win32.SaveFileDialog() With {
+            .DefaultExt = SkinDefaultExtension,
+            .Filter = SkinExtensionFilter,
+            .CheckPathExists = True,
+            .CheckFileExists = False,
+            .OverwritePrompt = True
+        }
+
+        SuggestFile(dlg, GetSuggestedSkinFile(mLastSkinFile,
+            InterfaceMapper.GetImplementation(Of IConfiguration)(True)?.CurrentSkinPath,
+            AppDomain.CurrentDomain.BaseDirectory,
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)))
+
+        Dim result? As Boolean = If(owner Is Nothing, dlg.ShowDialog(), dlg.ShowDialog(owner))
+        If result <> True Then Return False
+
+        Try
+            Using fstr = File.Create(dlg.FileName)
+                skin.Save(fstr)
+            End Using
+
+            mLastSkinFile = dlg.FileName
+            InterfaceMapper.GetImplementation(Of IConfiguration).CurrentSkinPath = dlg.FileName
+            Return True
+
+        Catch ex As Exception
+            InterfaceMapper.GetImplementation(Of IMessageLog).LogFileError(ex.Message)
+            Return False
+        End Try
+    End Function
+
+
+    ''' <summary>
+    ''' The skin file the save dialog suggests: the one loaded or saved last in this session, else the current skin's
+    ''' file. A file in the application's folder (a skin installed with the player) is suggested under its name in
+    ''' <paramref name="userFolder"/>, so that it is not replaced by mistake.
     ''' </summary>
     ''' <returns>Nothing when there is none (the default skin).</returns>
-    Public Shared Function GetSuggestedSkinFile(lastFile As String, currentSkinPath As String) As String
+    Public Shared Function GetSuggestedSkinFile(lastFile As String, currentSkinPath As String, appFolder As String,
+                                                userFolder As String) As String
         Dim file = If(lastFile, currentSkinPath)
+        If String.IsNullOrWhiteSpace(file) Then Return Nothing
+        If Not IsInFolder(file, appFolder) Then Return file
 
-        Return If(String.IsNullOrWhiteSpace(file), Nothing, file)
+        Return Path.Combine(If(userFolder, String.Empty), Path.GetFileName(file))
     End Function
 
 
@@ -169,6 +188,29 @@ Public Class SkinEditorControl
             dlg.InitialDirectory = folder
         End If
     End Sub
+
+#End Region
+
+
+#Region " Utility "
+
+    ''' <summary>
+    ''' Whether <paramref name="file"/> lies in <paramref name="folder"/> or below it.
+    ''' </summary>
+    Private Shared Function IsInFolder(file As String, folder As String) As Boolean
+        If String.IsNullOrWhiteSpace(folder) Then Return False
+
+        Try
+            Dim root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) &
+                Path.DirectorySeparatorChar
+
+            Return Path.GetFullPath(file).StartsWith(root, StringComparison.OrdinalIgnoreCase)
+
+        Catch ex As Exception When TypeOf ex Is ArgumentException OrElse TypeOf ex Is NotSupportedException OrElse
+                                   TypeOf ex Is PathTooLongException
+            Return False
+        End Try
+    End Function
 
 #End Region
 

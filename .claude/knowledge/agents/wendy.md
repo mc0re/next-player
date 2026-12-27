@@ -349,9 +349,22 @@
   step, plus the Appearance tab's button row and check box): `C:\Temp\next-player\skin-editor-c\scripts\probe-toggles.ps1`
   (registers a writable `IConfiguration.Skin` fake in `$PreLoad`: the editor's style binds `DataContext` two-way).
 - Skin file dialogs (`SkinEditorControl`): the save dialog suggests the file loaded or saved last in the session,
-  else `CurrentSkinPath` (`GetSuggestedSkinFile`, `SuggestFile`, tested in `SkinEditorControlTest`); saving does not
-  make the saved file the current skin, and skin edits are not stored anywhere else (lost at restart unless saved
-  and loaded).
+  else `CurrentSkinPath`; a file under the application folder (`AppDomain.CurrentDomain.BaseDirectory`: the shipped
+  `Black and white.tps`, `Rainbow.tps`; DarkSkin is a resource without a file) is suggested under its name in the
+  user's Documents (`GetSuggestedSkinFile`, `SuggestFile`, tested in `SkinEditorControlTest`). `SaveToFile` (shared,
+  also used by the settings window) writes the file and sets `CurrentSkinPath`, which saves the settings and reloads
+  the skin from the file. Unsaved edits: `SkinConfiguration.HasUnsavedChanges` (any `PropertyChanged` outside
+  `Load`; `Load` and `Save` clear it; read-only and `Hidden`, so not in the `.tps`).
+- Settings window close with unsaved skin edits: `SettingsWindow.ResolveSkinChanges` asks with `ContentModifiedWindow`
+  (message, captions and tool tips are dependency properties; the defaults are the playlist's question). Checked
+  off-screen: an owned window gets NO `Closing` when its owner closes, only `Closed` (owner `Closing` first), so
+  `PlayerWindow.OnWindowClosing` calls `ResolveSkinChanges` for open settings windows itself and cancels the close on
+  "Cancel" (scratch `owned-close.ps1`: two off-screen windows, `ShowActivated=False`, Loaded + Background close;
+  `ContentRendered` never came on this machine's desktop and the script hung).
+- Showing the skin editor writes nothing back to the skin (no `PropertyChanged` after a load in any of the three
+  skins), so opening the Appearance tab does not count as an edit: checked off-screen with
+  `C:\Temp\next-player\skin-save-question\round1\scripts\probe-dirty.ps1 -Bin <copy of bin\Debug>` (app-load, real
+  `SkinEditorStyle`).
 - Effect graph points in Black and white: `Outline` disc of `BackgroundBrush` behind the ring when point and graph
   colours are alike (`PointControlTemplate`).
 - Settings, tab "Voice control": template in `VoiceControlLibrary/Skins/VoiceConfiguration.xaml`. "Allow voice control"

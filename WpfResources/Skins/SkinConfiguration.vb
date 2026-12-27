@@ -1174,10 +1174,48 @@ Public Class SkinConfiguration
 #End Region
 
 
+#Region " HasUnsavedChanges read-only property "
+
+	Private mHasUnsavedChanges As Boolean
+
+
+	''' <summary>
+	''' True while a file is being loaded: its settings do not count as changes.
+	''' </summary>
+	Private mIsLoading As Boolean
+
+
+	''' <summary>
+	''' Whether a setting has changed since the skin was last loaded or saved.
+	''' </summary>
+	<DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
+	Public ReadOnly Property HasUnsavedChanges As Boolean
+		Get
+			Return mHasUnsavedChanges
+		End Get
+	End Property
+
+#End Region
+
+
+#Region " Event listeners "
+
+	''' <summary>
+	''' A setting changed outside a load: the skin has unsaved changes.
+	''' </summary>
+	Private Sub SettingChangedHandler(sender As Object, args As PropertyChangedEventArgs) Handles Me.PropertyChanged
+		If mIsLoading Then Return
+
+		mHasUnsavedChanges = True
+	End Sub
+
+#End Region
+
+
 #Region " Stream load / save operations "
 
 	''' <summary>
-	''' Save skin to a stream as XML.
+	''' Save skin to a stream as XML; the skin then has no unsaved changes.
 	''' </summary>
 	Public Sub Save(strm As Stream)
 		Dim xmlStr = Markup.XamlWriter.Save(Me).Replace(" ", vbCrLf & vbTab)
@@ -1185,12 +1223,15 @@ Public Class SkinConfiguration
 		Using strw As New StreamWriter(strm)
 			strw.Write(xmlStr)
 		End Using
+
+		mHasUnsavedChanges = False
 	End Sub
 
 
 	''' <summary>
 	''' Load skin from an XML stream. Every attribute that names a property is read; a colour the file lacks keeps the
-	''' default of a new skin, or, for a colour added later than the file, the colour drawn in its place before.
+	''' default of a new skin, or, for a colour added later than the file, the colour drawn in its place before. The skin
+	''' then has no unsaved changes.
 	''' </summary>
 	''' <returns>The attributes that were ignored: unknown to this player, or with a value it cannot read.</returns>
 	''' <remarks>A file that is not a skin shows a message box and changes nothing.</remarks>
@@ -1224,9 +1265,17 @@ Public Class SkinConfiguration
 
 		SetLaterColors(loaded, readNames)
 
-		For Each pi In WritableProperties()
-			pi.SetValue(Me, pi.GetValue(loaded))
-		Next
+		mIsLoading = True
+
+		Try
+			For Each pi In WritableProperties()
+				pi.SetValue(Me, pi.GetValue(loaded))
+			Next
+		Finally
+			mIsLoading = False
+		End Try
+
+		mHasUnsavedChanges = False
 
 		Return ignored
 	End Function

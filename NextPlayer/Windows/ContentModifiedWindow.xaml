@@ -11,13 +11,16 @@
 
     <DockPanel>
         <UniformGrid Rows="1" DockPanel.Dock="Bottom">
-            <Button Click="SaveButton_Click" IsDefault="True" Content="Save..."/>
+            <Button Click="SaveButton_Click" IsDefault="True" Content="{Binding SaveCaption}"
+                    ToolTip="{Binding SaveToolTip}" ToolTipService.ShowOnDisabled="True"/>
 
-            <Button Click="DiscardButton_Click" Content="Don't save"/>
+            <Button Click="DiscardButton_Click" Content="{Binding DiscardCaption}"
+                    ToolTip="{Binding DiscardToolTip}" ToolTipService.ShowOnDisabled="True"/>
 
-            <Button IsCancel="True" Content="Cancel"/>
+            <Button IsCancel="True" Content="Cancel"
+                    ToolTip="{Binding CancelToolTip}" ToolTipService.ShowOnDisabled="True"/>
         </UniformGrid>
 
-        <TextBlock HorizontalAlignment="Center" Text="Playlist was modified."/>
+        <TextBlock HorizontalAlignment="Center" Text="{Binding Message}"/>
     </DockPanel>
 </Window>

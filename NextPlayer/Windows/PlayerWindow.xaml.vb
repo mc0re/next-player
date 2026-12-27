@@ -560,9 +560,15 @@ Class PlayerWindow
     ''' <remarks>
     ''' The note about unexpected errors comes last, so that it counts the errors of the clean-up; the sound has
     ''' stopped by then. The save is only queued here: for a playlist without a file its "Save As" dialog opens
-    ''' inside the note's message loop.
+    ''' inside the note's message loop. An open settings window with unsaved skin edits asks first; its "Cancel" keeps
+    ''' the player open.
     ''' </remarks>
-    Private Sub OnWindowClosing() Handles Me.Closing
+    Private Sub OnWindowClosing(sender As Object, args As CancelEventArgs) Handles Me.Closing
+        If Not mDialogWindows.OfType(Of SettingsWindow)().ToList().All(Function(w) w.ResolveSkinChanges()) Then
+            args.Cancel = True
+            Return
+        End If
+
         RunClosingStep(NameOf(SaveSilentlyOrAsk), Sub() SaveSilentlyOrAsk(True))
         RunClosingStep(NameOf(AppConfiguration.SaveSettings), Sub() AppConfiguration.Instance.SaveSettings())
         RunClosingStep(NameOf(mVoiceControl.StopListening), Sub() mVoiceControl.StopListening())

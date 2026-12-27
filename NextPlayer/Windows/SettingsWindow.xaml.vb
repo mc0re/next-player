@@ -76,6 +76,16 @@ Partial Public Class SettingsWindow
     End Sub
 
 
+    ''' <summary>
+    ''' Unsaved skin edits: ask whether to save them; the window stays open when the answer is "Cancel".
+    ''' </summary>
+    Private Sub ClosingHandler(sender As Object, args As CancelEventArgs) Handles Me.Closing
+        If Not ResolveSkinChanges() Then
+            args.Cancel = True
+        End If
+    End Sub
+
+
     Private Sub ClosedHandler() Handles Me.Closed
         Dim textPhysical = InterfaceMapper.GetImplementation(Of ITextEnvironmentStorage)()
         textPhysical.HideAll()
@@ -227,6 +237,37 @@ Partial Public Class SettingsWindow
 
         synth?.Speak(config.VoiceControlFeedbackVoice)
     End Sub
+
+#End Region
+
+
+#Region " API "
+
+    ''' <summary>
+    ''' If the skin has unsaved edits, ask whether to save them to a file, and save or discard them.
+    ''' </summary>
+    ''' <returns>False when the user keeps the settings window open: the question or the file dialog was cancelled.</returns>
+    ''' <remarks>Also called by the main window when it closes: an owned window gets no <c>Closing</c> then.</remarks>
+    Public Function ResolveSkinChanges() As Boolean
+        Dim skin = AppConfiguration.Instance.Skin
+        If Not skin.HasUnsavedChanges Then Return True
+
+        Dim dlg As New ContentModifiedWindow(Me) With {
+            .Message = "Save the skin changes to a file?",
+            .SaveCaption = "Save",
+            .SaveToolTip = "Save the skin to a file and use it",
+            .DiscardCaption = "Discard",
+            .DiscardToolTip = "Close without saving the skin changes",
+            .CancelToolTip = "Keep the settings open"
+        }
+        dlg.ShowDialog()
+
+        If dlg.DialogResult <> True Then Return False
+        If dlg.ShallSave Then Return SkinEditorControl.SaveToFile(skin, Me)
+
+        AppConfiguration.Instance.LoadSkinFromAppConfig()
+        Return True
+    End Function
 
 #End Region
 

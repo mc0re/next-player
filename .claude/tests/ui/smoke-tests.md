@@ -62,7 +62,8 @@ to `round<N>\no-wasapi\`) for such a build.
 Each scenario lists what the runner does with plain `player.ps1` where possible, so that a step can be repeated
 by hand. "Tip" is the tool tip `player.ps1 invoke` matches. Times are from the run of 2026-12-23
 (`C:\Temp\next-player\update-nuget-packages\round1\baseline.md`); the baseline of all thirty is
-`C:\Temp\next-player\output-smoke\round6\results.md` (2026-12-27, HEAD 3d19e9a, all pass). The helpers the
+`C:\Temp\next-player\distance-panning-smoke\round3\results.md` (2026-12-27, HEAD b012538: 3D at the room's default
+fall-off of 12 dB, effects gliding between updates; all pass). The helpers the
 runner needs beyond `player.ps1` are in `smoke-lib.ps1` (dot-source it to drive the player by hand: `Get-NowName`,
 `Get-MessageList`, `Select-PlaylistRow`, `Get-LogSince`, ...).
 
@@ -291,7 +292,10 @@ The effects hold their last value. Comment rows head each section; the only numb
 
    The ramp allowance is one effect step (the volume moves in steps of 0.05625 every 150 ms tick: 0.0281 peak). In
    one of four runs the two outputs took a step one buffer apart (2026-12-26: L 0.4344, R 0.4062 at t 7.78; the next
-   line equal peaks, RMS 0.3275 and 0.3128); see the backlog entry.
+   line equal peaks, RMS 0.3275 and 0.3128); see the backlog entry. Since 14df4df an effect glides from one update to
+   the next instead of stepping (its value comes up to about 0.3 s later); the allowance stays. Measured
+   (`distance-panning-smoke\round3`): every window of S12 to S15 as before, plateaus 0.1250 and 0.5000 exactly, left
+   and right equal on all 34 lines of B (largest difference 0.0000).
 
    For the report, not judged: the lines nearest t = 3 and t = 7 (volume 0.625: 0.3125).
 3. End of B (10 s). Evidence: `S12-volume.png`.
@@ -418,10 +422,11 @@ The gains were read from a real `VolumeProvider` with the library's own coeffici
   the image moves as a whole. At balance -1 the right channel is gone, not folded into the left (the left output
   keeps 0.5, a fold-down would raise it); at 1 the left channel is gone.
 - 3D (`PositionCoefficientGenerator`, `DistancePanning`; `.claude/tasks/distance-based-panning.md`): the gain of an
-  output falls with its distance d to the source, 1 / sqrt(d^2 + b^2) (6 dB per doubling; blur b = 0.2 of the
-  outputs' spread, here 0.2 m), normalised so the squares add up to 1 over the outputs (constant power wherever the
-  source is). (-1, 0, 0), at the left output: 0.995 / 0.099; (0.5, 1, 0): 0.531 / 0.848; (0, 0, 0): 0.7071 on each,
-  3 dB below a source at an output. The delays (to the audience centre) stay below 2 ms here.
+  output falls with its distance d to the source, 1 / (d^2 + b^2) (the room's distance fall-off, 12 dB per doubling
+  by default; the playlists store none; blur b = 0.2 of the outputs' spread, here 0.2 m), normalised so the squares
+  add up to 1 over the outputs (constant power wherever the source is). (-1, 0, 0), at the left output: 1.000 /
+  0.0099; (0.5, 1, 0): 0.365 / 0.931; (0, 0, 0): 0.7071 on each, 3 dB below a source at an output. The delays (to the
+  audience centre) stay below 2 ms here.
 
 ### S17 Stereo file at four balances (F)
 
@@ -471,12 +476,16 @@ The gains were read from a real `VolumeProvider` with the library's own coeffici
 
    | Item | Left | Right |
    |---|---|---|
-   | H at left output (-1, 0, 0) | 0.7036/0.4975 | 0.0700/0.0495 |
-   | H front right (0.5, 1, 0) | 0.3753/0.2654 | 0.5993/0.4238 |
+   | H at left output (-1, 0, 0) | 0.7071/0.5000 | 0.0070/0.0049 |
+   | H front right (0.5, 1, 0) | 0.2581/0.1825 | 0.6583/0.4655 |
    | H centre (0, 0, 0) | 0.5000/0.3536 | 0.5000/0.3536 |
 
-   and the relations, on the medians: the centre on each output is 0.711 +- 0.05 of the left output's level at the
-   left output (-2.96 dB, constant power), front right (right output) 0.852 +- 0.05 of it (-1.39 dB).
+   and the relations, on the medians: the centre on each output is 0.707 +- 0.05 of the left output's level at the
+   left output (-3.01 dB, constant power), front right (right output) 0.931 +- 0.05 of it (-0.62 dB).
+
+   The right output at the left output (0.0070) lies below the meter's "at most 0.01": judged against 0.0070 with
+   the usual tolerance (0.0102), it passes from 0 to 0.0172, so it cannot tell that level from silence; what it
+   catches is the 6 dB fall-off (0.0700) or a source that leaks to the far output.
 3. End of H: the last line before tI is silent, 2.25 to 4 s after tH3. Evidence `S19-3d.png`.
 
 ### S20 Pause and resume of a main with a parallel (I)
@@ -532,26 +541,27 @@ playlist's environment (scratch harness on the `PlayerTests` doubles, 2026-12-27
 tone; for the stereo file 0.7071 x (gain of its left channel) + 0.3536 x (gain of its right channel) on an output that
 takes both (the crests of 441 and 882 Hz fall on the same samples), RMS = the root of the sum of the two squared
 RMS values. Rules found there (3D: distance-based panning, `.claude/tasks/distance-based-panning.md`, harness
-`C:\Temp\next-player\distance-panning\round1\`):
+`C:\Temp\next-player\distance-panning\round2\`, `gains-12.txt`, section "Smoke expectations"):
 
 - "Fixed to channels" sets the panning to 0 and the model to "Fixed": the gains are those of balance 0 (0.7071 per
   output with two outputs); the stored balance, the coordinates and a panning effect are ignored.
 - A stereo file in 3D: its channels are sources of their own, the environment's stereo width apart along X (default
   0.5 m; the playlists store none), each at 0.7071 (constant power), each with the gains of its own point. The
   link's mapping panning does not apply in 3D, so with the links of part 2 both outputs take both tones: left front
-  (-0.5, 0.5, 0) 0.6825 / 0.2946, front (0, 1, 0) 0.5477 / 0.5054 (peaks).
+  (-0.5, 0.5, 0) 0.7244 / 0.1568, front (0, 1, 0) 0.5569 / 0.4751 (peaks).
 - An output's volume multiplies its gains, an output's delay adds to its coefficients' delay (up to 1000 ms); the
   phase flips the sign, which the meter cannot see (|sample| and squares).
 - A link mapping both channels of a stereo file with link panning 0 gives each 0.7071 (constant power), so a stereo
   file at balance 0 on one output is 0.5 + 0.25 = 0.75.
 - One output: a balance away from 0 lowers the level (the virtual source moves away from the one output: balance -1
   gives 0.5 of balance 0, -6 dB). By design (backlog, "The 2D panning law loses level away from the centre").
-- 3D with four outputs at the corners of the room (-1/1, -1/1, 0): every output plays, by its distance; the centre
-  (0, 0, 0) and a point straight above it 0.5 on each (before the output volumes), a source on a wall mostly on the
-  two outputs of that wall (front (0, 1, 0): 0.642 / 0.642 / 0.296 / 0.296), above an output (-1, 1, 1) 0.805 on it.
+- 3D with four outputs at the corners of the room (-1/1, -1/1, 0), at the room's default fall-off of 12 dB per
+  doubling: every output plays, by its distance; the centre (0, 0, 0) and a point straight above it 0.5 on each
+  (before the output volumes), a source on a wall mostly on the two outputs of that wall (front (0, 1, 0): 0.692 /
+  0.692 / 0.147 / 0.147), above an output (-1, 1, 1) 0.951 on it.
 - Outside the room: the gains of the nearest point of the room, the level x (blurred distance of that point to the
-  audience centre / of the source), 6 dB per doubling: (0, 2, 0) plays like (0, 1, 0) at 0.514 of it, (-2, 0, 0) like
-  (-1, 0, 0) at 0.514 of it; the delays from the real point (1.7 ms later).
+  audience centre / of the source), 6 dB per doubling whatever the room's fall-off: (0, 2, 0) plays like (0, 1, 0) at
+  0.514 of it, (-2, 0, 0) like (-1, 0, 0) at 0.514 of it; the delays from the real point (1.7 ms later).
 - The blend at every start (30 ms, setting `VolumeBlendMilliseconds`) and the fades of a pause, a resume and a stop
   (20 ms, `StopFadeMilliseconds`) lie inside the 0.75 s allowance of every window and do not change a peak judged
   there. They matter only where a single line is compared, before a pause and after a resume (S23, S25): a line
@@ -569,8 +579,8 @@ RMS values. Rules found there (3D: distance-based panning, `.claude/tasks/distan
    |---|---|---|
    | K fixed mono (fixed to channels; stored balance -1, X -1) | 0.5000/0.3536 | 0.5000/0.3536 |
    | K fixed stereo (fixed to channels; stored balance 1) | 0.5000/0.3536 | 0.2500/0.1768 |
-   | K stereo 3D left front (-0.5, 0.5, 0) | 0.6825/0.3668 | 0.2946/0.1474 |
-   | K stereo 3D front (0, 1, 0) | 0.5477/0.2988 | 0.5054/0.2588 |
+   | K stereo 3D left front (-0.5, 0.5, 0) | 0.7244/0.3866 | 0.1568/0.0826 |
+   | K stereo 3D front (0, 1, 0) | 0.5569/0.3150 | 0.4751/0.2388 |
 
    and every line of K fixed mono from 0.75 to 2.25 s is 0.5 +- 0.025 on both outputs (the panning effect would
    take one of them to 0). End of K: the last line before tL1 is silent, 2.25 to 4 s after tK4. Evidence
@@ -675,13 +685,13 @@ Room as in part 2. The first level line after the load must list `1 'Front left'
 | P balance 0 | 0.5000/0.3536 | 0.5000/0.3536 | 0.2500/0.1768 | 0.5000/0.3536 |
 | P balance -1 | 0.5000/0.3536 | 0 | 0.2500/0.1768 | 0 |
 | P stereo balance 0 | 0.5000/0.3536 | 0.2500/0.1768 | 0.2500/0.1768 | 0.5303/0.2795 |
-| P stereo 3D back (0, -1, 0) | 0.2109/0.1127 | 0.2042/0.1063 | 0.2560/0.1445 | 0.4390/0.2208 |
+| P stereo 3D back (0, -1, 0) | 0.0897/0.0486 | 0.0841/0.0433 | 0.2746/0.1655 | 0.4093/0.2062 |
 | P 3D centre (0, 0, 0) | 0.3536/0.2500 | 0.3536/0.2500 | 0.1768/0.1250 | 0.3536/0.2500 |
-| P 3D front (0, 1, 0) | 0.4541/0.3211 | 0.4541/0.3211 | 0.1047/0.0740 | 0.2094/0.1480 |
-| P 3D left wall (-1, 0, 0) | 0.4541/0.3211 | 0.2094/0.1480 | 0.2270/0.1605 | 0.2094/0.1480 |
-| P 3D above front left (-1, 1, 1) | 0.5690/0.4024 | 0.2624/0.1855 | 0.1312/0.0928 | 0.1962/0.1388 |
-| P 3D outside front (0, 2, 0) | 0.2336/0.1652 | 0.2336/0.1652 | 0.0539/0.0381 | 0.1077/0.0762 |
-| P 3D outside left (-2, 0, 0) | 0.2336/0.1652 | 0.1077/0.0762 | 0.1168/0.0826 | 0.1077/0.0762 |
+| P 3D front (0, 1, 0) | 0.4891/0.3458 | 0.4891/0.3458 | 0.0520/0.0368 | 0.1040/0.0735 |
+| P 3D left wall (-1, 0, 0) | 0.4891/0.3458 | 0.1040/0.0735 | 0.2445/0.1729 | 0.1040/0.0735 |
+| P 3D above front left (-1, 1, 1) | 0.6728/0.4757 | 0.1430/0.1011 | 0.0715/0.0506 | 0.0800/0.0566 |
+| P 3D outside front (0, 2, 0) | 0.2516/0.1779 | 0.2516/0.1779 | 0.0267/0.0189 | 0.0535/0.0378 |
+| P 3D outside left (-2, 0, 0) | 0.2516/0.1779 | 0.0535/0.0378 | 0.1258/0.0890 | 0.0535/0.0378 |
 
 ("0": at most 0.01.) The first start after the load is slow (the start delay in the backlog): tP2 - tP1 = 4.06 and
 4.49 s were seen, so that one gap is only bounded by 5 s, the others by 4.

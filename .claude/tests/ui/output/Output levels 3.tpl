@@ -27,7 +27,7 @@
       <DelayBefore>0</DelayBefore>
       <HasDuration>false</HasDuration>
       <Duration>0</Duration>
-      <Description>Peaks front left / front right / back left / back right. Balance 0: 0.5/0.5/0.25/0.5 (the back right one 0.5 s later); balance -1: 0.5/0/0.25/0. Stereo, balance 0: 0.5/0.25/0.25/0.5303 (back right: both channels at gain 0.5); stereo at (0, -1, 0): 0.2109/0.2042/0.256/0.439. 3D mono (by distance, constant power): centre (0, 0, 0) 0.3536/0.3536/0.1768/0.3536; front (0, 1, 0) 0.4541/0.4541/0.1047/0.2094; left wall (-1, 0, 0) 0.4541/0.2094/0.227/0.2094; above the front left output (-1, 1, 1) 0.569/0.2624/0.1312/0.1962; outside the room, front (0, 2, 0) 0.2336/0.2336/0.0539/0.1077 and left (-2, 0, 0) 0.2336/0.1077/0.1168/0.1077.</Description>
+      <Description>Peaks front left / front right / back left / back right. Balance 0: 0.5/0.5/0.25/0.5 (the back right one 0.5 s later); balance -1: 0.5/0/0.25/0. Stereo, balance 0: 0.5/0.25/0.25/0.5303 (back right: both channels at gain 0.5); stereo at (0, -1, 0): 0.0897/0.0841/0.2746/0.4093. 3D mono (by distance, the room's default fall-off of 12 dB per doubling, constant power): centre (0, 0, 0) 0.3536/0.3536/0.1768/0.3536; front (0, 1, 0) 0.4891/0.4891/0.052/0.104; left wall (-1, 0, 0) 0.4891/0.104/0.2445/0.104; above the front left output (-1, 1, 1) 0.6728/0.143/0.0715/0.08; outside the room, front (0, 2, 0) 0.2516/0.2516/0.0267/0.0535 and left (-2, 0, 0) 0.2516/0.0535/0.1258/0.0535.</Description>
     </PlayerAction>
     <PlayerAction xsi:type="PlayerActionFile">
       <IsEnabled>true</IsEnabled>

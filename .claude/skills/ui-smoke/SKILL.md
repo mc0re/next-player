@@ -68,12 +68,15 @@ Thirty scenarios are described step by step in `.claude/tests/ui/smoke-tests.md`
      the numbers of the specification.
    - `results.md` lists for each section the offset from the start log line to its first level line (0.1 to
      0.4 s), the press delays and how long the reset press took: on a locked desktop a press takes about 2.5 s.
-5. Compare with the baseline: `C:\Temp\next-player\distance-panning-smoke\round2\results.md` with `levels.txt` to
-   `levels4.txt` (2026-12-27, HEAD 38c4f6c: distance-based 3D panning, blend 30 ms, pause and stop fade 20 ms;
-   unlocked desktop; all thirty pass). Its values to compare: S1 cache size 17 716 934 bytes (the example as
-   committed, "Big Ben chime" disabled), S2 4 Wave Out devices listed (3 in the runs before; the machine's devices
-   changed), S8 trigger activated at 5000 ms and "Big Ben" at 00:02 two seconds later; S20 to S25 silence 0.37 to
-   0.58 s after a pause line, sound 0.09 to 0.32 s after a resume line.
+5. Compare with the baseline: `C:\Temp\next-player\distance-panning-smoke\round3\results.md` with `levels.txt` to
+   `levels4.txt` (2026-12-27, HEAD b012538, exe 23:07:41: distance-based 3D panning at the room's default fall-off of
+   12 dB, effects gliding between updates, blend 30 ms, pause and stop fade 20 ms; unlocked desktop; all thirty
+   pass, every 3D level within 0.0002 of the computed one). Its values to compare: S1 cache size 17 716 934 bytes
+   (the example as committed, "Big Ben chime" disabled), S2 4 Wave Out devices listed (3 in the runs before; the
+   machine's devices changed), S8 trigger activated at 5000 ms and "Big Ben" at 00:02 two seconds later; S20 to S25
+   silence 0.35 to 0.46 s after a pause line, sound 0.24 to 0.30 s after a resume line. The run before,
+   `distance-panning-smoke\round2` (HEAD 38c4f6c, the 6 dB fall-off, effects in steps), is the reference for the old
+   3D numbers.
    - The run copy keeps its own `user.config` and stores every setting at close: after a change of a default
      (blend, fade) remove the setting from the copy's settings before the run, or the run measures the old value
      (`.claude/knowledge/agents/steve.md`, "Output level smoke test, part 3").

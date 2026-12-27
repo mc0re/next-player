@@ -1,8 +1,9 @@
 Status: 2026-12-27 - built: distance-based gains, delays to the audience centre, stereo as two points with the width
 in the environment, summing mixer, the distance fall-off as a setting of the environment's room (default 12 dB, 3 to
 18 dB, info notes in the position editor), tests (full run 1577 pass, 0 warnings). Not heard on real outputs; the
-position editor not looked at in a run. Next: Steve updates the smoke expectations
-to the 12 dB table below and runs them; the user answers the open question on the delays.
+position editor not looked at in a run. The smoke test expects the 12 dB table below and passes (S1 to S30,
+`C:\Temp\next-player\distance-panning-smoke\round3\`). Next: Wendy reviews the position editor's new fields; the
+user answers the open question on the delays.
 
 # Distance-based panning in 3D
 

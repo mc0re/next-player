@@ -177,9 +177,16 @@
   with panning 0 gives each stereo channel 0.7071 in 2D.
 - 3D since 38c4f6c (`.claude/tasks/distance-based-panning.md`): every output plays, gain by distance, constant power;
   a stereo file is two points (stereo width 0.5 m), both outputs take both tones; outside the room 0.514 of the
-  nearest room point (6 dB per doubling). Expected values come from Claus's harness
-  `C:\Temp\next-player\distance-panning\round1\` (`DistGains.cs`, `gains.txt`, section "Smoke expectations"); round 1
-  of `distance-panning-smoke` matched every one within 0.0003.
+  nearest room point (6 dB per doubling at any fall-off). The fall-off is a setting of the room since b012538
+  (default 12 dB, not stored in the test playlists, so they play at 12). Expected values come from Claus's harness
+  `C:\Temp\next-player\distance-panning\round2\` (`DistGains.cs <falloff>`, `gains-12.txt`, section "Smoke
+  expectations"; it prints a level below 0.005 as `0`: H1's right output is 0.0070, from the task file). Round 3 of
+  `distance-panning-smoke` matched every one within 0.0002.
+- An expected level below 0.01 is written as itself (H1 right 0.0070), not as 0: its tolerance (0.0102) admits 0 to
+  0.0172, so it judges like "at most 0.01" but documents the computed value.
+- Since 14df4df effects glide between updates (value reached up to about 0.3 s later): no window of S12 to S15, S22,
+  S25 moved (round 3: plateaus exact, B left = right on every line, cross-fade end 0.21 s and M fade end 0.46 s after
+  their computed times, inside -0.75/+1.5).
 - Two tones on one output (stereo downmix): the crests of 441 and 882 Hz from `make-tones.ps1` coincide, so the
   peak is the sum of the two amplitudes x gains, the RMS the root of the summed squares.
 - A pause press on a locked desktop lands 1.6 to 6 s after the call: time each pause from its log line and give the
@@ -206,7 +213,8 @@
 - Since pause, resume and stop fade (`StopFadeMilliseconds`, default 20 ms; 30 ms before 83d5b7f) and every start
   blends in (`VolumeBlendMilliseconds`, default 30 ms; 150 ms before), the devices run on through a pause: the first all-silent line comes 0.29 to 0.65 s after the pause log line, the first
   line with sound 0.07 to 0.37 s after the resume line (three runs; with 30/20 ms: 0.37 to 0.58 s and 0.09 to
-  0.32 s). Baseline of all thirty: `distance-panning-smoke\round2` (before it `output-smoke\round6`). Each output fades in its own buffer, so the two outputs can go
+  0.32 s; round 3, effects gliding: 0.35 to 0.46 s and 0.24 to 0.30 s). Baseline of all thirty:
+  `distance-panning-smoke\round3` (before it `round2`, the 6 dB fall-off, and `output-smoke\round6`). Each output fades in its own buffer, so the two outputs can go
   silent one level line apart; the fade line itself keeps the full peak (the fade starts at the level), but a line
   holding only a fade's tail, or only the start of a fade-in, shows less. `Test-WentOn` judges "went on where it
   stood" per output and passes over such a line when its neighbour is more than the allowance higher.

@@ -481,6 +481,39 @@
 - `-Copy` runs keep their own `user.config`: a changed setting default (settings window width) shows only in a fresh
   copy settings file.
 
+## Position editor (AudioPositionEditorWindow)
+
+- Right column: expanders of `CoordinateEditorControl` rows (`NextPlayer/Settings/CoordinateEditorControl.xaml`) in one
+  `Grid.IsSharedSizeScope` with the outputs' `OutputCoordinateTemplate` (shared groups `Name`, `Coordinates`). The
+  unit column is the outputs' scrollbar width (`MinWidth` = `VerticalScrollBarWidthKey`, shared group `Unit`); "dB"
+  (18.5 DIP with the 3 DIP spacer) overflows it by a negative right margin of the unit text, else every row's field
+  sits 1.7 DIP left of the output fields.
+- A row's info mark (`NoteMark`, `PopupNoteButton`) is as high as the field (`Height` bound to `Field.ActualHeight`,
+  padding 3,5 keeps the image 16 DIP; with `Height` Auto the image grew to its natural size and the row to 34.5):
+  the pop-up opens at the mark's bottom, which was 2 DIP over the field's lower frame with the 22 DIP mark.
+  `PopupNoteButtonStyle` makes the note the tool tip: a long note becomes a one-line tool tip as wide as the screen
+  (WPF tool tips do not wrap), so the mark takes the row's `ToolTip` (template trigger: the note when the row has
+  none). The mark widens the shared `Name` column for every row (+47 DIP with "Distance fall-off"); the default
+  window (400 x 550 DIP, `My.Settings`) was already too narrow for the right column (fields clipped; about 470 DIP
+  needed before the "Sound sources" rows, 565 after).
+- Spinner: `ClipValueToMinMax` (typed 25 becomes the maximum; without it the text reverted), `DefaultValue` bound one
+  way to `Value` with `DisplayDefaultValueOnEmptyText` (empty text shows the value again; without it the field stayed
+  empty while the model kept its value). Checked off-screen only: `PlayerTests` has no reference to
+  `Xceed.Wpf.Toolkit`, so the DLL is not in the test bin and any XAML with `xctk:` fails to parse in a test. A test
+  of the template, ready but out of the tree (reaches the field by `DependencyPropertyDescriptor.FromName`):
+  `C:\Temp\next-player\position-editor-fields\round1\CoordinateEditorControlTest.vb`; it needs the package reference
+  in `PlayerTests` (Steve).
+- Off-screen render of the whole window: `C:\Temp\next-player\position-editor-fields\round1\scripts\render-editor.ps1
+  -Bin <copy> -Out <dir> [-Xaml <old window xaml>]` (rects of fields, units, marks; notes rendered from the pop-up's
+  `Child`; spinner text tests). Move the window's `Resources` to the host with its content: the application's
+  `CoordinateUpDownStyle` is a `DoubleUpDown` style, the window's own a `SingleUpDown` one ("TargetType does not
+  match"). `AudioPhysicalChannel`'s constructor needs an `IAudioOutputInterface` type in `InterfaceMapper`: use a fake
+  output class. The skill's `app-load.ps1` lacks `IVolumeConfiguration.EffectStepMilliseconds`; a patched copy is
+  beside the script.
+- The division view (combo "Channel to show the room division", `AudioPositionEditorControl.ShowDivision`) draws the
+  triangulating layouters, which 3D playback no longer uses (Backlog).
+
+
 ## Desktop, captures, scripts
 
 - Locked desktop (`LogonUI` running): WPF presents no new frame; UI Automation, rectangles and state changes still

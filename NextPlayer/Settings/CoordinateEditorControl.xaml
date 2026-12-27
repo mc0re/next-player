@@ -10,7 +10,8 @@
 				<ColumnDefinition Width="Auto" SharedSizeGroup="Name"/>
 				<ColumnDefinition Width="*"/>
 				<ColumnDefinition Width="*" SharedSizeGroup="Coordinates"/>
-				<!-- To align the views, this column is at least as wide as the scrollbar; a longer unit widens it in every row -->
+				<!-- To align the fields with the outputs, this column is as wide as their scrollbar: a unit up to "dB" reaches
+				     into the margin (the unit's negative right margin); a longer one widens the column in every row -->
 				<ColumnDefinition Width="Auto" SharedSizeGroup="Unit" MinWidth="{DynamicResource {x:Static SystemParameters.VerticalScrollBarWidthKey}}"/>
 			</Grid.ColumnDefinitions>
 
@@ -18,17 +19,24 @@
 				<TextBlock Style="{DynamicResource MainTextStyle}" VerticalAlignment="Center"
 						   Text="{Binding Label, RelativeSource={RelativeSource TemplatedParent}}"/>
 
-				<!-- The info mark: shown only with a note; the negative margins keep the row as high as without it -->
+				<!-- The info mark: shown only with a note. As high as the field (the image stays 16 DIP), so the note opens
+				     below the field, not over its lower edge. The tool tip is the row's short one, the pop-up the long note. -->
 				<res:PopupNoteButton x:Name="NoteMark" Style="{DynamicResource PopupNoteButtonStyle}"
-									 Margin="4,-3,0,-3" VerticalAlignment="Center"
+									 Margin="4,0,0,0" Padding="3,5" VerticalAlignment="Top"
+									 Height="{Binding ActualHeight, ElementName=Field}"
 									 Content="{DynamicResource AboutImage}"
 									 Note="{Binding Note, RelativeSource={RelativeSource TemplatedParent}}"
+									 ToolTip="{Binding ToolTip, RelativeSource={RelativeSource TemplatedParent}}"
 									 AutomationProperties.Name="{Binding Label, RelativeSource={RelativeSource TemplatedParent}, StringFormat='About {0}'}"/>
 			</StackPanel>
 
-			<xctk:SingleUpDown Grid.Column="2"
+			<!-- A value typed outside the limits is clipped to them; an empty field shows the value again -->
+			<xctk:SingleUpDown x:Name="Field" Grid.Column="2"
 							   Value="{Binding Value, RelativeSource={RelativeSource TemplatedParent}}"
-							   Increment="{Binding Increment, RelativeSource={RelativeSource TemplatedParent}}">
+							   Increment="{Binding Increment, RelativeSource={RelativeSource TemplatedParent}}"
+							   ClipValueToMinMax="True"
+							   DefaultValue="{Binding Value, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}"
+							   DisplayDefaultValueOnEmptyText="True">
 
 				<xctk:SingleUpDown.Style>
 					<Style TargetType="{x:Type xctk:SingleUpDown}" BasedOn="{StaticResource SingleUpDownStyle}">
@@ -52,7 +60,7 @@
 				</Grid.ColumnDefinitions>
 
 				<TextBlock Grid.Column="1" Style="{DynamicResource MainTextStyle}"
-						   VerticalAlignment="Center"
+						   VerticalAlignment="Center" Margin="0,0,-6,0"
 						   Text="{Binding Unit, RelativeSource={RelativeSource TemplatedParent}}"/>
 			</Grid>
 		</Grid>
@@ -60,6 +68,11 @@
 		<ControlTemplate.Triggers>
 			<Trigger Property="Note" Value="{x:Null}">
 				<Setter TargetName="NoteMark" Property="Visibility" Value="Collapsed"/>
+			</Trigger>
+
+			<!-- A row without a tool tip of its own: the mark shows the note as its tool tip -->
+			<Trigger Property="ToolTip" Value="{x:Null}">
+				<Setter TargetName="NoteMark" Property="ToolTip" Value="{Binding Note, RelativeSource={RelativeSource TemplatedParent}}"/>
 			</Trigger>
 		</ControlTemplate.Triggers>
 	</ControlTemplate>

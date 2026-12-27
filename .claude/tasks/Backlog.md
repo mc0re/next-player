@@ -427,6 +427,11 @@ built.
   text says "not affected"), 4.4 has no "(Default)" on the panning bullet,
   3.3 does not describe the add bar's groups and places, 6.3.2 "Audio libraries" describes the removed Media Player
   mode and its switch (NAudio is the only player).
+- The position editor's default size (400 x 550 DIP, `AudioPositionWindowWidth` / `Height` in
+  `NextPlayer/My Project/Settings.settings:80`) leaves the right column about 190 DIP wide: the coordinate fields are
+  cut off (they need about 470 DIP of window before the "Sound sources" rows, 565 with "Distance fall-off" and its
+  info mark). No `MinWidth`. Only a fresh settings file shows it. Off-screen render
+  `C:\Temp\next-player\position-editor-fields\round1\render-after\window-400-dark.png`, Wendy.
 
 ## Manual
 
@@ -503,3 +508,9 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - `ToggleTextContentTemplate` is no longer used by any style or window since the text switches took
   `FlatToggleTextContentTemplate`; remove it. `NextPlayer/Skins/Buttons.xaml:29`. Reading (search of the sources),
   Wendy.
+- `CoordinateEditorControl.CanBeNegative` is set by no row since `Minimum` exists (a negative `Minimum` does the
+  same), and its description reads "Coordinate value". `NextPlayer/Settings/CoordinateEditorControl.vb:46-62` and the
+  trigger in `CoordinateEditorControl.xaml`. Reading, Wendy.
+- The `offscreen-style-check` skill's `app-load.ps1` fake `IConfiguration` lacks
+  `IVolumeConfiguration.EffectStepMilliseconds`: `Add-Type` fails and every script of the skill stops at once. A
+  patched copy: `C:\Temp\next-player\position-editor-fields\round1\scripts\app-load.ps1`. Wendy.

@@ -40,6 +40,7 @@ public class FakeConfig : Common.IConfiguration {
     public System.TimeSpan DefaultDuration { get; set; }
     public int VolumeBlendMilliseconds { get { return 30; } }
     public int StopFadeMilliseconds { get { return 20; } }
+    public int EffectStepMilliseconds { get { return 100; } }
 }
 '@
 

@@ -166,12 +166,12 @@
 						<local:CoordinateEditorControl Label="Stereo width" Value="{Binding Room.StereoWidth}"
 							Maximum="{x:Static common:Room3D.MaximumStereoWidth}"
 							ToolTip="Distance between the left and right channel of a stereo file placed in 3D"
-							Note="How far apart the left and right channels of a stereo file are placed, centred at its position; 0 plays both at the position, as mono. A channel placed beyond a wall plays from that wall. To tune it, place a stereo file in front of the audience and widen it until it sounds as broad as intended; narrow it if the two sides fall apart into separate sounds."/>
+							Note="How far apart the two channels of a stereo file play, centred at its position; 0 plays it as mono.&#10;To tune it, place a stereo file in front of the audience and widen it until it sounds as broad as intended; narrow it if the sides fall apart into two sounds."/>
 						<local:CoordinateEditorControl Label="Distance fall-off" Value="{Binding Room.DistanceFalloff}" Unit="dB"
 							Minimum="{x:Static common:Room3D.MinimumDistanceFalloff}"
 							Maximum="{x:Static common:Room3D.MaximumDistanceFalloff}" Increment="1"
 							ToolTip="How much quieter a sound placed in 3D is at an output for each doubling of its distance"
-							Note="How much quieter each output plays a sound for each doubling of its distance from the sound. Higher keeps the sound at the outputs nearest to it: its place is clearer, but it may jump between outputs far apart, and the far seats hear less of it. Lower spreads it over more outputs: it moves more smoothly and every seat hears it more evenly, but its place is vaguer. To tune it, move a sound slowly across the room: raise the value until its place is clear; lower it if the sound jumps from output to output or thins out between them."/>
+							Note="How much quieter an output plays a sound for each doubling of its distance from it. Higher: a clearer place, but the sound may jump between outputs and the far seats hear less of it. Lower: smoother moves, but a vaguer place.&#10;To tune it, move a sound slowly across the room: raise the value until its place is clear; lower it if the sound jumps or thins out between outputs."/>
 					</StackPanel>
 				</Expander>
 

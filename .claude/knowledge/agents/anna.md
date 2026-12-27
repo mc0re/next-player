@@ -412,3 +412,26 @@
   #403E3B into a mid grey, pink on it is 2.05. Square gradients keep a dark fill dark (4.41).
 - Count before proposing "one colour for all symbols": a unifying rule can add colour where the user sees it most
   (B put the accent on line icons, mark buttons and filled switches).
+
+
+## Position editor (right column)
+
+- `Windows/AudioPositionEditorWindow.xaml`; the single-field rows are `Settings/CoordinateEditorControl.xaml`. One
+  shared size scope with the groups `Name`, `Field`, `Unit`: label | star (info mark) | field | unit; the outputs
+  table is name | star (min 8) | X 3 Y 3 Z | unit, so its Z column sits under the single fields.
+- Measures (DIP, four short output names): column content 293.5; `Name` 92.8, set by the widest label ("Distance
+  fall-off") or the widest output name; a field 49.4 (Auto: it grows with the widest value in any field, minimum
+  37); `Unit` 18.5, set by "dB"; row pitch 28. The outputs table is always the widest row, so it sets the column's
+  width; the views get what is left (153 at the minimum window width, client 470).
+- An output name is not trimmed: a 160 DIP name makes the column 361 and the views 104 at the minimum width, and
+  the info marks (placed after the shared `Name` column) move away from their labels.
+- Units: the position editor writes the unit after the field ("m", "dB"); elsewhere the player has it in the label
+  ("Delay (ms)" in the channel window and the outputs list). No settings table has a unit in a column header.
+  Proposed in round 3 (`C:\Temp\next-player\position-editor-fields\round3\outputs-units.png`): headers "X", "Y",
+  "Z" and "m" in the unit column of every output row; the table without the unit column would be 18.5 narrower but
+  leaves the single fields 18.5 short of Z.
+- Variants of this window with the real styles and no player: `...\position-editor-fields\round3\src\
+  render-editor.ps1 -Bin <copy of bin\Debug> -Out <dir> -Xaml <scratch copy of the window XAML> -Sizes 470x680
+  [-Outputs 8] [-LongNames]` (Windows PowerShell, `-STA`); it prints the rectangles of every label, field, unit and
+  header to `metrics.txt`. A comparison sheet is an HTML page that crops those PNGs (`overflow: hidden` boxes),
+  rendered with Chrome at scale 1.

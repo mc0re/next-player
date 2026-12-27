@@ -25,6 +25,12 @@ Public Class PositionCoefficientGeneratorFactory
     Private ReadOnly mBlur As Double
 
 
+    ''' <summary>
+    ''' The outline of the outputs in the floor plan (<see cref="DistancePanning.GetFloorOutline"/>).
+    ''' </summary>
+    Private ReadOnly mOutline As IReadOnlyList(Of IPoint2D)
+
+
     Private ReadOnly mNofSourceChannels As Integer
 
 #End Region
@@ -44,7 +50,9 @@ Public Class PositionCoefficientGeneratorFactory
             If info.IsEnabled Then mOutputs.Add(info)
         Next
 
-        mBlur = GetBlur(mOutputs.Select(Function(o) o.SpeakerPosition).ToList())
+        Dim speakers = mOutputs.Select(Function(o) o.SpeakerPosition).ToList()
+        mBlur = GetBlur(speakers)
+        mOutline = GetFloorOutline(speakers)
     End Sub
 
 #End Region
@@ -53,7 +61,8 @@ Public Class PositionCoefficientGeneratorFactory
 #Region " ICoefficientGeneratorFactory implementation "
 
     Public Function Create(playback As AudioPlaybackInfo) As ICoefficientGenerator Implements ICoefficientGeneratorFactory.Create
-        Return New PositionCoefficientGenerator(playback, playback, mLayouter.Room, mOutputs, mNofSourceChannels, mBlur)
+        Return New PositionCoefficientGenerator(
+            playback, playback, mLayouter.Room, mOutputs, mNofSourceChannels, mBlur, mOutline)
     End Function
 
 #End Region

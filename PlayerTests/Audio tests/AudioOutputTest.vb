@@ -901,6 +901,66 @@ Public Class AudioOutputTest
         Assert.AreEqual(0F, chunk(chunk.Length - 1))
     End Sub
 
+
+    <TestMethod>
+    <DataRow(1000.0)>
+    <DataRow(5000.0)>
+    <DataRow(10000.0)>
+    Public Sub VolumeProvider_MovingDelay_NoSampleSteps(frequency As Double)
+        UseConfig(30)
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim source As New SampleProviders.SignalGenerator(44100, 1) With {
+            .Type = SampleProviders.SignalGeneratorType.Sin, .Frequency = frequency, .Gain = 0.5
+        }
+        Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
+        info.CoefficientGenerator = New TestCoefficientGenerator(New ChannelModifier(10, {1.0F}))
+        Dim lnk = storage.GetLinks(storage.LastLogicalChannel).ElementAt(0)
+        Dim provider As New VolumeProvider(source, info, lnk.Physical, lnk.Link)
+        ReadOnce(provider)
+
+        Dim all As New List(Of Single)()
+
+        For stepIdx = 1 To 8
+            info.GlideMilliseconds = 100
+            info.CoefficientGenerator = New TestCoefficientGenerator(New ChannelModifier(10 + 0.5F * stepIdx, {1.0F}))
+            all.AddRange(ReadOnce(provider))
+        Next
+
+        all.AddRange(ReadOnce(provider))
+        all.AddRange(ReadOnce(provider))
+
+        ' A sine fulfils y(n + 1) - 2 cos(w) y(n) + y(n - 1) = 0; a skipped or repeated sample breaks it
+        Dim w = 2 * Math.PI * frequency / 44100
+        Dim worst = Enumerable.Range(1, all.Count - 2).
+            Max(Function(n) Math.Abs(all(n + 1) - 2 * Math.Cos(w) * all(n) + all(n - 1))) / 0.5
+
+        Assert.IsTrue(worst < 0.05, $"Largest residual {worst:0.00000}")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub ChannelModifierCollection_ToWholeFrames_Rounded()
+        Dim coll As New ChannelModifierCollection()
+        coll.Add(New ChannelModifier(10.01F, {0.5F, 0.25F}))
+
+        Dim res = coll.ToWholeFrames(44100)
+
+        Assert.AreEqual(1, res.Count)
+        Assert.AreEqual(10.0, res(0).Delay, 0.0001)
+        Assert.AreEqual(0.5F, res(0).Volume(0))
+        Assert.AreEqual(0.25F, res(0).Volume(1))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub ChannelModifierCollection_ToWholeFrames_WholeFramesSameInstance()
+        Dim coll As New ChannelModifierCollection()
+        coll.Add(New ChannelModifier(10, {1.0F}))
+        coll.Add(New ChannelModifier(0, {1.0F}))
+
+        Assert.AreSame(coll, coll.ToWholeFrames(44100))
+    End Sub
+
 #End Region
 
 End Class

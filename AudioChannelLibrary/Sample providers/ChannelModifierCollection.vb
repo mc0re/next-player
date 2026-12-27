@@ -1,4 +1,4 @@
-﻿
+﻿Imports Common
 
 
 ''' <summary>
@@ -10,6 +10,17 @@
 ''' </summary>
 Public Class ChannelModifierCollection
 	Inherits List(Of ChannelModifier)
+
+#Region " Constants "
+
+	''' <summary>
+	''' How near a delay must be to a whole frame to count as one [frames]: a delay of 1000 ms in milliseconds as a
+	''' Single is exact to about 0.003 frames.
+	''' </summary>
+	Public Const FramePrecision As Double = 0.01
+
+#End Region
+
 
 #Region " Init and clean-up "
 
@@ -46,6 +57,35 @@ Public Class ChannelModifierCollection
 		Next
 
 		Return res
+	End Function
+
+
+	''' <summary>
+	''' The same modifiers with their delays rounded to whole frames of <paramref name="sampleRate"/>; Me when they are.
+	''' </summary>
+	''' <remarks>
+	''' A blend moves a delay between two whole frames, so it starts and ends on a sample without a step.
+	''' </remarks>
+	Public Function ToWholeFrames(sampleRate As Integer) As ChannelModifierCollection
+		Dim framesPerMs = sampleRate / MillisecondsInSecond
+		If TrueForAll(Function(m) IsWholeFrame(m.Delay * framesPerMs)) Then Return Me
+
+		Dim res As New ChannelModifierCollection(Count)
+
+		For Each modif In Me
+			Dim coef = Enumerable.Range(0, modif.SourceChannelCount).Select(Function(idx) modif.Volume(idx)).ToArray()
+			res.Add(New ChannelModifier(CSng(Math.Round(modif.Delay * framesPerMs) / framesPerMs), coef))
+		Next
+
+		Return res
+	End Function
+
+
+	''' <summary>
+	''' Whether a delay in frames is a whole number of frames, within the precision of a Single.
+	''' </summary>
+	Public Shared Function IsWholeFrame(frames As Double) As Boolean
+		Return Math.Abs(frames - Math.Round(frames)) < FramePrecision
 	End Function
 
 #End Region

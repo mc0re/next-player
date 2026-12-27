@@ -598,8 +598,10 @@
 - 3D since 2026-12-27 is distance-based (`DistancePanning` module: law and constants; task
   `distance-based-panning.md` has the formulas and an old/new table). `PositionCoefficientGenerator` makes one
   modifier per source channel per output (stereo = 2 points `Room3D.StereoWidth` m apart along X, each with its own
-  delay); `VolumeProvider.ProcessAndWriteSamples` adds modifiers. Delays are aligned at `Room3D.GetAudienceCentre`;
-  `ProjectToAudience` and the layouters' triangles are no longer used by playback (only `GetLayouter(..).Room` and
+  delay); `VolumeProvider.ProcessAndWriteSamples` adds modifiers. Delays (2026-12-28) follow the source: aligned at
+  `Room3D.GetAudienceCentre` in the audience area, from the source on or outside the floor-plan outline of the outputs
+  (`DistancePanning.GetFloorOutline`, computed once in the factory), mixed by `GetSourceShare` between (at least 1 m);
+  formulas and old/new table in the task file. `ProjectToAudience` and the layouters' triangles are no longer used by playback (only `GetLayouter(..).Room` and
   the editor's division view). The factory ignores the link's mapping panning in 3D (share 1/sqrt(N) per channel)
   but keeps its channel selection, volume, phase and delay (`SoundPositionUtility.GetOutputVolume`).
 - The fall-off is `Room3D.DistanceFalloff` (dB per doubling, default 12, clamped 3..18, rounded 0.1); the generator
@@ -629,3 +631,14 @@
   as peak = 0.7071 gL + 0.3536 gR). C# calls the VB parameterised `Volume(i)` as `get_Volume(i)`; fill
   `AudioPhysicalChannel.AudioInterfaceTypeList` with `TestMonoOutputInterface` before `New TestAudioEnvironmentStorage`.
   The old model's numbers: `C:\Temp\next-player\3d-centre-stereo\round1\gains.txt`.
+- Delay harness: `C:\Temp\next-player\auto-delay\round1\build-run.ps1` (`AutoDelay.cs`: old/new delay table, sweeps
+  with ms per metre, test values, smoke expectations with stereo peaks from the waveform on the sample grid; arg = the
+  fall-off). Run it only while nobody builds (it copies `PlayerTests\bin\Debug`).
+- A moving delay: `ChannelModifierCollection.Transition` interpolates the delay (no two-tap cross-fade, no comb). The
+  provider rounds incoming delays to whole frames (`ToWholeFrames` in `UpdateCoefficients`) and, only while a blend
+  runs, reads a delay between frames from both (linear). Whole-frame reading of a moving delay skipped / repeated
+  samples (residual 0.14 of the amplitude at 1 kHz, 0.70 at 5 kHz); measure with
+  `AudioOutputTest.VolumeProvider_MovingDelay_NoSampleSteps` (NAudio `SampleProviders.SignalGenerator` as source,
+  residual of y(n+1) - 2 cos(w) y(n) + y(n-1)).
+- Stereo points with different delays on one output change the smoke's stereo PEAKS (the 441 / 882 Hz crests no
+  longer meet), never the RMS; compute peaks from the waveform, not as 0.7071 gL + 0.3536 gR.

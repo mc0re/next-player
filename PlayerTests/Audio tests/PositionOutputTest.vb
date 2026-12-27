@@ -116,11 +116,23 @@ Public Class PositionOutputTest
         Dim env = CreateOffCentreEnvironment()
         Dim factory As New PositionCoefficientGeneratorFactory(env.LastLogicalChannel, env, 1)
 
-        ' Output 1 is Sqrt(54) m from the audience centre, output 2 Sqrt(38) m: the nearer one waits.
-        Dim g = factory.Create(CreateInfo(-0.5F, 0.75F, 0.5F))
+        ' A source in the audience area: output 1 is Sqrt(54) m from its centre, output 2 Sqrt(38) m: the nearer one waits.
+        Dim g = factory.Create(CreateInfo(0.2F, 0.25F, 0.5F))
 
         Assert.AreEqual(0, g.Generate(1).Single().Delay, 0.01)
         Assert.AreEqual((Math.Sqrt(54) - Math.Sqrt(38)) / 343 * 1000, g.Generate(2).Single().Delay, 0.01)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PositionCoef_SourceOnStage_NearestOutputFirst()
+        Dim env = CreateOffCentreEnvironment()
+        Dim factory As New PositionCoefficientGeneratorFactory(env.LastLogicalChannel, env, 1)
+
+        Dim g = factory.Create(CreateInfo(-0.5F, 0.75F, 0.5F))
+
+        Assert.AreEqual(0, g.Generate(1).Single().Delay, 0.01)
+        Assert.AreEqual(14.397, g.Generate(2).Single().Delay, 0.01)
     End Sub
 
 
@@ -201,7 +213,7 @@ Public Class PositionOutputTest
     <TestMethod>
     Public Sub VolumeProvider_PositionDelay_InFrames()
         Dim env = CreateOffCentreEnvironment()
-        Dim info = CreateInfo(-0.5F, 0.75F, 0.5F)
+        Dim info = CreateInfo(0.2F, 0.25F, 0.5F)
         info.CoefficientGenerator = New PositionCoefficientGeneratorFactory(env.LastLogicalChannel, env, 1).Create(info)
         Dim lnk = env.GetLinks(env.LastLogicalChannel).ElementAt(1)
         Dim provider As New VolumeProvider(New TestInputStream(1, "1 x 4410").ToSampleProvider(), info, lnk.Physical, lnk.Link)

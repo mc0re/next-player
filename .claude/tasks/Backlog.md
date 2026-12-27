@@ -205,6 +205,12 @@ three entries below are design notes that stay, by design, not changed:
   rest stays paused, and "Resume" does not resume it again (`PlayStopParallelCommandExecuted`; pinned by
   `PlayParallel_PausedParallel_StartsAgainPauseKept`). By design, not changed (user, 2026-12-27: restarting is
   fine). Wendy.
+- The audio thread allocates per sample while it mixes: `DelayedBuffer.Read` with a delay enumerates
+  `mBufferList.Skip(1)` (an enumerator per read, `AudioChannelLibrary/Sample providers/DelayedBuffer.vb:74`), and a
+  blend builds a new `ChannelModifierCollection` per frame (`VolumeProvider.ProcessAndWriteSamples`, through
+  `Transition`). With the automatic 3D delays every panning effect outside the audience area moves delays, and a
+  moving delay reads two frames. No dropout seen (nothing measured); a loop over the buffers and a reused transition
+  would remove it. Reading, Claus.
 
 
 ## Threading

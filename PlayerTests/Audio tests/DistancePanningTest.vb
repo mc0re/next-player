@@ -38,6 +38,28 @@ Public Class DistancePanningTest
 
 
     ''' <summary>
+    ''' The outputs at the corners of a room of 8 x 8 m, on the floor: front left, front right, back left, back right.
+    ''' </summary>
+    Private Shared Function BigCorners() As IPoint3D()
+        Return {
+            Point3DHelper.Create(-4, 4, 0), Point3DHelper.Create(4, 4, 0),
+            Point3DHelper.Create(-4, -4, 0), Point3DHelper.Create(4, -4, 0)
+        }
+    End Function
+
+
+    ''' <summary>
+    ''' A room of 8 x 8 x 3 m with an audience area reaching <paramref name="audience"/> m from the centre each way.
+    ''' </summary>
+    Private Shared Function BigRoom(audience As Double) As Room3D
+        Return New Room3D With {
+            .XLeft = 4, .XRight = 4, .YFront = 4, .YBack = 4, .ZAbove = 3, .ZBelow = 0,
+            .AudienceLeft = audience, .AudienceRight = audience, .AudienceFront = audience, .AudienceBack = audience
+        }
+    End Function
+
+
+    ''' <summary>
     ''' An environment with one output at each of the positions, linked one to one unless a link definition is given.
     ''' </summary>
     Private Shared Function CreateEnvironment(
@@ -239,8 +261,12 @@ Public Class DistancePanningTest
         Assert.AreEqual(0.076, gains(3), Tolerance)
         Assert.AreEqual(0.5145, Math.Sqrt(SumOfSquares(gains)), 0.001)
 
-        For idx = 0 To 3
+        For idx = 0 To 1
             Assert.AreEqual((2 - Math.Sqrt(2)) / 343 * 1000, GetDelay(g, env, idx), 0.01)
+        Next
+
+        For idx = 2 To 3
+            Assert.AreEqual((2 + Math.Sqrt(10) - 2 * Math.Sqrt(2)) / 343 * 1000, GetDelay(g, env, idx), 0.01)
         Next
     End Sub
 
@@ -248,12 +274,18 @@ Public Class DistancePanningTest
     <TestMethod>
     Public Sub DistancePanning_OutsideRoom_ContinuousAtWall()
         Dim env = CreateEnvironment(FourCorners())
+        Dim gOnWall = CreateGenerator(env, 0, 1, 0)
+        Dim gOutside = CreateGenerator(env, 0, 1.001, 0)
 
-        Dim onWall = GetCoefs(CreateGenerator(env, 0, 1, 0), env, 4)
-        Dim outside = GetCoefs(CreateGenerator(env, 0, 1.001, 0), env, 4)
+        Dim onWall = GetCoefs(gOnWall, env, 4)
+        Dim outside = GetCoefs(gOutside, env, 4)
 
         For idx = 0 To 3
             Assert.AreEqual(onWall(idx), outside(idx), Tolerance)
+        Next
+
+        For idx = 0 To 3
+            Assert.AreEqual(GetDelay(gOnWall, env, idx), GetDelay(gOutside, env, idx), 0.01)
         Next
     End Sub
 
@@ -288,10 +320,10 @@ Public Class DistancePanningTest
         Assert.AreEqual(0.007, GetCoef(g, env, 1, 0), Tolerance)
         Assert.AreEqual(0.023, GetCoef(g, env, 1, 1), Tolerance)
 
-        For idx = 0 To 1
-            Assert.AreEqual((Math.Sqrt(1.25 * 1.25 + 1) - Math.Sqrt(2)) / 343 * 1000, GetDelay(g, env, idx, 0), 0.01)
-            Assert.AreEqual(0, GetDelay(g, env, idx, 1), 0.01)
-        Next
+        Assert.AreEqual((Math.Sqrt(1.25 * 1.25 + 1) - Math.Sqrt(2)) / 343 * 1000, GetDelay(g, env, 0, 0), 0.01)
+        Assert.AreEqual(0, GetDelay(g, env, 0, 1), 0.01)
+        Assert.AreEqual((Math.Sqrt(1.25 * 1.25 + 1) + 2 - Math.Sqrt(2)) / 343 * 1000, GetDelay(g, env, 1, 0), 0.01)
+        Assert.AreEqual(1.5 / 343 * 1000, GetDelay(g, env, 1, 1), 0.01)
     End Sub
 
 
@@ -402,6 +434,157 @@ Public Class DistancePanningTest
                               $"Output {idx} at {start(0)}, {start(1)}, {start(2)}: {a(idx)} / {b(idx)}")
             Next
         Next
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(0.25, 0.375, 0.0, 0.0, 0.0, 0.0, 0.0)>
+    <DataRow(0.0, 0.75, 0.0, 0.0, 0.0, 5.742, 5.742)>
+    <DataRow(-0.75, 0.75, 0.0, 0.0, 9.661, 9.661, 14.491)>
+    <DataRow(0.0, 0.75, 1.0, 0.0, 0.0, 5.107, 5.107)>
+    <DataRow(0.0, 1.0, 0.0, 0.0, 0.0, 14.415, 14.415)>
+    <DataRow(-1.0, 1.0, 0.0, 0.0, 23.324, 23.324, 32.985)>
+    <DataRow(0.0, 1.5, 0.0, 1.0, 1.0, 19.363, 19.363)>
+    Public Sub DistancePanning_DelayZones_Delays(
+        x As Double, y As Double, z As Double, fl As Double, fr As Double, bl As Double, br As Double)
+
+        Dim env = CreateEnvironment(BigCorners(), BigRoom(2))
+
+        Dim g = CreateGenerator(env, x, y, z)
+
+        Assert.AreEqual(fl, GetDelay(g, env, 0), 0.01)
+        Assert.AreEqual(fr, GetDelay(g, env, 1), 0.01)
+        Assert.AreEqual(bl, GetDelay(g, env, 2), 0.01)
+        Assert.AreEqual(br, GetDelay(g, env, 3), 0.01)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(0.0, 1.0)>
+    <DataRow(-1.0, 1.0)>
+    Public Sub DistancePanning_SweepFromCentre_DelaysContinuous(dx As Double, dy As Double)
+        Dim env = CreateEnvironment(BigCorners(), BigRoom(2))
+        Dim previous = Enumerable.Range(0, 4).Select(Function(idx) GetDelay(CreateGenerator(env, 0, 0, 0), env, idx)).ToArray()
+
+        For k = 1 To 600
+            Dim g = CreateGenerator(env, k * dx * 0.0025, k * dy * 0.0025, 0)
+
+            For idx = 0 To 3
+                Dim delay = GetDelay(g, env, idx)
+
+                Assert.IsTrue(Math.Abs(delay - previous(idx)) < 0.3, $"Step {k}, output {idx}: {previous(idx)} / {delay}")
+                previous(idx) = delay
+            Next
+        Next
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(1.0, 0.0)>
+    <DataRow(1.0, 1.0)>
+    <DataRow(0.3, -1.0)>
+    Public Sub DistancePanning_SourceShare_GrowsAlongRay(dx As Double, dy As Double)
+        Dim room = BigRoom(2)
+        Dim outline = DistancePanning.GetFloorOutline(BigCorners())
+        Dim len = Math.Sqrt(dx * dx + dy * dy)
+        Dim previous = 0.0
+
+        For k = 0 To 800
+            Dim point = Point3DHelper.Create(k * 0.01 * dx / len, k * 0.01 * dy / len, 0)
+            Dim share = DistancePanning.GetSourceShare(point, room, outline)
+
+            If k = 0 Then Assert.AreEqual(0, share, 0.0001)
+            If k = 800 Then Assert.AreEqual(1, share, 0.0001)
+
+            Assert.IsTrue(share >= previous - 0.000000000001, $"Step {k}: {previous} / {share}")
+            Assert.IsTrue(share - previous <= 0.011, $"Step {k}: {previous} / {share}")
+            previous = share
+        Next
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DistancePanning_FloorOutline_Corners()
+        Assert.AreEqual(1, DistancePanning.GetFloorOutline({Point3DHelper.Create(0, 1, 0)}).Count)
+        Assert.AreEqual(2, DistancePanning.GetFloorOutline({Point3DHelper.Create(-1, 1, 0), Point3DHelper.Create(1, 1, 0)}).Count)
+        Assert.AreEqual(2, DistancePanning.GetFloorOutline({
+            Point3DHelper.Create(-1, 1, 0), Point3DHelper.Create(0, 1, 0), Point3DHelper.Create(1, 1, 0)
+        }).Count)
+        Assert.AreEqual(4, DistancePanning.GetFloorOutline(FourCorners()).Count)
+        Assert.AreEqual(4, DistancePanning.GetFloorOutline(FourCorners().Append(Point3DHelper.Create(0, 0, 0)).ToArray()).Count)
+
+        Dim twoHeights = FourCorners().Concat(FourCorners().Select(Function(p) Point3DHelper.Create(p.X, p.Y, 1))).ToArray()
+
+        Assert.AreEqual(4, DistancePanning.GetFloorOutline(twoHeights).Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DistancePanning_OutlineWithoutArea_ShareByDistance()
+        Dim room = BigRoom(2)
+        Dim outline = DistancePanning.GetFloorOutline({Point3DHelper.Create(-4, 4, 2), Point3DHelper.Create(4, 4, 2)})
+
+        Assert.AreEqual(0, DistancePanning.GetSourceShare(Point3DHelper.Create(0, 1, 0), room, outline), 0.0001)
+        Assert.AreEqual(0.5, DistancePanning.GetSourceShare(Point3DHelper.Create(0, 2.5, 0), room, outline), 0.0001)
+        Assert.AreEqual(1, DistancePanning.GetSourceShare(Point3DHelper.Create(0, 3, 0), room, outline), 0.0001)
+        Assert.AreEqual(1, DistancePanning.GetSourceShare(Point3DHelper.Create(0, 4, 0), room, outline), 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(0.0, 0.0, 0.0, 0.0, 0.0)>
+    <DataRow(0.0025, 0.0, 0.0, 0.0, 0.0)>
+    <DataRow(0.5, 3.993, 0.0, 3.993, 0.0)>
+    <DataRow(1.0, 14.415, 0.0, 14.415, 0.0)>
+    Public Sub DistancePanning_AudiencePoint_Delays(x As Double, fl As Double, fr As Double, bl As Double, br As Double)
+        Dim env = CreateEnvironment(BigCorners(), BigRoom(0))
+
+        Dim g = CreateGenerator(env, x, 0, 0)
+
+        Assert.AreEqual(fl, GetDelay(g, env, 0), 0.01)
+        Assert.AreEqual(fr, GetDelay(g, env, 1), 0.01)
+        Assert.AreEqual(bl, GetDelay(g, env, 2), 0.01)
+        Assert.AreEqual(br, GetDelay(g, env, 3), 0.01)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(1.0, 0.0, 0.0, 0.0, 0.0)>
+    <DataRow(1.25, 0.0, 0.0, 0.0, 0.0)>
+    <DataRow(1.375, 8.798, 0.0, 8.798, 0.0)>
+    <DataRow(1.5, 19.363, 1.0, 19.363, 1.0)>
+    Public Sub DistancePanning_AudienceBeyondOutline_Delays(x As Double, fl As Double, fr As Double, bl As Double, br As Double)
+        Dim env = CreateEnvironment(BigCorners(), BigRoom(5))
+
+        Dim g = CreateGenerator(env, x, 0, 0)
+
+        Assert.AreEqual(fl, GetDelay(g, env, 0), 0.01)
+        Assert.AreEqual(fr, GetDelay(g, env, 1), 0.01)
+        Assert.AreEqual(bl, GetDelay(g, env, 2), 0.01)
+        Assert.AreEqual(br, GetDelay(g, env, 3), 0.01)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DistancePanning_StereoPointsInTwoZones_OwnDelays()
+        Dim room = BigRoom(2)
+        room.StereoWidth = 2
+        Dim env = CreateEnvironment(BigCorners(), room)
+        Dim g = CreateGenerator(env, 0.625, 0, 0, 2)
+
+        For idx = 0 To 3
+            Assert.AreEqual(0, GetDelay(g, env, idx, 0), 0.01)
+        Next
+
+        Assert.AreEqual(9.772, GetDelay(g, env, 0, 1), 0.01)
+        Assert.AreEqual(0, GetDelay(g, env, 1, 1), 0.01)
+        Assert.AreEqual(9.772, GetDelay(g, env, 2, 1), 0.01)
+        Assert.AreEqual(0, GetDelay(g, env, 3, 1), 0.01)
+
+        Dim outline = DistancePanning.GetFloorOutline(BigCorners())
+
+        Assert.AreEqual(0, DistancePanning.GetSourceShare(Point3DHelper.Create(1.5, 0, 0), room, outline), 0.0001)
+        Assert.AreEqual(0.75, DistancePanning.GetSourceShare(Point3DHelper.Create(3.5, 0, 0), room, outline), 0.0001)
     End Sub
 
 #End Region

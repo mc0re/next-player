@@ -516,7 +516,8 @@ Public Class VolumeProvider
     ''' Only the values for the destination channel are written in the output <paramref name="buffer"/>,
     ''' the other channels are not touched (and assumed to be zeros); the caller checks that the destination channel
     ''' exists. The modifiers add up, each at its own delay. A blend in progress (<see cref="mBlendFrom"/>) goes on
-    ''' from where the last read left it.
+    ''' from where the last read left it; a delay it moves lies between two frames and is read from both, so it glides
+    ''' without skipping or repeating a sample.
     ''' </remarks>
     Private Sub ProcessAndWriteSamples(
         framesRead As Integer, buffer As Single(), offset As Integer, curCoef As ChannelModifierCollection
@@ -531,21 +532,49 @@ Public Class VolumeProvider
 
             For Each modif In coefList
                 ' There could be a delay applied to the link
-                mReader.SetReadDelay(LimitDelay(DelayToSamples(modif.Delay)))
+                If mBlendFrom Is Nothing Then
+                    outputSample += ReadDelayed(modif, readIdx, DelayToSamples(modif.Delay), 1)
+                Else
+                    Dim frames = CDbl(modif.Delay) * WaveFormat.SampleRate / MillisecondsInSecond
+                    Dim whole = Math.Floor(frames)
+                    Dim fraction = CSng(frames - whole)
 
-                For srcIdx = 0 To mNofSourceChannels - 1
-                    Dim volume = modif.Volume(srcIdx)
-
-                    ' Only silence is left out: a blend passes through the small gains without a step
-                    If volume = 0 Then Continue For
-
-                    outputSample += mReader.Read(readIdx + srcIdx) * volume
-                Next
+                    If ChannelModifierCollection.IsWholeFrame(frames) Then
+                        outputSample += ReadDelayed(modif, readIdx, CInt(Math.Round(frames)) * mNofSourceChannels, 1)
+                    Else
+                        outputSample += ReadDelayed(modif, readIdx, CInt(whole) * mNofSourceChannels, 1 - fraction)
+                        outputSample += ReadDelayed(modif, readIdx, (CInt(whole) + 1) * mNofSourceChannels, fraction)
+                    End If
+                End If
             Next
 
             buffer(offset + frameIdx * mNofDestChannels + mDestChannelIndex) = TrimSample(outputSample)
         Next
     End Sub
+
+
+    ''' <summary>
+    ''' The source channels of a frame through a modifier, at the given delay, scaled by <paramref name="share"/>.
+    ''' </summary>
+    ''' <param name="delaySamples">The delay in samples (frames times source channels)</param>
+    Private Function ReadDelayed(
+        modif As ChannelModifier, readIdx As Integer, delaySamples As Integer, share As Single
+    ) As Single
+        mReader.SetReadDelay(LimitDelay(delaySamples))
+
+        Dim res As Single = 0
+
+        For srcIdx = 0 To mNofSourceChannels - 1
+            Dim volume = modif.Volume(srcIdx)
+
+            ' Only silence is left out: a blend passes through the small gains without a step
+            If volume = 0 Then Continue For
+
+            res += mReader.Read(readIdx + srcIdx) * volume
+        Next
+
+        Return res * share
+    End Function
 
 
     ''' <summary>
@@ -680,7 +709,8 @@ Public Class VolumeProvider
         If info Is Nothing OrElse link Is Nothing OrElse dest Is Nothing Then Return
 
         Dim isSilent = info.IsMuted OrElse Not link.IsEnabled OrElse Not dest.IsEnabled
-        Dim newCoef = If(isSilent, sSilence, info.CoefficientGenerator.Generate(dest.Channel))
+        Dim newCoef = If(isSilent, sSilence,
+            info.CoefficientGenerator.Generate(dest.Channel).ToWholeFrames(mSource.WaveFormat.SampleRate))
         Dim glideMs = info.GlideMilliseconds
 
         ReportDelayOutOfRange(newCoef, dest)

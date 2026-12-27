@@ -1,9 +1,11 @@
-Status: 2026-12-27 - built: distance-based gains, delays to the audience centre, stereo as two points with the width
-in the environment, summing mixer, the distance fall-off as a setting of the environment's room (default 12 dB, 3 to
-18 dB, info notes in the position editor), tests (full run 1577 pass, 0 warnings). Not heard on real outputs; the
-position editor not looked at in a run. The smoke test expects the 12 dB table below and passes (S1 to S30,
-`C:\Temp\next-player\distance-panning-smoke\round3\`). Next: Wendy reviews the position editor's new fields; the
-user answers the open question on the delays.
+Status: 2026-12-28 - built: distance-based gains, stereo as two points with the width in the environment, summing
+mixer, the distance fall-off as a setting of the environment's room (default 12 dB, 3 to 18 dB, info notes in the
+position editor), the automatic delay mode (aligned at the audience centre inside the audience area, from the source
+on or outside the outline of the outputs, a mix between) and delays that glide between frames while they move; tests
+(full run 1606 pass, 0 warnings). Not heard on real outputs; the position editor not looked at in a run. The smoke
+expectations of the stereo 3D items changed (table below): P4 (S29) fails its peak tolerance at the back outputs
+until `output-levels.ps1` takes the new values; the smoke files are not changed yet. Next: update the smoke
+expectations (P4, K3, K4); the user decides the open questions (stereo points' delays, transition width).
 
 # Distance-based panning in 3D
 
@@ -29,12 +31,33 @@ from the audience), it is not a choice per environment.
   ("Sound sources", "Distance fall-off", dB, spinner 3..18 in steps of 1) with an info mark that explains what to
   listen for. The left wall of the four corners plays the right pair 6.7 / 13.4 / 20.2 dB below the left pair at
   6 / 12 / 18 dB (F / 6 x 6.72 dB).
-- Delays: to the middle of the audience area M (`Room3D.GetAudienceCentre`): delay_i = (max(max_j |O_j - M|,
-  |P - M|) - |O_i - M|) / c. The outputs arrive together at M; a point farther from M than every output arrives as
-  late as its own way makes it.
+- Delays (`DistancePanning.GetDelays`), per point P (each channel point of a file), M the middle of the audience area
+  (`Room3D.GetAudienceCentre`), c = 343 m/s, A = max(max_j |O_j - M|, |P - M|) (when the first sound reaches M):
+  - aligned: a_i = A - |O_i - M| (all outputs arrive at M together);
+  - from the source: s_i = A + |P - O_i| - min_j (|P - O_j| + |O_j - M|) (each output plays when a wave from P passes
+    it; the output with the shortest way P - O - M keeps its aligned delay, the others come later by their longer
+    way; s_i >= a_i always);
+  - delay_i = (a_i + w (s_i - a_i)) / c, w = the source share (`GetSourceShare`). In both sets the first sound reaches M
+    at A / c, so the mix never moves the overall lateness: inside the speakers' circle the system's own latency, for a
+    point farther from M than every output as late as its own way makes it (continuous, as before).
+- Source share w, in the floor plan (X, Y; height ignored): d_A = distance of P to the audience rectangle (0 inside),
+  d_H = distance of P to the outline of the outputs when inside it (0 on or outside it, and when the outline has no
+  area), w = d_A / max(d_A + d_H, `MinimumDelayTransition` 1 m). So: 0 in the audience area, 1 on and outside the
+  outline, between by the share of the way from the audience area to the outline; never decreasing along a line from
+  any point of the audience area when the area lies inside the outline (d_H is concave there, d_A convex). Where the
+  audience area comes within 1 m of the outline, reaches or passes it, or the outputs border no area (one output, two,
+  all in a line), w grows from the audience area's edge over 1 m: 0.5 at 0.5 m out, 1 from 1 m out.
+- Outline (`GetFloorOutline`): the convex hull of the outputs projected to the floor (monotone chain); points in line
+  are no corners, so one output, two, or all in a line give fewer than three points (no area). Computed once per
+  factory with the blur. Outputs above each other count once.
 - Outside the room: the gains of the nearest point of the room (`LimitToRoom`), the level x (blurred distance of that
   point to M / of the source to M), the inverse distance law whatever the room's fall-off (continuous at the wall),
-  the delays from the real point.
+  the delays (and the share) from the real point.
+- A moving delay (a panning effect: each update a new generator, the provider glides to it) is not cross-faded
+  between two taps (no comb): `ChannelModifierCollection.Transition` moves the delay itself. The provider rounds the
+  delays it gets to whole frames (`ToWholeFrames`, on the thread of the change) and reads a delay a blend moves from
+  the two frames around it (linear interpolation), so it glides without a skipped or repeated sample; a delay at rest
+  is read from one frame as before.
 - File channels are points of their own, `Room3D.StereoWidth` apart along X (metres), centred at the source, N
   channels evenly over the width; a mono file is one point. Each channel takes the constant-power share 1/sqrt(N)
   (0.7071 of a stereo file, the mono mix a link at panning 0 makes), so width 0 is that mono mix. Gains come from the
@@ -75,6 +98,46 @@ kink anywhere (the blur keeps every gain smooth at any fall-off).
 Harness: `C:\Temp\next-player\distance-panning\round2\` (`DistGains.cs <falloff>`, `build-run.ps1`, `gains-<F>.txt`
 for 3, 6, 12, 18 dB; `gains-6.txt` reproduces round 1).
 
+## Delays: aligned only (old) against automatic (new)
+
+Room 8 x 8 x 3 m, outputs at the corners on the floor, audience area 4 x 4 m in the middle; delays in ms, FL / FR /
+BL / BR; w the source share.
+
+| Source (m) | w | Old | New |
+|---|---|---|---|
+| Centre (0, 0, 0) | 0 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
+| In the audience (1, 1.5, 0) | 0 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
+| Between (0, 3, 0) | 0.50 | 0 / 0 / 0 / 0 | 0 / 0 / 5.7 / 5.7 |
+| Between, diagonal (-3, 3, 0) | 0.59 | 0 / 0 / 0 / 0 | 0 / 9.7 / 9.7 / 14.5 |
+| Front wall (0, 4, 0) | 1 | 0 / 0 / 0 / 0 | 0 / 0 / 14.4 / 14.4 |
+| Front wall, left (-2, 4, 0) | 1 | 0 / 0 / 0 / 0 | 0 / 11.7 / 18.2 / 23.3 |
+| At FL (-4, 4, 0) | 1 | 0 / 0 / 0 / 0 | 0 / 23.3 / 23.3 / 33.0 |
+| Above the audience edge (0, 2, 3) | 0 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
+| Outside front (0, 6, 0) | 1 | 1.0 / 1.0 / 1.0 / 1.0 | 1.0 / 1.0 / 19.4 / 19.4 |
+| Far outside left (-12, 0, 0) | 1 | 18.5 / 18.5 / 18.5 / 18.5 | 18.5 / 40.5 / 18.5 / 40.5 |
+
+While a source moves (1 cm steps, the largest change of any output's delay): through the transition 9.8 ms per m
+(centre to the front wall), 14.1 (to a corner); a squeezed transition (audience area 10 x 10 m, beyond the outline)
+22.7; along a stage between a pair of outputs 5.2. As a pitch shift at 1 m/s: 1.0 / 1.4 / 2.3 / 0.5 % (a real source
+moving at 1 m/s: 0.3 %), largest on the outputs far from the source, which play it quietest.
+
+Moving delay in the mixer (`AudioOutputTest.VolumeProvider_MovingDelay_NoSampleSteps`: a sine, the delay moved by
+0.5 ms per 100 ms update with the effect glide, the largest residual of the sine recursion y(n+1) - 2 cos(w) y(n) +
+y(n-1), relative to the amplitude; a pure 0.5 % pitch shift alone gives 0.0002 / 0.005 / 0.014):
+
+| Tone | Whole-frame delays (before) | Between two frames (now) |
+|---|---|---|
+| 1 kHz | 0.142 | 0.0021 |
+| 5 kHz | 0.697 | 0.0103 |
+| 10 kHz | 1.307 | 0.0258 |
+
+Before, each frame the delay crossed skipped or repeated a sample: a click of -17 dB at 1 kHz, as loud as the tone at
+10 kHz, 10 to 20 times per 100 ms update. Now only the linear interpolation's own colouring is left while the delay
+moves: up to -0.6 dB at 5 kHz and -2.4 dB at 10 kHz at the half-frame points, nothing at rest.
+
+Harness: `C:\Temp\next-player\auto-delay\round1\` (`AutoDelay.cs`, `build-run.ps1`, `delays.txt`: the table, the sweeps,
+the test values and the smoke expectations below).
+
 ## Smoke expectations at 12 dB (computed, peak/RMS; "0" = at most 0.01)
 
 | Item | Outputs (6 dB in brackets where they differ) |
@@ -95,8 +158,28 @@ for 3, 6, 12, 18 dB; `gains-6.txt` reproduces round 1).
 
 Relations: S19 the centre is 0.707 of the left output's level at the left output (6 dB: 0.711), front right 0.931
 (6 dB: 0.852); S29 the front left outside is 0.514 of its value at the nearest point of the room (unchanged: the
-outside level follows the inverse distance law at any fall-off). Delays unchanged (below 2 ms; the back right output's
-500 ms are its own). The playlists need no change.
+outside level follows the inverse distance law at any fall-off). The playlists need no change.
+
+With the automatic delays (12 dB; the smoke rooms have an audience of 0 x 0): every RMS above stays, and so does every
+mono item's peak (one point per output: a delay only shifts it in time). The stereo items' peaks change, because the
+two channel points of an output now play at different delays (up to the stereo width / c, 1.46 ms), so the crests of
+the 441 Hz and 882 Hz tones no longer meet. Computed on the sample grid with the delays rounded to frames as the
+provider does (`delays.txt`; old values in brackets):
+
+| Item | Peak per output (delays of the two points, ms) | Within the smoke's tolerance 0.01 + 3 %? |
+|---|---|---|
+| K stereo 3D left front | Left 0.7244 (0 / 0), Right 0.1460 (3.31 / 0.73) [0.1568] | yes (0.0108 of 0.0147) |
+| K stereo 3D front | Left 0.5452 (0.09 / 1.11) [0.5569], Right 0.4652 (1.11 / 0.09) [0.4751] | yes |
+| P stereo 3D back | FL 0.0884 [0.0897], FR 0.0829 [0.0841], BL 0.2511 (0 / 1.46) [0.2746], BR 0.3742 (501.46 / 500) [0.4093] | no at BL (0.0235 of 0.0182) and BR (0.0351 of 0.0223) |
+| Q stereo 3D outside front | Mono 0.3750 (2.96 / 2.96) | unchanged (one output: both delay sets are the same) |
+
+At 6 dB (`delays-6.txt`): K left front Right 0.2662 [0.2946], K front 0.5359 / 0.4941 [0.5477 / 0.5054], P stereo back
+0.2078 / 0.2013 / 0.2307 / 0.3951 [0.2109 / 0.2042 / 0.2560 / 0.4390].
+
+The mono items' delays now differ between outputs where the point is outside the outline (H at the left output: the
+right output 5.83 ms later; P front: the back outputs 3.60 ms; P outside front: the back outputs 6.80 ms instead of
+1.71), nothing the level lines can see. The back right output's own 500 ms are unchanged. `output-levels.ps1` needs
+the new P4 peaks (BL 0.2511, BR 0.3742; the others to the values above) before S29 can pass again.
 
 ## Decisions
 
@@ -122,10 +205,34 @@ outside level follows the inverse distance law at any fall-off). Delays unchange
   aligned at the audience centre (as built; right for a source among the listeners). On or outside the shape the
   outputs border: delays from the source to each output (the output nearest to the source plays first, so every
   seat gets the first arrival from the source's side). In between: a gradual mix, so a sound moved by a panning
-  effect crosses without a jump. Not built yet.
+  effect crosses without a jump. Built (model above).
 - User, 2026-12-28: outside the room the level falls by 6 dB per doubling of the distance (the physical law),
   whatever the room's fall-off; no setting. Walls and reflections are the task `sound-outside-room.md`.
 
+- Claus, 2026-12-28 (automatic delays): the outline and the audience area are compared in the floor plan, because
+  the audience area is a rectangle on the floor and outputs are mostly at one or two heights (a 3D hull of them has no
+  volume, and every source above it would count as outside); a source above the audience is aligned at its centre.
+  The share is the way from the audience area against the way to the outline (distances, not a ray through the
+  source: continuous for any outline, also one the audience centre lies outside of). The least transition of 1 m
+  where there is no room between the audience area and the outline: it keeps the delays continuous, at the price of
+  reaching the full spread up to 1 m beyond the outline (a narrower one would shift the pitch more while a source
+  crosses: 29 ms per metre in an 8 m room at 1 m). The two delay sets are mixed per output by the share: at every
+  seat the arrival times move in a straight line from one pattern to the other (each arrival is the emission time
+  plus a fixed way), no output jumps, the first sound at the audience centre keeps its time, and every mixed delay
+  lies at or above the aligned one. The "from the source" set keeps the first arrival at the centre where the aligned
+  set has it, so the overall lateness of a far source stays as before. Moving delays glide between frames (linear
+  interpolation) instead of whole frames: the whole-frame steps were clicks (measured above), and they would now come
+  with every panning effect in the transition and outside the outline.
+- When a source sits on a stage whose outputs border an area that does not hold the audience (all outputs in
+  front), the share inside that area stays below 1 (it dips towards the middle of the stage, 1 again at its far
+  edge). Accepted: it follows the rule as stated, stays continuous, and such a stage mostly has its outputs in a line.
+
 ## Open questions
 
-- By ear: the 12 dB default and the 0.2 blur have not been heard on real outputs.
+- By ear: the 12 dB default, the 0.2 blur, the 1 m transition and the delays from the source have not been heard on
+  real outputs.
+- Stereo points' own delays (user's decision): with the delays from the source, the two points of a stereo file reach
+  one output up to the stereo width / c apart (0.5 m: 1.46 ms), so correlated (centred) stereo content combs on that
+  output (first notch near 340 Hz, depth set by the two points' gains; 12 dB at 1 m to the side of a centred source:
+  about -6.5 dB notches, +2.7 dB peaks). It shows in the smoke peaks above. Alternative: the delays of a file from its
+  centre position, the same for all its points (no comb, but a wide file loses the timing of its sides). Ask the user.

@@ -31,10 +31,12 @@ Public Class PositionCoefficientGenerator
 
     ''' <param name="outputs">The enabled outputs, their source coefficients already scaled by their volume</param>
     ''' <param name="blur">See <see cref="DistancePanning.GetBlur"/></param>
+    ''' <param name="outline">The outline of the outputs (<see cref="DistancePanning.GetFloorOutline"/>)</param>
     ''' <remarks>
-    ''' A source outside the room (a coordinate beyond -1..1) plays as at the nearest point of the room, quieter by its
-    ''' longer way to the middle of the audience (<see cref="DistancePanning.GetOutsideFactor"/>) and as late as that
-    ''' way makes it (<see cref="DistancePanning.GetDelays"/>).
+    ''' The delays are aligned at the middle of the audience for a point in the audience area and spread from the
+    ''' point on or outside the outline, a mix in between (<see cref="DistancePanning.GetDelays"/>). A source outside
+    ''' the room (a coordinate beyond -1..1) plays as at the nearest point of the room, quieter by its longer way to the
+    ''' middle of the audience (<see cref="DistancePanning.GetOutsideFactor"/>), its delays from the real point.
     ''' </remarks>
     Public Sub New(
         positionControl As IPositionRelative,
@@ -42,7 +44,8 @@ Public Class PositionCoefficientGenerator
         room As Room3D,
         outputs As IReadOnlyList(Of SourcePanningInfo(Of IPoint3D)),
         nofSourceChannels As Integer,
-        blur As Double
+        blur As Double,
+        outline As IReadOnlyList(Of IPoint2D)
     )
         If volumeControl.IsMuted OrElse outputs.Count = 0 Then Return
 
@@ -58,7 +61,7 @@ Public Class PositionCoefficientGenerator
             Dim offset = If(nofSourceChannels = 1, 0, room.StereoWidth * (srcIdx / (nofSourceChannels - 1.0) - 0.5))
             Dim point = Point3DHelper.Create(source.X + offset, source.Y, source.Z)
             Dim gains = GetGains(room.LimitToRoom(point), speakers, blur, falloff)
-            Dim delays = GetDelays(point, speakers, listener)
+            Dim delays = GetDelays(point, speakers, listener, GetSourceShare(point, room, outline))
 
             For outIdx = 0 To outputs.Count - 1
                 Dim out = outputs(outIdx)

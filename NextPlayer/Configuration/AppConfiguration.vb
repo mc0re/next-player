@@ -245,28 +245,28 @@ Public Class AppConfiguration
 #End Region
 
 
-#Region " ShowStartTypeIcons dependency property "
+#Region " ShowDelayReferenceIcons dependency property "
 
-    Public Shared ReadOnly ShowStartTypeIconsProperty As DependencyProperty = DependencyProperty.Register(
-        NameOf(ShowStartTypeIcons), GetType(Boolean), GetType(AppConfiguration),
-        New PropertyMetadata(True, AddressOf ShowStartTypeIconsChanged))
+    Public Shared ReadOnly ShowDelayReferenceIconsProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(ShowDelayReferenceIcons), GetType(Boolean), GetType(AppConfiguration),
+        New PropertyMetadata(True, AddressOf ShowDelayReferenceIconsChanged))
 
 
     <SaveOnChange>
-    <Category("Common Properties"), Description("Whether the playlist rows show how an item starts (start type and delay reference icons)")>
-    Public Property ShowStartTypeIcons As Boolean
+    <Category("Common Properties"), Description("Whether the playlist shows the delay reference icon of triggered parallel items")>
+    Public Property ShowDelayReferenceIcons As Boolean
         Get
-            Return CBool(GetValue(ShowStartTypeIconsProperty))
+            Return CBool(GetValue(ShowDelayReferenceIconsProperty))
         End Get
         Set(value As Boolean)
-            SetValue(ShowStartTypeIconsProperty, value)
+            SetValue(ShowDelayReferenceIconsProperty, value)
         End Set
     End Property
 
 
-    Private Shared Sub ShowStartTypeIconsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+    Private Shared Sub ShowDelayReferenceIconsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
         Dim this = CType(obj, AppConfiguration)
-        this.SaveIfNeeded(Function() this.ShowStartTypeIcons)
+        this.SaveIfNeeded(Function() this.ShowDelayReferenceIcons)
     End Sub
 
 #End Region
@@ -286,6 +286,72 @@ Public Class AppConfiguration
         End Get
         Set(value As Integer)
             SetValue(PowerPointUpdateIntervalProperty, value)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " VolumeBlendMilliseconds dependency property "
+
+    Public Shared ReadOnly VolumeBlendMillisecondsProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(VolumeBlendMilliseconds), GetType(Integer), GetType(AppConfiguration),
+        New PropertyMetadata(VolumeProvider.DefaultBlendMilliseconds, AddressOf VolumeBlendMillisecondsChanged))
+
+
+    ''' <summary>
+    ''' The value for the player threads, which cannot read the dependency property.
+    ''' </summary>
+    Private mVolumeBlendMilliseconds As Integer = VolumeProvider.DefaultBlendMilliseconds
+
+
+    Private Shared Sub VolumeBlendMillisecondsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = DirectCast(obj, AppConfiguration)
+        this.mVolumeBlendMilliseconds = CInt(args.NewValue)
+    End Sub
+
+
+    ''' <remarks>Read on any thread; set on the UI thread. A start after the change uses it.</remarks>
+    <Category("Common Properties"), Description("How long a start and a change of volume, panning or mute blend in [ms]")>
+    Public Property VolumeBlendMilliseconds As Integer Implements IVolumeConfiguration.VolumeBlendMilliseconds
+        Get
+            Return mVolumeBlendMilliseconds
+        End Get
+        Set(value As Integer)
+            SetValue(VolumeBlendMillisecondsProperty, value)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " StopFadeMilliseconds dependency property "
+
+    Public Shared ReadOnly StopFadeMillisecondsProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(StopFadeMilliseconds), GetType(Integer), GetType(AppConfiguration),
+        New PropertyMetadata(VolumeProvider.DefaultFadeMilliseconds, AddressOf StopFadeMillisecondsChanged))
+
+
+    ''' <summary>
+    ''' The value for the player threads, which cannot read the dependency property.
+    ''' </summary>
+    Private mStopFadeMilliseconds As Integer = VolumeProvider.DefaultFadeMilliseconds
+
+
+    Private Shared Sub StopFadeMillisecondsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = DirectCast(obj, AppConfiguration)
+        this.mStopFadeMilliseconds = CInt(args.NewValue)
+    End Sub
+
+
+    ''' <remarks>Read on any thread; set on the UI thread. A start after the change uses it.</remarks>
+    <Category("Common Properties"), Description("How long a pause, a resume and a stop fade out or in [ms]")>
+    Public Property StopFadeMilliseconds As Integer Implements IVolumeConfiguration.StopFadeMilliseconds
+        Get
+            Return mStopFadeMilliseconds
+        End Get
+        Set(value As Integer)
+            SetValue(StopFadeMillisecondsProperty, value)
         End Set
     End Property
 
@@ -620,14 +686,21 @@ Public Class AppConfiguration
         Dim this = DirectCast(obj, AppConfiguration)
         Dim newList = CType(args.NewValue, IPlaylist)
         this.mCurrentPlaylist = newList
+        OutputWarmUp.Request()
     End Sub
 
 
     Private WithEvents mCurrentPlaylist As IPlaylist
 
 
-    Private Sub CurrentPlaylistPropertyChanged() Handles mCurrentPlaylist.PropertyChanged
+    Private Sub CurrentPlaylistPropertyChanged(sender As Object, args As PropertyChangedEventArgs) _
+    Handles mCurrentPlaylist.PropertyChanged
         Dispatcher.BeginInvoke(Sub() InvalidateProperty(CurrentActionCollectionProperty))
+
+        ' Another environment of the playlist applied
+        If args.PropertyName = NameOf(IPlaylist.CurrentEnvironment) Then
+            OutputWarmUp.Request()
+        End If
     End Sub
 
 #End Region
@@ -754,8 +827,10 @@ Public Class AppConfiguration
             DefaultFollowAction = .DefaultFollowAction
             AddPlace = .AddPlace
             UseUpdateTimer = .UseUpdateTimer
-            ShowStartTypeIcons = .ShowStartTypeIcons
+            ShowDelayReferenceIcons = .ShowDelayReferenceIcons
             PowerPointUpdateInterval = .PowerPointUpdateInterval
+            VolumeBlendMilliseconds = .VolumeBlendMilliseconds
+            StopFadeMilliseconds = .StopFadeMilliseconds
 
             VoiceCommands.CopyFrom(.VoiceCommands)
             CheckVoiceCommands(VoiceCommands)
@@ -809,8 +884,10 @@ Public Class AppConfiguration
             .DefaultFollowAction = DefaultFollowAction
             .AddPlace = AddPlace
             .UseUpdateTimer = UseUpdateTimer
-            .ShowStartTypeIcons = ShowStartTypeIcons
+            .ShowDelayReferenceIcons = ShowDelayReferenceIcons
             .PowerPointUpdateInterval = PowerPointUpdateInterval
+            .VolumeBlendMilliseconds = VolumeBlendMilliseconds
+            .StopFadeMilliseconds = StopFadeMilliseconds
             .VoiceCommands = VoiceCommands
         End With
 

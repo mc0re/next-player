@@ -36,6 +36,19 @@ Public NotInheritable Class NAudioPlayer
     ''' </summary>
     Private Const SynthesizedName As String = "Synthesized"
 
+
+    ''' <summary>
+    ''' How often a pending stop or close checks whether the outputs have faded out (ms).
+    ''' </summary>
+    Private Const FadeCheckMilliseconds As Integer = 10
+
+
+    ''' <summary>
+    ''' The longest a stop or close waits for the outputs to fade out (ms); an output that is not read any more
+    ''' (a device error) never reports it.
+    ''' </summary>
+    Private Const FadeTimeoutMilliseconds As Integer = 2000
+
 #End Region
 
 
@@ -90,6 +103,30 @@ Public NotInheritable Class NAudioPlayer
     ''' Reports a failed operation of the player thread once while the same failure repeats.
     ''' </summary>
     Private ReadOnly mErrorFilter As New RepeatedErrorFilter()
+
+
+    ''' <summary>
+    ''' Checks a pending stop or close (<see cref="mAfterFade"/>); runs on the player thread.
+    ''' </summary>
+    Private WithEvents mFadeTimer As DispatcherTimer
+
+
+    ''' <summary>
+    ''' What follows when every output has faded out (stop the devices, or close); Nothing when nothing is pending.
+    ''' </summary>
+    Private mAfterFade As Action
+
+
+    ''' <summary>
+    ''' When the pending fade began (<see cref="Environment.TickCount"/>).
+    ''' </summary>
+    Private mFadeStart As Integer
+
+
+    ''' <summary>
+    ''' Whether the player is closing for good: a later stop or play is ignored.
+    ''' </summary>
+    Private mIsClosing As Boolean
 
 #End Region
 
@@ -295,6 +332,11 @@ Public NotInheritable Class NAudioPlayer
         CreateGeneratorFactory()
     End Sub
 
+
+    Private Sub FadeTimerTickHandler(sender As Object, args As EventArgs) Handles mFadeTimer.Tick
+        RunAfterFadeIfDone()
+    End Sub
+
 #End Region
 
 
@@ -456,6 +498,67 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
+    ''' Fade every output to silence, then run <paramref name="action"/>: at once when nothing sounds, else when every
+    ''' output has faded out (<see cref="VolumeProvider.IsFadedOut"/>) or after <see cref="FadeTimeoutMilliseconds"/>.
+    ''' </summary>
+    ''' <param name="isClose">Whether the action closes the player; it then replaces any pending stop for good.</param>
+    ''' <remarks>Runs on the player thread; the devices keep running until the action.</remarks>
+    Private Sub FadeOutThen(action As Action, isClose As Boolean)
+        If mIsClosing Then Return
+
+        mIsClosing = isClose
+        mAfterFade = action
+        mFadeStart = Environment.TickCount
+
+        For Each info In mInfoList
+            info.Provider?.Pause()
+        Next
+
+        If mFadeTimer Is Nothing Then
+            mFadeTimer = New DispatcherTimer(DispatcherPriority.Normal, mDispatcher) With {
+                .Interval = TimeSpan.FromMilliseconds(FadeCheckMilliseconds)
+            }
+        End If
+
+        mFadeTimer.Start()
+        RunAfterFadeIfDone()
+    End Sub
+
+
+    ''' <summary>
+    ''' Run the pending action of <see cref="FadeOutThen"/> once no output sounds any more.
+    ''' </summary>
+    Private Sub RunAfterFadeIfDone()
+        Dim action = mAfterFade
+        If action Is Nothing Then Return
+
+        Dim isTimedOut = Environment.TickCount - mFadeStart > FadeTimeoutMilliseconds
+        If Not isTimedOut AndAlso Not mInfoList.All(AddressOf IsSilent) Then Return
+
+        CancelFade()
+        action.Invoke()
+    End Sub
+
+
+    ''' <summary>
+    ''' Forget a pending stop or close.
+    ''' </summary>
+    Private Sub CancelFade()
+        mAfterFade = Nothing
+        mFadeTimer?.Stop()
+    End Sub
+
+
+    ''' <summary>
+    ''' Whether nothing of the output can still be heard.
+    ''' </summary>
+    Private Shared Function IsSilent(info As AudioPlayerInfo) As Boolean
+        Return info.Player Is Nothing OrElse info.HasStopped OrElse info.Provider Is Nothing OrElse
+            info.Provider.IsFadedOut
+    End Function
+
+
+    ''' <summary>
     ''' End the player thread; the dispatcher accepts no more calls.
     ''' </summary>
     Private Sub ShutdownThread()
@@ -489,8 +592,8 @@ Public NotInheritable Class NAudioPlayer
     ''' Execute the given action on the <see cref="mDispatcher"/> thread and wait for it to finish.
     ''' </summary>
     ''' <remarks>
-    ''' Returns at once when the player thread has ended; a failing action is logged (once while the same failure
-    ''' repeats) and counted every time.
+    ''' Returns at once when the player thread has ended; an action the closing player drops is not run. A failing
+    ''' action is logged (once while the same failure repeats) and counted every time.
     ''' </remarks>
     Public Sub Execute(action As Action) Implements IAudioPlayer.Execute
         Dim disp = mDispatcher
@@ -499,6 +602,10 @@ Public NotInheritable Class NAudioPlayer
 
         Try
             disp.Invoke(action)
+
+        Catch ex As OperationCanceledException When disp.HasShutdownStarted
+            ' The player closed while the action waited (a stop fades out first): there is nothing left to act on
+
         Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
             InterfaceMapper.GetImplementation(Of IUnexpectedErrorReport)(True)?.Report(ex, NameOf(NAudioPlayer))
 
@@ -557,6 +664,8 @@ Public NotInheritable Class NAudioPlayer
     ''' <param name="dispose">Whether to dispose the player and other resources.</param>
     ''' <remarks>Runs on the player thread; a failing output keeps neither the others nor the shutdown.</remarks>
     Private Sub CloseUnsafe(dispose As Boolean)
+        CancelFade()
+
         Try
             ' Every output stops before any reader is disposed
             For Each info In mInfoList
@@ -689,18 +798,44 @@ Public NotInheritable Class NAudioPlayer
 
 #Region " Playback API "
 
+    ''' <summary>
+    ''' Start playback, or resume it after <see cref="Pause"/>: the outputs fade in where they were held.
+    ''' </summary>
     Public Sub Play() Implements IAudioPlayer.Play
-        BeginExecute(Sub() RunOnOutputs(NameOf(Play), Sub(pl) pl.Play()))
+        BeginExecute(
+            Sub()
+                If mIsClosing Then Return
+
+                CancelFade()
+
+                For Each info In mInfoList
+                    info.Provider?.Resume()
+                Next
+
+                RunOnOutputs(NameOf(Play), Sub(pl) pl.Play())
+            End Sub)
     End Sub
 
 
+    ''' <summary>
+    ''' Pause playback: every output fades to silence and keeps running (a device paused or resumed in the middle of
+    ''' a wave clicks); the position stays where the fade ended.
+    ''' </summary>
     Public Sub Pause() Implements IAudioPlayer.Pause
-        BeginExecute(Sub() RunOnOutputs(NameOf(Pause), Sub(pl) pl.Pause()))
+        BeginExecute(
+            Sub()
+                For Each info In mInfoList
+                    info.Provider?.Pause()
+                Next
+            End Sub)
     End Sub
 
 
+    ''' <summary>
+    ''' Stop playback: the outputs fade out, then the devices stop.
+    ''' </summary>
     Public Sub [Stop]() Implements IAudioPlayer.Stop
-        BeginExecute(Sub() RunOnOutputs(NameOf([Stop]), Sub(pl) pl.Stop()))
+        BeginExecute(Sub() FadeOutThen(Sub() RunOnOutputs(NameOf([Stop]), Sub(pl) pl.Stop()), False))
     End Sub
 
 #End Region
@@ -708,8 +843,15 @@ Public NotInheritable Class NAudioPlayer
 
 #Region " IDisposable implementation "
 
+    ''' <summary>
+    ''' Close the player and end its thread.
+    ''' </summary>
+    ''' <remarks>
+    ''' Outputs that still sound fade out first: then the close happens later on the player thread, and this returns
+    ''' at once.
+    ''' </remarks>
     Public Sub Dispose() Implements IDisposable.Dispose
-        Execute(Sub() CloseUnsafe(True))
+        Execute(Sub() FadeOutThen(Sub() CloseUnsafe(True), True))
     End Sub
 
 #End Region

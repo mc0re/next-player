@@ -70,6 +70,7 @@ Class Application
         AddHandler AppDomain.CurrentDomain.UnhandledException, AddressOf UnhandledAppDomainException
         AddHandler TaskScheduler.UnobservedTaskException, AddressOf UnhandledTaskException
         mLevelLog = OutputLevelLog.StartIfConfigured(mLogger)
+        OutputWarmUp.Start(mLogger)
     End Sub
 
 

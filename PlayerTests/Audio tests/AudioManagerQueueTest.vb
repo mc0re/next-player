@@ -235,6 +235,30 @@ Public Class AudioManagerQueueTest
 
 
     <TestMethod>
+    Public Sub Clock_MainStartNotApplied_Holds()
+        CreateManager("PA PB")
+        Play("A")
+
+        ' The start runs, the UI thread has not yet applied and reported it
+        Assert.IsTrue(mQueue.RunNext())
+        mTicks.Fire(600)
+        Assert.IsTrue(mQueue.RunNext())
+        mContext.RunAll()
+        Dim held = mEvents.Where(Function(e) e.StartsWith("Time ")).ToList()
+
+        Assert.AreEqual("Time 0", held.LastOrDefault(), String.Join(", ", mEvents))
+
+        ' Applied and reported: the clock follows the producer
+        RunInTurn()
+        Producer("A").Progress(TimeSpan.FromMilliseconds(300))
+        mTicks.Fire(100)
+        RunInTurn()
+
+        Assert.AreEqual("Time 300", mEvents.Last(Function(e) e.StartsWith("Time ")))
+    End Sub
+
+
+    <TestMethod>
     Public Sub Clock_OperationsWithoutTicks_ClockStands()
         CreateManager("PA pX:10")
         mManager.StartWaiting()

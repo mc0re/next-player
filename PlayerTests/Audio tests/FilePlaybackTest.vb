@@ -77,7 +77,8 @@ Public Class FilePlaybackTest
         InterfaceMapper.SetInstance(Of IEffectGenerator)(New EffectGenerator())
         InterfaceMapper.SetInstance(Of ILogger)(New LoggerConfiguration().CreateLogger())
         InterfaceMapper.SetInstance(Of IMessageLog)(New TestMessageLog())
-        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig())
+        ' A change blends in over one read of 20 ms, as the level helpers read
+        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig With {.VolumeBlendMilliseconds = 20})
         InterfaceMapper.SetInstance(Of ITestDataWriter)(Nothing)
 
         Dim timeService As New TestTimeService()

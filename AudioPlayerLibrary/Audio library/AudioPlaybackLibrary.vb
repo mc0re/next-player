@@ -1394,11 +1394,15 @@ Public Class AudioPlaybackLibrary
     ''' <returns>New playlist time [milliseconds]</returns>
     ''' <remarks>
     ''' The clock follows the leading main track from its anchor (<see cref="GetStartTime"/>): a seek of the leader
-    ''' moves the clock, a change of the leader does not.
+    ''' moves the clock, a change of the leader does not. While the leader's start is not yet applied (its output may
+    ''' still be opening) the clock waits for it: on wall time it would run ahead of the sound and then jump back.
     ''' </remarks>
     Private Function AdjustPlaybackTime(status As PlaybackStatus, defaultTimeStep As Double) As Double
         With status
-            If .ActiveMainProducer IsNot Nothing AndAlso mApplied.Contains(.ActiveMainProducer) AndAlso
+            If .ActiveMainProducer IsNot Nothing AndAlso IsStartPending(.ActiveMainProducer) Then
+                Return .PlaylistTime
+
+            ElseIf .ActiveMainProducer IsNot Nothing AndAlso mApplied.Contains(.ActiveMainProducer) AndAlso
                .ActiveMainProducer.IsPlaying Then
 
                 Dim duration = .ActiveMainProducer.PlayPosition.TotalMilliseconds -
@@ -2078,6 +2082,17 @@ Public Class AudioPlaybackLibrary
 
         anchor.State = state
     End Sub
+
+
+    ''' <summary>
+    ''' Whether the action was started and the UI thread has not yet reported that start applied.
+    ''' </summary>
+    Private Function IsStartPending(act As IPlayerAction) As Boolean
+        Dim anchor As TriggerReference = Nothing
+        If Not mAnchors.TryGetValue(act, anchor) Then Return False
+
+        Return anchor.State = AnchorStates.Running AndAlso Not mApplied.Contains(act)
+    End Function
 
 
     ''' <summary>

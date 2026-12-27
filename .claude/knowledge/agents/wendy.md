@@ -188,11 +188,18 @@
   plain / next / selected in three skins: `C:\Temp\next-player\paused-icon\round1\scripts\render-paused.ps1`; real
   file rows (`PlaylistItemFileTemplate` with a fake action, waveform empty) and a `$PreLoad` fake `IConfiguration`
   with a notifying setting toggled between renders: `C:\Temp\next-player\paused-icon\round2\scripts\render-rows.ps1`.
-- Setting "Show the start type icons in the playlist" (`AppConfiguration.ShowStartTypeIcons`, `<SaveOnChange>`,
-  `My.Settings` default True, check box on the Appearance tab): hides the start type icon (lower cell of the status
-  indicator) and the delay reference icon of triggered parallels (column 1 of the file row); both keep their space.
-  A global `AppConfiguration` DP is bound with `{res:ConfigBinding Name, Mode=OneWay, Converter=...}`; without a
-  registered `IConfiguration` (unit tests) the binding fails silently and the element stays visible.
+- The user's "trigger icon" is the big green delay reference icon (clock / action / producer, `DelayReferenceBrush`)
+  in column 1 of the file row, shown only for parallel non-manual items (file template only), in the cell of the
+  numbered parallel button. The lower cell of the status indicator is the "start type" (manual / Start + / End - /
+  End +; the manual's name).
+- Setting "Show the delay reference icons in the playlist" (`AppConfiguration.ShowDelayReferenceIcons`,
+  `<SaveOnChange>`, `My.Settings` default True, check box on the Appearance tab): a third value of the reference
+  cell's `MultiBinding` (`<res:ConfigBinding Path="..." Mode="OneWay"/>` as a child works); hidden, the Auto column
+  gives its space back, so the row aligns with mains (which never have that column). The skill's `app-load.ps1`
+  `FakeConfig` must implement every `IConfiguration` member: when one is added (e.g. `VolumeBlendMilliseconds`,
+  `StopFadeMilliseconds` of `IVolumeConfiguration`) Add-Type fails; a patched copy is in
+  `C:\Temp\next-player\paused-icon\round3\scripts\app-load.ps1`. Unresolved (no
+  `IConfiguration`, unit tests) the value is `UnsetValue`, which `BooleanToVisibilityConverter` counts as true.
 - The row waveform is enabled only with "Allow click on progress bar in playlist" (`IsPositionChangeEnabled`, per
   environment, off in a fresh settings file: the `-Copy` runs); the editor waveform is not gated.
 

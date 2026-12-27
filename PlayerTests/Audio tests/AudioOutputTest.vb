@@ -15,6 +15,12 @@ Public Class AudioOutputTest
     ''' </summary>
     Private Const ReadFrames = 4410
 
+
+    ''' <summary>
+    ''' Frames of a fade of a pause or a resume: 30 ms at 44.1 kHz.
+    ''' </summary>
+    Private Const FadeFrames = 1323
+
 #End Region
 
 
@@ -48,12 +54,22 @@ Public Class AudioOutputTest
     <TestCleanup>
     Public Sub CleanupTest()
         InterfaceMapper.SetType(Of IAudioOutputInterface, TestMonoOutputInterface)()
+        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig())
     End Sub
 
 #End Region
 
 
 #Region " Test utility "
+
+    ''' <summary>
+    ''' The blend and fade lengths the providers created from now on use; <see cref="CleanupTest"/> restores the defaults.
+    ''' </summary>
+    Private Shared Sub UseConfig(blendMilliseconds As Integer, Optional fadeMilliseconds As Integer = 30)
+        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(
+            New TestConfig With {.VolumeBlendMilliseconds = blendMilliseconds, .StopFadeMilliseconds = fadeMilliseconds})
+    End Sub
+
 
     ''' <summary>
     ''' A mono source of the given number of samples of value 1.
@@ -128,6 +144,43 @@ Public Class AudioOutputTest
         Assert.AreEqual(toValue, chunk(ReadFrames - 1), 0.01, "End of the ramp")
     End Sub
 
+
+    ''' <summary>
+    ''' The largest difference between two neighbouring samples.
+    ''' </summary>
+    Private Shared Function MaxStep(chunk As Single()) As Single
+        Dim res = 0F
+
+        For idx = 1 To chunk.Length - 1
+            res = Math.Max(res, Math.Abs(chunk(idx) - chunk(idx - 1)))
+        Next
+
+        Return res
+    End Function
+
+
+    ''' <summary>
+    ''' The frames the source has given so far.
+    ''' </summary>
+    Private Shared Function Consumed(stream As TestInputStream) As Long
+        Return stream.Position \ stream.WaveFormat.BlockAlign
+    End Function
+
+
+    ''' <summary>
+    ''' A provider on a stream of the given number of frames of value 1, read through two plain reads (the start and
+    ''' a plateau).
+    ''' </summary>
+    Private Shared Function CreateStartedProvider(
+        storage As TestAudioEnvironmentStorage, stream As TestInputStream
+    ) As VolumeProvider
+        Dim provider = CreateProvider(storage, 0, stream.ToSampleProvider())
+        ReadOnce(provider)
+        ReadOnce(provider)
+
+        Return provider
+    End Function
+
 #End Region
 
 
@@ -183,6 +236,7 @@ Public Class AudioOutputTest
         Dim storage As New TestAudioEnvironmentStorage("1")
         Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
         Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 5), info)
+        ReadOnce(provider)
 
         Assert.IsTrue(ReadOnce(provider).All(Function(s) Math.Abs(s - 1) < 0.0001))
         info.IsMuted = True
@@ -210,6 +264,8 @@ Public Class AudioOutputTest
         Dim storage As New TestAudioEnvironmentStorage("1")
         Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 2))
         ReadOnce(provider)
+        storage.Physical(0).LevelMeter.ReadAndReset()
+        ReadOnce(provider)
 
         Dim level = storage.Physical(0).LevelMeter.ReadAndReset()
 
@@ -224,6 +280,8 @@ Public Class AudioOutputTest
         Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
         Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 5), info)
         Dim meter = storage.Physical(0).LevelMeter
+        ReadOnce(provider)
+        meter.ReadAndReset()
         ReadOnce(provider)
         Dim full = meter.ReadAndReset()
 
@@ -263,7 +321,8 @@ Public Class AudioOutputTest
     <TestMethod>
     Public Sub VolumeProvider_LinkDisabled_Ramps()
         Dim storage As New TestAudioEnvironmentStorage("1")
-        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 3))
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 4))
+        ReadOnce(provider)
 
         Assert.IsTrue(ReadOnce(provider).All(Function(s) Math.Abs(s - 1) < 0.0001))
         storage.Links(0).IsEnabled = False
@@ -307,6 +366,329 @@ Public Class AudioOutputTest
         Assert.AreEqual(linkBefore, CountHandlers(storage.Links(0)))
         Assert.AreEqual(physicalBefore, CountHandlers(storage.Physical(0)))
         Assert.AreEqual(infoBefore, CountHandlers(info))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_FirstRead_RisesFromSilence()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 3))
+
+        AssertRamp(ReadOnce(provider), 0, 1)
+
+        Assert.IsTrue(ReadOnce(provider).All(Function(s) Math.Abs(s - 1) < 0.0001))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_FirstReadLowVolume_RisesToThatVolume()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim info As New AudioPlaybackInfo With {.Volume = 0.25F, .PanningModel = PanningModels.Fixed}
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 3), info)
+
+        AssertRamp(ReadOnce(provider), 0, 0.25F)
+
+        Assert.IsTrue(ReadOnce(provider).All(Function(s) Math.Abs(s - 0.25) < 0.0001))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_FirstReadVolumeZero_Silent()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim info As New AudioPlaybackInfo With {.Volume = 0, .PanningModel = PanningModels.Fixed}
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 3), info)
+
+        Assert.IsTrue(ReadOnce(provider).All(Function(s) s = 0))
+        Assert.IsTrue(ReadOnce(provider).All(Function(s) s = 0))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_Pause_FadesWithoutStep()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 10))
+        ReadOnce(provider)
+        ReadOnce(provider)
+
+        provider.Pause()
+        Dim chunk = ReadOnce(provider)
+
+        Assert.AreEqual(ReadFrames, chunk.Length)
+        Assert.IsTrue(chunk(0) > 0.99F, $"First sample {chunk(0)}")
+        Assert.IsTrue(MaxStep(chunk) <= 0.002F, $"Largest step {MaxStep(chunk)}")
+
+        For idx = FadeFrames + 1 To chunk.Length - 1
+            Assert.AreEqual(0F, chunk(idx), $"Sample {idx}")
+        Next
+
+        For idx = 1 To chunk.Length - 1
+            Assert.IsTrue(chunk(idx) <= chunk(idx - 1) + 0.000001F, $"Sample {idx} rises")
+        Next
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_Pause_SourceHeldWhereFadeEnded()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim stream As New TestInputStream(1, $"1 x {ReadFrames * 10}")
+        Dim provider = CreateStartedProvider(storage, stream)
+
+        provider.Pause()
+        ReadOnce(provider)
+        Dim silent1 = ReadOnce(provider)
+        Dim silent2 = ReadOnce(provider)
+
+        Assert.AreEqual(ReadFrames, silent1.Length)
+        Assert.AreEqual(ReadFrames, silent2.Length)
+        Assert.IsTrue(silent1.All(Function(s) s = 0))
+        Assert.IsTrue(silent2.All(Function(s) s = 0))
+        Assert.AreEqual(2 * ReadFrames + FadeFrames, Consumed(stream), 1)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_Resume_FadesInWithoutStep()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim stream As New TestInputStream(1, $"1 x {ReadFrames * 10}")
+        Dim provider = CreateStartedProvider(storage, stream)
+        provider.Pause()
+        ReadOnce(provider)
+        ReadOnce(provider)
+        ReadOnce(provider)
+        Dim held = Consumed(stream)
+
+        provider.Resume()
+        Dim chunk = ReadOnce(provider)
+
+        Assert.AreEqual(ReadFrames, chunk.Length)
+        Assert.IsTrue(chunk(0) < 0.01F, $"First sample {chunk(0)}")
+        Assert.IsTrue(MaxStep(chunk) <= 0.002F, $"Largest step {MaxStep(chunk)}")
+
+        For idx = FadeFrames + 1 To chunk.Length - 1
+            Assert.AreEqual(1F, chunk(idx), 0.0001, $"Sample {idx}")
+        Next
+
+        Assert.AreEqual(held + ReadFrames, Consumed(stream), 1)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_PauseBeforeFirstRead_SilentSourceUnread()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim stream As New TestInputStream(1, $"1 x {ReadFrames * 10}")
+        Dim provider = CreateProvider(storage, 0, stream.ToSampleProvider())
+
+        provider.Pause()
+        Dim chunk = ReadOnce(provider)
+
+        Assert.AreEqual(ReadFrames, chunk.Length)
+        Assert.IsTrue(chunk.All(Function(s) s = 0))
+        Assert.AreEqual(0L, Consumed(stream))
+        Assert.IsTrue(provider.IsFadedOut)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_NeverRead_FadedOut()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames))
+
+        Assert.IsTrue(provider.IsFadedOut)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_Pause_FadedOutAfterTwoSilentReads()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 10))
+        ReadOnce(provider)
+        ReadOnce(provider)
+
+        provider.Pause()
+        Assert.IsFalse(provider.IsFadedOut, "After Pause")
+
+        ReadOnce(provider)
+        Assert.IsFalse(provider.IsFadedOut, "After the fade")
+
+        ReadOnce(provider)
+        Assert.IsFalse(provider.IsFadedOut, "After one silent read")
+
+        ReadOnce(provider)
+        Assert.IsTrue(provider.IsFadedOut, "After two silent reads")
+
+        provider.Resume()
+        Assert.IsFalse(provider.IsFadedOut, "After Resume")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_PausedReadIntoWaveBuffer_AllSilent()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 10))
+        ReadOnce(provider)
+        ReadOnce(provider)
+        provider.Pause()
+        Dim wb As New WaveBuffer(New Byte(ReadFrames * 4 - 1) {})
+
+        For readIdx = 1 To 3
+            For idx = 0 To ReadFrames - 1
+                wb.FloatBuffer(idx) = 0.5F
+            Next
+
+            provider.Read(wb.FloatBuffer, 0, ReadFrames)
+        Next
+
+        For idx = 0 To ReadFrames - 1
+            Assert.AreEqual(0F, wb.FloatBuffer(idx), $"Sample {idx}")
+        Next
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_Blend50ms_RampOf2205Frames()
+        UseConfig(50)
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 3))
+
+        Dim chunk = ReadOnce(provider)
+
+        Assert.AreEqual(ReadFrames, chunk.Length)
+        Assert.IsTrue(chunk(0) < 0.01F, $"First sample {chunk(0)}")
+        Assert.AreEqual(0.5, chunk(1102), 0.01)
+
+        For idx = 2205 To chunk.Length - 1
+            Assert.AreEqual(1F, chunk(idx), 0.0001, $"Sample {idx}")
+        Next
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_Blend300ms_RampOverThreeReads()
+        UseConfig(300)
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 6))
+
+        Dim first = ReadOnce(provider)
+        Dim second = ReadOnce(provider)
+        Dim third = ReadOnce(provider)
+        Dim fourth = ReadOnce(provider)
+
+        Assert.AreEqual(4410 / 13230.0, first.Last(), 0.01)
+        Assert.AreEqual(8820 / 13230.0, second.Last(), 0.01)
+        Assert.AreEqual(1, third.Last(), 0.01)
+        Assert.IsTrue(fourth.All(Function(s) Math.Abs(s - 1) < 0.0001))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_BlendZero_FullAtOnce()
+        UseConfig(0)
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 3))
+
+        Dim chunk = ReadOnce(provider)
+
+        Assert.AreEqual(ReadFrames, chunk.Length)
+        Assert.IsTrue(chunk.All(Function(s) Math.Abs(s - 1) < 0.0001))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_Blend300msChangeMidBlend_NoStep()
+        UseConfig(300)
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 12), info)
+        Dim all As New List(Of Single)()
+        all.AddRange(ReadOnce(provider))
+
+        info.Volume = 0.5F
+        info.CoefficientGenerator = New PanningCoefficientGeneratorFactory(storage.LastLogicalChannel, storage, 1).Create(info)
+        all.AddRange(ReadOnce(provider))
+        all.AddRange(ReadOnce(provider))
+
+        Assert.IsTrue(MaxStep(all.ToArray()) <= 0.001F, $"Largest step {MaxStep(all.ToArray())}")
+
+        Dim last As Single() = Nothing
+
+        For readIdx = 1 To 4
+            last = ReadOnce(provider)
+        Next
+
+        Assert.AreEqual(0.5, last.Last(), 0.01)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_Fade100ms_SilentAfter4410Frames()
+        UseConfig(100, 100)
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 10))
+        ReadOnce(provider)
+        ReadOnce(provider)
+
+        provider.Pause()
+        Dim chunk = ReadOnce(provider)
+        Dim silent = ReadOnce(provider)
+
+        Assert.AreEqual(ReadFrames, chunk.Length)
+        Assert.IsTrue(chunk(0) > 0.99F, $"First sample {chunk(0)}")
+        Assert.AreEqual(0.5, chunk(2205), 0.02)
+        Assert.IsTrue(silent.All(Function(s) s = 0))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_FadeZero_SilentAtOnce()
+        UseConfig(100, 0)
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim stream As New TestInputStream(1, $"1 x {ReadFrames * 10}")
+        Dim provider = CreateStartedProvider(storage, stream)
+
+        provider.Pause()
+        Dim chunk = ReadOnce(provider)
+
+        Assert.AreEqual(ReadFrames, chunk.Length)
+        Assert.IsTrue(chunk.All(Function(s) s = 0))
+        Assert.AreEqual(CLng(2 * ReadFrames + 1), Consumed(stream))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_SourceEndsInRead_DelayFollowsInSameRead()
+        Dim storage As New TestAudioEnvironmentStorage("1:10")
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames + 1000))
+
+        Assert.AreEqual(ReadFrames, ReadOnce(provider).Length)
+
+        Dim second = ReadOnce(provider)
+
+        ' 1000 source frames and the 441 delayed frames
+        Assert.AreEqual(1441, second.Length)
+        Assert.IsTrue(second.All(Function(s) Math.Abs(s - 1) < 0.0001))
+        Assert.AreEqual(0, ReadOnce(provider).Length)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_SourceEndsDuringFade_SilenceGoesOn()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 2 + 500))
+        ReadOnce(provider)
+        ReadOnce(provider)
+
+        provider.Pause()
+        Dim chunk = ReadOnce(provider)
+        Dim next1 = ReadOnce(provider)
+
+        Assert.AreEqual(ReadFrames, chunk.Length)
+
+        For idx = 500 To chunk.Length - 1
+            Assert.AreEqual(0F, chunk(idx), $"Sample {idx}")
+        Next
+
+        Assert.AreEqual(ReadFrames, next1.Length)
+        Assert.IsTrue(next1.All(Function(s) s = 0))
     End Sub
 
 

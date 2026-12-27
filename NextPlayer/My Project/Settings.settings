@@ -29,6 +29,12 @@
     <Setting Name="PowerPointUpdateInterval" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">4</Value>
     </Setting>
+    <Setting Name="VolumeBlendMilliseconds" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">150</Value>
+    </Setting>
+    <Setting Name="StopFadeMilliseconds" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">30</Value>
+    </Setting>
     <Setting Name="UseUpdateTimer" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">True</Value>
     </Setting>
@@ -89,7 +95,7 @@
     <Setting Name="AboutWindowHeight" Type="System.Double" Scope="User">
       <Value Profile="(Default)">420</Value>
     </Setting>
-    <Setting Name="ShowStartTypeIcons" Type="System.Boolean" Scope="User">
+    <Setting Name="ShowDelayReferenceIcons" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">True</Value>
     </Setting>
   </Settings>

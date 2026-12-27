@@ -841,17 +841,24 @@ Public Class PlayerActionFile
 
 
     ''' <summary>
+    ''' Whether the player is opening the file for a start: its thread is busy with the device, a read would wait.
+    ''' </summary>
+    ''' <remarks>Set on the UI thread, cleared on the player thread when the file has opened or failed.</remarks>
+    Private mIsOpening As Boolean
+
+
+    ''' <summary>
     ''' Override it to update the playback position from inside the action.
     ''' Use SetPlayPosition(...) to set the value and raise the PropertyChanged.
     ''' </summary>
     ''' <remarks>
     ''' Runs on a pool thread (the tick) while the UI and the player thread may clear <see cref="mPlayer"/>:
     ''' the player is read once. Between a prepared start and the start the player is not read: it is not yet at the
-    ''' start position.
+    ''' start position. While it opens the file the tick does not wait for it.
     ''' </remarks>
     Public Overrides Sub UpdatePlayPosition()
         Dim player = mPlayer
-        If player Is Nothing Then Return
+        If player Is Nothing OrElse Volatile.Read(mIsStartPending) OrElse Volatile.Read(mIsOpening) Then Return
 
         player.Execute(
             Sub()
@@ -963,6 +970,7 @@ Public Class PlayerActionFile
                             SetPlayPosition(position)
                         End Sub)
 
+        Volatile.Write(mIsOpening, True)
         mPlayer.Open(AbsFileToPlay, mPlaylistAudioConfig.Logical.Channel(Channel).Channel)
     End Sub
 
@@ -993,16 +1001,23 @@ Public Class PlayerActionFile
     ''' <summary>
     ''' Start producing the sound.
     ''' </summary>
-    ''' <remarks>Without a player (its file is missing or failed to open) <see cref="StartFailed"/> is raised.</remarks>
+    ''' <remarks>
+    ''' Without a player (its file is missing or failed to open) <see cref="StartFailed"/> is raised. A resume goes on
+    ''' where the pause held the player: a seek meanwhile has moved it already. The position and the play are queued
+    ''' behind the open: the UI thread does not wait for the device.
+    ''' </remarks>
     Public Overrides Sub Start()
+        Dim isPrepared = Volatile.Read(mIsStartPending)
         MyBase.Start()
 
         ' Can happen here that the player is stopped due to a loading error
-        mPlayer?.Execute(Sub() mPlayer.Position = PlayPosition)
-        Volatile.Write(mIsStartPending, False)
-
-        ' Can also happen here that the player is stopped due to a loading error
         Dim player = mPlayer
+
+        If isPrepared AndAlso player IsNot Nothing Then
+            player.Position = PlayPosition
+        End If
+
+        Volatile.Write(mIsStartPending, False)
         player?.Play()
 
         If player Is Nothing Then
@@ -1088,6 +1103,8 @@ Public Class PlayerActionFile
     Private Sub StopPlayer(asCommand As Boolean, Optional hasFailed As Boolean = False)
         Dim player = Interlocked.Exchange(mPlayer, Nothing)
         If player Is Nothing Then Return
+
+        Volatile.Write(mIsOpening, False)
 
         RemoveHandler player.MediaOpened, AddressOf MediaOpenedHandler
         RemoveHandler player.MediaEnded, AddressOf MediaEndedHandler
@@ -1191,6 +1208,7 @@ Public Class PlayerActionFile
     ''' File opened - go along and say it.
     ''' </summary>
     Private Sub MediaOpenedHandler(sender As Object, args As EventArgs)
+        Volatile.Write(mIsOpening, False)
         HasDuration = mPlayer.NaturalDuration.HasTimeSpan
         If HasDuration Then
             Duration = mPlayer.NaturalDuration.TimeSpan
@@ -1214,6 +1232,7 @@ Public Class PlayerActionFile
     ''' The file could not be opened: the start has failed.
     ''' </summary>
     Private Sub MediaFailedHandler(sender As Object, args As MediaFailedEventArgs)
+        Volatile.Write(mIsOpening, False)
         MessageLog.LogFileError("{0}: {1}", Path.GetFileName(args.FileName), args.Reason)
         IsLoadingFailed = True
         StopPlayer(False, True)

@@ -99,8 +99,30 @@
 
             <TabItem Style="{DynamicResource TabItemStyle}" Header="Audio output">
                 <ScrollViewer Style="{DynamicResource ScrollViewerAutoStyle}">
-                    <local:AudioOutputEditorControl Style="{DynamicResource AudioOutputEditorStyle}"
+                    <StackPanel>
+                        <DockPanel ToolTip="A start and a change of volume, panning or mute come in gradually over this time; 0: at once">
+                            <xctk:IntegerUpDown DockPanel.Dock="Right" Style="{DynamicResource IntegerUpDownStyle}"
+												Minimum="0" Maximum="2000" Increment="10"
+												Value="{res:ConfigBinding VolumeBlendMilliseconds}"/>
+
+                            <TextBlock Style="{DynamicResource MainTextStyle}"
+										HorizontalAlignment="Right" VerticalAlignment="Center"
+										Text="Blend of a start or volume change [ms]"/>
+                        </DockPanel>
+
+                        <DockPanel ToolTip="Pause, resume and stop fade out or in over this time, so a sound is not cut off; 0: at once (may click)">
+                            <xctk:IntegerUpDown DockPanel.Dock="Right" Style="{DynamicResource IntegerUpDownStyle}"
+												Minimum="0" Maximum="2000" Increment="10"
+												Value="{res:ConfigBinding StopFadeMilliseconds}"/>
+
+                            <TextBlock Style="{DynamicResource MainTextStyle}"
+										HorizontalAlignment="Right" VerticalAlignment="Center"
+										Text="Fade of pause and stop [ms]"/>
+                        </DockPanel>
+
+                        <local:AudioOutputEditorControl Style="{DynamicResource AudioOutputEditorStyle}"
 													ShowLinkEditorCommand="{StaticResource ShowLinkEditorCommand}"/>
+                    </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
@@ -145,9 +167,9 @@
 								IsChecked="{res:PlaylistBinding UseSettingsForManual}"/>
 
                         <CheckBox Style="{DynamicResource CheckBoxStyle}"
-								Content="Show the start type icons in the playlist"
-								ToolTip="How each item starts: manually or after a delay, and what the delay refers to"
-								IsChecked="{res:ConfigBinding ShowStartTypeIcons}"/>
+								Content="Show the delay reference icons in the playlist"
+								ToolTip="Icon beside a triggered parallel item: what its start delay refers to"
+								IsChecked="{res:ConfigBinding ShowDelayReferenceIcons}"/>
 
 						<res:SkinEditorControl Name="SkinEditor" Style="{DynamicResource SkinEditorStyle}"/>
                     </StackPanel>

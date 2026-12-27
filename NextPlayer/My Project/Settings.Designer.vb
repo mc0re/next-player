@@ -160,7 +160,31 @@ Partial Friend NotInheritable Class MySettings
             Me("PowerPointUpdateInterval") = value
         End Set
     End Property
-    
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("150")>  _
+    Public Property VolumeBlendMilliseconds() As Integer
+        Get
+            Return CType(Me("VolumeBlendMilliseconds"),Integer)
+        End Get
+        Set
+            Me("VolumeBlendMilliseconds") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("30")>  _
+    Public Property StopFadeMilliseconds() As Integer
+        Get
+            Return CType(Me("StopFadeMilliseconds"),Integer)
+        End Get
+        Set
+            Me("StopFadeMilliseconds") = value
+        End Set
+    End Property
+
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
      Global.System.Configuration.DefaultSettingValueAttribute("True")>  _
@@ -403,12 +427,12 @@ Partial Friend NotInheritable Class MySettings
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
      Global.System.Configuration.DefaultSettingValueAttribute("True")>  _
-    Public Property ShowStartTypeIcons() As Boolean
+    Public Property ShowDelayReferenceIcons() As Boolean
         Get
-            Return CType(Me("ShowStartTypeIcons"),Boolean)
+            Return CType(Me("ShowDelayReferenceIcons"),Boolean)
         End Get
         Set
-            Me("ShowStartTypeIcons") = value
+            Me("ShowDelayReferenceIcons") = value
         End Set
     End Property
 End Class

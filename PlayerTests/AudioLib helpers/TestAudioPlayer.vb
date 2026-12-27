@@ -44,12 +44,25 @@ Friend Class TestAudioPlayer
         End Get
     End Property
 
+
+    ''' <summary>
+    ''' Whether <see cref="Open"/> leaves the file opening until <see cref="CompleteOpen"/>.
+    ''' </summary>
+    Public Property IsOpenDeferred As Boolean
+
+
+    ''' <summary>
+    ''' The number of calls of <see cref="Execute"/>.
+    ''' </summary>
+    Public Property ExecuteCount As Integer
+
 #End Region
 
 
 #Region " IAudioPlayer implementation "
 
     Public Sub Execute(action As Action) Implements IAudioPlayer.Execute
+        ExecuteCount += 1
         action()
     End Sub
 
@@ -70,7 +83,21 @@ Friend Class TestAudioPlayer
 
 #Region " IDurationPlayer implementation "
 
+    ''' <summary>
+    ''' Opens at once, as a real player does later on its own thread, unless <see cref="IsOpenDeferred"/>.
+    ''' </summary>
     Public Sub Open(fileName As String, channelNo As Integer) Implements IDurationPlayer.Open
+        If IsOpenDeferred Then Return
+
+        RaiseEvent MediaOpened(Me, EventArgs.Empty)
+    End Sub
+
+
+    ''' <summary>
+    ''' The deferred open finishes.
+    ''' </summary>
+    Public Sub CompleteOpen()
+        RaiseEvent MediaOpened(Me, EventArgs.Empty)
     End Sub
 
 

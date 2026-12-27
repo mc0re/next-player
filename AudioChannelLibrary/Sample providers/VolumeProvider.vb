@@ -1,3 +1,4 @@
+Imports System.Threading
 Imports Common
 Imports NAudio.Wave
 
@@ -21,6 +22,25 @@ Public Class VolumeProvider
     ''' Standard head size (m)
     ''' </summary>
     Public Const HeadSize As Single = 0.215
+
+
+    ''' <summary>
+    ''' The blend of a start and of a change of volume, panning or mute (ms) without a configuration.
+    ''' </summary>
+    Public Const DefaultBlendMilliseconds As Integer = 150
+
+
+    ''' <summary>
+    ''' The fade of a pause, a resume and a stop (ms) without a configuration: long enough that a cut in the middle of
+    ''' a wave does not click, short enough to be heard as immediate.
+    ''' </summary>
+    Public Const DefaultFadeMilliseconds As Integer = 30
+
+
+    ''' <summary>
+    ''' The longest blend or fade taken from the configuration (ms).
+    ''' </summary>
+    Public Const MaxBlendMilliseconds As Integer = 2000
 
 
     ''' <summary>
@@ -64,7 +84,7 @@ Public Class VolumeProvider
 
 
     ''' <summary>
-    ''' Guards <see cref="mCurrentCoef"/>, <see cref="mOldCoef"/> and <see cref="mHasOutput"/>:
+    ''' Guards <see cref="mCurrentCoef"/>, <see cref="mIsCoefChanged"/> and <see cref="mHasOutput"/>:
     ''' they are changed on the thread of a setting change and read on the audio thread.
     ''' </summary>
     Private ReadOnly mCoefLock As New Object()
@@ -77,9 +97,34 @@ Public Class VolumeProvider
 
 
     ''' <summary>
-    ''' The coefficients played before the last change, for a smooth transition during the next read.
+    ''' Whether <see cref="mCurrentCoef"/> changed since the audio thread took it.
     ''' </summary>
-    Private mOldCoef As ChannelModifierCollection
+    Private mIsCoefChanged As Boolean
+
+
+    ''' <summary>
+    ''' The coefficients the blend in progress starts from; Nothing when no blend is in progress.
+    ''' </summary>
+    ''' <remarks>Audio thread only, as the other blend fields.</remarks>
+    Private mBlendFrom As ChannelModifierCollection
+
+
+    ''' <summary>
+    ''' The coefficients the audio thread plays, or blends to.
+    ''' </summary>
+    Private mBlendTarget As ChannelModifierCollection
+
+
+    ''' <summary>
+    ''' The frames of the blend in progress already played.
+    ''' </summary>
+    Private mBlendFrame As Integer
+
+
+    ''' <summary>
+    ''' The length of a blend in frames (<see cref="IVolumeConfiguration.VolumeBlendMilliseconds"/>); 0: none.
+    ''' </summary>
+    Private ReadOnly mBlendFrames As Integer
 
 
     ''' <summary>
@@ -104,6 +149,38 @@ Public Class VolumeProvider
     ''' Whether a delay out of range was reported; reported once per provider.
     ''' </summary>
     Private mIsDelayReported As Boolean
+
+
+    ''' <summary>
+    ''' Whether the output is to fade to silence and stay there (<see cref="Pause"/>); set on any thread.
+    ''' </summary>
+    Private mIsFadeOutRequested As Boolean
+
+
+    ''' <summary>
+    ''' Where the fade stands: 1 full sound, 0 silence; the gain follows a raised cosine of it.
+    ''' </summary>
+    ''' <remarks>Audio thread only.</remarks>
+    Private mFadeLevel As Single = 1
+
+
+    ''' <summary>
+    ''' The change of <see cref="mFadeLevel"/> per frame (<see cref="IVolumeConfiguration.StopFadeMilliseconds"/>; 1 for
+    ''' none: silent from the next frame).
+    ''' </summary>
+    Private ReadOnly mFadeStep As Single
+
+
+    ''' <summary>
+    ''' The frames of silence read since the fade-out ended.
+    ''' </summary>
+    Private mSilentFrames As Integer
+
+
+    ''' <summary>
+    ''' The largest read so far, in frames: a device holds at most two of them.
+    ''' </summary>
+    Private mMaxReadFrames As Integer
 
 #End Region
 
@@ -132,6 +209,27 @@ Public Class VolumeProvider
 #Region " WaveFormat property "
 
     Public ReadOnly Property WaveFormat As WaveFormat Implements ISampleProvider.WaveFormat
+
+#End Region
+
+
+#Region " IsFadedOut read-only property "
+
+    ''' <summary>
+    ''' Whether nothing of this provider is left to hear: it was never read, or it has faded out after
+    ''' <see cref="Pause"/> and the device has since read twice its largest read in silence.
+    ''' </summary>
+    ''' <remarks>Read on any thread.</remarks>
+    Public ReadOnly Property IsFadedOut As Boolean
+        Get
+            SyncLock mCoefLock
+                If Not mHasOutput Then Return True
+            End SyncLock
+
+            Return Volatile.Read(mIsFadeOutRequested) AndAlso
+                Volatile.Read(mSilentFrames) >= 2 * Volatile.Read(mMaxReadFrames)
+        End Get
+    End Property
 
 #End Region
 
@@ -209,6 +307,13 @@ Public Class VolumeProvider
             mSource.WaveFormat.SampleRate, mNofDestChannels)
         mAudioLink = link
         mReader.MaxDelay = DelayToSamples(MaxDelayMilliseconds)
+
+        ' Blend and fade are times: the same on every output, whatever its reads
+        Dim config = InterfaceMapper.GetImplementation(Of IVolumeConfiguration)(True)
+        Dim blendMs = LimitMilliseconds(If(config?.VolumeBlendMilliseconds, DefaultBlendMilliseconds))
+        Dim fadeMs = LimitMilliseconds(If(config?.StopFadeMilliseconds, DefaultFadeMilliseconds))
+        mBlendFrames = MillisecondsToFrames(blendMs)
+        mFadeStep = 1.0F / Math.Max(1, MillisecondsToFrames(fadeMs))
         mTestWriter = InterfaceMapper.GetImplementation(Of ITestDataWriter)(True)
 
         UpdateCoefficients()
@@ -253,9 +358,26 @@ Public Class VolumeProvider
     ''' Read a chunk of audio data from source, process it
     ''' and write the result to the provided buffer.
     ''' </summary>
+    ''' <remarks>
+    ''' After <see cref="Pause"/> the output fades out and then gives silence without reading the source, so the
+    ''' device keeps running and the position stays where the fade ended.
+    ''' </remarks>
     Public Function Read(buffer() As Single, offset As Integer, count As Integer) As Integer Implements ISampleProvider.Read
         Dim framesRequested = count \ mNofDestChannels
-        Dim samplesRequired = framesRequested * mNofSourceChannels
+        Volatile.Write(mMaxReadFrames, Math.Max(mMaxReadFrames, framesRequested))
+
+        Dim isFadeOut = Volatile.Read(mIsFadeOutRequested)
+
+        ' Paused before anything was heard: no fade needed
+        If isFadeOut AndAlso Not mHasOutput Then mFadeLevel = 0
+        If isFadeOut AndAlso mFadeLevel <= 0 Then Return ReadSilence(buffer, offset, framesRequested)
+
+        Volatile.Write(mSilentFrames, 0)
+
+        ' A fade-out reads no more than it needs: the pause holds the position where the sound has faded
+        Dim framesWanted = If(isFadeOut,
+            Math.Min(framesRequested, CInt(Math.Ceiling(mFadeLevel / mFadeStep))), framesRequested)
+        Dim samplesRequired = framesWanted * mNofSourceChannels
 
         ' Read original samples into mReader's buffer
         Dim samplesRead As Integer
@@ -283,31 +405,52 @@ Public Class VolumeProvider
         End If
 
         Dim framesRead = samplesRead \ mNofSourceChannels
-        Dim samplesProduced = framesRead * mNofDestChannels
+
+        ' During a fade-out the rest of the read is silence, and the source may have ended
+        Dim framesProduced = If(isFadeOut, framesRequested, framesRead)
+        Dim samplesProduced = framesProduced * mNofDestChannels
 
         ' Zero-out the whole array.
         ' If it is not fully zeroed-out, residual sounds appear.
         Array.Clear(buffer, offset, buffer.Length - offset)
 
-        ' A change during this read is ramped in the next one
+        ' A change blends in from what is heard now; the first samples come up from silence
         Dim curCoef As ChannelModifierCollection
-        Dim oldCoef As ChannelModifierCollection
+        Dim isChanged As Boolean
+        Dim hadOutput As Boolean
 
         SyncLock mCoefLock
             curCoef = mCurrentCoef
-            oldCoef = mOldCoef
-            mOldCoef = Nothing
+            isChanged = mIsCoefChanged
+            mIsCoefChanged = False
+            hadOutput = mHasOutput
             mHasOutput = mHasOutput OrElse framesRead > 0
         End SyncLock
 
-        Dim isAudible = curCoef.Count > 0 OrElse oldCoef IsNot Nothing
+        If Not hadOutput Then
+            StartBlend(sSilence, curCoef)
+        ElseIf isChanged Then
+            StartBlend(GetBlendedCoefficients(), curCoef)
+        End If
 
-        If isAudible AndAlso mDestChannelIndex >= 0 AndAlso mDestChannelIndex < mNofDestChannels Then
-            ProcessAndWriteSamples(framesRead, buffer, offset, curCoef, oldCoef)
+        Dim isAudible = curCoef.Count > 0 OrElse mBlendFrom IsNot Nothing
+        Dim isChannelValid = mDestChannelIndex >= 0 AndAlso mDestChannelIndex < mNofDestChannels
+
+        If isAudible AndAlso isChannelValid Then
+            ProcessAndWriteSamples(framesRead, buffer, offset, curCoef)
+        End If
+
+        AdvanceBlend(framesRead)
+
+        ApplyFade(buffer, offset, framesRead, isFadeOut, isChannelValid)
+
+        ' The source ended during the fade-out: nothing more to fade
+        If isFadeOut AndAlso framesRead < framesWanted Then
+            mFadeLevel = 0
         End If
 
         Dim dest = mDestChannel
-        MeasureLevel(buffer, offset, framesRead, dest)
+        MeasureLevel(buffer, offset, framesProduced, dest)
 
         If mTestWriter IsNot Nothing AndAlso dest IsNot Nothing Then
             mTestWriter.Write(dest, buffer, offset, count, samplesProduced)
@@ -315,6 +458,29 @@ Public Class VolumeProvider
 
         Return samplesProduced
     End Function
+
+#End Region
+
+
+#Region " API "
+
+    ''' <summary>
+    ''' Fade the output to silence (<see cref="IVolumeConfiguration.StopFadeMilliseconds"/>) and hold it there: the
+    ''' source is not read until <see cref="[Resume]"/>; what was faded out counts as played.
+    ''' </summary>
+    ''' <remarks>Called on any thread; the device goes on reading silence.</remarks>
+    Public Sub Pause()
+        Volatile.Write(mIsFadeOutRequested, True)
+    End Sub
+
+
+    ''' <summary>
+    ''' Go on from where <see cref="Pause"/> held the source, fading in as long as it faded out.
+    ''' </summary>
+    ''' <remarks>Called on any thread.</remarks>
+    Public Sub [Resume]()
+        Volatile.Write(mIsFadeOutRequested, False)
+    End Sub
 
 #End Region
 
@@ -329,19 +495,18 @@ Public Class VolumeProvider
     ''' <param name="buffer">Buffer to fill in</param>
     ''' <param name="offset">From which index to fill in the buffer</param>
     ''' <param name="curCoef">The coefficients to play</param>
-    ''' <param name="oldCoef">The coefficients played before, to ramp from; Nothing if unchanged</param>
     ''' <remarks>
     ''' Only the values for the destination channel are written in the output <paramref name="buffer"/>,
-    ''' the other channels are not touched (and assumed to be zeros).
+    ''' the other channels are not touched (and assumed to be zeros). A blend in progress
+    ''' (<see cref="mBlendFrom"/>) goes on from where the last read left it.
     ''' </remarks>
     Private Sub ProcessAndWriteSamples(
-        framesRead As Integer, buffer As Single(), offset As Integer,
-        curCoef As ChannelModifierCollection, oldCoef As ChannelModifierCollection
+        framesRead As Integer, buffer As Single(), offset As Integer, curCoef As ChannelModifierCollection
     )
         For frameIdx = 0 To framesRead - 1
-            ' To not have jumps in volume and panning, a smooth transition is applied
-            ' of a 1-read length.
-            Dim coefList = curCoef.Transition(oldCoef, CSng(frameIdx) / framesRead)
+            ' To not have jumps in volume and panning, a change blends in over the configured time
+            Dim coefList = If(mBlendFrom Is Nothing, curCoef,
+                curCoef.Transition(mBlendFrom, CSng(mBlendFrame + frameIdx) / mBlendFrames))
 
             For Each modif In coefList
                 ' There could be a delay applied to the link
@@ -358,7 +523,8 @@ Public Class VolumeProvider
                     For srcIdx = 0 To mNofSourceChannels - 1
                         Dim volume = modif.Volume(srcIdx)
 
-                        If Math.Abs(volume) < RelativeVolumePrecision Then Continue For
+                        ' Only silence is left out: a blend passes through the small gains without a step
+                        If volume = 0 Then Continue For
 
                         Dim srcSample = mReader.Read(readIdx + srcIdx)
                         inputSample += srcSample * volume
@@ -369,6 +535,59 @@ Public Class VolumeProvider
             Next
         Next
     End Sub
+
+
+    ''' <summary>
+    ''' Move the fade towards silence (<paramref name="isFadeOut"/>) or full sound over the frames written, scaling
+    ''' them by a raised cosine of <see cref="mFadeLevel"/>.
+    ''' </summary>
+    Private Sub ApplyFade(
+        buffer As Single(), offset As Integer, framesRead As Integer, isFadeOut As Boolean, isChannelValid As Boolean
+    )
+        Dim target = If(isFadeOut, 0F, 1F)
+        If mFadeLevel = target Then Return
+
+        Dim fadeStep = If(isFadeOut, -mFadeStep, mFadeStep)
+
+        For frameIdx = 0 To framesRead - 1
+            mFadeLevel = Math.Max(0F, Math.Min(1F, mFadeLevel + fadeStep))
+
+            ' The steps add up with rounding errors: the ends are snapped, so a fade takes its frames exactly
+            If Math.Abs(mFadeLevel - target) < mFadeStep / 2 Then
+                mFadeLevel = target
+            End If
+
+            If isChannelValid Then
+                Dim idx = offset + frameIdx * mNofDestChannels + mDestChannelIndex
+                buffer(idx) *= CSng(0.5 - 0.5 * Math.Cos(Math.PI * mFadeLevel))
+            End If
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' A read while the output is held silent by <see cref="Pause"/>: silence, the source is not read.
+    ''' </summary>
+    Private Function ReadSilence(buffer As Single(), offset As Integer, frames As Integer) As Integer
+        Dim samples = frames * mNofDestChannels
+
+        ' Sample by sample: the device's buffer may be a byte array seen as Single (NAudio's WaveBuffer), which
+        ' Array.Clear counts in bytes; a part left uncleared would play the old samples again
+        For idx = offset To offset + samples - 1
+            buffer(idx) = 0
+        Next
+
+        Volatile.Write(mSilentFrames, CInt(Math.Min(Integer.MaxValue, CLng(mSilentFrames) + frames)))
+
+        Dim dest = mDestChannel
+        MeasureLevel(buffer, offset, frames, dest)
+
+        If mTestWriter IsNot Nothing AndAlso dest IsNot Nothing Then
+            mTestWriter.Write(dest, buffer, offset, samples, samples)
+        End If
+
+        Return samples
+    End Function
 
 
     ''' <summary>
@@ -398,20 +617,34 @@ Public Class VolumeProvider
     ''' Read the source into <paramref name="buf"/>; after its end, silence until the delay is played out.
     ''' </summary>
     ''' <returns>The number of samples in <paramref name="buf"/></returns>
+    ''' <remarks>
+    ''' The read where the source ends goes on with the silence at once: a short read would leave a gap in the
+    ''' delayed rest (the device fills the rest of its buffer with zeros).
+    ''' </remarks>
     Private Function ReadSource(buf As Single(), samplesRequired As Integer) As Integer
-        If Not mIsSourceEnded Then
-            Dim samplesRead = mSource.Read(buf, 0, samplesRequired)
-            If samplesRead > 0 Then Return samplesRead
+        Dim samplesRead = 0
 
-            mIsSourceEnded = True
-            mTailSamples = GetLongestDelay()
+        If Not mIsSourceEnded Then
+            Do While samplesRead < samplesRequired
+                Dim count = mSource.Read(buf, samplesRead, samplesRequired - samplesRead)
+
+                If count <= 0 Then
+                    mIsSourceEnded = True
+                    mTailSamples = GetLongestDelay()
+                    Exit Do
+                End If
+
+                samplesRead += count
+            Loop
+
+            If Not mIsSourceEnded Then Return samplesRead
         End If
 
-        Dim silent = Math.Min(samplesRequired, mTailSamples)
-        Array.Clear(buf, 0, silent)
+        Dim silent = Math.Min(samplesRequired - samplesRead, mTailSamples)
+        Array.Clear(buf, samplesRead, silent)
         mTailSamples -= silent
 
-        Return silent
+        Return samplesRead + silent
     End Function
 
 #End Region
@@ -423,9 +656,8 @@ Public Class VolumeProvider
     ''' Calculate the coefficients for this channel.
     ''' </summary>
     ''' <remarks>
-    ''' Also keeps the previous coefficients for a smooth transition effect
-    ''' during playback (not start-up). A muted or disabled output gets no coefficients,
-    ''' so muting ramps like any other change.
+    ''' The next read blends from what it plays to them. A muted or disabled output gets no coefficients,
+    ''' so muting blends like any other change.
     ''' Runs on the thread of the change (UI or player thread), concurrently with <see cref="Read"/>.
     ''' </remarks>
     Private Sub UpdateCoefficients()
@@ -442,13 +674,63 @@ Public Class VolumeProvider
         ReportDelayOutOfRange(newCoef, dest)
 
         SyncLock mCoefLock
-            If mOldCoef Is Nothing AndAlso mHasOutput Then
-                mOldCoef = mCurrentCoef
-            End If
-
             mCurrentCoef = newCoef
+            mIsCoefChanged = True
         End SyncLock
     End Sub
+
+
+    ''' <summary>
+    ''' Begin a blend from <paramref name="fromCoef"/> to <paramref name="toCoef"/>; none when blends are off.
+    ''' </summary>
+    ''' <remarks>Audio thread.</remarks>
+    Private Sub StartBlend(fromCoef As ChannelModifierCollection, toCoef As ChannelModifierCollection)
+        mBlendFrom = If(mBlendFrames > 0, fromCoef, Nothing)
+        mBlendFrame = 0
+        mBlendTarget = toCoef
+    End Sub
+
+
+    ''' <summary>
+    ''' What the output plays now: the target, or the blend in progress where it stands.
+    ''' </summary>
+    ''' <remarks>Audio thread.</remarks>
+    Private Function GetBlendedCoefficients() As ChannelModifierCollection
+        If mBlendFrom Is Nothing Then Return If(mBlendTarget, sSilence)
+
+        Return mBlendTarget.Transition(mBlendFrom, CSng(mBlendFrame) / mBlendFrames)
+    End Function
+
+
+    ''' <summary>
+    ''' Count the frames played of the blend in progress; it ends with its length.
+    ''' </summary>
+    ''' <remarks>Audio thread.</remarks>
+    Private Sub AdvanceBlend(frames As Integer)
+        If mBlendFrom Is Nothing Then Return
+
+        mBlendFrame += frames
+
+        If mBlendFrame >= mBlendFrames Then
+            mBlendFrom = Nothing
+        End If
+    End Sub
+
+
+    ''' <summary>
+    ''' A blend or fade length from the configuration, limited to 0 to <see cref="MaxBlendMilliseconds"/>.
+    ''' </summary>
+    Private Shared Function LimitMilliseconds(value As Integer) As Integer
+        Return Math.Max(0, Math.Min(value, MaxBlendMilliseconds))
+    End Function
+
+
+    ''' <summary>
+    ''' A time in frames of the source.
+    ''' </summary>
+    Private Function MillisecondsToFrames(milliseconds As Integer) As Integer
+        Return CInt(CLng(milliseconds) * mSource.WaveFormat.SampleRate \ MillisecondsInSecond)
+    End Function
 
 
     ''' <summary>

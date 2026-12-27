@@ -51,12 +51,23 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   "Read samples must be a multiple of channels") reaches NAudio's `AsioOut` buffer callback on the driver's thread;
   whether NAudio catches it there (WaveOut, WASAPI and DirectSound do, and stop with `PlaybackStopped`) is not
   verified: it may end the process. `AudioChannelLibrary/Sample providers/VolumeProvider.vb:279-282`. Reading, Claus.
-- The first start after a playlist load sounds late: its first level line comes 0.6 to 0.95 s after "Started main
-  action" (later starts 0.06 to 0.5 s), and a "from start" dependant of it, which follows its play position, starts
-  as late (smoke S17 2026-12-27: 'F stereo half left' 3.84 and 3.86 s after the start line of the 3 s trigger's
-  reference, later gaps 3.05 to 3.2 s; S10 "A main" the same). For the operator the first cue of a show may come up
-  to a second after "Next". Not looked into (device open, first buffer, decoding?). Run
-  (`output-smoke\round4\final`, `final2`), Steve.
+- Every start opens its output devices first, and the first start of the process opens them slowly: sound and play
+  position both begin late by the open. `NAudioPlayer.OpenUnsafe` creates a new device player per link and `Init`s
+  them one after the other on the player thread (`NextPlayer/Audio/NAudioPlayer.vb:674`, `waveOutOpen` for Wave
+  Out); `Play` waits behind it. Measured (stopwatch build, `start-delay\round1`): library start to first buffer read
+  0.30 to 0.60 s on the first start of a process, 0.10 to 0.31 s on later ones, also on the first start after a
+  reset (so after a load too); a fresh process's first `waveOutOpen` takes 140 to 925 ms, later the first output
+  of a start 110 to 170 ms and each further one 12 to 40 ms, 11 to 60 ms while another output of the process is
+  open (`harness\OpenTiming.exe`, no sound). The playlist clock follows the main producer's reader from the anchor
+  set at the library's start (`AudioPlaybackLibrary.vb:581`, `AdjustPlaybackTime`), so its "from start" dependants
+  come late by the same open (S17's 3.86 s); the clock even runs on by wall time during the open and jumps back
+  (594 -> 300 ms) when the start is reported. Meanwhile the tick (`PlayerActionFile.UpdatePlayPosition`'s `Execute`,
+  `PlayerActionFile.vb:856`) and the UI thread (`Start`'s `Execute`, `PlayerActionFile.vb:1001`) wait for the open.
+  S17's extra 0.1 to 0.3 s on every gap is the test's shape, not a delay: the clock holds at the 2.5 s reference's
+  end until the device has played out its buffers, and the dependant is 3 s from its start. No start ramp exists in
+  the player (the tones have 10 ms fades). Proposed fix: open and close one output per device in the background
+  when a playlist or environment is applied (removes the cold first open), optionally hold one silent output per
+  device open, and let the tick and the UI not wait for an open. Reading and runs, Claus.
 - The smoke start waits only 10 s for the tool bar after the "Loaded playlist" log line: on a slow first start of a
   fresh copy (S1 took 78.7 s, S2 42.5 s in that run) S1 failed with "Timed out after 10 s waiting for the tool
   bar", alone and in the next whole run it passed in 28 s. `.claude/tests/ui/smoke-lib.ps1:392`. Run
@@ -141,6 +152,35 @@ three entries below are design notes that stay, by design, not changed:
   on top of the speaker factor) emulates moving the sound to the sides from a central output; a stereo file loses
   the same level, its image moves as a whole. `AudioChannelLibrary/Panning/PanningCoefficientGenerator.vb:46-49`.
   Throw-away measurement test, Claus.
+- 3D with four outputs at the corners of the room ((-1/1, -1/1, 0), room 1 m each way): a source at the centre
+  (0, 0, 0), or straight above it, plays on the diagonal front left - back right only (0.5 each), not on all four;
+  the room is divided into triangles and the centre lies on their common edge. Asymmetric for a symmetric layout;
+  wanted? Pinned as the current rule by smoke S28 ("P 3D centre"). `AudioChannelLibrary/Room layout/
+  PositionCoefficientGenerator.vb:30` (`layouter.GetReferences`). Scratch harness (`Gains2.cs`) and smoke run
+  2026-12-27, Steve.
+- Resume during a cross-fade stalled once: after `Playback resumed: 4 action(s).` (12:26:31.384) the right output
+  read a few samples (peak 0.1425 in the line at + 0.04 s), then neither output read anything for 1.06 s, then both
+  went on from about where they stood (left 0.3875 before the pause, 0.365 at + 1.36 s). The "Resume playback"
+  press took 3.8 s to reach the player (2 s for the other presses of that run, unlocked desktop), so the player's
+  threads may have been held up; nothing in the log. Seen once in five passes (build of 12:13:51); smoke S23 now
+  fails on such a break ("sound without a break"). `NAudioPlayer.vb:692` (`Play` on every output in turn).
+  `C:\Temp\next-player\output-smoke\round5\final-b2\levels2.txt` lines 277 to 281, Steve.
+  Claus (2026-12-27, reading, not reproduced): the level log itself has no line for 1.06 s, so the thread that
+  writes it was held, most likely the UI thread: on resume each file's `Start` waited in `Execute` (the position
+  set) for its player thread, which was restarting paused Wave Out devices (`waveOutRestart`), and the effects of a
+  cross-fade wait the same way. Since the pause fix the devices are never paused (the outputs fade and keep reading
+  silence) and a resume sets no position, so this path is gone; effects still `Execute` on the UI thread (entry
+  below). Watch S23 for it.
+- A seek during playback moves the readers at once (`NAudioPlayer.SetPositionUnsafe`): the waveform jumps, a click
+  like the cut of a pause. Not changed. Recommendation: fade out (the provider's `Pause`), move the readers while
+  the output is silent, fade in. `NextPlayer/Audio/NAudioPlayer.vb` (`Position` setter). Reading, Claus.
+- Abrupt cuts left: a file started again while its player is still open (`PrepareStartAt` reuses the player,
+  `OpenUnsafe` closes its outputs at once) and a new voice-feedback phrase (`PlayUnsafe`) cut what plays without a
+  fade. Rare; `NAudioPlayer.vb` `OpenUnsafe` / `PlayUnsafe`. Reading, Claus.
+- Effects still call the player's `Execute` on the UI thread (`PlayerActionFile.SetEffectivePlayerParameters`): an
+  effect row that starts with its track waits there until the track's output has opened (0.1 to 0.9 s on the first
+  start of a process; the warm-up shortens it). A queued variant of `IAudioPlayer.Execute` would remove the wait.
+  Reading, Claus.
 
 
 ## Threading
@@ -308,10 +348,6 @@ built.
   peer, `WpfResources/Controls/LevelBarControl.vb:8`): its `AutomationProperties.Name` "Output level" and the
   `ItemStatus` "Player silent; device ..." (`AudioChannelEditorWindow.xaml:26-28`) reach neither scripts nor screen
   readers. Idle, the two read-outs are empty text: nothing says "silent". Run 2026-12-27, Vibeke.
-- Skin editor: edits are lost without a word when the settings window closes (`SettingsWindow.xaml.vb:93` reloads
-  the skin from its file); only "Save skin to file" keeps them. "Save skin to file" suggests the file loaded last,
-  which is a shipped skin (`Rainbow.tps` in the skins folder): Save plus "Yes" replaces it. Reading and run
-  2026-12-27, Vibeke.
 - Skin editor: the swatches have no captions any more (Back / Frame / Colour): a row with three swatches is read by
   position only, its tool tip sits on the grid around the swatch. The colour pop-up does not name what it edits, and
   for the lower rows it opens upwards over the row names. The frame of "Secondary buttons" also frames the mark

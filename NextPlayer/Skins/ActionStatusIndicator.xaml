@@ -115,9 +115,8 @@
 				   Visibility="{Binding ExecutionType, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=MainCrossFade}"
 				   ToolTip="Main, crossfade with previous main"/>
 
-			<!-- Start type; hidden by the setting "Show the start type icons in the playlist" (the cell keeps its size) -->
-            <Grid Grid.Row="1" Grid.Column="0"
-                  Visibility="{res:ConfigBinding ShowStartTypeIcons, Mode=OneWay, Converter={StaticResource BooleanToVisibleCollapsedConverter}}">
+			<!-- Delay type -->
+            <Grid Grid.Row="1" Grid.Column="0">
 				<Image Source="{DynamicResource ManualDelayImage}"
 						Visibility="{Binding DelayType,
 									Converter={StaticResource EnumToVisibleCollapsedConverter},

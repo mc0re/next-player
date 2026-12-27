@@ -24,11 +24,33 @@ Module PlaybackTestUtility
     ''' <param name="inputDef">Input samples definition</param>
     ''' <param name="outputChannes">The number of output channels</param>
     ''' <param name="outputDef">Output samples definition</param>
+    ''' <remarks>Without the blend of a start: the outputs are compared from their first sample.</remarks>
     Friend Sub TestPlayback(
         setup As PlayerSetup,
         linkDef As String,
         inputChannels As Integer, inputDef As String, outputChannes As Integer,
         ParamArray outputDef As String()
+    )
+        Dim config = InterfaceMapper.GetImplementation(Of IVolumeConfiguration)(True)
+        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig With {.VolumeBlendMilliseconds = 0})
+
+        Try
+            RunPlayback(setup, linkDef, inputChannels, inputDef, outputChannes, outputDef)
+        Finally
+            InterfaceMapper.SetInstance(Of IVolumeConfiguration)(config)
+        End Try
+    End Sub
+
+#End Region
+
+
+#Region " Utility "
+
+    Private Sub RunPlayback(
+        setup As PlayerSetup,
+        linkDef As String,
+        inputChannels As Integer, inputDef As String, outputChannes As Integer,
+        outputDef As String()
     )
         Select Case outputChannes
             Case 1
@@ -90,10 +112,6 @@ Module PlaybackTestUtility
         Assert.IsNull(dw.DataBuffer(outputDef.Length + 1), "More outputs are defined than expected.")
     End Sub
 
-#End Region
-
-
-#Region " Utility "
 
     Private Sub CompareStreams(expected As IList(Of Single), actual As IList(Of Single), text As String)
         Assert.AreEqual(expected.Count, actual.Count, "Stream size.")

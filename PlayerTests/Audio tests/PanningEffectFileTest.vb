@@ -861,6 +861,73 @@ Public Class PanningEffectFileTest
 #End Region
 
 
+#Region " Pause, resume and opening "
+
+    <TestMethod>
+    Public Sub File_Resume_PlayerPositionKept()
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        file.PrepareStart()
+        file.Start()
+        mPlayer.Position = TimeSpan.FromSeconds(5)
+        file.UpdatePlayPosition()
+        file.Stop(True)
+        mPlayer.Position = TimeSpan.FromMilliseconds(5030)
+
+        file.Start()
+
+        Assert.AreEqual(TimeSpan.FromMilliseconds(5030), mPlayer.Position)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_PreparedStart_PlayerAtStartPosition()
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        file.StartPosition = TimeSpan.FromSeconds(2)
+        file.PrepareStart()
+        mPlayer.Position = TimeSpan.Zero
+
+        file.Start()
+
+        Assert.AreEqual(TimeSpan.FromSeconds(2), mPlayer.Position)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_Opening_PositionNotRead()
+        mPlayer.IsOpenDeferred = True
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        file.PrepareStart()
+        file.Start()
+        Dim count = mPlayer.ExecuteCount
+        mPlayer.Position = TimeSpan.FromSeconds(3)
+
+        file.UpdatePlayPosition()
+
+        Assert.AreEqual(count, mPlayer.ExecuteCount)
+        Assert.AreEqual(TimeSpan.Zero, file.PlayPosition)
+
+        mPlayer.CompleteOpen()
+        file.UpdatePlayPosition()
+
+        Assert.AreEqual(TimeSpan.FromSeconds(3), file.PlayPosition)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_Start_PlayerNotWaitedFor()
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        file.PrepareStart()
+        Dim count = mPlayer.ExecuteCount
+
+        file.Start()
+
+        Assert.AreEqual(count, mPlayer.ExecuteCount)
+        Assert.AreEqual(file.StartPosition, mPlayer.Position)
+    End Sub
+
+#End Region
+
+
 #Region " Utility "
 
     Private Shared Function Pt(timeMs As Double, y As Single) As AutomationPoint

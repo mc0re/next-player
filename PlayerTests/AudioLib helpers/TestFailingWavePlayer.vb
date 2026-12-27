@@ -17,6 +17,9 @@ Friend Class TestFailingWavePlayer
 
 #Region " Properties "
 
+    Public Property ThrowOnInit As Boolean
+
+
     Public Property ThrowOnPlay As Boolean
 
 
@@ -69,6 +72,7 @@ Friend Class TestFailingWavePlayer
     Public Sub Init(waveProvider As IWaveProvider) Implements IWavePlayer.Init
         InitCount += 1
         If InitCount > 1 Then Throw New InvalidOperationException("Init called a second time.")
+        If ThrowOnInit Then Throw New InvalidOperationException("Device error in Init.")
 
         Provider = waveProvider
     End Sub

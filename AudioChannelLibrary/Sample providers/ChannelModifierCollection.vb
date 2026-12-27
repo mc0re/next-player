@@ -33,8 +33,9 @@ Public Class ChannelModifierCollection
 	''' <param name="progress">0 - full "from", 1 - full "to" (Me)</param>
 	Public Function Transition(fromModif As ChannelModifierCollection, progress As Single) As ChannelModifierCollection
 		If fromModif Is Nothing Then Return Me
-		If progress < RelativeVolumePrecision Then Return fromModif
-		If progress > 1 - RelativeVolumePrecision Then Return Me
+		' Exact ends: a long blend would otherwise hold its first and last part and then step
+		If progress <= 0 Then Return fromModif
+		If progress >= 1 Then Return Me
 
 		Dim maxLen = Math.Max(fromModif.Count, Count)
 		Dim res As New ChannelModifierCollection(maxLen)
@@ -68,8 +69,9 @@ Public Class ChannelModifierCollection
 			coef(srcIdx) = coefTo * progress + coefFrom * (1 - progress)
 		Next
 
-		Dim delayFrom = If(fromMod Is Nothing, 0, fromMod.Delay)
-		Dim delayTo = If(toMod Is Nothing, 0, toMod.Delay)
+		' From or to silence the delay stays: a delay moving while the sound comes up would bend its pitch
+		Dim delayTo = If(toMod Is Nothing, fromMod.Delay, toMod.Delay)
+		Dim delayFrom = If(fromMod Is Nothing, delayTo, fromMod.Delay)
 		Dim delay = delayTo * progress + delayFrom * (1 - progress)
 
 		Return New ChannelModifier(delay, coef)

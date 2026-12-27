@@ -132,6 +132,42 @@ Public Class NAudioPlayerOutputTest
         Return New MemoryStream(New Byte(1999) {})
     End Function
 
+
+    ''' <summary>
+    ''' What the device would get: one read of the given number of frames from the provider of the output's player.
+    ''' </summary>
+    Private Shared Function ReadDevice(output As TestFailingOutputInterface, frames As Integer) As Single()
+        Dim provider = output.Players.Single().Provider
+        Dim bytes = New Byte(frames * provider.WaveFormat.BlockAlign - 1) {}
+        Dim count = provider.Read(bytes, 0, bytes.Length)
+        Dim samples = New Single(count \ 4 - 1) {}
+
+        For idx = 0 To samples.Length - 1
+            samples(idx) = BitConverter.ToSingle(bytes, idx * 4)
+        Next
+
+        Return samples
+    End Function
+
+
+    ''' <summary>
+    ''' A player of a longer file, playing on the given output; one read of the device has been made.
+    ''' </summary>
+    Private Shared Function CreateSoundingPlayer(output As TestFailingOutputInterface) As NAudioPlayer
+        CreateStorage(output)
+        InterfaceMapper.SetInstance(Of IInputStreamProvider)(New TestInputStreamProvider(1, "0.5 x 200000"))
+        Dim pl As New NAudioPlayer()
+        Dim events As New PlayerEvents(pl)
+
+        pl.Open("Any name.wav", 1)
+        Assert.IsTrue(events.WaitOpen(), events.Reason)
+        pl.Play()
+        Assert.IsTrue(SpinWait.SpinUntil(Function() output.Players.Any(Function(p) p.IsPlaying), 5000), "Not playing.")
+        Assert.IsTrue(ReadDevice(output, 4410).Any(Function(s) s > 0.1F), "Nothing sounds.")
+
+        Return pl
+    End Function
+
 #End Region
 
 
@@ -170,6 +206,30 @@ Public Class NAudioPlayerOutputTest
 
         Assert.AreEqual(NameOf(NAudioPlayer), errors.Reports.Single().Source)
         pl.Dispose()
+    End Sub
+
+
+    <TestMethod>
+    Public Sub NAudioPlayer_ExecuteWhileClosing_DroppedQuietly()
+        Dim errors As New TestUnexpectedErrorReport()
+        InterfaceMapper.SetInstance(Of IUnexpectedErrorReport)(errors)
+        CreateStorage(New TestFailingOutputInterface())
+        Dim pl As New NAudioPlayer()
+        Dim ran = False
+        Dim caller As Thread = Nothing
+
+        pl.Execute(Sub()
+                       caller = New Thread(Sub() pl.Execute(Sub() ran = True)) With {.IsBackground = True}
+                       caller.Start()
+                       ' The caller's operation waits behind this one
+                       Thread.Sleep(100)
+                       ' Nothing sounds: the player closes at once and its thread shuts down
+                       pl.Dispose()
+                   End Sub)
+
+        Assert.IsTrue(caller.Join(5000), "Execute did not return.")
+        Assert.IsFalse(ran)
+        Assert.AreEqual(0, errors.Reports.Count)
     End Sub
 
 
@@ -357,6 +417,64 @@ Public Class NAudioPlayerOutputTest
         Assert.IsTrue(SpinWait.SpinUntil(Function() output.Players.Any(Function(p) p.IsPlaying), 5000), "Not playing.")
         Assert.AreEqual(10, pl.Position.TotalMilliseconds, 0.1)
         pl.Dispose()
+    End Sub
+
+
+    <TestMethod>
+    Public Sub NAudioPlayer_Pause_DeviceKeepsRunning()
+        Dim output As New TestFailingOutputInterface()
+        Dim pl = CreateSoundingPlayer(output)
+
+        pl.Pause()
+
+        Assert.IsTrue(SpinWait.SpinUntil(Function() ReadDevice(output, 4410).All(Function(s) s = 0), 5000), "Not silent.")
+        Assert.IsTrue(output.Players.Single().IsPlaying, "The device was paused or stopped.")
+
+        pl.Play()
+
+        Assert.IsTrue(SpinWait.SpinUntil(Function() ReadDevice(output, 4410).Any(Function(s) s > 0.4F), 5000), "No sound after Play.")
+        pl.Dispose()
+    End Sub
+
+
+    <TestMethod>
+    Public Sub NAudioPlayer_DisposeWhileSounding_StopsAfterFade()
+        Dim output As New TestFailingOutputInterface()
+        Dim pl = CreateSoundingPlayer(output)
+        Dim device = output.Players.Single()
+        Dim samples As New List(Of Single)()
+
+        pl.Dispose()
+
+        Assert.IsFalse(device.IsStopped, "Stopped before the fade was read.")
+        Assert.IsTrue(SpinWait.SpinUntil(
+            Function()
+                samples.AddRange(ReadDevice(output, 4410))
+                Return device.IsDisposed
+            End Function, 5000), "Not closed.")
+
+        Assert.IsTrue(device.IsStopped)
+        Assert.IsTrue(device.IsDisposed)
+        Assert.IsTrue(samples.Count > 0)
+
+        For idx = 1 To samples.Count - 1
+            Assert.IsTrue(Math.Abs(samples(idx) - samples(idx - 1)) <= 0.002F, $"Step at sample {idx}")
+        Next
+
+        Assert.AreEqual(0F, samples.Last())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub NAudioPlayer_DisposeDeviceNotReading_ClosedAfterTimeout()
+        Dim output As New TestFailingOutputInterface()
+        Dim pl = CreateSoundingPlayer(output)
+        Dim device = output.Players.Single()
+
+        pl.Dispose()
+
+        Assert.IsTrue(SpinWait.SpinUntil(Function() device.IsDisposed, 5000), "Not closed.")
+        Assert.IsTrue(device.IsStopped)
     End Sub
 
 #End Region

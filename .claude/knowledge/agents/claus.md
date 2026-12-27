@@ -453,8 +453,27 @@
 - Errors of the voice-feedback player must not go to the message list: `LogAudioError` is also spoken through that
   same player (loop). `NAudioPlayer.mIsMessageListUsed` and the `isReporting` argument of `VolumeProvider` say so.
 - `AudioPlaybackInfo.CoefficientGenerator` notifies; every `VolumeProvider` of a file takes the new generator. Mute
-  and disabled link/output give empty coefficients in `UpdateCoefficients`, so they ramp like any change; the ramp
-  snapshot (`mOldCoef`) is taken under `mCoefLock` at the start of `Read`.
+  and disabled link/output give empty coefficients in `UpdateCoefficients`, so they blend like any change. The blend
+  is a TIME (`IVolumeConfiguration.VolumeBlendMilliseconds`, app setting, default 150), not one read: the audio
+  thread keeps `mBlendFrom` / `mBlendTarget` / `mBlendFrame` across reads, a change mid-blend starts from what is
+  heard (`GetBlendedCoefficients`); the first read with frames blends from silence (start blend). From or to
+  silence the delay of a modifier stays (`ChannelModifierCollection.Transition`). `TestConfig` blends 100 ms (= one
+  4410-frame read of the tests), `PlaybackTestUtility.TestPlayback` sets 0, `FilePlaybackTest` 20 (its 20 ms reads).
+- Pause / resume / stop (2026-12-27): `NAudioPlayer.Pause` never pauses a device; each `VolumeProvider.Pause` fades
+  (raised cosine, `StopFadeMilliseconds`, default 30) and then returns full-length silence without reading the
+  source, so the device keeps running and the reader holds where the fade ended (counts as played; a resume does
+  not set the position again, `PlayerActionFile.Start` sets it only for a prepared start). `Stop` / `Dispose` fade
+  first (`FadeOutThen`, a `DispatcherTimer` on the player thread polls `VolumeProvider.IsFadedOut` = never read, or
+  faded and then twice the largest read of silence read; 2 s fallback) and close later; `Dispose` closes at once when
+  nothing sounds. `Execute` drops an action the closing player cancels (`OperationCanceledException When
+  HasShutdownStarted`).
+- NAudio passes the device buffer to `ISampleProvider.Read` as a `WaveBuffer` (byte array seen as Single):
+  `buffer.Length` and `Array.Clear` count BYTES there. Clear or fill sample by sample; the old
+  `Array.Clear(buffer, offset, buffer.Length - offset)` only works because offset is 0. A partial clear replays old
+  samples (seen as 135 ms bursts every 300 ms during a pause). Test with a real `WaveBuffer`.
+- A short source read at the end used to return a short read: the device pads its buffer with zeros, a gap in the
+  delayed rest of an output with a delay (50 ms hole on the 500 ms delayed output of smoke section P). `ReadSource`
+  now fills the read with the source and then the tail.
 - Start latency (measured 2026-12-27, `C:\Temp\next-player\start-delay\round1`): a start opens every link's device
   (`Init` = `waveOutOpen`) one after the other on the player thread; library start to first buffer read 0.3-0.6 s on
   the first start of a process, 0.1-0.3 s later (also after a reset or load: nothing is held). Fresh process's first
@@ -464,9 +483,27 @@
 - WaveOutEvent (300 ms, 2 buffers of 150 ms) reads both buffers at `Play` on a pool thread, then one per 150 ms: the
   reader (and `PlayPosition`, and the playlist clock that follows the main producer) leads the sound by up to 300 ms
   and moves in 150 ms steps; at the end it holds at the duration until the buffers have played out (0.3-0.6 s).
-  The level meter counts at read time, not at hearing time. No start ramp exists in the player: the one-read
-  coefficient transition is for changes during playback only (`mHasOutput`), the generated fade-in only for
-  cross-fades; the smoke tones have 10 ms raised-cosine fades (first window RMS 0.3498 instead of 0.3536).
+  The level meter counts at read time, not at hearing time. Every start blends in from silence (see above); the
+  smoke tones have 10 ms raised-cosine fades (first window RMS 0.3498 instead of 0.3536).
+- Hearing what the device gets, without ears: WASAPI loopback of the default endpoint
+  (`C:\Temp\next-player\pause-click\round1\harness\LoopCap.exe record|analyze|dump`): it records the engine mix
+  AFTER the endpoint's APO (the Realtek one cross-feeds L/R and adds gain), and delivers nothing while no stream
+  plays, so keep a silent WASAPI stream open during the capture or the timeline shrinks and every stop looks like a
+  step to zero. `analyze` lists onsets/ends (5 ms envelope) and second-difference spikes. A cut while the engine
+  runs shows as a kink and a 10-15 ms decay; a device click after the engine (DAC, driver) is invisible to it.
+  `run-capture.ps1` there plays sections A to E of `Output levels.tpl` with cuts, pause, resume and reset.
+- Start latency fixes: `PlayerActionFile.mIsOpening` (set before `Open`, cleared by MediaOpened / MediaFailed /
+  StopPlayer) keeps the tick's `UpdatePlayPosition` from waiting in `Execute` for a device open; `Start` sets the
+  player position without `Execute` (the setter queues it); the library holds the playlist clock while the active
+  main producer's start is not yet reported applied (`IsStartPending` in `AdjustPlaybackTime`). `OutputWarmUp`
+  (NextPlayer/Audio) opens and closes one output per device in the background on playlist / environment / channel
+  change, each device once per process until `DevicesUpdated` (the storage's `PropertyChanged` fires during
+  playback: a `BindingList` relays item changes). Measured (loopback, log line to first sound): first start 0.47 s
+  before, 0.19 s after (later starts 0.13-0.17 s both). `TestAudioPlayer` raises `MediaOpened` in `Open` unless
+  `IsOpenDeferred` (`CompleteOpen`), counts `Execute`.
+- Gains below 0.01 used to be cut in two places (`ChannelModifierCollection.Transition` held the ends of a
+  transition within 1 %, `ProcessAndWriteSamples` skipped a source gain below `RelativeVolumePrecision`): with
+  time-based blends that made a 1 % step at a start from silence. Both now treat only exact 0 / 1 specially.
 - A scratch stopwatch build: `git worktree add --detach <scratch>\wt HEAD`, a junction `wt\packages` to the repo's
   `packages`, `MSBuild wt\NextPlayer.sln -t:restore -p:RestorePackagesConfig=true` (DrawingLibrary's Helix package),
   then `wt\.claude\scripts\player.ps1 build`; run it with `player.ps1 start <tpl> -Exe wt\...\NextPlayer.exe` (no

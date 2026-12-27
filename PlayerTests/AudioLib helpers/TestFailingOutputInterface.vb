@@ -17,6 +17,9 @@ Public Class TestFailingOutputInterface
     Public Property IsUnavailable As Boolean
 
 
+    Public Property ThrowOnInit As Boolean
+
+
     Public Property ThrowOnPlay As Boolean
 
 
@@ -45,7 +48,7 @@ Public Class TestFailingOutputInterface
     Public Overrides Function CreatePlayer() As IWavePlayer
         If IsUnavailable Then Return Nothing
 
-        Dim pl As New TestFailingWavePlayer With {.ThrowOnPlay = ThrowOnPlay, .ThrowOnStop = ThrowOnStop}
+        Dim pl As New TestFailingWavePlayer With {.ThrowOnInit = ThrowOnInit, .ThrowOnPlay = ThrowOnPlay, .ThrowOnStop = ThrowOnStop}
 
         SyncLock Players
             Players.Add(pl)

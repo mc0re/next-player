@@ -69,7 +69,8 @@ Friend Class TestWavePlayer
         Dim buffer = New Byte(999) {}
         Dim tmr = Task.Run(
             Sub()
-                While mProvider.Read(buffer, 0, 1000) > 0
+                ' A paused provider gives silence until the player is stopped
+                While mPlaybackState <> PlaybackState.Stopped AndAlso mProvider.Read(buffer, 0, 1000) > 0
                 End While
             End Sub)
         tmr.ContinueWith(

@@ -49,10 +49,24 @@
 					<ColumnDefinition Width="Auto" SharedSizeGroup="Unit"/>
 				</Grid.ColumnDefinitions>
 
+				<!-- The name is not wider than the label column of the rows above: a long one ends in "...", the tool tip
+				     has it in full -->
+				<Border x:Name="NameCell"/>
+
 				<TextBlock Style="{DynamicResource MainTextStyle}" IsEnabled="{Binding IsEnabled}"
 						   VerticalAlignment="Center"
+						   MaxWidth="{Binding ActualWidth, ElementName=NameCell}"
+						   TextTrimming="CharacterEllipsis"
 						   Text="{Binding Description}"
-						   ToolTip="{Binding Channel, Converter={StaticResource StringFormatConverter}, ConverterParameter='Channel {0}'}"/>
+						   ToolTipService.ShowOnDisabled="True">
+
+					<TextBlock.ToolTip>
+						<MultiBinding Converter="{StaticResource StringFormatConverter}" ConverterParameter="Channel {0}: {1}">
+							<Binding Path="Channel"/>
+							<Binding Path="Description"/>
+						</MultiBinding>
+					</TextBlock.ToolTip>
+				</TextBlock>
 
 				<xctk:SingleUpDown Grid.Column="2" Style="{DynamicResource CoordinateUpDownStyle}"
 								   Value="{Binding X}"/>

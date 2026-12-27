@@ -480,6 +480,15 @@
   0 dB anyway.
 - `-Copy` runs keep their own `user.config`: a changed setting default (settings window width) shows only in a fresh
   copy settings file.
+- Settings tabs off-screen: `C:\Temp\next-player\position-editor-fields\round5\scripts\render-settings.ps1 -Bin <copy>
+  -Out <dir> [-Xaml <SettingsWindow.xaml>]` cuts the playlist tab's rows and the audio tab's number rows out of the
+  window XAML, binds `ConfigBinding`s to a fake `CurrentEnvironment` (a path the fake `IConfiguration` lacks goes to
+  `CurrentEnvironment.<path>`; a get-only fake property under a TwoWay binding throws, so literal values replace
+  those), renders three skins with the box unchecked and checked and lists texts, tool tips, limits, enabled states.
+- PowerPoint refresh (`UseUpdateTimer`, `PowerPointUpdateInterval`, `AppConfiguration` DPs): check box "Refresh the shown
+  slide", row "Refresh interval [minutes]" (1 to 60, disabled while unchecked). An interval of 0 would make the
+  `System.Timers.Timer` throw in `PlayerActionPowerPoint.Start`. Settings check boxes use the tight `CheckBoxStyle`
+  (Backlog).
 
 ## Position editor (AudioPositionEditorWindow)
 
@@ -532,6 +541,11 @@
   `CoordinateUpDownStyle` is a `DoubleUpDown` style, the window's own a `SingleUpDown` one ("TargetType does not
   match"). `AudioPhysicalChannel`'s constructor needs an `IAudioOutputInterface` type in `InterfaceMapper`: use a
   fake output class.
+- Output names never widen the shared `Name` column: an empty `Border x:Name="NameCell"` in the name cell gives the
+  column's width, the name's `MaxWidth` is bound to its `ActualWidth` (starts at 0, settles at the labels' 92.8 DIP
+  after one layout), `CharacterEllipsis`, tool tip "Channel {0}: {1}" with `ShowOnDisabled`. A capped `MaxWidth`
+  constant would widen the column past the labels. Collapsing the expanders above keeps the labels' last measured width
+  in the group (checked off-screen: `render-editor.ps1 -Collapse`, round5 copy, also prints each name's tool tip).
 - The division view (combo "Channel to show the room division", `AudioPositionEditorControl.ShowDivision`) draws the
   triangulating layouters, which 3D playback no longer uses (Backlog).
 

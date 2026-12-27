@@ -69,17 +69,20 @@
 									Text="{res:PlaylistBinding PresentationFile.ShortFileName}"/>
                         </DockPanel>
 
-                        <DockPanel>
-                            <CheckBox DockPanel.Dock="Left" Style="{DynamicResource CheckBoxStyle}"
-									Content="Update slides"
-									IsChecked="{res:ConfigBinding UseUpdateTimer}"/>
+                        <CheckBox x:Name="RefreshSlideCheckBox" Style="{DynamicResource CheckBoxStyle}" HorizontalAlignment="Left"
+								Content="Refresh the shown slide"
+								ToolTip="Refresh the shown slide regularly, so a kiosk presentation does not go back to the first slide"
+								IsChecked="{res:ConfigBinding UseUpdateTimer}"/>
 
+                        <DockPanel IsEnabled="{Binding IsChecked, ElementName=RefreshSlideCheckBox}"
+								ToolTip="How often the shown slide is refreshed" ToolTipService.ShowOnDisabled="True">
                             <xctk:IntegerUpDown DockPanel.Dock="Right" Style="{DynamicResource IntegerUpDownStyle}"
-											Value="{res:ConfigBinding PowerPointUpdateInterval}"/>
+												Minimum="1" Maximum="60"
+												Value="{res:ConfigBinding PowerPointUpdateInterval}"/>
 
                             <TextBlock Style="{DynamicResource MainTextStyle}"
-									HorizontalAlignment="Right" VerticalAlignment="Center"
-									Text="Update interval [minutes]"/>
+										HorizontalAlignment="Left" VerticalAlignment="Center"
+										Text="Refresh interval [minutes]"/>
                         </DockPanel>
 
                         <res:EnvironmentSelector Style="{DynamicResource EnvironmentSelectorStyle}" Padding="2,4">

@@ -430,7 +430,8 @@ built.
   on top with the layer images), the quoted hint sentences in 4.6 (now a warning mark beside "Effect settings" whose
   text says "not affected"), 4.4 has no "(Default)" on the panning bullet,
   3.3 does not describe the add bar's groups and places, 6.3.2 "Audio libraries" describes the removed Media Player
-  mode and its switch (NAudio is the only player).
+  mode and its switch (NAudio is the only player), 6.3.8 quotes the playlist setting "Update slides" with an "update
+  interval" (now the check box "Refresh the shown slide" and "Refresh interval [minutes]").
 - The settings dialog's tabs scroll (`ScrollViewerAutoStyle`), but their number fields take the mouse wheel whenever
   the pointer is over them (`MouseWheelActiveTrigger` `MouseOver` in `IntegerUpDownStyle` / `SingleUpDownStyle`,
   `NextPlayer/Skins/NumericUpDown.xaml:163`, `:173`): scrolling a tab past a field may change its value. The position
@@ -439,6 +440,10 @@ built.
   row is a `UniformGrid` with the division combo, each gets half of the left column; about 410 DIP needed),
   `NextPlayer/Windows/AudioPositionEditorWindow.xaml` (the bottom `UniformGrid` of `LowerEditor`). Seen in the
   off-screen renders, Wendy.
+- The check boxes of the settings dialog use `CheckBoxStyle`, which has no padding: their text touches the box
+  ("Refresh the shown slide", "Allow click on progress bar in playlist"). The other windows use
+  `CheckBoxWithTextStyle` (padding 5,0, margin 0,3). `NextPlayer/Windows/SettingsWindow.xaml` (five check boxes).
+  Off-screen render `C:\Temp\next-player\position-editor-fields\round5\after\settings-unchecked-dark.png`, Wendy.
 
 ## Manual
 

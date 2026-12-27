@@ -60,10 +60,11 @@ to `round<N>\no-wasapi\`) for such a build.
 ## Scenarios
 
 Each scenario lists what the runner does with plain `player.ps1` where possible, so that a step can be repeated
-by hand. "Tip" is the tool tip `player.ps1 invoke` matches. Times are from the baseline run (2026-12-23,
-`C:\Temp\next-player\update-nuget-packages\round1\baseline.md`). The helpers the runner needs beyond `player.ps1`
-are in `smoke-lib.ps1` (dot-source it to drive the player by hand: `Get-NowName`, `Get-MessageList`,
-`Select-PlaylistRow`, `Get-LogSince`, ...).
+by hand. "Tip" is the tool tip `player.ps1 invoke` matches. Times are from the run of 2026-12-23
+(`C:\Temp\next-player\update-nuget-packages\round1\baseline.md`); the baseline of all thirty is
+`C:\Temp\next-player\output-smoke\round6\results.md` (2026-12-27, HEAD 3d19e9a, all pass). The helpers the
+runner needs beyond `player.ps1` are in `smoke-lib.ps1` (dot-source it to drive the player by hand: `Get-NowName`,
+`Get-MessageList`, `Select-PlaylistRow`, `Get-LogSince`, ...).
 
 The committed example has "Big Ben chime, 5 sec after start" disabled (so that its chime does not cover the pan
 effect on "Love letters"). S1 to S7 run on it as committed; only S8 needs the chime and enables it in a copy.
@@ -76,8 +77,8 @@ effect on "Love letters"). S1 to S7 run on it as committed; only S8 needs the ch
 2. Pass when: the log has `Starting NextPlayer`; the list `Playlist` has 22 rows; the duration texts
    (`textDuration`, tip `Duration (minutes:seconds)`) of the playlist read `01:16 00:01 02:06 03:28 00:03 00:03 03:02`
    (the first is the disabled "Big Ben chime": a disabled file row keeps its duration, read when the file is loaded);
-   the status bar `Cache size: n` is above 10 000 000 (17 770 166 in the baseline with "Big Ben chime" enabled: the
-   files were decoded; whether a disabled file is cached is not known yet, the bound leaves room for it); the
+   the status bar `Cache size: n` is above 10 000 000 (17 716 934 in the baseline with "Big Ben chime" disabled,
+   17 770 166 when it was enabled: the files were decoded, the disabled one apparently too); the
    button tip `Start next action "Flute music"` exists; the "Now" panel shows `No action`; `ClockText` is
    `00:00:00`; the status bar says `Triggers: 0`; the message list (`PART_Scroller`) starts with
    `--- Loading ...All features example.tpl` and has no line with error, fail, cannot, not found, exception, missing.
@@ -510,7 +511,9 @@ The gains were read from a real `VolumeProvider` with the library's own coeffici
    line and stops or resumes a little after the pause and resume lines, and a line shows a change up to 0.28 s late.
    With pp >= 2.5 a restart lies at least 1 s outside them (the parallel's end; the main's step and end 2 s).
    Measured (2026-12-27, locked desktop, presses 2.3 to 2.5 s): silence 0.21 s after the pause line, sound 0.22 s
-   after the resume line, the step and the ends 0.2 to 0.3 s after their computed times.
+   after the resume line, the step and the ends 0.2 to 0.3 s after their computed times. With the fades of 3d19e9a
+   (baseline round 6): the first silent line 0.50 s after the pause line, sound 0.23 s after the resume line, the
+   step and the ends 0.16 to 0.32 s after their computed times.
 6. Go on with S21 (same player); the last line before the press of S21 must be silent.
 
 ## Output level scenarios, part 3 (S21 to S30)
@@ -548,8 +551,10 @@ RMS values. Rules found there, each a "current rule" where it is marked so:
 - Outside the room (`.claude/tasks/sound-outside-room.md`): the outputs of the nearest point of the room, the level
   from the source's own distance: (0, 2, 0) plays like (0, 1, 0) at (1.41 / 2)^2 = 0.5 of it, (-2, 0, 0) like
   (-1, 0, 0) at 0.5 of it. Current rule.
-- A blend at a start or a short fade at a pause or resume (if the player has one) lies inside the 0.75 s allowance
-  of every window and does not change a peak judged here.
+- The blend at every start (150 ms, setting `VolumeBlendMilliseconds`) and the fades of a pause, a resume and a stop
+  (30 ms, `StopFadeMilliseconds`) lie inside the 0.75 s allowance of every window and do not change a peak judged
+  there. They matter only where a single line is compared, before a pause and after a resume (S23, S25): a line
+  holding only the tail of the fade-out or only the start of the fade-in shows less than the level.
 
 ### S21 Fixed to channels, a stereo file in 3D (K)
 
@@ -597,9 +602,12 @@ fade out") while it fades in (generated "Auto fade in"), both linear.
    NOT VALID unless pc is 1.5 to 8.5 s (a press reaches the player 1.6 to 6 s after the call on a locked desktop).
 2. Pass when "Resume playback" is enabled 1 s after the pause line (evidence `S23-cross-fade-paused.png`); a silent
    line comes within 1 s after the pause line and no line with sound until the resume line; both outputs went on
-   where they stood: the last line with sound before the pause and the output's own first line with sound after the
-   resume differ by at most 0.04 on each output (the outputs are streams of their own and may start a buffer apart;
-   a restart of the fades would put the left back at 0.5 and the right at 0, at least 0.075 away with pc >= 1.5);
+   where they stood, judged per output: the output's own last line with sound before that silent line and its own
+   first line with sound after the resume differ by at most 0.04 (the outputs are streams of their own: one may fade
+   out a line earlier than the other and start a buffer apart; a restart of the fades would put the left back at 0.5
+   and the right at 0, at least 0.075 away with pc >= 1.5). A line that holds only the tail of the 30 ms fade-out
+   is passed over when the output's line before it is more than 0.04 higher, and a line that holds only the start
+   of the fade-in when the output's line after it is more than 0.04 higher (the same in S25 with 0.03);
    and the sound goes on without a break up to tXEnd - 0.5: no silent line from tResume1 + 0.5 and no stretch of
    more than 0.6 s without a line from tResume1 + 0.25 (no line means nothing was read). Where the cross-fade then
    ends is judged in S22.
@@ -629,8 +637,9 @@ left output 0.5 to 0.125.
 2. Pass when:
    - (pm >= 4) tM + 2.25 to tPause3 - 0.1: a falling ramp between 0.5 and 0.125;
    - a silent line within 1 s after the pause line, none with sound until the resume line;
-   - the left of the last line with sound before the pause and of the first after the resume differ by at most 0.03
-     (the effect stood still; a restart: 0.5); sound without a break (as in S23) up to tResume3 + (11 - pm) + 1.75;
+   - the left output's own last line with sound before the silent line and its first after the resume differ by at
+     most 0.03, a line holding only a fade's tail or start passed over as in S23 (the effect stood still; a
+     restart: 0.5); sound without a break (as in S23) up to tResume3 + (11 - pm) + 1.75;
    - (11 - pm >= 2.5) the falling ramp goes on after the resume;
    - the first line from tResume3 + 0.4 with the left at most 0.1388 (0.125 + tolerance) comes at tResume3 +
      (11 - pm), -0.75 / +1.5 (a restart of the effect: + 11);

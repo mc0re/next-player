@@ -719,8 +719,8 @@ function Test-RampRows($Rows, [int]$Ch, [double]$A, [double]$B, [string]$What) {
 
 
 function Test-PauseSilence([datetime]$Pause, [datetime]$Until, [string]$What) {
-    # A silent line within 1 s after the pause log line, and no line with sound after it until $Until. Returns the
-    # last line with sound before that silent line ($null when there is none).
+    # A silent line within 1 s after the pause log line, and no line with sound after it until $Until. Returns that
+    # silent line ($null when there is none).
     $silent = @($script:OL.Rows | Where-Object { $_.Time -gt $Pause -and $_.Silent } | Select-Object -First 1)
     $at = if ($silent.Count) { ($silent[0].Time - $Pause).TotalSeconds } else { $null }
     Assert-True ($null -ne $at -and $at -le 1) "${What}: a silent line within 1 s after the pause log line ($(if ($null -ne $at) { '+ ' + (Format-Seconds $at) + ' s' } else { 'none' }))"
@@ -728,14 +728,42 @@ function Test-PauseSilence([datetime]$Pause, [datetime]$Until, [string]$What) {
 
     $loud = @($script:OL.Rows | Where-Object { $_.Time -gt $silent[0].Time -and $_.Time -le $Until -and -not $_.Silent })
     Assert-True ($loud.Count -eq 0) "${What}: no line with sound after it for $(Format-Seconds ($Until - $silent[0].Time).TotalSeconds) s, until the next log line ($($loud.Count) found)"
-    @($script:OL.Rows | Where-Object { $_.Time -lt $silent[0].Time -and -not $_.Silent } | Select-Object -Last 1)
+    $silent[0]
+}
+
+
+function Test-WentOn([datetime]$Silent, [datetime]$Resume, [int]$Ch, [double]$Allow, [string]$Restart) {
+    # The output stood where it was paused: its own last line with sound before the silent line against its own first
+    # line with sound after the resume (the outputs are streams of their own; one may fade a line earlier than the
+    # other). The pause fades out and the resume fades in (30 ms): a line holding only the tail of the fade-out or only
+    # the start of the fade-in shows less than the level, so such a line is passed over when its neighbour is more
+    # than $Allow higher.
+    $name = Get-ChannelName $Ch
+    $before = @($script:OL.Rows | Where-Object { $_.Time -lt $Silent -and $_."P$Ch" -gt 0 } | Select-Object -Last 2)
+    $after = @($script:OL.Rows | Where-Object { $_.Time -gt $Resume -and $_."P$Ch" -gt 0 } | Select-Object -First 2)
+    if (-not $before.Count) { Assert-True $false "${name}: no sound before the pause"; return }
+    if (-not $after.Count) { Assert-True $false "${name}: no sound after the resume"; return }
+
+    $a = $before[-1]; $aNote = ''
+    if ($before.Count -eq 2 -and $before[1]."P$Ch" -lt $before[0]."P$Ch" - $Allow) {
+        $a = $before[0]; $aNote = " (the line after it, $(Format-Level $before[1]."P$Ch"), held only the fade's tail)"
+    }
+
+    $b = $after[0]; $bNote = ''
+    if ($after.Count -eq 2 -and $after[0]."P$Ch" -lt $after[1]."P$Ch" - $Allow) {
+        $b = $after[1]; $bNote = " (the line before it, $(Format-Level $after[0]."P$Ch"), held only the start of the fade-in)"
+    }
+
+    $pa = $a."P$Ch"; $pb = $b."P$Ch"
+    Assert-True ([math]::Abs($pa - $pb) -le $Allow) ("{0} went on where it stood: {1} before the pause{2}, {3} after the resume, + {4} s{5} (+- {6}; a restart: {7})" -f
+        $name, (Format-Level $pa), $aNote, (Format-Level $pb), (Format-Seconds ($b.Time - $Resume).TotalSeconds), $bNote, $Allow, $Restart)
 }
 
 
 function Test-NoStall([datetime]$Resume, [double]$To, [string]$What) {
     # Sound is expected all the time up to $To s after the resume line: no silent line from 0.5 s on and no stretch of
-    # more than 0.6 s without a line from 0.25 s on (no line means nothing was read; the sound comes back 0.06 to 0.22 s
-    # after the resume line).
+    # more than 0.6 s without a line from 0.25 s on (no line means nothing was read; the first line with sound comes
+    # 0.07 to 0.37 s after the resume line since the resume fades in, 0.06 to 0.22 s before).
     $rows = @($script:OL.Rows | Where-Object { $t = ($_.Time - $Resume).TotalSeconds; $t -ge 0.25 -and $t -le $To })
     if ($To -lt 1.5 -or $rows.Count -lt 2) { return }
 
@@ -748,13 +776,6 @@ function Test-NoStall([datetime]$Resume, [double]$To, [string]$What) {
     }
 
     Assert-True ($bad.Count -eq 0) "${What}: sound without a break from + 0.25 to + $(Format-Seconds $To) s after the resume line ($($rows.Count) lines$(if ($bad.Count) { '; ' + ($bad -join ', ') }))"
-}
-
-
-function Get-FirstSound([datetime]$After, [int]$Ch) {
-    # The first line after the time whose given channel has sound: the outputs are streams of their own and may start a
-    # buffer apart.
-    @($script:OL.Rows | Where-Object { $_.Time -gt $After -and $_."P$Ch" -gt 0 } | Select-Object -First 1)
 }
 
 
@@ -1132,15 +1153,11 @@ function Add-OutputScenarios($Scenarios) {
             # A restart of the fades must differ from where they stood by more than the allowance below
             if ($pc -lt 1.5 -or $pc -gt 8.5) { Set-NotValid "paused $(Format-Seconds $pc) s into the cross-fade: needs 1.5 to 8.5"; return }
             Assert-True ([bool]$d.Ui.ResumeEnabled1) '"Resume playback" enabled while paused'
-            $before = Test-PauseSilence $d.T.Pause1 $d.T.Resume1 'pause in the cross-fade'
+            $silent = Test-PauseSilence $d.T.Pause1 $d.T.Resume1 'pause in the cross-fade'
 
-            if ($before) {
-                foreach ($ch in 1, 2) {
-                    $first = Get-FirstSound $d.T.Resume1 $ch
-                    if (-not $first.Count) { Assert-True $false "$(Get-ChannelName $ch): no sound after the resume"; continue }
-                    $a = $before[0]."P$ch"; $b = $first[0]."P$ch"
-                    Assert-True ([math]::Abs($a - $b) -le 0.04) "$(Get-ChannelName $ch) went on where it stood: $(Format-Level $a) before the pause, $(Format-Level $b) on its first line after the resume, + $(Format-Seconds ($first[0].Time - $d.T.Resume1).TotalSeconds) s (+- 0.04; a restart of the fades: $(if ($ch -eq 1) { '0.5000' } else { '0.0000' }))"
-                }
+            if ($silent) {
+                Test-WentOn $silent.Time $d.T.Resume1 1 0.04 '0.5000'
+                Test-WentOn $silent.Time $d.T.Resume1 2 0.04 '0.0000'
             }
 
             Test-NoStall $d.T.Resume1 (10 - $pc - 0.5) 'cross-fade after the resume'
@@ -1173,13 +1190,8 @@ function Add-OutputScenarios($Scenarios) {
             # At 3.25 s the fall has taken the level to 0.4375 or lower: a restart (0.5) lies outside the allowance
             if ($pm -lt 3.25 -or $pm -gt 10.5) { Set-NotValid "paused $(Format-Seconds $pm) s after the start: needs 3.25 to 10.5"; return }
             if ($pm -ge 4) { Test-RampRows (Get-RowsBetween $d.T.M.AddSeconds(2.25) $d.T.Pause3.AddSeconds(-0.1)) 1 0.5 0.125 'M fade before the pause' }
-            $before = Test-PauseSilence $d.T.Pause3 $d.T.Resume3 'pause in the volume effect'
-            $first = Get-FirstSound $d.T.Resume3 1
-
-            if ($before -and $first.Count) {
-                $a = $before[0].P1; $b = $first[0].P1
-                Assert-True ([math]::Abs($a - $b) -le 0.03) "left went on where it stood: $(Format-Level $a) before the pause, $(Format-Level $b) on its first line after the resume (+- 0.03; a restart of the effect: 0.5000)"
-            }
+            $silent = Test-PauseSilence $d.T.Pause3 $d.T.Resume3 'pause in the volume effect'
+            if ($silent) { Test-WentOn $silent.Time $d.T.Resume3 1 0.03 '0.5000' }
 
             $rest = 11 - $pm
             Test-NoStall $d.T.Resume3 ($rest + 1.75) 'M main after the resume'

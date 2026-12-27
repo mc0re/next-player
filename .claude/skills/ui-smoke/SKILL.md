@@ -68,17 +68,20 @@ Thirty scenarios are described step by step in `.claude/tests/ui/smoke-tests.md`
      the numbers of the specification.
    - `results.md` lists for each section the offset from the start log line to its first level line (0.1 to
      0.4 s), the press delays and how long the reset press took: on a locked desktop a press takes about 2.5 s.
-5. Compare with the baseline: `C:\Temp\next-player\update-nuget-packages\round1\baseline.md` (all eight pass
+5. Compare with the baseline: `C:\Temp\next-player\output-smoke\round6\results.md` with `levels.txt` to
+   `levels4.txt` (2026-12-27, HEAD 3d19e9a: fades on pause, resume and stop, a 150 ms blend at every start; locked
+   desktop; all thirty pass). Its values to compare: S1 cache size 17 716 934 bytes (the example as committed, "Big
+   Ben chime" disabled), S2 3 Wave Out devices listed, S8 trigger activated at 5000 ms and "Big Ben" at 00:01 two
+   seconds later; S20 to S25 silence 0.29 to 0.50 s after a pause line, sound 0.07 to 0.23 s after a resume line.
+   Older runs, for the history only: `C:\Temp\next-player\update-nuget-packages\round1\baseline.md` (all eight pass
    with `-DropWasapiEnvironment`; the cache size and the number of listed Wave Out devices are the values to
    compare) and `C:\Temp\next-player\wasapi-crash\round2\full\results.md` (all eight pass with the full example);
    for S1 to S16 `C:\Temp\next-player\output-smoke\round3\full\results.md` and its `levels.txt` (all sixteen pass);
    for S9 to S20 `C:\Temp\next-player\output-smoke\round4\final2\results.md` with `levels.txt` and `levels2.txt`;
    for S9 to S30 `C:\Temp\next-player\output-smoke\round5\final2\results.md` with `levels.txt` to `levels4.txt`
-   (all pass but S21, which failed on a log error of a work-in-progress build; see the backlog).
+   (all pass but S21, which failed on a log error of a work-in-progress build; see the backlog). These predate the
+   example change of 2026-12-26 ("Big Ben chime" disabled, S8 on its own copy) and the fades of 3d19e9a.
    Report the build the run was made on: other work may rebuild the output between runs.
-   These baselines predate the example change of 2026-12-26 ("Big Ben chime" disabled, S8 on its own copy, S6
-   comparing all other volumes, S7's check that the disabled item does not start); the first full run after it is
-   the new baseline for S1 to S8 (cache size, the S8 start time).
 
 What the scenarios do not cover is listed at the end of `smoke-tests.md`: the sound itself, the text windows, the
 PowerPoint slide, voice control.

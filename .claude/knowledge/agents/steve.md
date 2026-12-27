@@ -195,6 +195,16 @@
   1.6 to 6 s locked.
 - A level line with 0.0000 everywhere and no line after it means nothing was read (the log writes one silent line,
   then nothing): a stall after a resume shows as a silent line plus a time gap, which `Test-NoStall` checks.
+- Since pause, resume and stop fade (30 ms, `StopFadeMilliseconds`) and every start blends in (150 ms), the
+  devices run on through a pause: the first all-silent line comes 0.29 to 0.65 s after the pause log line, the first
+  line with sound 0.07 to 0.37 s after the resume line (two runs). Baseline of all thirty: `output-smoke\round6`. Each output fades in its own buffer, so the two outputs can go
+  silent one level line apart; the fade line itself keeps the full peak (the fade starts at the level), but a line
+  holding only a fade's tail, or only the start of a fade-in, shows less. `Test-WentOn` judges "went on where it
+  stood" per output and passes over such a line when its neighbour is more than the allowance higher.
+- A level file alone is enough to replay a judgement: parse `levels2.txt` (`hh:mm:ss.fff ... L p/r  R p/r`, the
+  `Anchors:` line for `tPause1` etc.) into rows `Time, P1, R1, P2, R2, Silent`, dot-source `smoke-lib.ps1` and
+  `output-levels.ps1`, define `Assert-True` with `Write-Host` (the runner's appends to `$script:Checks`; a
+  `Write-Output` one would leak into a function's return value).
 - Many judgements can be replayed offline on a finished run: dot-source `smoke-lib.ps1` and `output-levels.ps1`,
   define `Assert-True` to print, set `$script:OL = @{ Rows = Get-LevelRows <start>; Channels = ... }` and take the
   anchors from the `Anchors:` line of the level file (`scratchpad\stall-check.ps1`).

@@ -300,7 +300,7 @@
 	-->
 	<Style x:Key="RectButtonStyle" TargetType="{x:Type ButtonBase}">
 		<Setter Property="Background" Value="{DynamicResource RectButtonBackgroundBrush}"/>
-		<Setter Property="BorderBrush" Value="{DynamicResource ButtonFrameBrush}"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource RectButtonFrameBrush}"/>
 		<Setter Property="BorderThickness" Value="1"/>
 		<Setter Property="Foreground" Value="{DynamicResource RectButtonTextBrush}"/>
 		<Setter Property="Template" Value="{DynamicResource RectButtonTemplate}"/>

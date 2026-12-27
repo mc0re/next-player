@@ -398,3 +398,6 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   appears in two looks. Needs a wording decision ("-0.2 dB", or "-1 dB" below full scale).
   `WpfResources/Controls/LevelBarBallistics.vb:186`; pinned by `LevelBarBallistics_JustBelowThreshold_NotFullScale`.
   Reading, Lars and Wendy.
+- `ToggleTextContentTemplate` is no longer used by any style or window since the text switches took
+  `FlatToggleTextContentTemplate`; remove it. `NextPlayer/Skins/Buttons.xaml:29`. Reading (search of the sources),
+  Wendy.

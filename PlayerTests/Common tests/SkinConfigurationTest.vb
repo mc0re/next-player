@@ -206,6 +206,68 @@ Public Class SkinConfigurationTest
         Assert.AreEqual(0, ignored.Count)
     End Sub
 
+
+    <TestMethod>
+    <DataRow("DarkSkin")>
+    <DataRow("Rainbow")>
+    <DataRow("Black and white")>
+    Public Sub SkinLoad_ShippedSkin_SplitColoursAsLinked(skinName As String)
+        Dim text = File.ReadAllText(SkinFilePath(skinName))
+        Dim ignored As IList(Of String) = Nothing
+
+        Dim skin = LoadSkin(text, ignored)
+
+        StringAssert.Contains(text, "SecondaryButtonFrameColor=")
+        StringAssert.Contains(text, "PlayingTextColor=")
+        Assert.AreEqual(skin.ActionButtonFrameColor, skin.SecondaryButtonFrameColor)
+        Assert.AreEqual(skin.ActiveTextColor, skin.PlayingTextColor)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SkinLoad_OldFile_SplitColoursFromLinked()
+        Dim text = File.ReadAllText(SkinFilePath("Rainbow"))
+
+        For Each name In New String() {"SecondaryButtonFrameColor", "PlayingTextColor"}
+            Dim reduced = Regex.Replace(text, "\s+" & name & "=""[^""]*""", String.Empty)
+            Assert.AreNotEqual(text, reduced)
+            text = reduced
+        Next
+
+        text = Regex.Replace(text, "ActiveTextColor=""[^""]*""", "ActiveTextColor=""#FF010203""")
+        Dim ignored As IList(Of String) = Nothing
+
+        Dim skin = LoadSkin(text, ignored)
+
+        Assert.AreEqual(0, ignored.Count)
+        Assert.AreEqual(CType(ColorConverter.ConvertFromString("#FFFCFCFC"), Color), skin.SecondaryButtonFrameColor)
+        Assert.AreEqual(Color.FromRgb(1, 2, 3), skin.PlayingTextColor)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SkinSave_SplitColours_Kept()
+        Dim saved As New SkinConfiguration() With {
+            .SecondaryButtonFrameColor = Color.FromRgb(1, 2, 3),
+            .PlayingTextColor = Color.FromRgb(4, 5, 6)}
+        Dim bytes As Byte()
+
+        Using strm As New MemoryStream()
+            saved.Save(strm)
+            bytes = strm.ToArray()
+        End Using
+
+        Dim ignored As IList(Of String) = Nothing
+
+        Dim skin = LoadSkin(Encoding.UTF8.GetString(bytes), ignored)
+
+        Assert.AreEqual(0, ignored.Count)
+        Assert.AreEqual(Color.FromRgb(1, 2, 3), skin.SecondaryButtonFrameColor)
+        Assert.AreEqual(Color.FromRgb(4, 5, 6), skin.PlayingTextColor)
+        Assert.AreEqual(saved.ActionButtonFrameColor, skin.ActionButtonFrameColor)
+        Assert.AreEqual(saved.ActiveTextColor, skin.ActiveTextColor)
+    End Sub
+
 #End Region
 
 

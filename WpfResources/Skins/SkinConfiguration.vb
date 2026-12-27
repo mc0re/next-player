@@ -215,6 +215,24 @@ Public Class SkinConfiguration
 
 #End Region
 
+
+#Region " SecondaryButtonFrameColor notifying property "
+
+	Private mSecondaryButtonFrameColor As Color = Color.FromRgb(&H0, &H0, &H0)
+
+
+	<Category("Brushes"), Description("Frame colour for secondary buttons - open file, ok, etc.")>
+	Public Property SecondaryButtonFrameColor As Color
+		Get
+			Return mSecondaryButtonFrameColor
+		End Get
+		Set(value As Color)
+			SetField(mSecondaryButtonFrameColor, value, Function() SecondaryButtonFrameColor)
+		End Set
+	End Property
+
+#End Region
+
 #End Region
 
 
@@ -1012,6 +1030,24 @@ Public Class SkinConfiguration
 #End Region
 
 
+#Region " PlayingTextColor notifying property "
+
+	Private mPlayingTextColor As Color = Color.FromRgb(&HFF, &HFF, &HFF)
+
+
+	<Category("Brushes"), Description("Playing item text colour")>
+	Public Property PlayingTextColor As Color
+		Get
+			Return mPlayingTextColor
+		End Get
+		Set(value As Color)
+			SetField(mPlayingTextColor, value, Function() PlayingTextColor)
+		End Set
+	End Property
+
+#End Region
+
+
 #Region " PlayingFontWeight notifying property "
 
 	Private mPlayingFontWeight As FontWeight = FontWeights.Normal
@@ -1249,6 +1285,14 @@ Public Class SkinConfiguration
 
 		If Not readNames.Contains(NameOf(MarkButtonColor)) Then
 			skin.MarkButtonColor = skin.SecondaryActionButtonColor
+		End If
+
+		If Not readNames.Contains(NameOf(SecondaryButtonFrameColor)) Then
+			skin.SecondaryButtonFrameColor = skin.ActionButtonFrameColor
+		End If
+
+		If Not readNames.Contains(NameOf(PlayingTextColor)) Then
+			skin.PlayingTextColor = skin.ActiveTextColor
 		End If
 	End Sub
 

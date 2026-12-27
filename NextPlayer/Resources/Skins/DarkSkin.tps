@@ -60,5 +60,7 @@
 	EffectTargetColor="#FF63C9C0"
 	SwitchColor="#FFEF8316"
 	MarkButtonColor="#FF403E3B"
+	SecondaryButtonFrameColor="#FF000000"
+	PlayingTextColor="#FFFFFFFF"
 	xmlns="http://nextplayer.nikitins.dk/Resources"
 	/>

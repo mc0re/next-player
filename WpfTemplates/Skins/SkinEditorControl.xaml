@@ -221,7 +221,7 @@
 		<Border Background="{TemplateBinding Background}">
 			<Border Width="16" Height="16"
 					Background="{TemplateBinding Foreground}"
-					BorderBrush="{DynamicResource ButtonFrameBrush}" BorderThickness="1">
+					BorderBrush="{DynamicResource RectButtonFrameBrush}" BorderThickness="1">
 
 				<Grid x:Name="Sample">
 					<Image x:Name="SampleImage" Width="12" Height="12"
@@ -465,9 +465,6 @@
 										   BackColor="{Binding ActionButtonBackgroundColor}"
 										   FrameColor="{Binding ActionButtonFrameColor}" FrameColorEditMode="Edit"
 										   ForeColor="{Binding ActionButtonTextColor}"
-										   EditFontMode="ReadOnly"
-										   EditedWeight="Bold"
-										   EditedStyle="Normal"
 										   ToolTip="Round buttons: back, frame and symbol">
 
 						<res:FontEditorControl.Preview>
@@ -485,12 +482,9 @@
 
 					<res:FontEditorControl Description="Secondary buttons"
 										   BackColor="{Binding SecondaryActionButtonColor}"
-										   FrameColor="{Binding ActionButtonFrameColor}" FrameColorEditMode="ReadOnly"
+										   FrameColor="{Binding SecondaryButtonFrameColor}" FrameColorEditMode="Edit"
 										   ForeColor="{Binding SecondaryButtonTextColor}"
-										   EditFontMode="ReadOnly"
-										   EditedWeight="Bold"
-										   EditedStyle="Normal"
-										   ToolTip="Square buttons: back and image; a square toggle that is on is lit with the image colour">
+										   ToolTip="Square buttons: back, frame and image; a square toggle that is on is lit with the image colour">
 
 						<res:FontEditorControl.Preview>
 							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
@@ -696,7 +690,7 @@
 
 					<res:FontEditorControl Description="Playing item"
 										   BackColorEditMode="Hide"
-										   ForeColor="{Binding ActiveTextColor}" ForeColorEditMode="ReadOnly"
+										   ForeColor="{Binding PlayingTextColor}"
 										   EditFontMode="Edit"
 										   EditedWeight="{Binding PlayingFontWeight}"
 										   EditedStyle="{Binding PlayingFontStyle}">
@@ -704,7 +698,7 @@
 						<res:FontEditorControl.Preview>
 							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
 								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
-												Foreground="{DynamicResource ActiveTextBrush}"
+												Foreground="{DynamicResource PlayingTextBrush}"
 												ToolTip="Name of a playing item"/>
 							</StackPanel>
 						</res:FontEditorControl.Preview>

@@ -456,10 +456,22 @@
 
 ## Skin colours after the streamlining
 
-- 35 colours. `SkinConfiguration.Load` is forgiving (returns the ignored attribute names); every colour field has
-  DarkSkin's value as initializer; the five later colours (`TimelineColor`, `DelayReferenceColor`,
-  `EffectTargetColor`, `SwitchColor`, `MarkButtonColor`) take the colour drawn in their place before when a file
-  lacks them (`SetLaterColors`). `GraphicsFrameColor` is kept but `DesignerSerializationVisibility.Hidden` (not
+- 37 colours. `SkinConfiguration.Load` is forgiving (returns the ignored attribute names); every colour field has
+  DarkSkin's value as initializer; the seven later colours (`TimelineColor`, `DelayReferenceColor`,
+  `EffectTargetColor`, `SwitchColor`, `MarkButtonColor`, `SecondaryButtonFrameColor` <- `ActionButtonFrameColor`,
+  `PlayingTextColor` <- `ActiveTextColor`) take the colour drawn in their place before when a file lacks them
+  (`SetLaterColors`). No editor row shows a read-only square or B / I pair any more (user's decision: a linked
+  colour becomes its own; read-only B / I are hidden, the texts keep their fixed font). Button text font:
+  `ButtonTextStyle` is fixed Bold with `MainFontStyle` (base of `ToggleButtonTextStyle` too); round buttons carry
+  text only as the parallel digits, square secondary buttons only images, text buttons (`RectButtonStyle`: OK,
+  Cancel, settings and export windows) text.
+- Secondary (square / text) button frame: `RectButtonFrameBrush` (`RectButtonStyle` and all styles based on it: square
+  image buttons, mark buttons, "Test channel"); round buttons, the add flyout and its rows keep `ButtonFrameBrush`.
+  Playing row title: `PlayingTextBrush` (`PlaylistTextStyle` `IsPlaying` trigger); `ActiveTextBrush` stays for active
+  rows, the caret and `AudioPositionEditorControl` (code reads `ActiveTextColor`).
+- Before/after renders and a pixel compare of two folders of PNGs:
+  `C:\Temp\next-player\skin-streamline\round4\scripts\render-round4.ps1` (`-Split` sets the round-4 colours to red /
+  green) and `compare-png.ps1 -A <dir> -B <dir>` (LockBits, count and bounding box of differing pixels). `GraphicsFrameColor` is kept but `DesignerSerializationVisibility.Hidden` (not
   saved, not drawn, no brush). A new colour: property + initializer + `SetLaterColors` if old files need a look, the
   three `.tps`, a brush in `Colors.xaml`, a row in the skin editor.
 - Inks (rule 4): `ContrastingInkConverter` (values fill, text, back; "Round" judges the round gradient's mean) in

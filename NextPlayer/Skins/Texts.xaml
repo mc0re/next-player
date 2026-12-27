@@ -141,7 +141,7 @@
 			</DataTrigger>
 			
 			<DataTrigger Binding="{Binding IsPlaying}" Value="True">
-				<Setter Property="Foreground" Value="{DynamicResource ActiveTextBrush}"/>
+				<Setter Property="Foreground" Value="{DynamicResource PlayingTextBrush}"/>
                 <Setter Property="FontWeight" Value="{res:SkinBinding PlayingFontWeight}"/>
                 <Setter Property="FontStyle" Value="{res:SkinBinding PlayingFontStyle}"/>
 			</DataTrigger>

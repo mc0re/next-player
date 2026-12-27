@@ -41,6 +41,7 @@
 	<SolidColorBrush x:Key="ItemHeaderBrush" Color="{res:SkinColorBinding ItemHeaderColor}"/>
 	
 	<SolidColorBrush x:Key="ActiveTextBrush" Color="{res:SkinColorBinding ActiveTextColor}"/>
+	<SolidColorBrush x:Key="PlayingTextBrush" Color="{res:SkinColorBinding PlayingTextColor}"/>
 	<SolidColorBrush x:Key="ManualStartBrush" Color="{res:SkinColorBinding ManualStartColor}"/>
 	<SolidColorBrush x:Key="CommentTextBrush" Color="{res:SkinColorBinding CommentTextColor}"/>
 	<SolidColorBrush x:Key="ButtonTextBrush" Color="{res:SkinColorBinding ActionButtonTextColor}"/>
@@ -284,6 +285,22 @@
 	
 	
 	<SolidColorBrush x:Key="RectButtonTextBrush" Color="{res:SkinColorBinding SecondaryButtonTextColor}"/>
+
+
+	<!-- Frame of the secondary buttons, as ButtonFrameBrush of the main ones -->
+	<LinearGradientBrush x:Key="RectButtonFrameBrush" EndPoint="0.5,1" StartPoint="0.5,0">
+		<LinearGradientBrush.RelativeTransform>
+			<TransformGroup>
+				<ScaleTransform CenterY="0.5" CenterX="0.5"/>
+				<SkewTransform CenterY="0.5" CenterX="0.5"/>
+				<RotateTransform Angle="-18" CenterY="0.5" CenterX="0.5"/>
+				<TranslateTransform/>
+			</TransformGroup>
+		</LinearGradientBrush.RelativeTransform>
+
+		<GradientStop Color="{res:SkinColorBinding SecondaryButtonFrameColor, ConverterParameter=-0.2}" Offset="0"/>
+		<GradientStop Color="{res:SkinColorBinding SecondaryButtonFrameColor, ConverterParameter=0.2}" Offset="1"/>
+	</LinearGradientBrush>
 
 	
 	<LinearGradientBrush x:Key="RectButtonBackgroundBrush" EndPoint="0.5,1" StartPoint="0.5,0">

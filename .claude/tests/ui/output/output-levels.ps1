@@ -68,33 +68,33 @@ $script:StaticSections = @(
             @{ Key = 'G5'; Name = 'G left'; What = 'balance -1'; P = 0.5, 0 }
             @{ Key = 'G6'; Name = 'G right'; What = 'balance 1'; P = 0, 0.5 }) }
     @{ Id = 'S19'; Block = 2; Key = 'H'; Press = 'H'; End = $true; Shot = 'S19-3d.png'; Items = @(
-            @{ Key = 'H1'; Name = 'H at left output'; What = '3D (-1, 0, 0)'; P = 0.7071, 0 }
-            @{ Key = 'H2'; Name = 'H front right'; What = '3D (0.5, 1, 0)'; P = 0, 0.5657 }
-            @{ Key = 'H3'; Name = 'H centre'; What = '3D (0, 0, 0)'; P = 0.3536, 0.3536 }) }
+            @{ Key = 'H1'; Name = 'H at left output'; What = '3D (-1, 0, 0)'; P = 0.7036, 0.0700 }
+            @{ Key = 'H2'; Name = 'H front right'; What = '3D (0.5, 1, 0)'; P = 0.3753, 0.5993 }
+            @{ Key = 'H3'; Name = 'H centre'; What = '3D (0, 0, 0)'; P = 0.5, 0.5 }) }
     @{ Id = 'S21'; Block = 2; Key = 'K'; Press = 'K'; End = $true; Shot = 'S21-fixed.png'; Items = @(
             @{ Key = 'K1'; Name = 'K fixed mono'; What = 'fixed to channels, stored balance -1, a panning effect'; P = 0.5, 0.5 }
             @{ Key = 'K2'; Name = 'K fixed stereo'; What = 'stereo, fixed to channels, stored balance 1'; P = 0.5, 0.25 }
-            @{ Key = 'K3'; Name = 'K stereo 3D left front'; What = 'stereo, 3D (-0.5, 0.5, 0)'; P = 0.7071, 0 }
-            @{ Key = 'K4'; Name = 'K stereo 3D front'; What = 'stereo, 3D (0, 1, 0)'; P = 0.3536, 0.1768 }) }
+            @{ Key = 'K3'; Name = 'K stereo 3D left front'; What = 'stereo, 3D (-0.5, 0.5, 0)'; P = 0.6825, 0.2946; Rms = 0.3668, 0.1474 }
+            @{ Key = 'K4'; Name = 'K stereo 3D front'; What = 'stereo, 3D (0, 1, 0)'; P = 0.5477, 0.5054; Rms = 0.2988, 0.2588 }) }
     @{ Id = 'S26'; Block = 3; Key = 'P'; Press = 'P'; Shot = 'S26-four-outputs.png'; Items = @(
             @{ Key = 'P1'; Name = 'P balance 0'; What = 'balance 0'; P = 0.5, 0.5, 0.25, 0.5 }
             @{ Key = 'P2'; Name = 'P balance -1'; What = 'balance -1'; P = 0.5, 0, 0.25, 0 }) }
     @{ Id = 'S27'; Block = 3; Key = 'P34'; Press = 'P'; Items = @(
             @{ Key = 'P3'; Name = 'P stereo balance 0'; What = 'stereo, balance 0'; P = 0.5, 0.25, 0.25, 0.5303; Rms = 0.3536, 0.1768, 0.1768, 0.2795 }
-            @{ Key = 'P4'; Name = 'P stereo 3D back'; What = 'stereo, 3D (0, -1, 0)'; P = 0, 0, 0.1768, 0.375; Rms = $null, $null, 0.125, 0.1976 }) }
+            @{ Key = 'P4'; Name = 'P stereo 3D back'; What = 'stereo, 3D (0, -1, 0)'; P = 0.2109, 0.2042, 0.2560, 0.4390; Rms = 0.1127, 0.1063, 0.1445, 0.2208 }) }
     @{ Id = 'S28'; Block = 3; Key = 'P58'; Press = 'P'; Items = @(
-            @{ Key = 'P5'; Name = 'P 3D centre'; What = '3D (0, 0, 0)'; P = 0.3536, 0, 0, 0.3536 }
-            @{ Key = 'P6'; Name = 'P 3D front'; What = '3D (0, 1, 0)'; P = 0.3536, 0.3536, 0, 0 }
-            @{ Key = 'P7'; Name = 'P 3D left wall'; What = '3D (-1, 0, 0)'; P = 0.3536, 0, 0.1768, 0 }
-            @{ Key = 'P8'; Name = 'P 3D above front left'; What = '3D (-1, 1, 1)'; P = 0.4714, 0, 0, 0 }) }
+            @{ Key = 'P5'; Name = 'P 3D centre'; What = '3D (0, 0, 0)'; P = 0.3536, 0.3536, 0.1768, 0.3536 }
+            @{ Key = 'P6'; Name = 'P 3D front'; What = '3D (0, 1, 0)'; P = 0.4541, 0.4541, 0.1047, 0.2094 }
+            @{ Key = 'P7'; Name = 'P 3D left wall'; What = '3D (-1, 0, 0)'; P = 0.4541, 0.2094, 0.2270, 0.2094 }
+            @{ Key = 'P8'; Name = 'P 3D above front left'; What = '3D (-1, 1, 1)'; P = 0.5690, 0.2624, 0.1312, 0.1962 }) }
     @{ Id = 'S29'; Block = 3; Key = 'P910'; Press = 'P'; End = $true; Items = @(
-            @{ Key = 'P9'; Name = 'P 3D outside front'; What = '3D (0, 2, 0), current rule'; P = 0.1768, 0.1768, 0, 0 }
-            @{ Key = 'P10'; Name = 'P 3D outside left'; What = '3D (-2, 0, 0), current rule'; P = 0.1768, 0, 0.0884, 0 }) }
+            @{ Key = 'P9'; Name = 'P 3D outside front'; What = '3D (0, 2, 0)'; P = 0.2336, 0.2336, 0.0539, 0.1077 }
+            @{ Key = 'P10'; Name = 'P 3D outside left'; What = '3D (-2, 0, 0)'; P = 0.2336, 0.1077, 0.1168, 0.1077 }) }
     @{ Id = 'S30'; Block = 4; Key = 'Q'; Press = 'Q'; End = $true; Shot = 'S30-one-output.png'; Items = @(
             @{ Key = 'Q1'; Name = 'Q mono'; What = 'mono, balance 0'; P = @(0.7071) }
             @{ Key = 'Q2'; Name = 'Q stereo'; What = 'stereo, balance 0'; P = @(0.75); Rms = @(0.3953) }
             @{ Key = 'Q3'; Name = 'Q stereo balance -1'; What = 'stereo, balance -1'; P = @(0.375); Rms = @(0.1976) }
-            @{ Key = 'Q4'; Name = 'Q stereo 3D outside front'; What = 'stereo, 3D (0, 2, 0)'; P = @(0.1875); Rms = @(0.0988) }) }
+            @{ Key = 'Q4'; Name = 'Q stereo 3D outside front'; What = 'stereo, 3D (0, 2, 0)'; P = @(0.375); Rms = @(0.1976) }) }
 )
 
 
@@ -735,7 +735,7 @@ function Test-PauseSilence([datetime]$Pause, [datetime]$Until, [string]$What) {
 function Test-WentOn([datetime]$Silent, [datetime]$Resume, [int]$Ch, [double]$Allow, [string]$Restart) {
     # The output stood where it was paused: its own last line with sound before the silent line against its own first
     # line with sound after the resume (the outputs are streams of their own; one may fade a line earlier than the
-    # other). The pause fades out and the resume fades in (30 ms): a line holding only the tail of the fade-out or only
+    # other). The pause fades out and the resume fades in (20 ms): a line holding only the tail of the fade-out or only
     # the start of the fade-in shows less than the level, so such a line is passed over when its neighbour is more
     # than $Allow higher.
     $name = Get-ChannelName $Ch
@@ -1021,7 +1021,8 @@ function Add-OutputScenarios($Scenarios) {
             $d = $script:OL
             if (-not (Assert-Anchors @())) { return }
             Test-StaticSection $script:StaticSections[2] $d.T.I
-            # Relations: the centre 6 dB below a source at an output; 1.118 m away (front right) 1.9 dB below
+            # Relations (distance-based panning, constant power): the centre 3 dB below a source at an output, the
+            # front right 1.4 dB below
             $at = Get-WindowMedian $d.T.H1 0.75 2 1
             $centre = @((Get-WindowMedian $d.T.H3 0.75 2 1), (Get-WindowMedian $d.T.H3 0.75 2 2))
             $front = Get-WindowMedian $d.T.H2 0.75 2 2
@@ -1029,12 +1030,12 @@ function Add-OutputScenarios($Scenarios) {
 
             if ($at -gt 0 -and $centre[0] -gt 0 -and $centre[1] -gt 0) {
                 foreach ($ch in 0, 1) {
-                    Assert-True ([math]::Abs($centre[$ch] / $at - 0.5) -le 0.05) "centre $(Get-ChannelName ($ch + 1)) $(Format-Level $centre[$ch]) is $(& $db $centre[$ch] $at) dB against $(Format-Level $at) at the left output (expected -6.02 dB, ratio 0.5 +- 0.05)"
+                    Assert-True ([math]::Abs($centre[$ch] / $at - 0.711) -le 0.05) "centre $(Get-ChannelName ($ch + 1)) $(Format-Level $centre[$ch]) is $(& $db $centre[$ch] $at) dB against $(Format-Level $at) at the left output (expected -2.96 dB, ratio 0.711 +- 0.05)"
                 }
             }
 
             if ($at -gt 0 -and $front -gt 0) {
-                Assert-True ([math]::Abs($front / $at - 0.8) -le 0.05) "front right $(Format-Level $front) is $(& $db $front $at) dB against $(Format-Level $at) at the left output (expected -1.94 dB, ratio 0.8 +- 0.05: 1.118 m instead of 1 m)"
+                Assert-True ([math]::Abs($front / $at - 0.852) -le 0.05) "front right $(Format-Level $front) is $(& $db $front $at) dB against $(Format-Level $at) at the left output (expected -1.39 dB, ratio 0.852 +- 0.05)"
             }
         }
     }
@@ -1242,19 +1243,19 @@ function Add-OutputScenarios($Scenarios) {
     $Scenarios.S28 = @{ Output = 3; Title = 'Output: 3D with four outputs, in Y and Z (P)'; Body = {
             if (-not (Assert-Anchors @())) { return }
             Test-StaticSection (Get-StaticSection 'S28') $null
-            $script:Info += 'current rule: the centre (0, 0, 0) plays on the diagonal front left - back right only (room divided into triangles; see the backlog)'
+            $script:Info += 'distance-based panning: the centre (0, 0, 0) plays on all four outputs at 0.5 each (the back left at its output volume 0.5)'
         }
     }
 
-    $Scenarios.S29 = @{ Output = 3; Title = 'Output: sources outside the room, current rule (P)'; Body = {
+    $Scenarios.S29 = @{ Output = 3; Title = 'Output: sources outside the room (P)'; Body = {
             $d = $script:OL
             if (-not (Assert-Anchors @())) { return }
             Test-StaticSection (Get-StaticSection 'S29') $null
-            # Current rule: the outputs of the nearest point of the room, the level by the source's own distance
-            # (twice as far from the listener as that point: (1 / 2)^2 x ... = half the level of the point itself)
+            # The gains of the nearest point of the room, the level x (blurred distance of that point to the audience
+            # centre / of the source), 6 dB per doubling: twice as far as that point gives 0.514 of its level
             foreach ($pair in @(@('P9', 'P6', 1, '(0, 2, 0) against (0, 1, 0)'), @('P10', 'P7', 1, '(-2, 0, 0) against (-1, 0, 0)'))) {
                 $out = Get-WindowMedian $d.T[$pair[0]] 0.75 2 $pair[2]; $in = Get-WindowMedian $d.T[$pair[1]] 0.75 2 $pair[2]
-                if ($in -gt 0 -and $null -ne $out) { Assert-True ([math]::Abs($out / $in - 0.5) -le 0.05) "front left $($pair[3]): $(Format-Level $out) / $(Format-Level $in) = $(Format-Seconds ($out / $in)) (current rule 0.5 +- 0.05)" }
+                if ($in -gt 0 -and $null -ne $out) { Assert-True ([math]::Abs($out / $in - 0.514) -le 0.05) "front left $($pair[3]): $(Format-Level $out) / $(Format-Level $in) = $(Format-Seconds ($out / $in)) (0.514 +- 0.05)" }
             }
         }
     }

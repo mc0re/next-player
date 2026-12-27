@@ -27,7 +27,7 @@
       <DelayBefore>0</DelayBefore>
       <HasDuration>false</HasDuration>
       <Duration>0</Duration>
-      <Description>Peaks: the mono tone 0.7071; the stereo file at balance 0 both channels at gain 0.7071, 0.5 + 0.25 = 0.75 (RMS 0.3953); at balance -1 both at 0.3536, 0.375 (RMS 0.1976): on one output a balance away from the centre lowers the level; in 3D 1 m in front of the output (0, 2, 0) both at 0.1768, 0.1875 (RMS 0.0988).</Description>
+      <Description>Peaks: the mono tone 0.7071; the stereo file at balance 0 both channels at gain 0.7071, 0.5 + 0.25 = 0.75 (RMS 0.3953); at balance -1 both at 0.3536, 0.375 (RMS 0.1976): on one output a balance away from the centre lowers the level; in 3D 1 m in front of the output (0, 2, 0), twice as far from the audience centre as the room's edge, both at 0.3536, 0.375 (RMS 0.1976).</Description>
     </PlayerAction>
     <PlayerAction xsi:type="PlayerActionFile">
       <IsEnabled>true</IsEnabled>

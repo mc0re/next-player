@@ -68,11 +68,20 @@ Thirty scenarios are described step by step in `.claude/tests/ui/smoke-tests.md`
      the numbers of the specification.
    - `results.md` lists for each section the offset from the start log line to its first level line (0.1 to
      0.4 s), the press delays and how long the reset press took: on a locked desktop a press takes about 2.5 s.
-5. Compare with the baseline: `C:\Temp\next-player\output-smoke\round6\results.md` with `levels.txt` to
-   `levels4.txt` (2026-12-27, HEAD 3d19e9a: fades on pause, resume and stop, a 150 ms blend at every start; locked
-   desktop; all thirty pass). Its values to compare: S1 cache size 17 716 934 bytes (the example as committed, "Big
-   Ben chime" disabled), S2 3 Wave Out devices listed, S8 trigger activated at 5000 ms and "Big Ben" at 00:01 two
-   seconds later; S20 to S25 silence 0.29 to 0.50 s after a pause line, sound 0.07 to 0.23 s after a resume line.
+5. Compare with the baseline: `C:\Temp\next-player\distance-panning-smoke\round2\results.md` with `levels.txt` to
+   `levels4.txt` (2026-12-27, HEAD 38c4f6c: distance-based 3D panning, blend 30 ms, pause and stop fade 20 ms;
+   unlocked desktop; all thirty pass). Its values to compare: S1 cache size 17 716 934 bytes (the example as
+   committed, "Big Ben chime" disabled), S2 4 Wave Out devices listed (3 in the runs before; the machine's devices
+   changed), S8 trigger activated at 5000 ms and "Big Ben" at 00:02 two seconds later; S20 to S25 silence 0.37 to
+   0.58 s after a pause line, sound 0.09 to 0.32 s after a resume line.
+   - The run copy keeps its own `user.config` and stores every setting at close: after a change of a default
+     (blend, fade) remove the setting from the copy's settings before the run, or the run measures the old value
+     (`.claude/knowledge/agents/steve.md`, "Output level smoke test, part 3").
+   - On an unlocked desktop the user's key or click can reach the run's player (it may be the foreground window):
+     round 1 of that run lost S22 to S25 to a main start 0.32 s after the runner's pause (`Resume playback`
+     disabled, the pass aborted). Rerun; prefer a locked desktop.
+   Earlier baseline: `C:\Temp\next-player\output-smoke\round6\results.md` (HEAD 3d19e9a, the old 3D model, blend
+   150 ms, fade 30 ms; silence 0.29 to 0.50 s after a pause line, sound 0.07 to 0.23 s after a resume line).
    Older runs, for the history only: `C:\Temp\next-player\update-nuget-packages\round1\baseline.md` (all eight pass
    with `-DropWasapiEnvironment`; the cache size and the number of listed Wave Out devices are the values to
    compare) and `C:\Temp\next-player\wasapi-crash\round2\full\results.md` (all eight pass with the full example);

@@ -73,7 +73,7 @@ Harness: `C:\Temp\next-player\distance-panning\round1\` (`DistGains.cs`, `build-
 | P 3D above front left (-1, 1, 1) | FL 0.5690/0.4024, FR 0.2624/0.1855, BL 0.1312/0.0928, BR 0.1962/0.1388 |
 | P 3D outside front (0, 2, 0) | FL 0.2336/0.1652, FR 0.2336/0.1652, BL 0.0539/0.0381, BR 0.1077/0.0762 |
 | P 3D outside left (-2, 0, 0) | FL 0.2336/0.1652, FR 0.1077/0.0762, BL 0.1168/0.0826, BR 0.1077/0.0762 |
-| Q stereo 3D outside front (0, 2, 0) | Mono 0.3750/0.1976 (unchanged) |
+| Q stereo 3D outside front (0, 2, 0) | Mono 0.3750/0.1976 (was 0.1875/0.0988) |
 
 Relations that change: S19 the centre is 0.711 of the left output's level at the left output (-3 dB, constant
 power; was 0.5), front right 0.852 (was 0.8); S29 the front left outside is 0.514 of its value at the nearest point

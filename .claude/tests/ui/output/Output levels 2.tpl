@@ -261,7 +261,7 @@ Two outputs at X -1 (left) and X 1 (right). Expected peak per output: amplitude 
       <DelayBefore>0</DelayBefore>
       <HasDuration>false</HasDuration>
       <Duration>0</Duration>
-      <Description>The same tone in 3D (coordinates). The room is 1 m to each side, front and back and 1 m high; the outputs stand at X -1 and 1. With two outputs a source left of the centre plays on the left one only, right of it on the right one; farther from the listener than the output it is quieter (distance squared), nearer it is not louder. Left/right: at the left output (-1, 0, 0) 0.7071/0; front right (0.5, 1, 0), 1.118 m away, 0/0.5657; at the listener (0, 0, 0) 0.3536/0.3536, 6 dB below a source at an output.</Description>
+      <Description>The same tone in 3D (coordinates). The room is 1 m to each side, front and back and 1 m high; the outputs stand at X -1 and 1. Each output's gain falls with its distance to the source (6 dB per doubling, blurred near an output), the two together at constant power. Left/right: at the left output (-1, 0, 0) 0.7036/0.07; front right (0.5, 1, 0) 0.3753/0.5993; at the centre (0, 0, 0) 0.5/0.5, 3 dB below a source at an output.</Description>
     </PlayerAction>
     <PlayerAction xsi:type="PlayerActionFile">
       <IsEnabled>true</IsEnabled>
@@ -388,7 +388,7 @@ Two outputs at X -1 (left) and X 1 (right). Expected peak per output: amplitude 
       <DelayBefore>0</DelayBefore>
       <HasDuration>false</HasDuration>
       <Duration>0</Duration>
-      <Description>"Fixed to channels" ignores the stored balance and coordinates (balance -1, X -1 here) and a panning effect ("K pan" sweeps from hard left to hard right): the mono tone stays in the centre, 0.5/0.5, and the stereo file keeps its channels, 0.5/0.25. A stereo file in 3D: each file channel keeps to its own output; left of the centre (-0.5, 0.5, 0) only the left output plays, with the file's left channel at gain 1 (0.7071/0); in front (0, 1, 0) both outputs at gain 0.5 (0.3536/0.1768).</Description>
+      <Description>"Fixed to channels" ignores the stored balance and coordinates (balance -1, X -1 here) and a panning effect ("K pan" sweeps from hard left to hard right): the mono tone stays in the centre, 0.5/0.5, and the stereo file keeps its channels, 0.5/0.25. A stereo file in 3D: its channels are two sources 0.5 m apart (the environment's stereo width), each at 0.7071; both outputs take both tones. Peaks left/right: left front (-0.5, 0.5, 0) 0.6825/0.2946, in front (0, 1, 0) 0.5477/0.5054.</Description>
     </PlayerAction>
     <PlayerAction xsi:type="PlayerActionFile">
       <IsEnabled>true</IsEnabled>

@@ -157,9 +157,8 @@
   text (item XML copied from the first playlist), LF, no BOM, like the first.
 - Expected gains come from a scratch C# harness on the `PlayerTests` doubles (`TestAudioEnvironmentStorage
   "1:0:++|-1,+|-1;1:0:++|1,+|1"`, `SetRoom(Room3D 1/1/1/1/1/0)`, a real `VolumeProvider` per link; compiled with
-  VS 18 `csc -platform:x86` against `PlayerTests\bin\Debug`). With two outputs at X -1 / 1, 3D puts any source left
-  of the centre on the left output alone (gain 1, times (1 / distance)^2 when farther than 1 m), the centre at
-  0.5 / 0.5. Stereo: each file channel keeps to its output; the balance scales each side like a mono source.
+  VS 18 `csc -platform:x86` against `PlayerTests\bin\Debug`). Stereo in 2D: each file channel keeps to its output;
+  the balance scales each side like a mono source. 3D is distance-based since 38c4f6c (next section).
 
 ## Output level smoke test, part 3 (S21 to S30)
 
@@ -174,10 +173,13 @@
   volume, delay, link definition of `TestAudioEnvironmentStorage`), prints per output the coefficients and delay of
   `CoefficientGenerator.Generate(physical)` for mono and stereo and a `VolumeProvider` steady value. From C# a VB
   parameterised property is `m.get_Volume(i)`.
-- Library rules met there: fixed to channels = balance 0 gains; stereo in 3D keeps each file channel to the
-  outputs its link maps (left of the centre: the right channel is dropped); output volume multiplies, output delay
-  adds; a link with panning 0 gives each stereo channel 0.7071; four corner outputs put the centre on one diagonal;
-  outside the room: nearest room point's outputs, level (speaker distance / source distance)^2.
+- Library rules met there: fixed to channels = balance 0 gains; output volume multiplies, output delay adds; a link
+  with panning 0 gives each stereo channel 0.7071 in 2D.
+- 3D since 38c4f6c (`.claude/tasks/distance-based-panning.md`): every output plays, gain by distance, constant power;
+  a stereo file is two points (stereo width 0.5 m), both outputs take both tones; outside the room 0.514 of the
+  nearest room point (6 dB per doubling). Expected values come from Claus's harness
+  `C:\Temp\next-player\distance-panning\round1\` (`DistGains.cs`, `gains.txt`, section "Smoke expectations"); round 1
+  of `distance-panning-smoke` matched every one within 0.0003.
 - Two tones on one output (stereo downmix): the crests of 441 and 882 Hz from `make-tones.ps1` coincide, so the
   peak is the sum of the two amplitudes x gains, the RMS the root of the summed squares.
 - A pause press on a locked desktop lands 1.6 to 6 s after the call: time each pause from its log line and give the
@@ -190,14 +192,21 @@
 - Several outputs start up to a buffer apart: judge an output delay by the end of a sound (0.51 to 0.53 s for
   500 ms), not by its onset (0.25 to 0.52 s).
 - On an unlocked desktop a run's player can be the foreground window: a key or click of the user at the machine
-  reaches it (a `Started main action` 0.33 s after the runner's pause ended the pause and aborted block 2). Check
+  reaches it (a `Started main action` 0.33 s after the runner's pause ended the pause and aborted block 2; again
+  in `distance-panning-smoke\round1` at S23: `M main` 0.32 s after the cross-fade pause, the user listening at the
+  machine; the rerun passed). Check
   `Test-DesktopLocked` before a run and say which state a result came from; presses take about 0.8 to 2 s unlocked,
   1.6 to 6 s locked.
 - A level line with 0.0000 everywhere and no line after it means nothing was read (the log writes one silent line,
   then nothing): a stall after a resume shows as a silent line plus a time gap, which `Test-NoStall` checks.
-- Since pause, resume and stop fade (30 ms, `StopFadeMilliseconds`) and every start blends in (150 ms), the
-  devices run on through a pause: the first all-silent line comes 0.29 to 0.65 s after the pause log line, the first
-  line with sound 0.07 to 0.37 s after the resume line (two runs). Baseline of all thirty: `output-smoke\round6`. Each output fades in its own buffer, so the two outputs can go
+- The run copy keeps settings of its own (`%LOCALAPPDATA%\MC\NextPlayer.exe_Url_jktqk5m0rvx4bltoqxsnfbytihevuhhv` =
+  `C:\Temp\next-player\run\Debug`), and the player writes every user setting at close, defaults included: a changed
+  default (blend 150 -> 30 ms, fade 30 -> 20 ms in 83d5b7f) reaches the copy only after the setting is removed from
+  its `user.config` (XmlDocument, `.bak` first, no copy player running). Check the stored values before judging timing.
+- Since pause, resume and stop fade (`StopFadeMilliseconds`, default 20 ms; 30 ms before 83d5b7f) and every start
+  blends in (`VolumeBlendMilliseconds`, default 30 ms; 150 ms before), the devices run on through a pause: the first all-silent line comes 0.29 to 0.65 s after the pause log line, the first
+  line with sound 0.07 to 0.37 s after the resume line (three runs; with 30/20 ms: 0.37 to 0.58 s and 0.09 to
+  0.32 s). Baseline of all thirty: `distance-panning-smoke\round2` (before it `output-smoke\round6`). Each output fades in its own buffer, so the two outputs can go
   silent one level line apart; the fade line itself keeps the full peak (the fade starts at the level), but a line
   holding only a fade's tail, or only the start of a fade-in, shows less. `Test-WentOn` judges "went on where it
   stood" per output and passes over such a line when its neighbour is more than the allowance higher.

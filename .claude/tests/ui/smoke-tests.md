@@ -417,12 +417,11 @@ The gains were read from a real `VolumeProvider` with the library's own coeffici
   its right channel to the right one only. The balance then scales each output by the gain a mono source would get:
   the image moves as a whole. At balance -1 the right channel is gone, not folded into the left (the left output
   keeps 0.5, a fold-down would raise it); at 1 the left channel is gone.
-- 3D (`PositionCoefficientGenerator`, `Room3DFlattenedLayouter`): the room is divided among the outputs; with two
-  outputs on the X axis a source left of the centre lies in the left output's part only, right of it in the right
-  one's, exactly at the centre in both, shared by the distances of the outputs to its projection (0.5 each). A
-  source farther from the listener than its output is attenuated by (output distance / source distance) squared, a
-  nearer one is not raised (factor at most 1). (-1, 0, 0): 1 on the left; (0.5, 1, 0), 1.118 m away: 1 / 1.25 = 0.8
-  on the right; (0, 0, 0): 0.5 on each, 6 dB below a source at an output (intended).
+- 3D (`PositionCoefficientGenerator`, `DistancePanning`; `.claude/tasks/distance-based-panning.md`): the gain of an
+  output falls with its distance d to the source, 1 / sqrt(d^2 + b^2) (6 dB per doubling; blur b = 0.2 of the
+  outputs' spread, here 0.2 m), normalised so the squares add up to 1 over the outputs (constant power wherever the
+  source is). (-1, 0, 0), at the left output: 0.995 / 0.099; (0.5, 1, 0): 0.531 / 0.848; (0, 0, 0): 0.7071 on each,
+  3 dB below a source at an output. The delays (to the audience centre) stay below 2 ms here.
 
 ### S17 Stereo file at four balances (F)
 
@@ -472,12 +471,12 @@ The gains were read from a real `VolumeProvider` with the library's own coeffici
 
    | Item | Left | Right |
    |---|---|---|
-   | H at left output (-1, 0, 0) | 0.7071/0.5000 | at most 0.01 |
-   | H front right (0.5, 1, 0) | at most 0.01 | 0.5657/0.4000 |
-   | H centre (0, 0, 0) | 0.3536/0.2500 | 0.3536/0.2500 |
+   | H at left output (-1, 0, 0) | 0.7036/0.4975 | 0.0700/0.0495 |
+   | H front right (0.5, 1, 0) | 0.3753/0.2654 | 0.5993/0.4238 |
+   | H centre (0, 0, 0) | 0.5000/0.3536 | 0.5000/0.3536 |
 
-   and the relations, on the medians: the centre on each output is 0.5 +- 0.05 of the left output's level at the
-   left output (-6.02 dB), front right 0.8 +- 0.05 of it (-1.94 dB).
+   and the relations, on the medians: the centre on each output is 0.711 +- 0.05 of the left output's level at the
+   left output (-2.96 dB, constant power), front right (right output) 0.852 +- 0.05 of it (-1.39 dB).
 3. End of H: the last line before tI is silent, 2.25 to 4 s after tH3. Evidence `S19-3d.png`.
 
 ### S20 Pause and resume of a main with a parallel (I)
@@ -513,7 +512,9 @@ The gains were read from a real `VolumeProvider` with the library's own coeffici
    Measured (2026-12-27, locked desktop, presses 2.3 to 2.5 s): silence 0.21 s after the pause line, sound 0.22 s
    after the resume line, the step and the ends 0.2 to 0.3 s after their computed times. With the fades of 3d19e9a
    (baseline round 6): the first silent line 0.50 s after the pause line, sound 0.23 s after the resume line, the
-   step and the ends 0.16 to 0.32 s after their computed times.
+   step and the ends 0.16 to 0.32 s after their computed times. With the blend of 30 ms and the fade of 20 ms
+   (38c4f6c, `distance-panning-smoke\round2`, unlocked desktop, presses 0.6 s): silent 0.56 s after the pause line,
+   sound 0.09 s after the resume line, the step and the end 0.26 and 0.35 s after their computed times.
 6. Go on with S21 (same player); the last line before the press of S21 must be silent.
 
 ## Output level scenarios, part 3 (S21 to S30)
@@ -530,31 +531,33 @@ As in part 2: the gains and delays were read from the library's own generators a
 playlist's environment (scratch harness on the `PlayerTests` doubles, 2026-12-27). Peak = 0.7071 x gain for the mono
 tone; for the stereo file 0.7071 x (gain of its left channel) + 0.3536 x (gain of its right channel) on an output that
 takes both (the crests of 441 and 882 Hz fall on the same samples), RMS = the root of the sum of the two squared
-RMS values. Rules found there, each a "current rule" where it is marked so:
+RMS values. Rules found there (3D: distance-based panning, `.claude/tasks/distance-based-panning.md`, harness
+`C:\Temp\next-player\distance-panning\round1\`):
 
 - "Fixed to channels" sets the panning to 0 and the model to "Fixed": the gains are those of balance 0 (0.7071 per
   output with two outputs); the stored balance, the coordinates and a panning effect are ignored.
-- A stereo file in 3D: each output takes the file channels its link maps, at the source's gain for that output.
-  With the links of part 2 (-1 and 1) a source left of the centre plays only the file's left channel, at gain 1 (not
-  moved as an image, as a balance does).
+- A stereo file in 3D: its channels are sources of their own, the environment's stereo width apart along X (default
+  0.5 m; the playlists store none), each at 0.7071 (constant power), each with the gains of its own point. The
+  link's mapping panning does not apply in 3D, so with the links of part 2 both outputs take both tones: left front
+  (-0.5, 0.5, 0) 0.6825 / 0.2946, front (0, 1, 0) 0.5477 / 0.5054 (peaks).
 - An output's volume multiplies its gains, an output's delay adds to its coefficients' delay (up to 1000 ms); the
   phase flips the sign, which the meter cannot see (|sample| and squares).
 - A link mapping both channels of a stereo file with link panning 0 gives each 0.7071 (constant power), so a stereo
   file at balance 0 on one output is 0.5 + 0.25 = 0.75.
 - One output: a balance away from 0 lowers the level (the virtual source moves away from the one output: balance -1
   gives 0.5 of balance 0, -6 dB). By design (backlog, "The 2D panning law loses level away from the centre").
-- 3D with four outputs at the corners of the room (-1/1, -1/1, 0): the room is divided into triangles between the
-  outputs; the centre (0, 0, 0) and a point straight above it play on the diagonal front left - back right only, 0.5
-  each, not on all four. Current rule; a backlog entry asks whether it is wanted. A source on a wall between two
-  outputs plays on those two (0.5 each); above an output (-1, 1, 1), 1.73 m away against its 1.41 m, at (1.41 /
-  1.73)^2 = 0.667.
-- Outside the room (`.claude/tasks/sound-outside-room.md`): the outputs of the nearest point of the room, the level
-  from the source's own distance: (0, 2, 0) plays like (0, 1, 0) at (1.41 / 2)^2 = 0.5 of it, (-2, 0, 0) like
-  (-1, 0, 0) at 0.5 of it. Current rule.
-- The blend at every start (150 ms, setting `VolumeBlendMilliseconds`) and the fades of a pause, a resume and a stop
-  (30 ms, `StopFadeMilliseconds`) lie inside the 0.75 s allowance of every window and do not change a peak judged
+- 3D with four outputs at the corners of the room (-1/1, -1/1, 0): every output plays, by its distance; the centre
+  (0, 0, 0) and a point straight above it 0.5 on each (before the output volumes), a source on a wall mostly on the
+  two outputs of that wall (front (0, 1, 0): 0.642 / 0.642 / 0.296 / 0.296), above an output (-1, 1, 1) 0.805 on it.
+- Outside the room: the gains of the nearest point of the room, the level x (blurred distance of that point to the
+  audience centre / of the source), 6 dB per doubling: (0, 2, 0) plays like (0, 1, 0) at 0.514 of it, (-2, 0, 0) like
+  (-1, 0, 0) at 0.514 of it; the delays from the real point (1.7 ms later).
+- The blend at every start (30 ms, setting `VolumeBlendMilliseconds`) and the fades of a pause, a resume and a stop
+  (20 ms, `StopFadeMilliseconds`) lie inside the 0.75 s allowance of every window and do not change a peak judged
   there. They matter only where a single line is compared, before a pause and after a resume (S23, S25): a line
-  holding only the tail of the fade-out or only the start of the fade-in shows less than the level.
+  holding only the tail of the fade-out or only the start of the fade-in shows less than the level. The run copy's
+  `user.config` keeps the values of the run that saved it: a changed default reaches a run only when the copy's
+  settings hold none.
 
 ### S21 Fixed to channels, a stereo file in 3D (K)
 
@@ -566,8 +569,8 @@ RMS values. Rules found there, each a "current rule" where it is marked so:
    |---|---|---|
    | K fixed mono (fixed to channels; stored balance -1, X -1) | 0.5000/0.3536 | 0.5000/0.3536 |
    | K fixed stereo (fixed to channels; stored balance 1) | 0.5000/0.3536 | 0.2500/0.1768 |
-   | K stereo 3D left front (-0.5, 0.5, 0) | 0.7071/0.5000 | at most 0.01 |
-   | K stereo 3D front (0, 1, 0) | 0.3536/0.2500 | 0.1768/0.1250 |
+   | K stereo 3D left front (-0.5, 0.5, 0) | 0.6825/0.3668 | 0.2946/0.1474 |
+   | K stereo 3D front (0, 1, 0) | 0.5477/0.2988 | 0.5054/0.2588 |
 
    and every line of K fixed mono from 0.75 to 2.25 s is 0.5 +- 0.025 on both outputs (the panning effect would
    take one of them to 0). End of K: the last line before tL1 is silent, 2.25 to 4 s after tK4. Evidence
@@ -605,7 +608,7 @@ fade out") while it fades in (generated "Auto fade in"), both linear.
    where they stood, judged per output: the output's own last line with sound before that silent line and its own
    first line with sound after the resume differ by at most 0.04 (the outputs are streams of their own: one may fade
    out a line earlier than the other and start a buffer apart; a restart of the fades would put the left back at 0.5
-   and the right at 0, at least 0.075 away with pc >= 1.5). A line that holds only the tail of the 30 ms fade-out
+   and the right at 0, at least 0.075 away with pc >= 1.5). A line that holds only the tail of the 20 ms fade-out
    is passed over when the output's line before it is more than 0.04 higher, and a line that holds only the start
    of the fade-in when the output's line after it is more than 0.04 higher (the same in S25 with 0.03);
    and the sound goes on without a break up to tXEnd - 0.5: no silent line from tResume1 + 0.5 and no stretch of
@@ -672,13 +675,13 @@ Room as in part 2. The first level line after the load must list `1 'Front left'
 | P balance 0 | 0.5000/0.3536 | 0.5000/0.3536 | 0.2500/0.1768 | 0.5000/0.3536 |
 | P balance -1 | 0.5000/0.3536 | 0 | 0.2500/0.1768 | 0 |
 | P stereo balance 0 | 0.5000/0.3536 | 0.2500/0.1768 | 0.2500/0.1768 | 0.5303/0.2795 |
-| P stereo 3D back (0, -1, 0) | 0 | 0 | 0.1768/0.1250 | 0.3750/0.1976 |
-| P 3D centre (0, 0, 0) | 0.3536/0.2500 | 0 | 0 | 0.3536/0.2500 |
-| P 3D front (0, 1, 0) | 0.3536/0.2500 | 0.3536/0.2500 | 0 | 0 |
-| P 3D left wall (-1, 0, 0) | 0.3536/0.2500 | 0 | 0.1768/0.1250 | 0 |
-| P 3D above front left (-1, 1, 1) | 0.4714/0.3333 | 0 | 0 | 0 |
-| P 3D outside front (0, 2, 0) | 0.1768/0.1250 | 0.1768/0.1250 | 0 | 0 |
-| P 3D outside left (-2, 0, 0) | 0.1768/0.1250 | 0 | 0.0884/0.0625 | 0 |
+| P stereo 3D back (0, -1, 0) | 0.2109/0.1127 | 0.2042/0.1063 | 0.2560/0.1445 | 0.4390/0.2208 |
+| P 3D centre (0, 0, 0) | 0.3536/0.2500 | 0.3536/0.2500 | 0.1768/0.1250 | 0.3536/0.2500 |
+| P 3D front (0, 1, 0) | 0.4541/0.3211 | 0.4541/0.3211 | 0.1047/0.0740 | 0.2094/0.1480 |
+| P 3D left wall (-1, 0, 0) | 0.4541/0.3211 | 0.2094/0.1480 | 0.2270/0.1605 | 0.2094/0.1480 |
+| P 3D above front left (-1, 1, 1) | 0.5690/0.4024 | 0.2624/0.1855 | 0.1312/0.0928 | 0.1962/0.1388 |
+| P 3D outside front (0, 2, 0) | 0.2336/0.1652 | 0.2336/0.1652 | 0.0539/0.0381 | 0.1077/0.0762 |
+| P 3D outside left (-2, 0, 0) | 0.2336/0.1652 | 0.1077/0.0762 | 0.1168/0.0826 | 0.1077/0.0762 |
 
 ("0": at most 0.01.) The first start after the load is slow (the start delay in the backlog): tP2 - tP1 = 4.06 and
 4.49 s were seen, so that one gap is only bounded by 5 s, the others by 4.
@@ -699,12 +702,12 @@ back right one takes both file channels).
 
 ### S28 3D with four outputs, in Y and Z (P5 to P8)
 
-Pass when the rows P 3D centre to P 3D above front left hold (the centre on the diagonal: current rule).
+Pass when the rows P 3D centre to P 3D above front left hold (the centre on all four outputs).
 
-### S29 Sources outside the room, current rule (P9, P10)
+### S29 Sources outside the room (P9, P10)
 
-Pass when the rows P 3D outside front and P 3D outside left hold, and the front left output of each is 0.5 +- 0.05 of
-its value for the nearest point of the room (P 3D front, P 3D left wall). End of the list: the last line is silent
+Pass when the rows P 3D outside front and P 3D outside left hold, and the front left output of each is 0.514 +- 0.05
+of its value for the nearest point of the room (P 3D front, P 3D left wall). End of the list: the last line is silent
 2.25 to 4 s after tP10.
 
 ### S30 One output (Q)
@@ -719,7 +722,7 @@ load lists `1 'Mono'`, and:
 | Q mono (balance 0) | 0.7071/0.5000 |
 | Q stereo (balance 0) | 0.7500/0.3953 |
 | Q stereo balance -1 | 0.3750/0.1976 |
-| Q stereo 3D outside front (0, 2, 0) | 0.1875/0.0988 |
+| Q stereo 3D outside front (0, 2, 0) | 0.3750/0.1976 |
 
 and balance -1 is 0.5 +- 0.05 of balance 0 (by design, -6 dB). Evidence `S30-one-output.png`.
 
@@ -740,8 +743,8 @@ and balance -1 is 0.5 +- 0.05 of balance 0 (by design, -6 dB). Evidence `S30-one
   Windows volume, a driver that drops the stream, swapped left and right in the device or the cabling, and clicks
   (also at a pause), distortion or an uneven fade by ear are not seen. Nor are: the mix of two sources on one output
   or of two outputs on one device channel (the meter is per output and shows the larger peak of its sources, not the
-  sum, so clipping of the mix is missed), timing finer than half a second (a blend of one read, about 150 ms, at a
-  start or a change, the 3D delays of a few milliseconds between outputs), the phase of an output or a link (the meter
+  sum, so clipping of the mix is missed), timing finer than half a second (the blend of 30 ms at a start or a change,
+  the 3D delays of a few milliseconds between outputs), the phase of an output or a link (the meter
   takes |sample| and squares), the link's own volume and delay (the output's are covered in S26), and ASIO, WASAPI
   and DirectSound.
 - A seek while paused: the player has no seek control (the play-from mark only applies to the next start).

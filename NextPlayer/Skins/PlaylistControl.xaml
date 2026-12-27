@@ -14,11 +14,9 @@
 	<res:EnumToVisibilityConverter x:Key="EnumToVisibleCollapsedConverter"/>
 	<res:StringToOneLineConverter x:Key="StringToOneLineConverter"/>
 	<res:BooleanAndConverter x:Key="BooleanAndConverter"/>
-    <res:DelayTypeToStringConverter x:Key="DelayTypeToStringConverter"/>
     <local:SlideIndexToImageConverter x:Key="SlideIndexToImageConverter"/>
 	<local:SlideIndexToTextConverter x:Key="SlideIndexToTextConverter"/>
 	<common:StringFormatConverter x:Key="StringFormatConverter"/>
-	<res:EnumToBooleanConverter x:Key="EnumToFalseTrueConverter" MatchValue="False" NonMatchValue="True"/>
 
 
 	<!-- "Play from here" mark under the duration, in the place of the position while the file has a mark and is neither
@@ -89,75 +87,9 @@
 			<res:ParallelPlayButton Grid.Column="1" Grid.Row="0" Grid.RowSpan="2"
 									Style="{DynamicResource ParallelPlayFileButtonStyle}"/>
 
-            <Grid Grid.Column="1" Grid.Row="0" Grid.RowSpan="2"
-				  Height="36" Width="{Binding ActualHeight, RelativeSource={RelativeSource Self}}"
-                  Margin="3">
-
-                <!-- Only show the reference icons for parallel non-manual actions, and only with the setting "Show the delay reference icons in the playlist"; hidden, the column gives its space back -->
-                <Grid.Visibility>
-                    <MultiBinding Converter="{StaticResource BooleanToVisibleCollapsedConverter}">
-                        <Binding Path="ExecutionType" Converter="{StaticResource EnumToTrueFalseConverter}" ConverterParameter="Parallel"/>
-                        <Binding Path="DelayType" Converter="{StaticResource EnumToFalseTrueConverter}" ConverterParameter="Manual"/>
-                        <res:ConfigBinding Path="ShowDelayReferenceIcons" Mode="OneWay"/>
-                    </MultiBinding>
-                </Grid.Visibility>
-
-				<!-- A transparent back, so that the tint below covers exactly this box -->
-				<Grid x:Name="ReferenceIcons" Background="Transparent">
-                <Image Margin="5"
-                       Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=MainClock}"
-					   Source="{DynamicResource DelayReferencePlayClockImage}">
-                    <Image.ToolTip>
-                        <TextBlock>
-                            <Run Text="After playing for"/>
-							<Run Text="{Binding DelayBefore}"/>
-                        </TextBlock>
-                    </Image.ToolTip>
-                </Image>
-
-                <Image Margin="5"
-                       Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=WallClock}"
-					   Source="{DynamicResource DelayReferenceWallClockImage}">
-                    <Image.ToolTip>
-                        <TextBlock>
-                            <Run Text="At time"/>
-							<Run Text="{Binding DelayBefore}"/>
-                        </TextBlock>
-                    </Image.ToolTip>
-                </Image>
-
-                <Image Margin="5"
-                       Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=LastAction}"
-					   Source="{DynamicResource DelayReferenceActionImage}">
-                    <Image.ToolTip>
-                        <TextBlock>
-							<Run Text="{Binding DelayBefore}"/>
-							<Run Text="{Binding DelayType, Converter={StaticResource DelayTypeToStringConverter}}"/>
-							<Run Text="{Binding ReferenceAction.Name}"/>
-                        </TextBlock>
-                    </Image.ToolTip>
-                </Image>
-
-                <Image Margin="5"
-                       Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=LastProducer}"
-					   Source="{DynamicResource DelayReferenceProducerImage}">
-                    <Image.ToolTip>
-                        <TextBlock>
-							<Run Text="{Binding DelayBefore}"/>
-							<Run Text="{Binding DelayType, Converter={StaticResource DelayTypeToStringConverter}}"/>
-							<Run Text="{Binding ReferenceAction.Name}"/>
-                        </TextBlock>
-                    </Image.ToolTip>
-                </Image>
-				</Grid>
-
-				<!-- On the next or the selected row the icon takes that row's text colour -->
-				<Rectangle Style="{DynamicResource RowIconInkStyle}">
-					<Rectangle.OpacityMask>
-						<VisualBrush Visual="{Binding ElementName=ReferenceIcons}"/>
-					</Rectangle.OpacityMask>
-				</Rectangle>
-            </Grid>
+			<!-- Delay reference icon of a triggered parallel, in the cell of the parallel button -->
+			<ContentPresenter Grid.Column="1" Grid.Row="0" Grid.RowSpan="2"
+							  Content="{Binding}" ContentTemplate="{DynamicResource DelayReferenceIconTemplate}"/>
 
             <TextBlock Name="textName" Grid.Row="0" Grid.Column="2"
                        Style="{DynamicResource PlaylistTextStyle}"
@@ -242,6 +174,10 @@
 			<res:ParallelPlayButton Grid.Column="1" Grid.Row="0" Grid.RowSpan="2"
 									  Style="{DynamicResource ParallelPlayEffectButtonStyle}"/>
 
+			<!-- Delay reference icon of a triggered parallel, in the cell of the parallel button -->
+			<ContentPresenter Grid.Column="1" Grid.Row="0" Grid.RowSpan="2"
+							  Content="{Binding}" ContentTemplate="{DynamicResource DelayReferenceIconTemplate}"/>
+
 			<TextBlock Grid.Row="0" Grid.Column="2"
                        Style="{DynamicResource PlaylistTextStyle}" TextWrapping="Wrap"
 					   Text="{Binding Name}"/>
@@ -308,6 +244,10 @@
 
 			<res:ParallelPlayButton Grid.Column="1" Grid.Row="0" Grid.RowSpan="2"
 									  Style="{DynamicResource ParallelPlayEffectButtonStyle}"/>
+
+			<!-- Delay reference icon of a triggered parallel, in the cell of the parallel button -->
+			<ContentPresenter Grid.Column="1" Grid.Row="0" Grid.RowSpan="2"
+							  Content="{Binding}" ContentTemplate="{DynamicResource DelayReferenceIconTemplate}"/>
 
 			<TextBlock Grid.Row="0" Grid.Column="2"
                        Style="{DynamicResource PlaylistTextStyle}" TextWrapping="Wrap"

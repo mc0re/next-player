@@ -168,6 +168,99 @@ Public Class ActionStatusIndicatorTest
             End Sub)
     End Sub
 
+
+    <TestMethod>
+    Public Sub DelayReferenceIcon_TriggeredParallelEffect_ActionIconOnly()
+        RunOnSta(
+            Sub()
+                Dim graphics As ResourceDictionary = Nothing
+                Dim act As New PlayerActionEffect() With {
+                    .ExecutionType = ExecutionTypes.Parallel, .DelayType = DelayTypes.TimedFromStart, .DelayReference = DelayReferences.LastAction}
+                Dim presenter = CreateDelayReferenceIcon(act, graphics)
+                Dim root = CType(VisualTreeHelper.GetChild(presenter, 0), FrameworkElement)
+
+                Dim action = FindImage(root, graphics("DelayReferenceActionImage"))
+                Dim producer = FindImage(root, graphics("DelayReferenceProducerImage"))
+                Dim wallClock = FindImage(root, graphics("DelayReferenceWallClockImage"))
+                Dim playClock = FindImage(root, graphics("DelayReferencePlayClockImage"))
+                Assert.IsNotNull(action)
+                Assert.IsNotNull(producer)
+                Assert.IsNotNull(wallClock)
+                Assert.IsNotNull(playClock)
+                Assert.AreEqual(Visibility.Visible, root.Visibility)
+                Assert.AreEqual(Visibility.Visible, action.Visibility)
+                Assert.AreEqual(Visibility.Collapsed, producer.Visibility)
+                Assert.AreEqual(Visibility.Collapsed, wallClock.Visibility)
+                Assert.AreEqual(Visibility.Collapsed, playClock.Visibility)
+            End Sub)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DelayReferenceIcon_TriggeredParallelPanning_WallClockIconShown()
+        RunOnSta(
+            Sub()
+                Dim graphics As ResourceDictionary = Nothing
+                Dim act As New PlayerActionPanningAutomation() With {
+                    .ExecutionType = ExecutionTypes.Parallel, .DelayType = DelayTypes.TimedFromStart, .DelayReference = DelayReferences.WallClock}
+                Dim presenter = CreateDelayReferenceIcon(act, graphics)
+                Dim root = CType(VisualTreeHelper.GetChild(presenter, 0), FrameworkElement)
+
+                Dim wallClock = FindImage(root, graphics("DelayReferenceWallClockImage"))
+                Assert.IsNotNull(wallClock)
+                Assert.AreEqual(Visibility.Visible, root.Visibility)
+                Assert.AreEqual(Visibility.Visible, wallClock.Visibility)
+            End Sub)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DelayReferenceIcon_MainEffect_Collapsed()
+        RunOnSta(
+            Sub()
+                Dim graphics As ResourceDictionary = Nothing
+                Dim act As New PlayerActionEffect() With {
+                    .ExecutionType = ExecutionTypes.MainContinuePrev, .DelayType = DelayTypes.TimedFromStart}
+                Dim presenter = CreateDelayReferenceIcon(act, graphics)
+                Dim root = CType(VisualTreeHelper.GetChild(presenter, 0), FrameworkElement)
+
+                Assert.AreEqual(Visibility.Collapsed, root.Visibility)
+            End Sub)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DelayReferenceIcon_ManualParallelEffect_Collapsed()
+        RunOnSta(
+            Sub()
+                Dim graphics As ResourceDictionary = Nothing
+                Dim act As New PlayerActionEffect() With {
+                    .ExecutionType = ExecutionTypes.Parallel, .DelayType = DelayTypes.Manual}
+                Dim presenter = CreateDelayReferenceIcon(act, graphics)
+                Dim root = CType(VisualTreeHelper.GetChild(presenter, 0), FrameworkElement)
+
+                Assert.AreEqual(Visibility.Collapsed, root.Visibility)
+            End Sub)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DelayReferenceIcon_TriggeredParallelFile_ProducerIconShown()
+        RunOnSta(
+            Sub()
+                Dim graphics As ResourceDictionary = Nothing
+                Dim act As New PlayerActionFile() With {
+                    .ExecutionType = ExecutionTypes.Parallel, .DelayType = DelayTypes.TimedAfterEnd, .DelayReference = DelayReferences.LastProducer}
+                Dim presenter = CreateDelayReferenceIcon(act, graphics)
+                Dim root = CType(VisualTreeHelper.GetChild(presenter, 0), FrameworkElement)
+
+                Dim producer = FindImage(root, graphics("DelayReferenceProducerImage"))
+                Assert.IsNotNull(producer)
+                Assert.AreEqual(Visibility.Visible, root.Visibility)
+                Assert.AreEqual(Visibility.Visible, producer.Visibility)
+            End Sub)
+    End Sub
+
 #End Region
 
 
@@ -212,6 +305,27 @@ Public Class ActionStatusIndicatorTest
         indicator.UpdateLayout()
 
         Return indicator
+    End Function
+
+
+    ' The delay reference icon of a playlist row with the player's template and images, laid out. Call on an STA thread.
+    Private Shared Function CreateDelayReferenceIcon(action As PlayerAction, ByRef graphics As ResourceDictionary) As ContentPresenter
+        Dim mapped = {GetType(PlayerActionFile).Assembly, GetType(DelayTypes).Assembly, GetType(StringFormatConverter).Assembly}
+
+        Dim presenter As New ContentPresenter()
+        Dim statusDict = CType(XamlReader.Parse(File.ReadAllText(SkinXamlPath("ActionStatusIndicator.xaml"))), ResourceDictionary)
+
+        graphics = CType(XamlReader.Parse(File.ReadAllText(SkinXamlPath("Graphics.xaml"))), ResourceDictionary)
+        presenter.Resources.MergedDictionaries.Add(graphics)
+        presenter.Resources.MergedDictionaries.Add(statusDict)
+        presenter.ContentTemplate = CType(statusDict("DelayReferenceIconTemplate"), DataTemplate)
+        presenter.Content = action
+        presenter.ApplyTemplate()
+        presenter.Measure(New Size(42, 42))
+        presenter.Arrange(New Rect(0, 0, 42, 42))
+        presenter.UpdateLayout()
+
+        Return presenter
     End Function
 
 

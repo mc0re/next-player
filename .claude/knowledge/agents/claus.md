@@ -596,3 +596,22 @@
   drops the milliseconds of `Time`: tabulate from the objects.
 - `Room2DLayouter` publishes a finished `LayoutState` (one reference) so player threads never see a half-built
   layout; `Polygon2D.Contains` counts a point on a side as outside (walls are handled in the layouter).
+- 3D gains (`PositionCoefficientGenerator`): the outputs are chosen by the source's XY in the flattened layout
+  (`Room3DFlattenedLayouter`, Z ignored, outputs at the same XY merged; `Room2DLayouter.GetReferences`: exact point,
+  then a segment, then a triangle), the weights by DIRECTION from the audience projection (`CalculateDistances`:
+  outputs on the source's side, distance of each from the listener-source line; `CalculateAngleCoefficients`:
+  inverse of it, amplitude sum 1). Four outputs equidistant from their centroid go to `SplitSquare` (angles are
+  `-Atan2`, so the triangles are FL-FR-BR and BR-BL-FL: the centre sits on the FL-BR edge). Measured
+  (2026-12-27): singular at the audience point (centre FL+BR 0.5, (0.01, 0.01) FR 1.0, (-0.01, -0.01) BL 1.0);
+  inside an audience AREA the direction is the triangle's centroid fallback (`AdjustProjectionVector`), so the gains
+  ignore the source's position; above the floor a triangle edge is a jump (z 1: BL 0.465 -> FR 0.466). At z 0 and
+  away from the listener a sweep across an edge is continuous.
+- A stereo file in 3D: each output takes the file channels its link maps (`CreatePanningInfo` -> `SourceToMono`,
+  `CreateChannelCoef`); with links -1 / +1 a source on one side plays one file channel. Links added by hand or loaded
+  without a mapping get panning 0 (both channels, 0.7071 each); first-start links pan by index (-1..1, X spread alike).
+- `VolumeProvider.ProcessAndWriteSamples` ASSIGNS the output sample per modifier: a `ChannelModifierCollection` with
+  more than one modifier plays only the last (latent: every generator makes one per output).
+- Gains harness without a build: copy `PlayerTests\bin\Debug\*.dll` (when the generators are unchanged), compile
+  `C:\Temp\next-player\3d-centre-stereo\round1\Gains3D.cs` (reads `Generate(phCh)` per output; C# calls the VB
+  parameterised `Volume(i)` as `get_Volume(i)`; fill `AudioPhysicalChannel.AudioInterfaceTypeList` with
+  `TestMonoOutputInterface` before `New TestAudioEnvironmentStorage`).

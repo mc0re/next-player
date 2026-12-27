@@ -196,9 +196,68 @@
 	</ControlTemplate>
 
 
+	<!-- A paused parallel file: its disc, smaller, between two arcs of the playing colour (a pause sign), edged in the
+	     window colour. Drawn at 30 x 30 and scaled to the button. -->
+	<ControlTemplate x:Key="ParallelPausedFileTemplate" TargetType="{x:Type Button}">
+		<Grid Margin="{TemplateBinding Margin}">
+			<Viewbox>
+				<Grid Width="30" Height="30">
+					<Path Fill="{DynamicResource PlayIndicatorBrush}" Stroke="{DynamicResource BackgroundBrush}" StrokeThickness="1"
+						  Data="M 26.88,6.68 A 14.5,14.5 0 0 1 26.88,23.32 L 24.42,21.60 A 11.5,11.5 0 0 0 24.42,8.40 Z
+								M 3.12,23.32 A 14.5,14.5 0 0 1 3.12,6.68 L 5.58,8.40 A 11.5,11.5 0 0 0 5.58,21.60 Z"/>
+
+					<Ellipse Margin="4" Fill="{DynamicResource BackgroundBrush}"/>
+					<Ellipse Margin="5" Fill="{TemplateBinding Background}"
+							 StrokeThickness="{TemplateBinding BorderThickness}" Stroke="{TemplateBinding BorderBrush}"/>
+
+					<ContentPresenter x:Name="contentPresenter" Margin="6"
+									  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+									  RecognizesAccessKey="True"/>
+				</Grid>
+			</Viewbox>
+		</Grid>
+
+		<ControlTemplate.Triggers>
+			<Trigger Property="IsMouseOver" Value="True">
+				<Setter Property="Opacity" TargetName="contentPresenter" Value="{StaticResource MouseOverOpacity}"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
+	<!-- A paused parallel effect: as a file, each arc cut in two -->
+	<ControlTemplate x:Key="ParallelPausedEffectTemplate" TargetType="{x:Type Button}">
+		<Grid Margin="{TemplateBinding Margin}">
+			<Viewbox>
+				<Grid Width="30" Height="30">
+					<Path Fill="{DynamicResource PlayIndicatorBrush}" Stroke="{DynamicResource BackgroundBrush}" StrokeThickness="1"
+						  Data="M 26.88,6.68 A 14.5,14.5 0 0 1 29.47,14 L 26.46,14 A 11.5,11.5 0 0 0 24.42,8.40 Z
+								M 29.47,16 A 14.5,14.5 0 0 1 26.88,23.32 L 24.42,21.60 A 11.5,11.5 0 0 0 26.46,16 Z
+								M 0.53,14 A 14.5,14.5 0 0 1 3.12,6.68 L 5.58,8.40 A 11.5,11.5 0 0 0 3.54,14 Z
+								M 3.12,23.32 A 14.5,14.5 0 0 1 0.53,16 L 3.54,16 A 11.5,11.5 0 0 0 5.58,21.60 Z"/>
+
+					<Ellipse Margin="4" Fill="{DynamicResource BackgroundBrush}"/>
+					<Ellipse Margin="5" Fill="{TemplateBinding Background}"
+							 StrokeThickness="{TemplateBinding BorderThickness}" Stroke="{TemplateBinding BorderBrush}"/>
+
+					<ContentPresenter x:Name="contentPresenter" Margin="6"
+									  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+									  RecognizesAccessKey="True"/>
+				</Grid>
+			</Viewbox>
+		</Grid>
+
+		<ControlTemplate.Triggers>
+			<Trigger Property="IsMouseOver" Value="True">
+				<Setter Property="Opacity" TargetName="contentPresenter" Value="{StaticResource MouseOverOpacity}"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
 	<!-- Assumption: is contained in a DataTemplate with DataType=PlayerAction.
 	     Armed: a disc in the file colour, the digit in the contrasting ink; playing: the same in a band of the playing
-	     colour; inactive: ring and digit in the row's text colour. -->
+	     colour; paused: between two arcs of it; inactive: ring and digit in the row's text colour. -->
 	<Style x:Key="ParallelPlayFileButtonStyle" TargetType="{x:Type res:ParallelPlayButton}" BasedOn="{StaticResource RoundButtonStyle}">
 		<Setter Property="ContentTemplate" Value="{DynamicResource TextContentTemplate}"/>
 		<Setter Property="Command" Value="{DynamicResource PlayStopParallelCommand}"/>
@@ -208,6 +267,7 @@
         <Setter Property="Visibility" Value="{Binding HasParallelIndex, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"/>
 		<Setter Property="IsEnabled" Value="{Binding IsActiveParallel}"/>
 		<Setter Property="IsPlaying" Value="{Binding IsPlaying}"/>
+		<Setter Property="IsPaused" Value="{Binding IsPaused}"/>
 		<Setter Property="Content" Value="{Binding ParallelIndex}"/>
         <Setter Property="ToolTip" Value="Press to start / stop"/>
         <Setter Property="Background" Value="{DynamicResource ProducerButtonBackgroundBrush}"/>
@@ -220,6 +280,13 @@
 			<Trigger Property="IsPlaying" Value="True">
 				<Setter Property="Template" Value="{DynamicResource ParallelPlayingFileTemplate}"/>
 			</Trigger>
+
+			<!-- A press while paused starts the parallel again from its start; "Resume" continues it -->
+			<Trigger Property="IsPaused" Value="True">
+				<Setter Property="Template" Value="{DynamicResource ParallelPausedFileTemplate}"/>
+				<Setter Property="ToolTip" Value="Paused: press to restart; Resume continues"/>
+			</Trigger>
+
 			<Trigger Property="IsEnabled" Value="False">
 				<Setter Property="Template" Value="{DynamicResource RoundButtonInactiveTemplate}"/>
 				<Setter Property="Background" Value="{DynamicResource MainTextBrush}"/>
@@ -260,7 +327,10 @@
 			<Trigger Property="IsPlaying" Value="True">
 				<Setter Property="Template" Value="{DynamicResource ParallelPlayingEffectTemplate}"/>
 			</Trigger>
-			<!-- Again after the playing template; the colours of the inactive look come from the file style -->
+			<Trigger Property="IsPaused" Value="True">
+				<Setter Property="Template" Value="{DynamicResource ParallelPausedEffectTemplate}"/>
+			</Trigger>
+			<!-- Again after the playing and paused templates; the colours of the inactive look come from the file style -->
 			<Trigger Property="IsEnabled" Value="False">
 				<Setter Property="Template" Value="{DynamicResource RoundButtonInactiveTemplate}"/>
 			</Trigger>

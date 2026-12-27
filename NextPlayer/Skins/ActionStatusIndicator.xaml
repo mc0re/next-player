@@ -12,6 +12,9 @@
 	<res:EnumToVisibilityConverter x:Key="EnumToCollapsedVisibleConverter" MatchValue="Collapsed" NonMatchValue="Visible"/>
 	<res:TimeSpanFormatConverter x:Key="TimeSpanFormatConverter"/>
 	<common:StringFormatConverter x:Key="StringFormatConverter"/>
+	<res:EnumToBooleanConverter x:Key="EnumToTrueFalseConverter"/>
+	<res:EnumToBooleanConverter x:Key="EnumToFalseTrueConverter" MatchValue="False" NonMatchValue="True"/>
+	<res:DelayTypeToStringConverter x:Key="DelayTypeToStringConverter"/>
 
 
 	<DataTemplate x:Key="VolumeBarFileTemplate" DataType="{x:Type act:PlayerActionFile}">
@@ -70,6 +73,80 @@
 			</Trigger>
 		</Style.Triggers>
 	</Style>
+
+
+	<!-- Delay reference icon of a triggered parallel (playing clock, time of day, action or producer above), in the
+	     row's text colour on the next or the selected row. Only for parallel non-manual actions, and only with the setting
+	     "Show the delay reference icons in the playlist"; hidden, the row's Auto column gives its space back. -->
+	<DataTemplate x:Key="DelayReferenceIconTemplate">
+		<Grid Height="36" Width="{Binding ActualHeight, RelativeSource={RelativeSource Self}}"
+			  Margin="3">
+
+			<Grid.Visibility>
+				<MultiBinding Converter="{StaticResource BooleanToVisibleCollapsedConverter}">
+					<Binding Path="ExecutionType" Converter="{StaticResource EnumToTrueFalseConverter}" ConverterParameter="Parallel"/>
+					<Binding Path="DelayType" Converter="{StaticResource EnumToFalseTrueConverter}" ConverterParameter="Manual"/>
+					<res:ConfigBinding Path="ShowDelayReferenceIcons" Mode="OneWay"/>
+				</MultiBinding>
+			</Grid.Visibility>
+
+			<!-- A transparent back, so that the tint below covers exactly this box -->
+			<Grid x:Name="ReferenceIcons" Background="Transparent">
+				<Image Margin="5"
+					   Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=MainClock}"
+					   Source="{DynamicResource DelayReferencePlayClockImage}">
+					<Image.ToolTip>
+						<TextBlock>
+							<Run Text="After playing for"/>
+							<Run Text="{Binding DelayBefore}"/>
+						</TextBlock>
+					</Image.ToolTip>
+				</Image>
+
+				<Image Margin="5"
+					   Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=WallClock}"
+					   Source="{DynamicResource DelayReferenceWallClockImage}">
+					<Image.ToolTip>
+						<TextBlock>
+							<Run Text="At time"/>
+							<Run Text="{Binding DelayBefore}"/>
+						</TextBlock>
+					</Image.ToolTip>
+				</Image>
+
+				<Image Margin="5"
+					   Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=LastAction}"
+					   Source="{DynamicResource DelayReferenceActionImage}">
+					<Image.ToolTip>
+						<TextBlock>
+							<Run Text="{Binding DelayBefore}"/>
+							<Run Text="{Binding DelayType, Converter={StaticResource DelayTypeToStringConverter}}"/>
+							<Run Text="{Binding ReferenceAction.Name}"/>
+						</TextBlock>
+					</Image.ToolTip>
+				</Image>
+
+				<Image Margin="5"
+					   Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=LastProducer}"
+					   Source="{DynamicResource DelayReferenceProducerImage}">
+					<Image.ToolTip>
+						<TextBlock>
+							<Run Text="{Binding DelayBefore}"/>
+							<Run Text="{Binding DelayType, Converter={StaticResource DelayTypeToStringConverter}}"/>
+							<Run Text="{Binding ReferenceAction.Name}"/>
+						</TextBlock>
+					</Image.ToolTip>
+				</Image>
+			</Grid>
+
+			<!-- On the next or the selected row the icon takes that row's text colour -->
+			<Rectangle Style="{DynamicResource RowIconInkStyle}">
+				<Rectangle.OpacityMask>
+					<VisualBrush Visual="{Binding ElementName=ReferenceIcons}"/>
+				</Rectangle.OpacityMask>
+			</Rectangle>
+		</Grid>
+	</DataTemplate>
 
 
 	<ControlTemplate x:Key="ActionStatusIndicatorTemplate" TargetType="{x:Type res:ActionStatusIndicator}">

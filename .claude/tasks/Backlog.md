@@ -181,6 +181,13 @@ three entries below are design notes that stay, by design, not changed:
   effect row that starts with its track waits there until the track's output has opened (0.1 to 0.9 s on the first
   start of a process; the warm-up shortens it). A queued variant of `IAudioPlayer.Execute` would remove the wait.
   Reading, Claus.
+- 3D positioning: the centre of four outputs plays on one diagonal, the image jumps between corners near the
+  audience point, a source inside an audience area ignores its own position, every triangle edge is a jump above
+  the floor; a stereo file loses a channel off-centre; `VolumeProvider.ProcessAndWriteSamples` assigns instead of
+  adding when an output has several modifiers. All in the task `distance-based-panning.md`. Harness, Claus.
+- A numbered parallel pressed while paused starts again from its start point (not where it was paused) while the
+  rest stays paused, and "Resume" does not resume it again (`PlayStopParallelCommandExecuted`; pinned by
+  `PlayParallel_PausedParallel_StartsAgainPauseKept`). Kept as it was; whether it should resume is undecided. Wendy.
 
 
 ## Threading
@@ -391,6 +398,10 @@ built.
     408`, `NextPlayer/Skins/PlaylistControl.xaml:186`.
   - The name of a failed file keeps the attention colour on the next and the selected item (`FailedTextStyle` is
     not `PlaylistTextStyle`): 1.82 on the next item in DarkSkin. `NextPlayer/Skins/Texts.xaml:38`.
+- An inactive numbered parallel button keeps the tool tip "Press to start / stop" although pressing it does
+  nothing (`NextPlayer/Skins/Buttons.xaml`, `ParallelPlayFileButtonStyle`). Reading, Wendy.
+- "Black and white", "next" row: the graph line of a panning effect row is white on white. Render
+  `C:\Temp\next-player\paused-button\round1\after\bw-rows-PanningEffect-reference-on.png`, Wendy.
 - The manual is to be reworked as a whole later (user, 2026-12-25); until then it is not kept in step. Known gaps:
   4.5 / 4.6 name the operations Multiply, Shift, Chain shift and show their pictures (now Apply to original / Apply
   on top with the layer images), the quoted hint sentences in 4.6 (now a warning mark beside "Effect settings" whose

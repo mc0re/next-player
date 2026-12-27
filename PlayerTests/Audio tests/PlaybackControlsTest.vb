@@ -275,6 +275,42 @@ Public Class PlaybackControlsTest
 
 
     <TestMethod>
+    Public Sub PlayParallel_PausedParallel_StartsAgainPauseKept()
+        CreatePlaylist("pX:30 PA:60")
+        Play("A")
+        AdvanceTo(1000)
+        PlayParallel("X")
+        AdvanceTo(5000)
+        mDriver.PauseAll()
+        Assert.IsTrue(Item("X").IsPaused)
+
+        PlayParallel("X")
+
+        Assert.IsTrue(Item("X").IsPlaying)
+        Assert.IsFalse(Item("X").IsPaused)
+        Assert.AreEqual(TimeSpan.Zero, Item("X").PlayPosition)
+        Assert.IsTrue(Status.IsManuallyPaused)
+        Assert.IsTrue(Item("A").IsPaused)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Resume_PausedParallelStartedAgain_NotResumed()
+        CreatePlaylist("pX:30 PA:60")
+        Play("A")
+        AdvanceTo(1000)
+        PlayParallel("X")
+        AdvanceTo(5000)
+        mDriver.PauseAll()
+        PlayParallel("X")
+
+        Dim res = mDriver.Library.ResumeAll()
+
+        CollectionAssert.AreEqual({"A"}, res.Resuming.Select(Function(a) a.Name).ToList())
+    End Sub
+
+
+    <TestMethod>
     <DataRow(False)>
     <DataRow(True)>
     Public Sub Pause_ParallelWithEffect_PausedWhereTheyAre(tickFirst As Boolean)

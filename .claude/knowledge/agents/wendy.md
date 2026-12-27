@@ -189,9 +189,28 @@
   file rows (`PlaylistItemFileTemplate` with a fake action, waveform empty) and a `$PreLoad` fake `IConfiguration`
   with a notifying setting toggled between renders: `C:\Temp\next-player\paused-icon\round2\scripts\render-rows.ps1`.
 - The user's "trigger icon" is the big green delay reference icon (clock / action / producer, `DelayReferenceBrush`)
-  in column 1 of the file row, shown only for parallel non-manual items (file template only), in the cell of the
-  numbered parallel button. The lower cell of the status indicator is the "start type" (manual / Start + / End - /
-  End +; the manual's name).
+  in column 1 of the row, shown only for parallel non-manual items, in the cell of the numbered parallel button. One
+  shared `DataTemplate` `DelayReferenceIconTemplate` (`Skins/ActionStatusIndicator.xaml`, beside `RowIconInkStyle`,
+  its converters declared there) used by the file, volume effect and panning effect rows through a
+  `ContentPresenter Content="{Binding}"` (not a `ContentControl`: focusable, and the "Next" panel trigger looks for
+  the nearest `ContentControl`). A triggered effect row grows to the 42 DIP of the icon, as a numbered one does.
+  Tested in `ActionStatusIndicatorTest` (`CreateDelayReferenceIcon`).
+- Numbered parallel button (`ParallelPlayButton`, DPs `IsPlaying`, `IsPaused`; styles `ParallelPlayFileButtonStyle`
+  / `ParallelPlayEffectButtonStyle` in `Skins/Buttons.xaml`, also the 12 DIP buttons of `EffectListControl`): armed
+  = disc, playing = band (effect: cut in four), paused = two side arcs "( )" (effect: each arc cut in two),
+  `ParallelPaused*Template`, arcs edged in `BackgroundBrush` so they show on a Black-and-white next row (white on
+  white otherwise); trigger order IsPlaying, IsPaused, IsEnabled False (inactive wins). A press while paused starts
+  the parallel again from its start and keeps the pause (`PlayStopParallelCommandExecuted`: `IsPlaying` is False);
+  "Resume" then leaves it alone. Tested in `ParallelPlayButtonTest` (parses `Buttons.xaml` with the three opacity
+  doubles injected; no command resource, so `IsEnabled` follows `IsActiveParallel`) and `PlaybackControlsTest`.
+  An effect's `Start()` does nothing without a playing target: start a target first in such tests.
+- Off-screen renders of real buttons and rows: the routed `Command` (`PlayStopParallelCommand`) leaves them disabled
+  (inactive look); add a `CommandBinding` with `CanExecute = True` on an ancestor, then
+  `CommandManager.InvalidateRequerySuggested()` and pump `ApplicationIdle` after the first layout. Rows of all three
+  templates and the buttons in every state and skin, before/after:
+  `C:\Temp\next-player\paused-button\round1\scripts\render-rows.ps1`; prototype a template without a build by merging
+  a parsed XAML dictionary into `$app.Resources` and setting `Template` locally (`proto-render.ps1` beside it).
+- The lower cell of the status indicator is the "start type" (manual / Start + / End - / End +; the manual's name).
 - Setting "Show the delay reference icons in the playlist" (`AppConfiguration.ShowDelayReferenceIcons`,
   `<SaveOnChange>`, `My.Settings` default True, check box on the Appearance tab): a third value of the reference
   cell's `MultiBinding` (`<res:ConfigBinding Path="..." Mode="OneWay"/>` as a child works); hidden, the Auto column

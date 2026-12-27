@@ -22,4 +22,23 @@ Public Class ParallelPlayButton
 
 #End Region
 
+
+#Region " IsPaused dependency property "
+
+	Public Shared ReadOnly IsPausedProperty As DependencyProperty = DependencyProperty.Register(
+	 NameOf(IsPaused), GetType(Boolean), GetType(ParallelPlayButton))
+
+
+	<Category("Common Properties"), Description("Whether the action is paused and waits for Resume")>
+	Public Property IsPaused As Boolean
+		Get
+			Return CBool(GetValue(IsPausedProperty))
+		End Get
+		Set(value As Boolean)
+			SetValue(IsPausedProperty, value)
+		End Set
+	End Property
+
+#End Region
+
 End Class

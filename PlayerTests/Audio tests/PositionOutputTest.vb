@@ -52,6 +52,20 @@ Public Class PositionOutputTest
     End Function
 
 
+    ''' <summary>
+    ''' The environment of <see cref="CreateEnvironment"/> with the audience off-centre: its centre is at (1; 0; 0).
+    ''' </summary>
+    Private Shared Function CreateOffCentreEnvironment() As TestAudioEnvironmentStorage
+        Dim env = CreateEnvironment()
+        env.SetRoom(New Room3D With {
+            .XLeft = 5, .XRight = 5, .YFront = 6, .YBack = 6, .ZAbove = 4, .ZBelow = 0,
+            .AudienceLeft = 1, .AudienceRight = 3, .AudienceFront = 3, .AudienceBack = 3
+        })
+
+        Return env
+    End Function
+
+
     Private Shared Function CreateInfo(x As Single, y As Single, z As Single) As AudioPlaybackInfo
         Return New AudioPlaybackInfo With {
             .PanningModel = PanningModels.Coordinates, .X = x, .Y = y, .Z = z, .Volume = 1
@@ -98,16 +112,15 @@ Public Class PositionOutputTest
 
 
     <TestMethod>
-    Public Sub PositionCoef_PathDifference_DelayInMilliseconds()
-        Dim env = CreateEnvironment()
+    Public Sub PositionCoef_DelayToAudienceCentre_NearerOutputWaits()
+        Dim env = CreateOffCentreEnvironment()
         Dim factory As New PositionCoefficientGeneratorFactory(env.LastLogicalChannel, env, 1)
 
-        ' Source at (-2.5; 4.5; 2) m; its projection onto the audience is (-2.5; 3; 0), 2.5 m away.
-        ' The outputs are 3.2016 m and 7.0887 m from the projection: the nearer one waits for the farther one.
+        ' Output 1 is Sqrt(54) m from the audience centre, output 2 Sqrt(38) m: the nearer one waits.
         Dim g = factory.Create(CreateInfo(-0.5F, 0.75F, 0.5F))
 
-        Assert.AreEqual((7.0887 - 3.2016) / 343 * 1000, g.Generate(1).Single().Delay, 0.01)
-        Assert.AreEqual(0, g.Generate(2).Single().Delay, 0.01)
+        Assert.AreEqual(0, g.Generate(1).Single().Delay, 0.01)
+        Assert.AreEqual((Math.Sqrt(54) - Math.Sqrt(38)) / 343 * 1000, g.Generate(2).Single().Delay, 0.01)
     End Sub
 
 
@@ -142,14 +155,15 @@ Public Class PositionOutputTest
     <TestMethod>
     <DataRow(1.5F, 2, 1)>
     <DataRow(-1.5F, 1, 2)>
-    Public Sub PositionCoef_SourceOutsideSide_ThatSideOutput(x As Single, playing As Integer, silent As Integer)
+    Public Sub PositionCoef_SourceOutsideSide_ThatSideLouder(x As Single, playing As Integer, silent As Integer)
         Dim env = CreateEnvironment()
         Dim factory As New PositionCoefficientGeneratorFactory(env.LastLogicalChannel, env, 1)
 
         Dim g = factory.Create(CreateInfo(x, 0.5F, 0.5F))
+        Dim quiet = g.Generate(silent).Sum(Function(m) m.Volume(0))
 
-        Assert.IsTrue(g.Generate(playing).Sum(Function(m) m.Volume(0)) > 0.01)
-        Assert.AreEqual(0.0F, g.Generate(silent).Sum(Function(m) m.Volume(0)))
+        Assert.IsTrue(quiet > 0)
+        Assert.IsTrue(g.Generate(playing).Sum(Function(m) m.Volume(0)) > 3 * quiet)
     End Sub
 
 
@@ -186,17 +200,17 @@ Public Class PositionOutputTest
 
     <TestMethod>
     Public Sub VolumeProvider_PositionDelay_InFrames()
-        Dim env = CreateEnvironment()
+        Dim env = CreateOffCentreEnvironment()
         Dim info = CreateInfo(-0.5F, 0.75F, 0.5F)
         info.CoefficientGenerator = New PositionCoefficientGeneratorFactory(env.LastLogicalChannel, env, 1).Create(info)
-        Dim lnk = env.GetLinks(env.LastLogicalChannel).First()
+        Dim lnk = env.GetLinks(env.LastLogicalChannel).ElementAt(1)
         Dim provider As New VolumeProvider(New TestInputStream(1, "1 x 4410").ToSampleProvider(), info, lnk.Physical, lnk.Link)
 
         Dim buf = New Single(4409) {}
         provider.Read(buf, 0, buf.Length)
 
-        ' 11.333 ms at 44.1 kHz
-        Assert.AreEqual(500, Array.FindIndex(buf, Function(s) s <> 0))
+        ' 3.452 ms at 44.1 kHz
+        Assert.AreEqual(152,Array.FindIndex(buf, Function(s) s <> 0))
     End Sub
 
 

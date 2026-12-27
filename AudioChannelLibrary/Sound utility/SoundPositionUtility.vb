@@ -14,13 +14,6 @@ Public Module SoundPositionUtility
     Public Const SpeedOfSound As Single = 343
 
 
-    ''' <summary>
-    ''' The distance [meter] at which sound with volume = 1 has correct loudness.
-    ''' If the desired distance is less than nominal, the volume is NOT increased.
-    ''' </summary>
-    Public Const NominalDistance As Single = 1.0F
-
-
     Private ReadOnly RelativeCoordPrecision As Single
 
 
@@ -307,20 +300,25 @@ Public Module SoundPositionUtility
             Return info
         End If
 
-        Dim volume = link.Volume * physical.Volume
-        If link.ReversedPhase Xor physical.ReversedPhase Then
-            volume = -volume
-        End If
-
         ' The link's panning defines the source mono point location.
         ' Normalize to make sure the end value is <= 1.
         info.SourceToMono =
-            MultiplyCoef(info.EnabledMap, volume,
+            MultiplyCoef(info.EnabledMap, GetOutputVolume(link, physical),
             CalculatePanningCoefficients(map.PanningModel, map.Panning / 2, info.EnabledMap, True))
 
         info.Delay = link.Delay + physical.Delay
 
         Return info
+    End Function
+
+
+    ''' <summary>
+    ''' The volume of a link and its output together; negative when one of them reverses the phase.
+    ''' </summary>
+    Public Function GetOutputVolume(link As AudioChannelLink, physical As AudioPhysicalChannel) As Single
+        Dim volume = link.Volume * physical.Volume
+
+        Return If(link.ReversedPhase Xor physical.ReversedPhase, -volume, volume)
     End Function
 
 #End Region

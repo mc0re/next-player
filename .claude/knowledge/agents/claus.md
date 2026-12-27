@@ -263,9 +263,8 @@
   (`GetAnimationValue` alone would give 1 for an empty list). Offsets (`Multiply` from the own position,
   `ChainMultiply` from the chain) are not clamped; the one 2D clamp is `PlayerActionFile.SetPlaybackInfo`
   (also catches an own `Balance` beyond -1..1, which the keyboard panning commands can produce). 3D coordinates
-  beyond -1..1 reach `PositionCoefficientGenerator`, which picks the outputs of `Room3D.LimitToRoom(source)` (the
-  2D layouter returns no outputs for a point outside the room: silence) and keeps the real distance (quieter,
-  later). Effective positions never touch the saved
+  beyond -1..1 reach `PositionCoefficientGenerator`, which takes the gains of `Room3D.LimitToRoom(source)` and
+  the real distance to the audience centre (quieter, later). Effective positions never touch the saved
   `Balance`/`X`/`Y`/`Z`; `PrepareStartAt` and a `SoundPositionMode` change reset them. An effect moves only targets
   of its own mode (`ISoundProducer.PositionMode`: Nothing for a file fixed to channels); the others count in
   `HasUnaffectedTargets` (user's rule: mixed modes are ignored).
@@ -454,13 +453,13 @@
   same player (loop). `NAudioPlayer.mIsMessageListUsed` and the `isReporting` argument of `VolumeProvider` say so.
 - `AudioPlaybackInfo.CoefficientGenerator` notifies; every `VolumeProvider` of a file takes the new generator. Mute
   and disabled link/output give empty coefficients in `UpdateCoefficients`, so they blend like any change. The blend
-  is a TIME (`IVolumeConfiguration.VolumeBlendMilliseconds`, app setting, default 150), not one read: the audio
+  is a TIME (`IVolumeConfiguration.VolumeBlendMilliseconds`, app setting, default 30), not one read: the audio
   thread keeps `mBlendFrom` / `mBlendTarget` / `mBlendFrame` across reads, a change mid-blend starts from what is
   heard (`GetBlendedCoefficients`); the first read with frames blends from silence (start blend). From or to
   silence the delay of a modifier stays (`ChannelModifierCollection.Transition`). `TestConfig` blends 100 ms (= one
   4410-frame read of the tests), `PlaybackTestUtility.TestPlayback` sets 0, `FilePlaybackTest` 20 (its 20 ms reads).
 - Pause / resume / stop (2026-12-27): `NAudioPlayer.Pause` never pauses a device; each `VolumeProvider.Pause` fades
-  (raised cosine, `StopFadeMilliseconds`, default 30) and then returns full-length silence without reading the
+  (raised cosine, `StopFadeMilliseconds`, default 20) and then returns full-length silence without reading the
   source, so the device keeps running and the reader holds where the fade ended (counts as played; a resume does
   not set the position again, `PlayerActionFile.Start` sets it only for a prepared start). `Stop` / `Dispose` fade
   first (`FadeOutThen`, a `DispatcherTimer` on the player thread polls `VolumeProvider.IsFadedOut` = never read, or
@@ -596,22 +595,17 @@
   drops the milliseconds of `Time`: tabulate from the objects.
 - `Room2DLayouter` publishes a finished `LayoutState` (one reference) so player threads never see a half-built
   layout; `Polygon2D.Contains` counts a point on a side as outside (walls are handled in the layouter).
-- 3D gains (`PositionCoefficientGenerator`): the outputs are chosen by the source's XY in the flattened layout
-  (`Room3DFlattenedLayouter`, Z ignored, outputs at the same XY merged; `Room2DLayouter.GetReferences`: exact point,
-  then a segment, then a triangle), the weights by DIRECTION from the audience projection (`CalculateDistances`:
-  outputs on the source's side, distance of each from the listener-source line; `CalculateAngleCoefficients`:
-  inverse of it, amplitude sum 1). Four outputs equidistant from their centroid go to `SplitSquare` (angles are
-  `-Atan2`, so the triangles are FL-FR-BR and BR-BL-FL: the centre sits on the FL-BR edge). Measured
-  (2026-12-27): singular at the audience point (centre FL+BR 0.5, (0.01, 0.01) FR 1.0, (-0.01, -0.01) BL 1.0);
-  inside an audience AREA the direction is the triangle's centroid fallback (`AdjustProjectionVector`), so the gains
-  ignore the source's position; above the floor a triangle edge is a jump (z 1: BL 0.465 -> FR 0.466). At z 0 and
-  away from the listener a sweep across an edge is continuous.
-- A stereo file in 3D: each output takes the file channels its link maps (`CreatePanningInfo` -> `SourceToMono`,
-  `CreateChannelCoef`); with links -1 / +1 a source on one side plays one file channel. Links added by hand or loaded
-  without a mapping get panning 0 (both channels, 0.7071 each); first-start links pan by index (-1..1, X spread alike).
-- `VolumeProvider.ProcessAndWriteSamples` ASSIGNS the output sample per modifier: a `ChannelModifierCollection` with
-  more than one modifier plays only the last (latent: every generator makes one per output).
-- Gains harness without a build: copy `PlayerTests\bin\Debug\*.dll` (when the generators are unchanged), compile
-  `C:\Temp\next-player\3d-centre-stereo\round1\Gains3D.cs` (reads `Generate(phCh)` per output; C# calls the VB
-  parameterised `Volume(i)` as `get_Volume(i)`; fill `AudioPhysicalChannel.AudioInterfaceTypeList` with
-  `TestMonoOutputInterface` before `New TestAudioEnvironmentStorage`).
+- 3D since 2026-12-27 is distance-based (`DistancePanning` module: law and constants; task
+  `distance-based-panning.md` has the formulas and an old/new table). `PositionCoefficientGenerator` makes one
+  modifier per source channel per output (stereo = 2 points `Room3D.StereoWidth` m apart along X, each with its own
+  delay); `VolumeProvider.ProcessAndWriteSamples` adds modifiers. Delays are aligned at `Room3D.GetAudienceCentre`;
+  `ProjectToAudience` and the layouters' triangles are no longer used by playback (only `GetLayouter(..).Room` and
+  the editor's division view). The factory ignores the link's mapping panning in 3D (share 1/sqrt(N) per channel)
+  but keeps its channel selection, volume, phase and delay (`SoundPositionUtility.GetOutputVolume`).
+- `Room3D` has no `Imports`: an attribute needs its namespace (`<ComponentModel.DefaultValue(...)>`).
+- Gains harness without a build of the app: `C:\Temp\next-player\distance-panning\round1\build-run.ps1` copies
+  `PlayerTests\bin\Debug\*.dll`, compiles `DistGains.cs` with the VS 18 csc (x86) and writes `gains.txt` (per output
+  the coefficient per source channel summed over the modifiers, their delays, and the smoke expectations computed
+  as peak = 0.7071 gL + 0.3536 gR). C# calls the VB parameterised `Volume(i)` as `get_Volume(i)`; fill
+  `AudioPhysicalChannel.AudioInterfaceTypeList` with `TestMonoOutputInterface` before `New TestAudioEnvironmentStorage`.
+  The old model's numbers: `C:\Temp\next-player\3d-centre-stereo\round1\gains.txt`.

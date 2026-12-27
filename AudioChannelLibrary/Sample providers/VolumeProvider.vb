@@ -497,8 +497,9 @@ Public Class VolumeProvider
     ''' <param name="curCoef">The coefficients to play</param>
     ''' <remarks>
     ''' Only the values for the destination channel are written in the output <paramref name="buffer"/>,
-    ''' the other channels are not touched (and assumed to be zeros). A blend in progress
-    ''' (<see cref="mBlendFrom"/>) goes on from where the last read left it.
+    ''' the other channels are not touched (and assumed to be zeros); the caller checks that the destination channel
+    ''' exists. The modifiers add up, each at its own delay. A blend in progress (<see cref="mBlendFrom"/>) goes on
+    ''' from where the last read left it.
     ''' </remarks>
     Private Sub ProcessAndWriteSamples(
         framesRead As Integer, buffer As Single(), offset As Integer, curCoef As ChannelModifierCollection
@@ -508,31 +509,24 @@ Public Class VolumeProvider
             Dim coefList = If(mBlendFrom Is Nothing, curCoef,
                 curCoef.Transition(mBlendFrom, CSng(mBlendFrame + frameIdx) / mBlendFrames))
 
+            Dim readIdx = frameIdx * mNofSourceChannels
+            Dim outputSample As Single = 0
+
             For Each modif In coefList
                 ' There could be a delay applied to the link
                 mReader.SetReadDelay(LimitDelay(DelayToSamples(modif.Delay)))
 
-                Dim readIdx = frameIdx * mNofSourceChannels
-                Dim writeIdx = offset + frameIdx * mNofDestChannels
+                For srcIdx = 0 To mNofSourceChannels - 1
+                    Dim volume = modif.Volume(srcIdx)
 
-                For destIdx = 0 To mNofDestChannels - 1
-                    If destIdx <> mDestChannelIndex Then Continue For
+                    ' Only silence is left out: a blend passes through the small gains without a step
+                    If volume = 0 Then Continue For
 
-                    Dim inputSample As Single = 0
-
-                    For srcIdx = 0 To mNofSourceChannels - 1
-                        Dim volume = modif.Volume(srcIdx)
-
-                        ' Only silence is left out: a blend passes through the small gains without a step
-                        If volume = 0 Then Continue For
-
-                        Dim srcSample = mReader.Read(readIdx + srcIdx)
-                        inputSample += srcSample * volume
-                    Next
-
-                    buffer(writeIdx + destIdx) = TrimSample(inputSample)
+                    outputSample += mReader.Read(readIdx + srcIdx) * volume
                 Next
             Next
+
+            buffer(offset + frameIdx * mNofDestChannels + mDestChannelIndex) = TrimSample(outputSample)
         Next
     End Sub
 

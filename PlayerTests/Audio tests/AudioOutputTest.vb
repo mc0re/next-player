@@ -96,6 +96,20 @@ Public Class AudioOutputTest
 
 
     ''' <summary>
+    ''' A provider for link 0 of the environment that mixes the modifiers of the given generator.
+    ''' </summary>
+    Private Shared Function CreateMixProvider(
+        storage As TestAudioEnvironmentStorage, source As ISampleProvider, generator As ICoefficientGenerator
+    ) As VolumeProvider
+        Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
+        info.CoefficientGenerator = generator
+        Dim lnk = storage.GetLinks(storage.LastLogicalChannel).ElementAt(0)
+
+        Return New VolumeProvider(source, info, lnk.Physical, lnk.Link)
+    End Function
+
+
+    ''' <summary>
     ''' One read of <see cref="ReadFrames"/> frames.
     ''' </summary>
     Private Shared Function ReadOnce(provider As VolumeProvider) As Single()
@@ -730,6 +744,64 @@ Public Class AudioOutputTest
         Assert.IsFalse(channel.IsActive)
         Assert.AreEqual(1, mLog.AudioErrors.Count)
         StringAssert.Contains(mLog.AudioErrors(0), "Device error in Stop")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_TwoModifiers_Added()
+        UseConfig(0)
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim generator As New TestCoefficientGenerator(New ChannelModifier(0, {0.25F}), New ChannelModifier(0, {0.5F}))
+        Dim provider = CreateMixProvider(storage, CreateSource(ReadFrames * 2), generator)
+
+        Assert.IsTrue(ReadOnce(provider).All(Function(s) Math.Abs(s - 0.75) < 0.0001))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_TwoModifiersDelayed_EachAtItsDelay()
+        UseConfig(0)
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim generator As New TestCoefficientGenerator(New ChannelModifier(0, {0.25F}), New ChannelModifier(10, {0.5F}))
+        Dim provider = CreateMixProvider(storage, CreateSource(ReadFrames * 2), generator)
+
+        Dim chunk = ReadOnce(provider)
+
+        For idx = 0 To 440
+            Assert.AreEqual(0.25, chunk(idx), 0.0001, $"Sample {idx}")
+        Next
+
+        For idx = 441 To chunk.Length - 1
+            Assert.AreEqual(0.75, chunk(idx), 0.0001, $"Sample {idx}")
+        Next
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_TwoModifiersStart_BlendsFromSilence()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim generator As New TestCoefficientGenerator(New ChannelModifier(0, {0.25F}), New ChannelModifier(0, {0.5F}))
+        Dim provider = CreateMixProvider(storage, CreateSource(ReadFrames * 3), generator)
+
+        AssertRamp(ReadOnce(provider), 0, 0.75F)
+
+        Assert.IsTrue(ReadOnce(provider).All(Function(s) Math.Abs(s - 0.75) < 0.0001))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_TwoModifiersPause_FadesToSilence()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim generator As New TestCoefficientGenerator(New ChannelModifier(0, {0.25F}), New ChannelModifier(0, {0.5F}))
+        Dim provider = CreateMixProvider(storage, CreateSource(ReadFrames * 10), generator)
+        ReadOnce(provider)
+        ReadOnce(provider)
+
+        provider.Pause()
+        Dim chunk = ReadOnce(provider)
+
+        Assert.IsTrue(chunk(0) > 0.7F, $"First sample {chunk(0)}")
+        Assert.AreEqual(0F, chunk(chunk.Length - 1))
     End Sub
 
 #End Region

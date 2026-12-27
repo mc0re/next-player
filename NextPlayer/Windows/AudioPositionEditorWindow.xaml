@@ -137,6 +137,7 @@
 				<Grid.RowDefinitions>
 					<RowDefinition Height="Auto"/>
 					<RowDefinition Height="Auto"/>
+					<RowDefinition Height="Auto"/>
 					<RowDefinition/>
 				</Grid.RowDefinitions>
 
@@ -160,7 +161,12 @@
 					</StackPanel>
 				</Expander>
 
-				<Expander Grid.Row="2" Style="{DynamicResource ExpanderStyle}" Header="Outputs">
+				<Expander Grid.Row="2" Style="{DynamicResource ExpanderStyle}" Header="Sound sources">
+					<local:CoordinateEditorControl Label="Stereo width" Value="{Binding Room.StereoWidth}"
+						ToolTip="Distance between the left and right channel of a stereo file placed in 3D"/>
+				</Expander>
+
+				<Expander Grid.Row="3" Style="{DynamicResource ExpanderStyle}" Header="Outputs">
 					<Grid>
 						<Grid.RowDefinitions>
 							<RowDefinition Height="Auto"/>

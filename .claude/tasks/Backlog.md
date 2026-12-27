@@ -152,12 +152,16 @@ three entries below are design notes that stay, by design, not changed:
   on top of the speaker factor) emulates moving the sound to the sides from a central output; a stereo file loses
   the same level, its image moves as a whole. `AudioChannelLibrary/Panning/PanningCoefficientGenerator.vb:46-49`.
   Throw-away measurement test, Claus.
-- 3D with four outputs at the corners of the room ((-1/1, -1/1, 0), room 1 m each way): a source at the centre
-  (0, 0, 0), or straight above it, plays on the diagonal front left - back right only (0.5 each), not on all four;
-  the room is divided into triangles and the centre lies on their common edge. Asymmetric for a symmetric layout;
-  wanted? Pinned as the current rule by smoke S28 ("P 3D centre"). `AudioChannelLibrary/Room layout/
-  PositionCoefficientGenerator.vb:30` (`layouter.GetReferences`). Scratch harness (`Gains2.cs`) and smoke run
-  2026-12-27, Steve.
+- The room division of the position editor ("Channel to show the room division",
+  `NextPlayer/Windows/AudioPositionEditorWindow.xaml` combo box, `AudioPositionEditorControl.vb` `ShowDivision`)
+  shows the triangles of `Room3DFlattenedLayouter`, which 3D playback no longer uses (distance-based panning):
+  misleading. The layouters (`RoomDivisionLibrary`: `Room3DFlattenedLayouter`, `Room2DLayouter`, `Room3DLayouter`,
+  `RoomLayouterOld`, MIConvexHull) now serve only that view and their tests; `AudioEnvironmentStorage.SetRoom` still
+  triangulates per logical channel, and `PositionCoefficientGeneratorFactory` takes only `GetLayouter(..).Room`.
+  Decide whether the view goes (then the layouters, their tests and the room handed to the factory directly) or
+  shows something of the new model (the gains over the floor). Reading, Claus.
+- `VolumeProvider.HeadSize` (0.215 m) is declared and used nowhere. `AudioChannelLibrary/Sample providers/
+  VolumeProvider.vb:24`. Reading, Claus.
 - Resume during a cross-fade stalled once: after `Playback resumed: 4 action(s).` (12:26:31.384) the right output
   read a few samples (peak 0.1425 in the line at + 0.04 s), then neither output read anything for 1.06 s, then both
   went on from about where they stood (left 0.3875 before the pause, 0.365 at + 1.36 s). The "Resume playback"
@@ -181,13 +185,10 @@ three entries below are design notes that stay, by design, not changed:
   effect row that starts with its track waits there until the track's output has opened (0.1 to 0.9 s on the first
   start of a process; the warm-up shortens it). A queued variant of `IAudioPlayer.Execute` would remove the wait.
   Reading, Claus.
-- 3D positioning: the centre of four outputs plays on one diagonal, the image jumps between corners near the
-  audience point, a source inside an audience area ignores its own position, every triangle edge is a jump above
-  the floor; a stereo file loses a channel off-centre; `VolumeProvider.ProcessAndWriteSamples` assigns instead of
-  adding when an output has several modifiers. All in the task `distance-based-panning.md`. Harness, Claus.
 - A numbered parallel pressed while paused starts again from its start point (not where it was paused) while the
   rest stays paused, and "Resume" does not resume it again (`PlayStopParallelCommandExecuted`; pinned by
-  `PlayParallel_PausedParallel_StartsAgainPauseKept`). Kept as it was; whether it should resume is undecided. Wendy.
+  `PlayParallel_PausedParallel_StartsAgainPauseKept`). By design, not changed (user, 2026-12-27: restarting is
+  fine). Wendy.
 
 
 ## Threading

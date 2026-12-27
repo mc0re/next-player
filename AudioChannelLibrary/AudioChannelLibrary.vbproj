@@ -143,8 +143,7 @@
     <Compile Include="Audio interfaces\IEndpointMeter.vb" />
     <Compile Include="Audio interfaces\WasapiAudioInterface.vb" />
     <Compile Include="Audio interfaces\WasapiInterfaceInfo.vb" />
-    <Compile Include="Room layout\Distances.vb" />
-    <Compile Include="Room layout\SourcePanning3DCollection.vb" />
+    <Compile Include="Room layout\DistancePanning.vb" />
     <Compile Include="Sound utility\EnabledChannelsCollection.vb" />
     <Compile Include="Panning\PanningCoefficientGenerator.vb" />
     <Compile Include="Panning\PanningCoefficientGeneratorFactory.vb" />

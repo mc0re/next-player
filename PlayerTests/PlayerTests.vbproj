@@ -454,6 +454,9 @@
     <Compile Include="Audio tests\OutputLevelReaderTest.vb" />
     <Compile Include="Audio tests\EndpointLookupTest.vb" />
     <Compile Include="Audio tests\PositionOutputTest.vb" />
+    <Compile Include="Audio tests\DistancePanningTest.vb" />
+    <Compile Include="AudioLib helpers\TestCoefficientGenerator.vb" />
+    <Compile Include="Geometry tests\Room3DStereoWidthTest.vb" />
     <Compile Include="Audio tests\WaveOutDeviceListTest.vb" />
     <Compile Include="AudioLib helpers\TestFailingOutputInterface.vb" />
     <Compile Include="AudioLib helpers\TestFailingWavePlayer.vb" />

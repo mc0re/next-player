@@ -247,6 +247,36 @@ Public Class Room3D
 #End Region
 
 
+#Region " StereoWidth notifying property "
+
+    ''' <summary>
+    ''' The default of <see cref="StereoWidth"/> [m]; environments saved without it load with it.
+    ''' </summary>
+    Public Const DefaultStereoWidth As Double = 0.5
+
+
+    Private mStereoWidth As Double = DefaultStereoWidth
+
+
+    ''' <summary>
+    ''' The distance between the left and the right channel of a stereo file placed in the room (m), along X: each
+    ''' channel is a point of its own, centred at the position; 0 plays both at the position (a mono mix).
+    ''' </summary>
+    <ComponentModel.DefaultValue(DefaultStereoWidth)>
+    Public Property StereoWidth As Double
+        Get
+            Return mStereoWidth
+        End Get
+        Set(value As Double)
+            If value < 0 Then value = 0
+            value = Math.Round(value, AbsoluteCoordPrecisionDigits)
+            SetField(mStereoWidth, value, NameOf(StereoWidth))
+        End Set
+    End Property
+
+#End Region
+
+
 #Region " RoomSize read-only property "
 
     <NonSerialized>
@@ -527,6 +557,14 @@ Public Class Room3D
         Dim z = If(c.Z < 0, c.Z * ZBelow, c.Z * ZAbove)
 
         Return Point3DHelper.Create(x, y, z)
+    End Function
+
+
+    ''' <summary>
+    ''' The middle of the audience area (at plane Z=0).
+    ''' </summary>
+    Public Function GetAudienceCentre() As IPoint3D
+        Return Point3DHelper.Create((AudienceRight - AudienceLeft) / 2, (AudienceFront - AudienceBack) / 2, 0)
     End Function
 
 

@@ -111,16 +111,16 @@ Public Class PositionModelTests
                                     Point3DHelper.Create(1, 1, 0.5)
                                 }, Point3DHelper.Create(0, 0, 1))
         Dim c1 = g.Generate(1)
-        Assert.AreEqual(0.4142, c1(0).Volume(0), VolumePrecision)
+        Assert.AreEqual(0.6844, c1(0).Volume(0), VolumePrecision)
         Dim c2 = g.Generate(2)
-        Assert.AreEqual(0.2929, c2(0).Volume(0), VolumePrecision)
+        Assert.AreEqual(0.5156, c2(0).Volume(0), VolumePrecision)
         Dim c3 = g.Generate(3)
-        Assert.AreEqual(0.2929, c3(0).Volume(0), VolumePrecision)
+        Assert.AreEqual(0.5156, c3(0).Volume(0), VolumePrecision)
     End Sub
 
 
     <TestMethod>
-    Public Sub PositionCoef_2Ch_Switch()
+    Public Sub PositionCoef_2Ch_MovesSmoothly()
         Dim room As New Room3D()
         Dim g = CreateGenerator(room,
                                 {
@@ -128,27 +128,27 @@ Public Class PositionModelTests
                                     Point3DHelper.Create(0.8, 0.5, 0.5)
                                 }, Point3DHelper.Create(-0.9, 0.5, 0.5))
         Dim a1 = g.Generate(1)
-        Assert.AreEqual(0.8702, a1(0).Volume(0), VolumePrecision)
+        Assert.AreEqual(0.994, a1(0).Volume(0), 0.001)
         Dim a2 = g.Generate(2)
-        Assert.AreEqual(0, a2.Count)
+        Assert.AreEqual(0.1098, a2(0).Volume(0), 0.001)
 
         g = MoveSource(Point3DHelper.Create(-0.8, 0.5, 0.5))
         Dim b1 = g.Generate(1)
-        Assert.AreEqual(1, b1(0).Volume(0), VolumePrecision)
+        Assert.AreEqual(0.9951, b1(0).Volume(0), 0.001)
         Dim b2 = g.Generate(2)
-        Assert.AreEqual(0, b2.Count)
+        Assert.AreEqual(0.099, b2(0).Volume(0), 0.001)
 
         g = MoveSource(Point3DHelper.Create(-0.7, 0.5, 0.5))
         Dim c1 = g.Generate(1)
-        Assert.AreEqual(1, c1(0).Volume(0), VolumePrecision)
+        Assert.AreEqual(0.9923, c1(0).Volume(0), 0.001)
         Dim c2 = g.Generate(2)
-        Assert.AreEqual(0, c2.Count)
+        Assert.AreEqual(0.1241, c2(0).Volume(0), 0.001)
 
         g = MoveSource(Point3DHelper.Create(0.9, 0.5, 0.5))
         Dim d1 = g.Generate(1)
-        Assert.AreEqual(0, d1.Count)
+        Assert.AreEqual(0.1098, d1(0).Volume(0), 0.001)
         Dim d2 = g.Generate(2)
-        Assert.AreEqual(0.8702, d2(0).Volume(0), VolumePrecision)
+        Assert.AreEqual(0.994, d2(0).Volume(0), 0.001)
     End Sub
 
 #End Region

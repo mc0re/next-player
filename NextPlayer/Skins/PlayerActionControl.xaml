@@ -433,10 +433,11 @@
 							<ColumnDefinition Width="Auto"/>
 						</Grid.ColumnDefinitions>
 
-						<StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-							<res:EffectTypeControl Style="{DynamicResource PanningEffectTypeControlStyle}"/>
-							<res:SoundPositionModeControl Style="{DynamicResource EffectPositionModeControlStyle}" Margin="4,0,0,0"/>
-						</StackPanel>
+						<!-- The position mode sits midway between the "apply" group and the target groups -->
+						<DockPanel>
+							<res:EffectTypeControl DockPanel.Dock="Left" Style="{DynamicResource PanningEffectTypeControlStyle}"/>
+							<res:SoundPositionModeControl Style="{DynamicResource EffectPositionModeControlStyle}" HorizontalAlignment="Center" Margin="6,0,0,0"/>
+						</DockPanel>
 
 						<res:EffectTargetControl Grid.Column="1" HorizontalAlignment="Right" Style="{DynamicResource EffectTargetControlStyle}"/>
 					</Grid>

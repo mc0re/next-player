@@ -512,3 +512,12 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - The `offscreen-style-check` skill's `app-load.ps1` fake `IConfiguration` lacks
   `IVolumeConfiguration.EffectStepMilliseconds`: `Add-Type` fails and every script of the skill stops at once. A
   patched copy: `C:\Temp\next-player\position-editor-fields\round1\scripts\app-load.ps1`. Wendy.
+- Opening a valid but empty playlist leaves `LastPlaylistFile` at the previous file (`LoadPlaylist` returns False for an
+  empty list), so the next automatic save overwrites the previously opened playlist; its `.bak` goes on the second
+  save. `NextPlayer/Windows/PlayerWindow.xaml.vb:712-715`, `:623-628`. Related: "Save As" sets `LastPlaylistFile`
+  before the save, so a failed save moves the save target (`:795`). Reading, not run; Claus. Planned with
+  `recent-playlists.md`.
+- "Set default skin" is disabled while the default skin is loaded, so edits of the default skin cannot be thrown
+  away by a button (`SetDefaultCommandCanExecute` checks only `CurrentSkinPath`).
+  `WpfResources/Controls/SkinEditorControl.vb:114`. Reading, Wendy.
+- `LoadSkinFromAppConfig` uses `Or` on Booleans. `NextPlayer/Configuration/AppConfiguration.vb:1080`. Reading, Wendy.

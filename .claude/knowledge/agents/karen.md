@@ -9,3 +9,10 @@
   section and duplicates. Entries about smoke scripts and flaky tests belong under "Tests and code hygiene".
 - The other agents' unfinished work is usually in the tree during a pass: treat the working tree as the current
   state and say so.
+- Grep globs with spaces in folder names (`Audio channels`) break `{a,b}` globs: scope by the `path` parameter.
+- Files without a BOM in the repository: `AudioChannelLinkMapping.vb`, `NamedEnvironmentInfo.vb`,
+  `PlaylistEnvironmentDescription.vb`, `ModelReference.vb`; not a finding of a diff that only touches them.
+- The audio configuration path: `Common/Channel-based config`, `AudioChannelLibrary/Audio channels` and
+  `Audio interfaces`, `PlayerActions/Configuration/PlaylistEnvironmentConfiguration.vb` (the serialised environment),
+  `NextPlayer/Configuration`, `AppConfig`, `Environment editor`, `Settings`, `Audio/OutputWarmUp` and
+  `OutputKeepAwake`, the matrix in `WpfResources/Controls/ChannelLinkCell.vb` and `ChannelEditorControlBase.vb`.

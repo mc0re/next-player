@@ -846,7 +846,7 @@ Public Class SkinConfiguration
 
 #Region " CommentFontStyle notifying property "
 
-	Private mCommentFontStyle As FontStyle = FontStyles.Italic
+	Private mCommentFontStyle As FontStyle = FontStyles.Normal
 
 
 	<Category("Common Properties"), Description("Comment action font style (Normal, Italic)")>

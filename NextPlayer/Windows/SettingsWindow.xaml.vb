@@ -241,6 +241,22 @@ Partial Public Class SettingsWindow
 #End Region
 
 
+#Region " Event listeners "
+
+    ''' <summary>
+    ''' A skin is about to be loaded or the default restored: unsaved skin edits may be saved first; "Cancel" keeps the
+    ''' skin as it is. "Discard" leaves the edits to the replacement, so a cancelled file dialog still keeps them.
+    ''' </summary>
+    Private Sub SkinReplacingHandler(sender As Object, args As CancelEventArgs) Handles SkinEditor.SkinReplacing
+        If Not AskToSaveSkin("Save the skin to a file first", "Go on without saving the skin changes",
+                             "Keep the current skin") Then
+            args.Cancel = True
+        End If
+    End Sub
+
+#End Region
+
+
 #Region " API "
 
     ''' <summary>
@@ -249,23 +265,43 @@ Partial Public Class SettingsWindow
     ''' <returns>False when the user keeps the settings window open: the question or the file dialog was cancelled.</returns>
     ''' <remarks>Also called by the main window when it closes: an owned window gets no <c>Closing</c> then.</remarks>
     Public Function ResolveSkinChanges() As Boolean
+        If Not AskToSaveSkin("Save the skin to a file and use it", "Close without saving the skin changes",
+                             "Keep the settings open") Then Return False
+
+        ' "Discard": the edits are given up now
+        If AppConfiguration.Instance.Skin.HasUnsavedChanges Then
+            AppConfiguration.Instance.LoadSkinFromAppConfig()
+        End If
+
+        Return True
+    End Function
+
+#End Region
+
+
+#Region " Utility "
+
+    ''' <summary>
+    ''' If the skin has unsaved edits, ask whether to save them to a file, and save them on "Save".
+    ''' </summary>
+    ''' <returns>False when the question or the file dialog was cancelled or the file could not be written.</returns>
+    Private Function AskToSaveSkin(saveToolTip As String, discardToolTip As String, cancelToolTip As String) As Boolean
         Dim skin = AppConfiguration.Instance.Skin
         If Not skin.HasUnsavedChanges Then Return True
 
         Dim dlg As New ContentModifiedWindow(Me) With {
             .Message = "Save the skin changes to a file?",
             .SaveCaption = "Save",
-            .SaveToolTip = "Save the skin to a file and use it",
+            .SaveToolTip = saveToolTip,
             .DiscardCaption = "Discard",
-            .DiscardToolTip = "Close without saving the skin changes",
-            .CancelToolTip = "Keep the settings open"
+            .DiscardToolTip = discardToolTip,
+            .CancelToolTip = cancelToolTip
         }
         dlg.ShowDialog()
 
         If dlg.DialogResult <> True Then Return False
         If dlg.ShallSave Then Return SkinEditorControl.SaveToFile(skin, Me)
 
-        AppConfiguration.Instance.LoadSkinFromAppConfig()
         Return True
     End Function
 

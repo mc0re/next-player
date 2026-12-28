@@ -403,6 +403,19 @@
   `PlayerWindow.OnWindowClosing` calls `ResolveSkinChanges` for open settings windows itself and cancels the close on
   "Cancel" (scratch `owned-close.ps1`: two off-screen windows, `ShowActivated=False`, Loaded + Background close;
   `ContentRendered` never came on this machine's desktop and the script hung).
+- Load / restore with unsaved skin edits: `SkinEditorControl.SkinReplacing` (`CancelEventArgs`, raised first by
+  "Load skin from file" and "Set default skin"), handled in `SettingsWindow.SkinReplacingHandler` through the shared
+  `AskToSaveSkin` (same question as on close, own tool tips). "Discard" there does not reload: the replacement does it,
+  so a cancelled open dialog keeps the edits (Notepad's way). The close path reloads on "Discard" (`HasUnsavedChanges`
+  still True after the question = discarded). Tests without an `IConfiguration`: a replacement that goes on throws
+  `ArgumentException` from `InterfaceMapper`, which proves it went on (`SkinEditorControlTest`).
+- The default skin: "Set default skin" clears `CurrentSkinPath`, and `LoadSkinFromAppConfig` reads the resource
+  `DarkSkin.tps` (`DefaultSkinUri`); before any load the player shows `New SkinConfiguration()` (the field
+  initializers; `Colors.xaml` has no literal colours, only `SkinColorBinding`s). `Load` reads into a new
+  `SkinConfiguration`, so a missing key falls back to the initializer. Tests keep initializers = DarkSkin and every
+  saved setting present in the three shipped files (`SkinConfigurationTest`). Value-by-value table without a test
+  run: `C:\Temp\next-player\skin-default\round1\compare.txt` (scratch script loads a copy of `WpfResources.dll` in
+  `powershell.exe`, .NET Framework).
 - Showing the skin editor writes nothing back to the skin (no `PropertyChanged` after a load in any of the three
   skins), so opening the Appearance tab does not count as an edit: checked off-screen with
   `C:\Temp\next-player\skin-save-question\round1\scripts\probe-dirty.ps1 -Bin <copy of bin\Debug>` (app-load, real

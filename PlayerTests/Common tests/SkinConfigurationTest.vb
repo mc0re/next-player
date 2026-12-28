@@ -225,6 +225,33 @@ Public Class SkinConfigurationTest
 
 
     <TestMethod>
+    <DataRow("DarkSkin")>
+    <DataRow("Rainbow")>
+    <DataRow("Black and white")>
+    Public Sub SkinFile_ShippedSkin_EverySavedSettingPresent(skinName As String)
+        Dim fileNames = AttributeNames(File.ReadAllText(SkinFilePath(skinName)))
+
+        For Each name In AttributeNames(SaveToText(New SkinConfiguration()))
+            CollectionAssert.Contains(fileNames, name, name)
+        Next
+    End Sub
+
+
+    <TestMethod>
+    Public Sub NewSkin_EverySetting_EqualsDarkSkin()
+        Dim ignored As IList(Of String) = Nothing
+        Dim dark = LoadSkin(File.ReadAllText(SkinFilePath("DarkSkin")), ignored)
+        Dim fresh As New SkinConfiguration()
+
+        Assert.AreEqual(0, ignored.Count)
+
+        For Each pi In GetType(SkinConfiguration).GetProperties().Where(Function(p) p.CanWrite AndAlso p.GetIndexParameters().Length = 0)
+            Assert.AreEqual(pi.GetValue(dark), pi.GetValue(fresh), pi.Name)
+        Next
+    End Sub
+
+
+    <TestMethod>
     Public Sub SkinLoad_OldFile_SplitColoursFromLinked()
         Dim text = File.ReadAllText(SkinFilePath("Rainbow"))
 
@@ -380,6 +407,24 @@ Public Class SkinConfigurationTest
         End Using
 
         Return skin
+    End Function
+
+
+    ' A skin as Save writes it.
+    Private Shared Function SaveToText(skin As SkinConfiguration) As String
+        Using strm As New MemoryStream()
+            skin.Save(strm)
+            Return Encoding.UTF8.GetString(strm.ToArray())
+        End Using
+    End Function
+
+
+    ' The settings of a skin file: the attributes of its root, without the namespace declarations.
+    Private Shared Function AttributeNames(text As String) As List(Of String)
+        Return XDocument.Parse(text).Root.Attributes().
+            Where(Function(a) Not a.IsNamespaceDeclaration).
+            Select(Function(a) a.Name.LocalName).
+            ToList()
     End Function
 
 

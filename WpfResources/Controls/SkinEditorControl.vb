@@ -1,9 +1,20 @@
-﻿Imports System.IO
+﻿Imports System.ComponentModel
+Imports System.IO
 Imports Common
 
 
 Public Class SkinEditorControl
     Inherits Control
+
+#Region " SkinReplacing event "
+
+    ''' <summary>
+    ''' Raised before "Load skin from file" or "Set default skin" replaces the skin; a handler sets <c>Cancel</c> to keep it.
+    ''' </summary>
+    Public Event SkinReplacing As EventHandler(Of CancelEventArgs)
+
+#End Region
+
 
 #Region " Constants "
 
@@ -70,9 +81,11 @@ Public Class SkinEditorControl
 
 
     ''' <summary>
-    ''' Load from a file.
+    ''' Load from a file, once the handlers of <see cref="SkinReplacing"/> let it go on.
     ''' </summary>
     Private Sub LoadCommandExecute(param As Object)
+        If Not ConfirmReplace() Then Return
+
         Dim dlg As New Microsoft.Win32.OpenFileDialog() With {
             .DefaultExt = SkinDefaultExtension,
             .Filter = SkinExtensionFilter,
@@ -108,9 +121,11 @@ Public Class SkinEditorControl
 
 
     ''' <summary>
-    ''' Clear skin setting, thereby setting default skin.
+    ''' Clear the skin setting, which loads the default skin, once the handlers of <see cref="SkinReplacing"/> let it go on.
     ''' </summary>
     Private Sub SetDefaultCommandExecute(param As Object)
+        If Not ConfirmReplace() Then Return
+
         mLastSkinFile = String.Empty
         InterfaceMapper.GetImplementation(Of IConfiguration).CurrentSkinPath = String.Empty
         SetDefaultSkinCommand.RaiseCanExecuteChanged()
@@ -210,6 +225,18 @@ Public Class SkinEditorControl
                                    TypeOf ex Is PathTooLongException
             Return False
         End Try
+    End Function
+
+
+    ''' <summary>
+    ''' Raise <see cref="SkinReplacing"/>.
+    ''' </summary>
+    ''' <returns>False when a handler cancelled the replacement.</returns>
+    Private Function ConfirmReplace() As Boolean
+        Dim args As New CancelEventArgs()
+        RaiseEvent SkinReplacing(Me, args)
+
+        Return Not args.Cancel
     End Function
 
 #End Region

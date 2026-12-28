@@ -1,4 +1,6 @@
 ﻿Imports System.IO
+Imports System.Runtime.ExceptionServices
+Imports System.Threading
 Imports WpfResources
 
 
@@ -89,5 +91,64 @@ Public Class SkinEditorControlTest
         Assert.IsTrue(String.IsNullOrEmpty(dlg.FileName))
         Assert.IsTrue(String.IsNullOrEmpty(dlg.InitialDirectory))
     End Sub
+
+
+    <TestMethod>
+    Public Sub SetDefaultSkinCommand_ReplacingCancelled_NothingDone()
+        RunOnSta(
+            Sub()
+                Dim editor As New SkinEditorControl()
+                Dim raised = 0
+                AddHandler editor.SkinReplacing,
+                    Sub(sender, args)
+                        raised += 1
+                        args.Cancel = True
+                    End Sub
+
+                ' Going on would need an IConfiguration, which the tests do not register
+                editor.SetDefaultSkinCommand.Execute(Nothing)
+
+                Assert.AreEqual(1, raised)
+            End Sub)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SetDefaultSkinCommand_ReplacingAllowed_GoesOn()
+        RunOnSta(
+            Sub()
+                Dim editor As New SkinEditorControl()
+                Dim raised = 0
+                AddHandler editor.SkinReplacing, Sub(sender, args) raised += 1
+
+                ' Going on asks InterfaceMapper for the IConfiguration, which the tests do not register
+                Assert.ThrowsExactly(Of ArgumentException)(Sub() editor.SetDefaultSkinCommand.Execute(Nothing))
+                Assert.AreEqual(1, raised)
+            End Sub)
+    End Sub
+
+
+#Region " Utility "
+
+    ' WPF elements need an STA thread and the MSTest threads are MTA.
+    Private Shared Sub RunOnSta(action As Action)
+        Dim failure As Exception = Nothing
+        Dim worker As New Thread(
+            Sub()
+                Try
+                    action()
+                Catch ex As Exception
+                    failure = ex
+                End Try
+            End Sub)
+
+        worker.SetApartmentState(ApartmentState.STA)
+        worker.Start()
+        worker.Join()
+
+        If failure IsNot Nothing Then ExceptionDispatchInfo.Capture(failure).Throw()
+    End Sub
+
+#End Region
 
 End Class

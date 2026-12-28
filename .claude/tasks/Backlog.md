@@ -514,3 +514,36 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   `recent-playlists.md`.
 - After "Load skin from file" with a file that cannot be read the default skin is shown, but `CurrentSkinPath` keeps
   pointing at the bad file. `NextPlayer/Configuration/AppConfiguration.vb:1074`. Reading, Wendy.
+- Conventions in the audio configuration path (old code; Karen, read-only pass of 2026-12-28):
+  - `WpfResources/Controls/ChannelLinkCell.vb`: two types in one file (`ShowLinkEditorCommandArgs`, `:8`); `And` on
+    Booleans (`:83`); a leftover `Debug.Assert` (`:203`); the doc of `DeleteLinkCommandExecuted` says "Add a new
+    logical channel" (`:198`).
+  - `NextPlayer/Windows/ChannelLinkEditorWindow.xaml:61,66`: "Delete" and "Close" have no tool tip.
+  - `NextPlayer/Settings/AudioOutputEditorControl.xaml:216,225,231,333` and `ChannelEditorControlBase.xaml:160,167`:
+    skin images and `MainTextStyle` by `StaticResource`; the editor templates live in `Settings/*.xaml` and
+    `ManageEnvironmentsWindow.xaml:31-130`, not under `Skins/`.
+  - `AudioOutputEditorControl.vb:40,69,108`: three "a hack of a sort" comments.
+  - `DuplicateChannelNumberException` is promised by `IChannelCollection.vb:68-70` and never thrown; its protected
+    constructor throws `NotImplementedException`.
+  - `AudioPhysicalChannel.vb:312-315` fields in the `API` region; `:300-302` and `AudioEnvironmentStorage.vb:124-126`
+    guard clauses as blocks.
+  - The four output interfaces use the string "DevicesUpdated" instead of `NameOf` (`WaveOutAudioInterface.vb:74`,
+    `AsioAudioInterface.vb:108`, `DirectSoundAudioInterface.vb:69`, `WasapiAudioInterface.vb:69`); the docs of
+    `DeviceList` in the DirectSound and WASAPI ones read "Maximum device number"; " Latency property " regions hold
+    auto-properties; `AsioAudioInterface.vb:12` region " Commands ".
+  - Region names and docs: `ChannelEnvironmentStorage.vb:13` ("read-only" on a read-write property), empty
+    `<returns>` (`:20`, `:60`, `IChannelEnvironmentStorage.vb:20`), " General API " / " Room API " in
+    `AudioEnvironmentStorage.vb`, auto-properties in own regions in `PlaylistEnvironmentConfiguration.vb:40-51`,
+    "propery" in `ManageEnvironmentsWindow.xaml.vb:49,68,97`, `MouseMoveHander` in
+    `AudioPositionEditorControl.vb:311`; missing summaries on `IAudioEnvironmentStorage`, `LogicalChannelBase`,
+    `ChannelLinkCollection`, the four `*AudioInterface` classes, `AudioLogicalChannel.PlayTestSound`.
+  - `NextPlayer/Environment editor/DataGridTemplateBoundColumn.vb:56-89`: about 30 lines of commented-out code.
+  - No UTF-8 BOM: `AudioChannelLinkMapping.vb`, `NamedEnvironmentInfo.vb`, `PlaylistEnvironmentDescription.vb`,
+    `Settings/ModelReference.vb`.
+  - `NextPlayer/My Project/DesignTimeResources.xaml` is not listed in its project.
+- `PlayerActionCollection.LoadFromFile`: `newList.IsLoadingFailed = False` after the `Return` is unreachable.
+  `PlayerActions/Collections/PlayerActionCollection.vb:947`. Reading, Claus.
+- The correctness findings of the audio configuration path (Rene, 2026-12-28), small ones included, are in
+  `.claude/tasks/audio-configuration-review.md`.
+- Manual gaps: the skin editor (drag a colour to another box, "Set default skin" restores the built-in skin, the
+  save question on load and restore), the Light skin. Wendy, Anna.

@@ -472,3 +472,58 @@
   page script fits the images and trims texts with the real width - `max` and `mode: 'path'` drop folders from
   the middle), `build.js` (tool bar variants, the left pane in a window, flyouts), `render.sh <name> <w> <h>`.
   Three renders in one Bash call take about a minute.
+
+
+## A skin on a white window ("Light")
+
+- Design: `C:\Temp\next-player\light-skin\round1\design.md`, `Light.tps` beside it (63 settings, the keys and
+  format of `DarkSkin.tps`; a shipped file keeps `GraphicsFrameColor` although `Save` no longer writes it).
+- Every ink the templates pick themselves (digit of an armed parallel button, image of a switch that is on, edge of
+  the marks) is the window's text or back colour, whichever contrasts more (`ContrastingInkConverter`): the darkness
+  of `MainTextColor` decides the contrast of the digits, not `ActionButtonTextColor`.
+- Luminance budget on white: white, waveform grey, file colour and mark cannot all be 3 : 1 apart (the fourth
+  level would be below black). What works: waveform grey at luminance 0.2 (3.9 on white, 3.2 on a row tint of
+  0.82), the mark near black (4.5 on the grey; it is also the played part of a row while clicks are off, the
+  default), the file and effect colours at the grey's luminance, told by hue as in DarkSkin.
+- The fill of an armed parallel button has a window of luminance 0.22 to 0.24: below it the near-black digit drops
+  under 4.5 on the dark end of the round gradient, above it the played part drops under 3 on the selected row. The
+  row tints (next, selected) must stay above 0.8 for the waveform.
+- Yellow cannot be a foreground on white (3 : 1 needs a mustard brown): the playing colour became green, so the
+  delay reference moved from DarkSkin's green to violet. Rainbow already has green for playing: hues differ per
+  skin, the grouping does not.
+- Light raised buttons: the square gradient ends 0.2 darker (HSL) at the bottom; a coloured image needs 3 : 1
+  there, so the mark colours must be dark (luminance 0.14 or less on a back of #F7F7F8). The light end of a button
+  frame is the frame colour plus 0.2: a mid grey frame fails on white, a dark one passes.
+- Fading to disabled (opacity 0.6 or 0.4) costs more on white than on dark: a disabled bold amber name is 2.9, a
+  disabled number field (disabled text colour and 0.6 on top) 2.3.
+- A lit square toggle draws its image in the button's own back gradient: on the light band of the lit fill (plus
+  0.4 at 10 % from the top) the image is weakest; a darker lit colour fixes it.
+
+
+## The real windows off-screen (no player)
+
+- `C:\Temp\next-player\light-skin\src\` (Windows PowerShell 5.1, `-STA`, a copy of `bin\Debug` as `-Bin`):
+  `render-main.ps1` parses `PlayerWindow.xaml` as loose XAML (the `Window` element becomes a `Grid`, command
+  bindings, input bindings, event handler attributes and `local:CommandItemCollector` removed, the two
+  `ConfigBinding` splits replaced by numbers, `xmlns:local` given `assembly=NextPlayer`) around real
+  `PlayerActionFile` / `PlayerActionEffect` / `PlayerActionPanningAutomation` / comment / text objects in every
+  state, and renders the whole window per skin: rows, "Now" / "Next", transport, the three editors, message list,
+  an empty playlist. `render-settings.ps1` does the same for `SettingsWindow.xaml` (tabs "Playlist settings",
+  "Audio output" without the channel list, "Appearance" with the skin editor); `render-controls.ps1` is a sheet of
+  every button, switch, parallel button, field, level bar and text style in its states.
+- What made it work: `IsPlaying` and `IsPaused` of an action and `Text`, `TriggerCount`, `NextTriggerName` of
+  `MessageLogControl` have private setters (reflection); an effect needs `IEffectDurationConfiguration` registered;
+  `PlaylistTextStyle` shows the manual colour only when the configuration's `CurrentActionCollection` is a real
+  `PlayerActionCollection` (`UseSettingsForManual`); the waveform converter is bypassed by setting `TrackGeometry` on
+  every `PlayPositionControl` after the first layout; without a `CommandBinding` per routed command of
+  `Commands.xaml` every button is disabled (a `CanExecute` handler reading a shared list turns single ones off);
+  the configuration fake needs every property a `ConfigBinding` names, with a setter (bindings are two-way).
+- `measure-rendered.ps1`: contrast of a button's content on its fill as drawn - the control is rendered with and
+  without content at 480 DPI, the pixels that differ (eroded by 2) are compared one by one; for an image with an
+  edge in another colour only the pixels in the nominal colour count. `contrast.js <tps> [md]` lists every
+  foreground on every background it is drawn on from the file; `histogram.ps1` names the dominant colours of a
+  render by skin attribute; `sheet.ps1` lays pictures out with captions; `final.sh` regenerates everything.
+- Pitfalls: `Add-Type -ReferencedAssemblies` with the path of an `.exe` throws in the resolve handler of
+  `app-load.ps1` (take the type by reflection from `$np`); `$script:x` inside `GetNewClosure()` is a copy (share a
+  list object); a control whose width is bound to its height needs an explicit `Width` before the first measure;
+  `python` here is the store stub - use `node`.

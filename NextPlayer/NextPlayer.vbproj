@@ -612,6 +612,9 @@
     <Content Include="Resources\Skins\Rainbow.tps">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="Resources\Skins\Light.tps">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <None Include="Resources\Skins\DarkSkin.tps" />
     <None Include="..\Docs\Storage.dgml">
       <Link>Storage.dgml</Link>

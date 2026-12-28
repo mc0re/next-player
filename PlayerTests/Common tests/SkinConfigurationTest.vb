@@ -29,6 +29,7 @@ Public Class SkinConfigurationTest
     <DataRow("DarkSkin", "#FFFF7AE0")>
     <DataRow("Rainbow", "#FFFF2BD0")>
     <DataRow("Black and white", "#FFFFFFFF")>
+    <DataRow("Light", "#FFB5318A")>
     Public Sub PlayFromMarkColor_SkinFile_Ok(skinName As String, expected As String)
         Dim skin = ParseSkin(File.ReadAllText(SkinFilePath(skinName)))
 
@@ -69,6 +70,7 @@ Public Class SkinConfigurationTest
     <DataRow("DarkSkin")>
     <DataRow("Rainbow")>
     <DataRow("Black and white")>
+    <DataRow("Light")>
     Public Sub DisabledTextColor_SkinFile_DiffersFromMainText(skinName As String)
         Dim skin = ParseSkin(File.ReadAllText(SkinFilePath(skinName)))
 
@@ -80,6 +82,7 @@ Public Class SkinConfigurationTest
     <DataRow("DarkSkin")>
     <DataRow("Rainbow")>
     <DataRow("Black and white")>
+    <DataRow("Light")>
     Public Sub SkinLoad_ShippedSkin_NothingIgnored(skinName As String)
         Dim ignored As IList(Of String) = Nothing
 
@@ -228,6 +231,7 @@ Public Class SkinConfigurationTest
     <DataRow("DarkSkin")>
     <DataRow("Rainbow")>
     <DataRow("Black and white")>
+    <DataRow("Light")>
     Public Sub SkinFile_ShippedSkin_EverySavedSettingPresent(skinName As String)
         Dim fileNames = AttributeNames(File.ReadAllText(SkinFilePath(skinName)))
 
@@ -254,6 +258,7 @@ Public Class SkinConfigurationTest
     <TestMethod>
     <DataRow("Rainbow")>
     <DataRow("Black and white")>
+    <DataRow("Light")>
     Public Sub LoadDefault_AfterOtherSkin_EverySettingEqualsDarkSkin(skinName As String)
         Dim ignored As IList(Of String) = Nothing
         Dim dark = LoadSkin(File.ReadAllText(SkinFilePath("DarkSkin")), ignored)

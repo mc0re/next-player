@@ -1,0 +1,76 @@
+﻿<ResourceDictionary
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:themes="clr-namespace:Microsoft.Windows.Themes;assembly=PresentationFramework.Aero"
+	xmlns:res="http://nextplayer.nikitins.dk/Resources">
+
+	<!-- A group button of the add bar: the round button drawn as a pill with the group's image and an arrow pointing up.
+	     Its flyout opens above it (placed by the control) with the frame and shadow of a combo box drop-down. -->
+	<ControlTemplate x:Key="AddFlyoutButtonTemplate" TargetType="{x:Type res:AddFlyoutButton}">
+		<Grid>
+			<Border Background="{TemplateBinding Background}"
+					BorderBrush="{TemplateBinding BorderBrush}"
+					BorderThickness="{TemplateBinding BorderThickness}"
+					CornerRadius="18"/>
+
+			<Grid x:Name="ContentArea">
+				<Image Width="16" Height="16" Margin="10,0,0,0"
+					   HorizontalAlignment="Left" VerticalAlignment="Center"
+					   Source="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"/>
+
+				<Path Width="9" Height="6" Margin="0,0,11.5,0" Stretch="Fill"
+					  HorizontalAlignment="Right" VerticalAlignment="Center"
+					  Data="{DynamicResource UpDownIncreaseGeometry}"
+					  Fill="{TemplateBinding Foreground}"/>
+			</Grid>
+
+			<Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" StaysOpen="True"
+				   IsOpen="{TemplateBinding IsFlyoutOpen}">
+
+				<themes:SystemDropShadowChrome x:Name="Shadow" Color="Transparent">
+					<Border x:Name="PART_FlyoutBorder" Width="280"
+							BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1"
+							Background="{DynamicResource BackgroundBrush}">
+
+						<ContentPresenter Content="{TemplateBinding FlyoutContent}"/>
+					</Border>
+				</themes:SystemDropShadowChrome>
+			</Popup>
+		</Grid>
+
+		<ControlTemplate.Triggers>
+			<Trigger SourceName="PART_Popup" Property="HasDropShadow" Value="True">
+				<Setter TargetName="Shadow" Property="Margin" Value="0,0,5,5"/>
+				<Setter TargetName="Shadow" Property="Color" Value="#71000000"/>
+			</Trigger>
+			<Trigger Property="IsMouseOver" Value="True">
+				<Setter TargetName="ContentArea" Property="Opacity" Value="{StaticResource MouseOverOpacity}"/>
+			</Trigger>
+			<Trigger Property="IsEnabled" Value="False">
+				<Setter TargetName="ContentArea" Property="Opacity" Value="{StaticResource DisabledTextOpacity}"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
+	<Style x:Key="AddFlyoutButtonStyle" TargetType="{x:Type res:AddFlyoutButton}">
+		<Setter Property="Template" Value="{DynamicResource AddFlyoutButtonTemplate}"/>
+		<Setter Property="Width" Value="54"/>
+		<Setter Property="Height" Value="36"/>
+		<Setter Property="BorderThickness" Value="2"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource ButtonFrameBrush}"/>
+		<Setter Property="Background" Value="{DynamicResource ActionButtonBackgroundBrush}"/>
+		<Setter Property="Foreground" Value="{DynamicResource ButtonTextBrush}"/>
+		<Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+
+		<Style.Triggers>
+			<Trigger Property="IsPressed" Value="True">
+				<Setter Property="Background" Value="{DynamicResource ActionButtonPressedBackgroundBrush}"/>
+			</Trigger>
+			<Trigger Property="IsFlyoutOpen" Value="True">
+				<Setter Property="Background" Value="{DynamicResource ActionButtonPressedBackgroundBrush}"/>
+			</Trigger>
+		</Style.Triggers>
+	</Style>
+
+</ResourceDictionary>

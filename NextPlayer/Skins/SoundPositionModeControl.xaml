@@ -34,4 +34,29 @@
 		<Setter Property="Template" Value="{DynamicResource SoundPositionModeControlTemplate}"/>
 	</Style>
 
+
+	<!-- Panning effect: what the effect moves -->
+	<ControlTemplate x:Key="EffectPositionModeControlTemplate" TargetType="{x:Type res:SoundPositionModeControl}">
+		<DockPanel LastChildFill="False">
+			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+						 GroupName="EffectPositionMode"
+						 Content="{DynamicResource PositionPanningImage}"
+						 IsChecked="{Binding PositionMode, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Balance}"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Effect moves the sound by panning (left - right)"/>
+
+			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+						 GroupName="EffectPositionMode"
+						 Content="{DynamicResource PositionCoordinatesImage}"
+						 IsChecked="{Binding PositionMode, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Coordinates}"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Effect moves the sound by coordinates (X, Y, Z)"/>
+		</DockPanel>
+	</ControlTemplate>
+
+
+	<Style x:Key="EffectPositionModeControlStyle" TargetType="{x:Type res:SoundPositionModeControl}">
+		<Setter Property="Template" Value="{DynamicResource EffectPositionModeControlTemplate}"/>
+	</Style>
+
 </ResourceDictionary>

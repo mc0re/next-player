@@ -28,14 +28,12 @@ jobs:
       fail-fast: false
       # test-filter: the vstest test case filter of the tests that cannot pass here
       # - Speak_Mix speaks Cyrillic text: it needs a Russian voice, which the runner does not have
-      # - the panning model tests read the samples through ITestDataWriter, which only a Debug build calls
-      #   (VolumeProvider, #If DEBUG): they run in Debug only
       matrix:
         include:
         - configuration: Debug
           test-filter: FullyQualifiedName!=VoiceControlLibraryTests.SpeechSynthesizerTests.Speak_Mix
         - configuration: Release
-          test-filter: FullyQualifiedName!=VoiceControlLibraryTests.SpeechSynthesizerTests.Speak_Mix&TestCategory!=ConstantPower panning model&TestCategory!=ConstantVolume panning model&TestCategory!=Fixed panning model
+          test-filter: FullyQualifiedName!=VoiceControlLibraryTests.SpeechSynthesizerTests.Speak_Mix
 
     # windows-2025 has Visual Studio 2022 Enterprise with the Installer Projects extension (needed for the .vdproj)
     runs-on: windows-2025

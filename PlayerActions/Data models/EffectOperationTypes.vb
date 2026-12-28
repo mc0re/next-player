@@ -1,25 +1,29 @@
-﻿Public Enum EffectOperationTypes
+﻿''' <summary>
+''' How an effect combines its value with its targets' volume (volume effect) or position (panning effect).
+''' </summary>
+Public Enum EffectOperationTypes
 
 	''' <summary>
-	''' All previous effects are bypassed.
+	''' The effect is bypassed: its targets get their own volume or position;
+	''' previous effects of the same kind are ignored.
 	''' </summary>
 	Bypass
 
 	''' <summary>
-	''' All previous effects are ignored,
-	''' the volume is set to the effect's value.
+	''' The effect's value replaces the volume or the position;
+	''' previous effects of the same kind are ignored.
 	''' </summary>
 	Assign
 
 	''' <summary>
-	''' All previous effects are ignored,
-	''' the volume is multiplied by the effect's value.
+	''' Applied to the target's own value: the volume is multiplied by the effect's value,
+	''' the position shifted by it; previous effects of the same kind are ignored.
 	''' </summary>
 	Multiply
 
 	''' <summary>
-	''' The volume after all previous effects
-	''' is multiplied by the effect's value.
+	''' Applied on top of the previous effects of the same kind: the volume they reached
+	''' is multiplied by the effect's value, the position they reached is shifted by it.
 	''' </summary>
 	ChainMultiply
 

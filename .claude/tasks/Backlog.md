@@ -5,85 +5,202 @@ Every agent adds what it finds and does not fix; an entry leaves the list when i
 One entry: what happens, where (`file:line`), how it was found (test, harness, reading), who found it.
 
 
+## Open decisions and loose ends
+
+Not defects: things waiting for the user's word or for a free moment. An entry leaves when decided or done.
+
+- Relative volume: "down" raises the other actions while they can take it and lowers the selected action only
+  for the rest (seen in the live run: "This action lowered by 4.8%."). To be confirmed by the user, or "down" does
+  nothing then. Below the maxima up-then-down leaves everything one step louder with the ratios restored.
+- The voice phrase "Stop" pauses (the pause command answers to "Pause; Stop"); ending everything is "Reset
+  playlist". The user may prefer "Stop" on the reset.
+- "Reset playlist" ends the slide show but leaves the PowerPoint application open (closing it could lose unsaved
+  work). User said "potentially close the application": not done.
+- `Examples/Playlists/All features example.tpl` carries the user's local edits of 2026-12-26 (two items disabled, a
+  pan point, a delay, window positions): restore it or keep it? Not to be committed as it is.
+- Rene has not reviewed the commits after `7f0a56c` (fixes of his second review, relative volume, the live-run
+  fixes, the start-position fix, pause for parallels, the level measurement). Only on the user's word.
+- The rest of threading step 3 (`playback-threading.md`, Rene's narrower plan). Not urgent.
+- Merging `feature/review-fixes` and `feature/window-frame` into `master`: waits for the user.
+- Wording still open: "Out ch" or "device channel"; the position editor's list "Outputs" or "Physical channels".
+- A point table or keyboard access for the effect graphs; the HelixToolkit version; the numbers on disabled
+  parallel buttons (hide them?).
+- Level meter in the "Physical channel" editor: the measurement exists (`output-smoke-test.md`); Anna designs,
+  Wendy builds. The smoke test on the output: Vibeke (playlist with tones, scenarios; `player.ps1 start -Copy
+  -Levels` and `Get-OutputLevels` exist).
+- Task files not started: `recent-playlists.md` (Anna first), `sound-outside-room.md`.
+- `.claude/worktrees/` and the `worktree-agent-*` branches are left-overs of agent runs: remove.
+- Never verified by anyone: the sound by ear (cross-fade, fades, pan, stacked shifts, a start at a mark); a real
+  mouse or touch (window drag / resize / snap, seek on a paused waveform, flyout hover, the landing mark at "end",
+  the balance bar and its number field, the file dialog); voice commands; PowerPoint and text windows; an
+  unreachable network share; a deleted logical channel; the closing box after a worker failure; a survived
+  UI-thread error in a live player; daylight saving; a real double key press of "Next" (decided: left as it is).
+
+
 ## Playback and triggers
 
-- A file that does not exist "plays" for ever: `IsPlaying` stays True, no end is reported, the playlist clock
-  freezes (at minus the start position), so dependants and playlist-clock items never start.
-  `PlayerActionFile.vb:697-702`, `AudioPlaybackLibrary.vb:603-605`. Harness V5, Rene. It also holds the keep-awake
-  request until a pause or reset (`PlaybackKeepAwake` follows `IsPlaying`). Reading, Claus.
-- A trigger that fires during a pause (time of day) clears `IsManuallyPaused`: "Resume" is disabled while the main
-  track stays paused, and the playlist clock runs on. `AudioPlaybackLibrary.vb:265`. Harness V4, Rene.
-- A seek of a paused track moves the clock at once (`RecalculateNotifications`). Playlist-clock items no longer
-  start during the pause (a tick while paused checks only the wall clock, since `start-offset-after-seek`), but a
-  time-of-day item still does, and its `Play` clears `IsManuallyPaused` (the entry above). Not reachable today
-  (`PlayPositionControl.xaml:140` seeks only while `IsPlaying`; the "play from here" mark is applied only at a
-  start, never to a paused item). Harness V8, V8b, Rene.
-- Starting an item again while one of its dependants still plays ("Play again", going back one track): the
-  dependant is stopped and gets no new trigger, because `IsPlaying` is still True when the triggers are set.
-  `NotificationCollection.vb:320`, `AudioPlaybackLibrary.vb:859`. Harness V10, V16c, Rene.
-- A main action that stays `IsPlaying` after its start (PowerPoint: only the next slide action or "stop this item"
-  stops it; `Reset` stops only `mPlayingList`) is not triggered again, also after a reset: the last slide action
-  does not fire in a second run. `PlayerActionPowerPoint.vb:166-167`, `AudioPlaybackLibrary.vb:223-237`. Harness
-  V11 with a stand-in class, PowerPoint not run, Rene.
-- An item that ends before its natural end (failed file, stop-effect) keeps the predicted end as anchor: "after
-  end" dependants wait for the nominal duration. `AudioPlaybackLibrary.vb:423-427`. Harness V9, Rene.
-- An automation with execution type Parallel that has finished stays in `mPlayingList` and `IsActive` (no end is
-  reported for automations): not triggered again until a stop-all. `AudioPlaybackLibrary.vb:582`. Reading, Rene.
-- `Play` accepts an item that is no longer in the list: B deleted, "Next" before the snapshot is applied, B starts
-  and stops A, the snapshot then stops B: silence. Needs "Next" within milliseconds of the delete; guard: ignore a
-  `Play` of an action neither in `mActionList` nor generated. Harness V12, Rene.
-- `ActiveParallels` is set only by `SetActiveActions`, and `ActiveMainAction` stays at the first main item started:
-  in normal flow only the global parallels are offered; after an edit the parallels of that first item come first,
-  so parallel key 1 starts another item than the one numbered 1. `AudioPlaybackLibrary.vb:194-216`,
-  `PlaybackStatus.vb:185-193`. Harness V17, Rene.
-- Any structure edit clears `GeneratedEffects` of all producers (`PlaylistStructureLibrary.ClearStructureInfo`): a
-  running fade may jump (harness S13, not heard); a pending fade-out stays pending (`AudioPlaybackLibrary.vb:724-726`)
-  but `PlayerActionFile.EffectiveVolume` (`:428`) ignores a fade it does not list (harness V1). Rene.
-- A cross-fade start returns the previous track in `Stopping` together with the fade-out for it, so the previous
-  track may be cut instead of faded. Harness S13b, Rene; not heard. Confirmed with `TestPlaybackDriver` ("PA:20
-  PB:30-B5", B cross-fades): at 15 s B, its fade-in and A's fade-out start, and A is stopped in the same tick
-  (`AudioPlaybackLibrary.PlayMain`, `MainCrossFade` is in `StopMainKeepParTypes`). Claus.
-- An effect paused with its track ("Stop", then "Resume") starts its curve again from the beginning: `Start` on
-  resume sets `TimelineStart` to the target's current position (`PlayerActionAutomation.vb:252`), so a fade that was
-  half done is applied from its first point once more. Reading, Claus.
-- When the later of two overlapping main tracks ends first, `NextAction` goes back to that track
-  (`PlaybackStatus.SetMainAction`). Harness S20, Rene.
-- When the main producer changes after another main producer was seeked, the playlist clock
-  (`StartTime + position - StartPosition`) can jump. Reading, Claus.
-- The time-of-day anchor is the midnight of the last reset: a session left active overnight sets no time-of-day
-  triggers. Reading, Rene.
-- A delay typed in the action editor while its reference plays is applied only when the field loses the focus (not
-  per keystroke, no trigger dropped while typing); until then the old trigger stays and fires: "Undiscovered
-  creature" started at its old 7 s while "00:45" was being typed, and the 45 s were saved after it had started.
-  Run 2026-12-23, Vibeke.
-- On `master` a playlist-clock trigger throws a `NullReferenceException` on every tick
-  (`NotificationCollection.CheckNotifications`, master `NotificationCollection.vb:157`, `notifInfo.Trigger.Action`
-  of a "playlist clock" trigger): "Big Ben chime, 5 sec after start" never starts after "Start the playlist in
-  passive mode". Fixed on `feature/triggers-survive-edits` (the trigger fires at 5000 ms there); the entry goes with
-  that merge. Run (smoke S8 against master), Steve.
+- `BackgroundWorkerPool` keeps its duplicate list in a `ConcurrentBag` and removes with `TryTake(workItem)`, which
+  takes any item (and overwrites the variable): a finished waveform request may stay "queued" for good and never be
+  asked again, while another one is forgotten. `Common/NET Utility/BackgroundWorkerPool.vb` (`Worker`). Reading,
+  Claus.
+- A `System.Timers.Timer` swallows every exception of its `Elapsed` handler without a trace: the PowerPoint refresh
+  (`PlayerActionPowerPoint.RefreshTimerElapsed`, COM calls, no Try) can fail unnoticed. Reading, Claus.
+- With ASIO outputs an exception in the sample chain after `VolumeProvider.Read`'s own try block (for example its
+  "Read samples must be a multiple of channels") reaches NAudio's `AsioOut` buffer callback on the driver's thread;
+  whether NAudio catches it there (WaveOut, WASAPI and DirectSound do, and stop with `PlaybackStopped`) is not
+  verified: it may end the process. `AudioChannelLibrary/Sample providers/VolumeProvider.vb:279-282`. Reading, Claus.
+- Every start opens its output devices first, and the first start of the process opens them slowly: sound and play
+  position both begin late by the open. `NAudioPlayer.OpenUnsafe` creates a new device player per link and `Init`s
+  them one after the other on the player thread (`NextPlayer/Audio/NAudioPlayer.vb:674`, `waveOutOpen` for Wave
+  Out); `Play` waits behind it. Measured (stopwatch build, `start-delay\round1`): library start to first buffer read
+  0.30 to 0.60 s on the first start of a process, 0.10 to 0.31 s on later ones, also on the first start after a
+  reset (so after a load too); a fresh process's first `waveOutOpen` takes 140 to 925 ms, later the first output
+  of a start 110 to 170 ms and each further one 12 to 40 ms, 11 to 60 ms while another output of the process is
+  open (`harness\OpenTiming.exe`, no sound). The playlist clock follows the main producer's reader from the anchor
+  set at the library's start (`AudioPlaybackLibrary.vb:581`, `AdjustPlaybackTime`), so its "from start" dependants
+  come late by the same open (S17's 3.86 s); the clock even runs on by wall time during the open and jumps back
+  (594 -> 300 ms) when the start is reported. Meanwhile the tick (`PlayerActionFile.UpdatePlayPosition`'s `Execute`,
+  `PlayerActionFile.vb:856`) and the UI thread (`Start`'s `Execute`, `PlayerActionFile.vb:1001`) wait for the open.
+  S17's extra 0.1 to 0.3 s on every gap is the test's shape, not a delay: the clock holds at the 2.5 s reference's
+  end until the device has played out its buffers, and the dependant is 3 s from its start. No start ramp exists in
+  the player (the tones have 10 ms fades). Proposed fix: open and close one output per device in the background
+  when a playlist or environment is applied (removes the cold first open), optionally hold one silent output per
+  device open, and let the tick and the UI not wait for an open. Reading and runs, Claus.
 - The smoke start waits only 10 s for the tool bar after the "Loaded playlist" log line: on a slow first start of a
   fresh copy (S1 took 78.7 s, S2 42.5 s in that run) S1 failed with "Timed out after 10 s waiting for the tool
   bar", alone and in the next whole run it passed in 28 s. `.claude/tests/ui/smoke-lib.ps1:392`. Run
   (`wasapi-crash\round4\full`), Claus.
-- After an aborted scenario `run-smoke.ps1` goes on without a reset: S8 after the aborted S7 failed because
-  "Big Ben chime" had already played in S7 and the playlist was still active (in Steve's run S8 passed, although the
-  log holds only S7's start of "Big Ben chime" at 16:52:03). `.claude/tests/ui/run-smoke.ps1:288-329`. Run, Vibeke.
+- The smoke start also gives the player only 30 s to show its window: S1 takes 21 to 57 s from run to run, and right
+  after a full test run the first start failed with "The player started but showed no window within 30 seconds"
+  (S2 to S4 then failed with it, S5 to S8 passed); the rerun passed 8 of 8. Run (`bw-toggles\round2\smoke` against
+  `round3\smoke`), top-level agent.
+- Smoke S7 failed once on a loaded machine (all scenarios took twice their usual time) with "after next: Now panel
+  'Love letters' (not within 5 s)"; two reruns passed. Whether the wait is too short or the start was really late
+  was not found out. Run (`backlog\round5\smoke` against `smoke-s7`, `smoke-s7b`), top-level agent.
+- One test of the full run failed once (1241 of 1242) while another player was being driven on the machine; the next
+  two full runs passed. `player.ps1 test` printed only the totals and no `.trx` was kept, so the test is not known:
+  the script should list the failed tests with their messages and keep the result file. Run 2026-12-26, top-level
+  agent.
+- `MissingFilePlaybackTest.MissingMainFile_Started_OneMessage` failed once in a full
+  run (580 ms; 1268 of 1269) and passed alone and in the next five full runs. Probably the 250 ms bound of
+  `BoundedFileCheck.Default.Exists` on a loaded machine (the check then answers "not reachable", not "File not
+  found"). Message not kept (see the entry above). Run 2026-12-26, Claus.
+- After an aborted scenario `run-smoke.ps1` goes on without a reset: a scenario after an aborted S7 in the same
+  player (S7 listed twice, or S7 before S1) finds the list still playing. S8 is no longer affected: it runs in a
+  player of its own on the copy with "Big Ben chime" enabled. `.claude/tests/ui/run-smoke.ps1` (run loop). Run,
+  Vibeke.
+- Smoke S1 "no error in the message list" matches the error pattern against the whole line, so the "--- Loading
+  <path>" line fails it when the `-Out` folder's name contains "error" (`ui-thread-errors\round1\smoke` failed S1,
+  the same build passed under `ui-thread-faults`). `.claude/tests/ui/run-smoke.ps1:109`. Run 2026-12-25, Wendy.
 - The log has `UnhandledAppDomainException NAudio.MmException: InvalidParameter calling acmStreamClose at
   NAudio.Wave.Compression.AcmStream.Finalize()` (2026-12-23 15:22:46): an MP3 reader or ACM stream is left to the
   finalizer instead of being disposed. Log, Vibeke.
-- A WASAPI channel whose device is not set or not present on this machine is skipped without a word:
-  `WasapiAudioInterface.CreatePlayer` returns `Nothing` and `NAudioPlayer.CollectLinks` leaves the channel out, so
-  that output stays silent and the message list says nothing (ASIO logs "Cannot open ASIO driver"). No fallback to
-  the default device. `AudioChannelLibrary/Audio interfaces/WasapiAudioInterface.vb:85`,
-  `NextPlayer/Audio/NAudioPlayer.vb:394`. Round-trip harness with an unknown device id, Claus.
 - `PlayerActionFile.Stop(True)` without a player takes the stop branch and resets the play position
   (`If intendedResume And mPlayer IsNot Nothing ... Else`). `PlayerActionFile.vb:740-745`. Reading, Rene.
-- `PlayerActionCollection` raises every list change twice (two handlers on `mItems.ListChanged`). Test, Telma.
 - `PlayerActionCollection.sIsUpdateEventEnabled` is Shared: while a playlist loads, the change events of the
   current playlist are suppressed too. `PlayerActionCollection.vb:160, 924, 948`. Reading, Rene.
-- `BindingList(Of PlayerAction)` reports a change of a derived-class property without the property
-  (`ChangedProperty = Nothing`), so `CanAffectXml` treats it as "may be saved" and attributes on derived
-  properties are not seen. Harness, Rene.
+- `AudioPlaybackLibrary.PlayMain`'s doc says `MainStopAll` is "used for Again command"; "Play again" goes through
+  `Restart` with `MainStopPrev`, and `StartWaiting`'s `MainStopAll` stops nothing. `AudioPlaybackLibrary.vb:939`.
+  Reading, Claus.
+- `PlayerActionCollection.CanAffectStructure` and `CanAffectTriggers` answer False for a change without a property
+  (an item replaced with `Items(i) = x`, `ResetItem`): the structure is not arranged and no snapshot is taken. No
+  code replaces items today. `PlayerActionCollection.vb` (`Notifications checkers`). Reading, Claus.
+- The effect rows below a disabled or deleted track act on the track above it: the structure attaches a main-line
+  effect row to the previous main producer (targets, "Last producer" reference) and, since the parallel fix, gives
+  the parallels below it to the action above as well. In the example, disabling only "Love letters" makes "Fade
+  effect" and "Pan effect" start with "Flute music" and fade and pan it; with manual rows "Next" lands on them.
+  Should a disabled (deleted) track take its effect rows with it? Needs the user. `PlaylistStructureLibrary.vb`
+  (`ArrangeMainAction`, `SetEffectTargets`); pinned as it is by `DisabledTrack_EffectRowsBelow_ActOnTrackAboveAndAreNext`
+  and `DeletedTrack_NextGivenForIt_StartsTheNextTheEditShows`. Reading, Claus.
+- When the track whose parallels are on offer is deleted and "Next" becomes an effect row (now attached to the track
+  above), only the global parallels are offered until the next main start: the offer reads the parallels of "Next",
+  and an effect row owns none. `AudioPlaybackLibrary.OfferParallels`. Reading, Claus.
+- The two outputs of one source may take a volume step one buffer apart: each physical channel's `VolumeProvider`
+  takes its coefficients at its own `Read` (`AudioChannelLibrary/Sample providers/VolumeProvider.vb:296-301`), so an
+  effect tick between the left and the right read reaches one side a buffer later. Seen once in four runs of smoke
+  S12 (rising volume ramp on a centred main): `tB + 7.78 L 0.4344/0.2922 R 0.4062/0.2870`, next line equal peaks
+  0.4906, RMS 0.3275 and 0.3128 (`C:\Temp\next-player\output-smoke\round2\full\levels.txt`). One effect step
+  (about 0.6 dB) on one side for part of a second: probably inaudible; whether the panning effect shows the same is
+  not measured. S12 allows one step on its ramps. Run 2026-12-26, Steve.
+- A main start that fails still stops the track before it: with "Love letters" missing, "Next" on it ends "Flute
+  music" and the hall is silent until the operator presses "Next" again ("Now: No action"). Keeping the previous track
+  (or saying in the message line that it was stopped) would leave the operator time to react. Run 2026-12-26
+  (live-run round 1 and 2, S3), Vibeke.
+- A starting file waits for every cue of its batch: `AudioManager.ApplyActions` starts the non-producers between the
+  producers' prepare and start (so effects apply at once), and a slide cue opens PowerPoint synchronously on the UI
+  thread (`PlayerActionPowerPoint.Start` -> `OpenApplication`): the sound of a track whose slide starts with it is late
+  by as long as PowerPoint takes. `PlayerActions/Audio manager/AudioManager.vb:747-766`. Reading (start-position
+  defect), Claus.
+
+
+## Audio output, channels and 3D
+
+The entries of Rene's review of the audio part (2026-12-24) are fixed on `feature/review-fixes`; the first
+three entries below are design notes that stay, by design, not changed:
+
+- Links are not sample-aligned: each link is its own device stream and reader, so after a start or a seek the
+  outputs of one logical channel may be up to one buffer period apart. By design, not changed. `NAudioPlayer.vb`.
+  Reasoning, not measured; Rene.
+- Stereo to one output at centre sums to 1.414 (constant-power panning of both channels into one speaker). By
+  design, not changed; pinned by the panning tests. `SoundPositionUtility.vb`. Rene.
+- The 2D panning law loses level away from the centre: a mono file on one output gets 1.0 at balance 0 and 0.5
+  at -1 / 1 (-6 dB); on two outputs (X -1 and 1) 0.7071 per output at the centre, 0.7071 on one output at full
+  right (-3 dB of power); on four outputs the power drops by 4.3 dB. A left-to-right panning effect dips at both
+  ends. By design, not changed (user, 2026-12-25): the first factor (the file's panning model applied to `|P| / 2`,
+  on top of the speaker factor) emulates moving the sound to the sides from a central output; a stereo file loses
+  the same level, its image moves as a whole. `AudioChannelLibrary/Panning/PanningCoefficientGenerator.vb:46-49`.
+  Throw-away measurement test, Claus.
+- The room division of the position editor ("Channel to show the room division",
+  `NextPlayer/Windows/AudioPositionEditorWindow.xaml` combo box, `AudioPositionEditorControl.vb` `ShowDivision`)
+  shows the triangles of `Room3DFlattenedLayouter`, which 3D playback no longer uses (distance-based panning):
+  misleading. The layouters (`RoomDivisionLibrary`: `Room3DFlattenedLayouter`, `Room2DLayouter`, `Room3DLayouter`,
+  `RoomLayouterOld`, MIConvexHull) now serve only that view and their tests; `AudioEnvironmentStorage.SetRoom` still
+  triangulates per logical channel, and `PositionCoefficientGeneratorFactory` takes only `GetLayouter(..).Room`.
+  Decide whether the view goes (then the layouters, their tests and the room handed to the factory directly) or
+  shows something of the new model (the gains over the floor). Reading, Claus.
+- The setters of `Room3D` let NaN through (`If value < 0` and `Math.Max` / `Math.Min` keep it): a hand-edited `.tpl`
+  with `<StereoWidth>NaN</StereoWidth>` or `<DistanceFalloff>NaN</DistanceFalloff>` would give NaN gains (silence or
+  noise) in 3D. Only by editing the file. `Common/Positioning/3D/Room3D/Room3D.vb` (all size setters). Reading,
+  Claus.
+- Whether an edit of the room in the position editor (stereo width, distance fall-off, walls) reaches a file that is
+  playing at once depends on the environment raising `PropertyChanged` for it (`NAudioPlayer.AudioConfigChangedHandler`
+  rebuilds the factory); not checked. At the latest the file's next start or position change uses it. Reading, Claus.
+- `VolumeProvider.HeadSize` (0.215 m) is declared and used nowhere. `AudioChannelLibrary/Sample providers/
+  VolumeProvider.vb:24`. Reading, Claus.
+- Resume during a cross-fade stalled once: after `Playback resumed: 4 action(s).` (12:26:31.384) the right output
+  read a few samples (peak 0.1425 in the line at + 0.04 s), then neither output read anything for 1.06 s, then both
+  went on from about where they stood (left 0.3875 before the pause, 0.365 at + 1.36 s). The "Resume playback"
+  press took 3.8 s to reach the player (2 s for the other presses of that run, unlocked desktop), so the player's
+  threads may have been held up; nothing in the log. Seen once in five passes (build of 12:13:51); smoke S23 now
+  fails on such a break ("sound without a break"). `NAudioPlayer.vb:692` (`Play` on every output in turn).
+  `C:\Temp\next-player\output-smoke\round5\final-b2\levels2.txt` lines 277 to 281, Steve.
+  Claus (2026-12-27, reading, not reproduced): the level log itself has no line for 1.06 s, so the thread that
+  writes it was held, most likely the UI thread: on resume each file's `Start` waited in `Execute` (the position
+  set) for its player thread, which was restarting paused Wave Out devices (`waveOutRestart`), and the effects of a
+  cross-fade wait the same way. Since the pause fix the devices are never paused (the outputs fade and keep reading
+  silence) and a resume sets no position, so this path is gone; effects still `Execute` on the UI thread (entry
+  below). Watch S23 for it.
+- A seek during playback moves the readers at once (`NAudioPlayer.SetPositionUnsafe`): the waveform jumps, a click
+  like the cut of a pause. Not changed. Recommendation: fade out (the provider's `Pause`), move the readers while
+  the output is silent, fade in. `NextPlayer/Audio/NAudioPlayer.vb` (`Position` setter). Reading, Claus.
+- Abrupt cuts left: a file started again while its player is still open (`PrepareStartAt` reuses the player,
+  `OpenUnsafe` closes its outputs at once) and a new voice-feedback phrase (`PlayUnsafe`) cut what plays without a
+  fade. Rare; `NAudioPlayer.vb` `OpenUnsafe` / `PlayUnsafe`. Reading, Claus.
+- Effects still call the player's `Execute` on the UI thread (`PlayerActionFile.SetEffectivePlayerParameters`): an
+  effect row that starts with its track waits there until the track's output has opened (0.1 to 0.9 s on the first
+  start of a process; the warm-up shortens it). A queued variant of `IAudioPlayer.Execute` would remove the wait.
+  Reading, Claus.
+- A numbered parallel pressed while paused starts again from its start point (not where it was paused) while the
+  rest stays paused, and "Resume" does not resume it again (`PlayStopParallelCommandExecuted`; pinned by
+  `PlayParallel_PausedParallel_StartsAgainPauseKept`). By design, not changed (user, 2026-12-27: restarting is
+  fine). Wendy.
+- The audio thread allocates per sample while it mixes: `DelayedBuffer.Read` with a delay enumerates
+  `mBufferList.Skip(1)` (an enumerator per read, `AudioChannelLibrary/Sample providers/DelayedBuffer.vb:74`), and a
+  blend builds a new `ChannelModifierCollection` per frame (`VolumeProvider.ProcessAndWriteSamples`, through
+  `Transition`: a collection, a modifier and a coefficient array per frame). With the automatic 3D delays every
+  panning effect outside the audience area moves delays, and a moving delay reads two frames (once per output: a
+  multi-channel file in 3D is one modifier per output since its channels share the delays). No dropout seen (nothing
+  measured); a loop over the buffers and a reused transition would remove it. Reading, Claus.
 
 
 ## Threading
@@ -91,29 +208,27 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 The proposed cure for most of these is `.claude/tasks/playback-threading.md`; each entry leaves when its step is
 built.
 
-- With the environment option `UseNAudio` off, every tick blocks the playback worker on the UI thread
-  (`MediaPlayerWrapper.Execute`, a `Dispatcher.Invoke`, `MediaPlayerWrapper.vb:104-106`). The deadlock with
-  `IAudioManager.IsPlaying` is gone with step 1 (harness M8), the blocking call is not. Reading, Rene; open question
-  of `playback-threading.md`.
-- Item properties (`ReferenceAction`, `NextAction`, `Parallels`, the delay properties, `IsEnabled`) are read on
-  the playback worker while the UI thread rearranges them; `PlaylistStructureLibrary.GetGlobalParallels`
-  (`:52-64`) writes `HasParallelIndex`, `ParallelIndex` and `IsGlobalParallel` from the worker on every call.
-  Harness M5, V3, reading; Rene and Claus. Step 2.
-- The parallel lists copied by the library while `ArrangeStructure` rebuilds them on the UI thread can hold
-  `Nothing` (`AudioPlaybackLibrary.SetParallelActions` / `SetActiveActions`, `act.Parallels.ToList()`):
-  `PlaybackStatus.ActiveParallels` then has empty entries. `AudioManager.CreateState` skips them; the library
-  itself does not. Harness M5 (2026-12-24, 4 to 14 per 4 s run before the skip), Claus. Step 2.
-- An exception on the UI thread ends the application: `DispatcherUnhandledException` is not marked handled
-  (`Application.xaml.vb:24-27`). Reading, Rene.
+- A file whose logical channel no longer exists throws in its prepare (`PlayerActionFile.PrepareStartAt`,
+  `mPlaylistAudioConfig.Logical.Channel(Channel)` is Nothing, `ChannelCollection.Channel` returns Nothing for an
+  unknown number). The UI can leave such a file: the settings dialog deletes a logical channel without touching the
+  files that use it (`AudioOutputEditorControl.DeleteLogicalCommandOverride`), and a playlist made with another
+  environment keeps its channel numbers. Since N2 the start is passed over with "Playback operation failed"; it
+  should say which channel is missing (or fall back to channel 1). Reading, Claus.
+- Overloads and constructors only tests call: `PlaylistStructureLibrary.GetFirstAction(IEnumerable(Of
+  IPlayerAction))`, `AudioPlaybackLibrary.SetPlaylist(IReadOnlyList(Of IPlayerAction))`, `PlaybackStatus.New()`,
+  `NotificationCollection.New(status)` (and `TriggerReference.New(act)` behind it): they read the items on the
+  calling thread. Moving their tests to the snapshot path touches about 100 tests (`NotificationCollectionTest`,
+  `AudioPlaybackLibraryTriggerTest`, the old `IPlayerAction` lists). Karen, Claus.
+- `PlayerTests/AudioLib helpers/TestAction.vb`: the guarded properties have backing fields but no property regions
+  (conventions). Karen.
+
 - A late end of the previous run can remove the handlers of a restarted item (removed on the player's thread,
   `AudioManager.EndReachedHandler`; added on the UI thread, `WatchProducer`): its end is never reported and it
   stays active. Only when restarted in the instant it ends by itself. Reading, Rene.
-- `DurationLibrary`: `sCurrentInfo` and `ProcessNext` are used by the UI thread and the duration player's thread
-  without protection; two requests can run at once and a duration lands on the wrong item and is saved.
-  `DurationLibrary.vb:90-100, 116-130`. Reading, Rene.
-- Every position update of a playing item raises two list events from the player thread; each walks all items
-  (`IsItemSaveNeeded`) and posts dispatcher operations in the window and in `AppConfiguration`.
-  `PlayerActionCollection.vb:90-94`, `AppConfiguration.vb:581-582`. Reading, Rene.
+- `AppConfiguration.CurrentPlaylistPropertyChanged` posts `InvalidateProperty(CurrentActionCollectionProperty)` for
+  every property change of the playlist; the value is the same instance, so it raises nothing (the playlist
+  bindings follow the playlist's own `PropertyChanged`). Its list events no longer reach it.
+  `NextPlayer/Configuration/AppConfiguration.vb:602`. Reading, Claus.
 
 
 ## UI
@@ -131,27 +246,36 @@ built.
   output of `MillisecondsToTimeSpanConverter`, which inside a `MultiBinding` probably returns a string already
   (`mm:ss.fff`), so the `mm\\:ss` format is ignored. Reading, not checked in a run, Wendy.
 - The editor command handlers take `Playlist.SelectedItem` instead of the command parameter (only
-  `ReplaceFileCommandExecuted` reads `args.Parameter`). Reading, Anna.
+  `ReplaceFileCommandExecuted` and the mark commands read the parameter). Reading, Anna.
 - A modal dialog blocks a normal close of the main window. Seen with `player.ps1 stop`.
-- Delete during a show: the confirmation ("Delete this action?", a message box) opens with "Yes" focused, so Space
-  (the "Next" key) or Enter confirms it, and a playing item is deleted and stopped at once; while the box is open
-  "Next" is blocked. `NextPlayer/Windows/PlayerWindow.xaml.vb:846`. Run, Vibeke.
-- "Increase / Decrease relative volume of the selected action" multiply the saved volume of every other action
-  (and the points of volume automations) by 0.95 / 1.05: the pair leaves 0.9975, so repeated use drifts, and the
-  whole playlist file changes. `PlayerWindow.xaml.vb:1031-1051`, `PlayerActionFile.ModifyVolume`. Run (smoke S6),
-  Vibeke.
+- A phrase used by two enabled voice commands stops voice control as a whole: `PrepareGrammar` adds every phrase to
+  a dictionary, the second `Add` throws, the message list shows "Error when preparing voice recognition: An item with
+  the same key has already been added." and no grammar is loaded (an earlier one stays). Since the pause's default is
+  "Pause; Stop", a user whose stored pause phrase is the old default "Stop" gets "Pause; Stop"; if another command of
+  theirs already answers to "Pause", voice control fails after the update. The settings tab does not check for
+  repeats. `VoiceControlLibrary/Speech recognition/SpeechRecognitionControl.vb` (`PrepareGrammar`). Reading, Claus.
+- The voice command "Cancel dialog" (`CancelWindowCommand`) is passed by the main window to the dialog opened last,
+  but only the settings window handles it: with About or print open it does nothing ("Close dialog" closes them).
+  `NextPlayer/Windows/AboutWindow.xaml:25`, `PrintListWindow.xaml:21`. Reading, Wendy.
+- A damaged `user.config` (cut off, as a power cut while saving can leave it) stops the player at start
+  (`AppConfiguration`'s type initializer): the box names the XML error ("Name cannot begin with the '<' character
+  ... Line 9") but not the file, which only the log names. Offer to rename the file and start with the defaults?
+  `NextPlayer/Application.xaml.vb` (`UnhandledDispatcherException`). Run (copy run with a cut `user.config`), Wendy.
+- Closing the player with a playlist that has no file and unexpected errors in the session: the queued "Save As"
+  dialog (`SaveSilentlyOrAsk`) opens inside the message loop of the closing note, over it. Both work; the order is
+  odd. `NextPlayer/Windows/PlayerWindow.xaml.vb` (`OnWindowClosing`). Reading, Wendy.
+- The volume keys ("Volume up / down", `VolumeUpCommandExecuted` / `VolumeDownCommandExecuted`) add or subtract
+  `VolumeStep` (0.05) without limits: "down" at 0.02 saves -0.03, "up" goes past 1; the bar shows 0..1 only.
+  `NextPlayer/Windows/PlayerWindow.xaml.vb:1327-1345`. Reading, Claus.
 - After "Follow: Producer" is unchecked the editor keeps the producer; clicking the row that is already selected
   does not bring it into the editor, so a selected row and another action in the editor are shown together. "Reset
   the list" sets the Follow switches back to the default (`PlayerWindow.xaml.vb:1461`). Run, Vibeke.
-- A paused track shows no position (the "Playing position" text is visible only while playing): after "Stop/pause"
-  the operator does not see where "Resume" will continue. Run (smoke S7), Vibeke.
 - The message list repeats "Voice recognition stopped." and "Presentation is not opened." after the settings
   dialog closes and after a delete: noise for the operator. Run, Vibeke.
-- The automatic save writes no log line: `Saved playlist` is logged only when `IsListModified`, which the
-  save-on-change path never sets. `PlayerWindow.xaml.vb:658-661`. Run (smoke S6), Vibeke.
-- The buttons under the playlist ("Add files", "Remove selected action", "Move selected action up", ...) are not
-  in the UI Automation tree: the template of `PlaylistControl` (a list box) exposes only the rows.
-  `NextPlayer/Skins/PlaylistControl.xaml:550-580`. Run (`player.ps1 tree`), Vibeke.
+- Image buttons without `AutomationProperties.Name` are named `System.Windows.Media.DrawingImage` in the UI
+  Automation tree (what a screen reader says): the toolbar above the playlist, "Move selected action up / down",
+  "Remove selected action", the transport buttons. Their tool tips (help text) are right; the add bar's group
+  buttons carry names. `NextPlayer/Windows/PlayerWindow.xaml`. Run (`player.ps1 tree`), Wendy.
 - Combo box items without a readable name: the output device selector says `AudioChannelLibrary.WaveOutInterfaceInfo`,
   the environment selector ends with `System.Windows.Controls.ComboBoxItem` and two `WpfResources.NamedCommand`
   (UI Automation names, i.e. what a screen reader says). Run, Vibeke.
@@ -161,20 +285,173 @@ built.
   `WpfResources/Controls/MessageLogControl.vb:511`): "Storm: playing from the mark at 01:45." shows once for a
   scene repeated from the same mark, until another line comes in. Reading, Claus; confirmed in a run (Space, then
   Enter on "Flute music" from 00:50: one line), Vibeke.
-- Right after loading the example the local parallels "Chime" and "Chime 2" carry the numbers 1 and 2 (beside the
-  global "Laughter", also 1), although their comments say "Press 2" and "Press 3"; after "Reset the list" or a start
-  they show 2 and 3. Run 2026-12-23 (`play-from-here-mark\round4\00-flute-selected-no-mark.png` against
-  `13a-after-reset-marks-stay.png`), Vibeke.
 - "Create a new playlist" opens "Save As" for the new, empty playlist at once (`SaveSilentlyOrAsk` runs in a
   `BeginInvoke` after `ActionList` was replaced, `PlayerWindow.xaml.vb:520-525, 1261-1262`); with "Cancel" the empty
   list stays. Run, Vibeke.
 - The message list always shows its horizontal scroll bar (`ScrollViewer.HorizontalScrollBarVisibility="Visible"`,
   `NextPlayer/Skins/MessageLogControl.xaml:154`): at its smallest height (80 DIP, when it gives way to the editor of
   a file in a low window) only about two lines are left. Run 2026-12-23 (`play-from-here-mark\round5\07-*`), Wendy.
-- `AppConfiguration.ReferenceIconOpacity` (a `Double`, default 0.6) returns `CInt(GetValue(...))`, i.e. 0 or 1: the
-  playlist's reference icons bind to the dependency property and show 0.6, but any code reading the CLR property
-  (a property grid, a serializer) sees 1; whether the settings save reads it was not checked.
-  `NextPlayer/Configuration/AppConfiguration.vb:139`. Reading, Wendy.
+- `AppConfiguration.ReferenceIconOpacity` is no longer read: the reference icons of the playlist are drawn at full
+  strength (skin streamlining). The property is still saved in the user settings and its getter returns
+  `CInt(GetValue(...))`, i.e. 0 or 1. It can go (Claus). `NextPlayer/Configuration/AppConfiguration.vb:128-150`.
+  Wendy.
+- A skin file loaded at start-up reports its ignored attributes to nobody: `LoadSkinFromAppConfig` runs in the
+  constructor of `AppConfiguration.Instance`, before `PlayerWindow` registers the `IMessageLog`
+  (`PlayerWindow.xaml.vb:498`); only a skin chosen later in the settings dialog lists them in the message list.
+  `NextPlayer/Configuration/AppConfiguration.vb:938`. Reading, Wendy.
+- The 12 px effect buttons on a file row (`EffectListControl.xaml`) use the playing template of the large parallel
+  button scaled down: band, gap and cut are below a pixel each, the digit unreadable (off-screen
+  `C:\Temp\next-player\skin-streamline\round3\*-controls.png`, last two buttons). The design wanted "a ring in the
+  playing colour around the dot" without the gap; needs its own small template. `NextPlayer/Skins/Buttons.xaml`
+  (`ParallelPlayingEffectTemplate`). Wendy.
+- A text action with "Scroll" and "Hide" on and a hide time of 0 hides the text at the first tick of its timer,
+  although the tool tip says "Hide the text after this period (0 means 'forever')"; without "Scroll" a 0 keeps it
+  shown. `PlayerActions/Data models/PlayerActionText.vb:287, 366`. Reading, not run, Donald.
+- Voice command descriptions (second column, shown in the "Voice control" tab): `CoordinateZDownCommand` /
+  `CoordinateZUpCommand` say "Move the sound location up" / "down" for the phrases "Position down" / "Position up",
+  and the Y pair reads "forward" for `YDown` while the position editor calls +Y "In front".
+  `Common/Voice commands/CommandList.vb:36-41`. Which direction is meant needs Claus; the phrases (third column) are
+  recognised and stay. Reading, Donald.
+- Loading the playlist at start-up blocks the UI thread for 5 to 20 s on this machine (the window does not answer,
+  Windows may mark it "Not responding"); the window now shows the empty player in the skin's colours meanwhile.
+  `NextPlayer/Windows/PlayerWindow.xaml.vb` (`LoadStartPlaylist`, `LoadPlaylist`). Start-up capture of task
+  window-frame-and-startup, Wendy.
+- The volume effect's graph (row and editor) draws a slope from 0 up to a first point that is not at time 0, while
+  the engine holds the first point's value from the start. The panning graph holds it
+  (`PointsToPathConverter.HoldsFirstValue`); the volume graph was left as it was.
+  `WpfResources/Value converters/PointsToPathConverter.vb:88`. Reading, Anna; Wendy.
+- In the "Black and white" skin the lines over the played part of an effect graph (panning centre line, stop bar,
+  both `GraphicsMarkBrush`) are white on the white played part (`EffectPlainBrush`); on the grey area (#808080) they
+  show. Not rendered since the skin streamlining. `NextPlayer/Skins/PointListEditor.xaml:155`, `:162-164`, `:195`.
+  Wendy.
+- The export window opens at 300 x 300 DIP with a large empty area above the "Export..." button
+  (`NextPlayer/Windows/ExportListWindow.xaml:9`); the manual's picture (6.2) shows it so. Donald.
+- A paused track is not marked as paused: its row and the "Now" panel lose the play triangle and look like an idle
+  row with a position; only the frozen clock and the enabled "Resume" tell. The status bar says "Triggers: 0" during
+  the pause although a trigger waits ("Triggers: 1 Next: ..." again after "Resume"). Run 2026-12-26 (live-run
+  `S2a-paused.png`), Vibeke.
+- The editor shows the stored volume and balance (90 % / 70 % for "Love letters") while its effects drive the
+  sound; the effective volume is only in the row's small bar, the effective balance of a file nowhere (only the
+  panning effect's own row shows its value). Run 2026-12-26 (live-run S1, `S1b-indicators.png`), Vibeke.
+- The editor of a cross-fade item shows no start type: "Undiscovered creature" in the example keeps
+  `TimedFromStart` and starts by itself 7 s after the track before it, and neither its editor nor a control lets
+  the operator see or change that (its delay field doubles as the fade length). Run 2026-12-26, Vibeke.
+- A missing file is reported in two wordings: at load "Cannot open as audio file '<full path>'" (cut off at the
+  message list's width), at the start "File not found: <name>". Its round parallel button stays enabled. Run
+  2026-12-26 (live-run S3), Vibeke.
+- The add bar's flyouts do not open by UI Automation while the desktop is locked (invoking the group buttons does
+  nothing after the lock); unlocked they open. Whether an inactive, unlocked window refuses too is not known. Opened
+  by UI Automation, two flyouts can be open at once (nothing closes the first). Run 2026-12-25 23:58, Vibeke.
+- The round button beside the editor's volume bar (set to maximum) has no help text in UI Automation; the duration
+  text of an effect row ("Bounce") has no tool tip while those of the files have. Run (`tree`), Vibeke.
+- Log wording: "Trigger 'X' activated because 'Love letters' position is between 1650 and 1650" gives the playlist
+  clock, not the named track's position (`NotificationCollection.vb:210`). Run 2026-12-26, Vibeke. On 1f022da some
+  of these lines carry raw doubles: "between 113.785499999998 and 735.4254, must be 500", "between 4991.2419 and
+  5099.3012" (live-run round 2).
+- A disabled parallel button says nothing about when it will be offered: all carry the tip "Press to start / stop".
+  In the example "2" and "3" are grey until "Love letters" plays, right under the comments "Press 2 to play...";
+  before the start the buttons of the next track are offered (in a copy where "Flute music" owns them, 2 and 3 are
+  enabled before the start). A tip such as "Offered while 'Love letters' plays" would explain it. Run 2026-12-26
+  (live-run round 2, S5), Vibeke.
+- The balance of a file can be changed through UI Automation neither by its bar (`BalanceControl` has no automation
+  peer) nor by its number field (a collapsed `TextBox` that commits on losing the focus, opened by a mouse-up), and
+  "Panning left / right" have no key or button (voice only): the balance limits are not testable in a scripted run.
+  Reading and run (live-run round 2), Vibeke.
+- UI Automation calls make the player the foreground window on an unlocked desktop: Toggle of "Follow: Producer"
+  (`FollowActionTypeChanged` calls `SetPlaylistInFocus`, `NextPlayer/Windows/PlayerWindow.xaml.vb:363`), the 1 px
+  resize of `Save-FreshShot` (TransformPattern), a ScrollPattern scroll of the editor and some row selections. Once
+  it has the foreground, a `SetForegroundWindow` back from a script fails while the script runs (the player had it
+  for 5 s at a time). So `Set-Check`, `Save-FreshShot` and `Load-Skin` (`smoke-lib.ps1`,
+  `skills/player-screenshots/shot-lib.ps1`) are not safe while the user types. Run 2026-12-27 (skin-streamline-live
+  round 1), Vibeke.
+- The level bar of the physical channel window is not in the UI Automation tree (`LevelBarControl` has no automation
+  peer, `WpfResources/Controls/LevelBarControl.vb:8`): its `AutomationProperties.Name` "Output level" and the
+  `ItemStatus` "Player silent; device ..." (`AudioChannelEditorWindow.xaml:26-28`) reach neither scripts nor screen
+  readers. Idle, the two read-outs are empty text: nothing says "silent". Run 2026-12-27, Vibeke.
+- Skin editor: the swatches have no captions any more (Back / Frame / Colour): a row with three swatches is read by
+  position only, its tool tip sits on the grid around the swatch. The colour pop-up does not name what it edits, and
+  for the lower rows it opens upwards over the row names. The frame of "Secondary buttons" also frames the mark
+  buttons, the "Now" / "Next" arrows and "Clear message log"; the row "Buttons of the marks" does not say so. Run
+  2026-12-27 (`skin-streamline-live\round1\rainbow-E-secframe-*`), Vibeke.
+- Volume wedge of a playlist row: in Rainbow its fill is the file colour `#FF000000` (`Rainbow.tps:53`) on the row's
+  `#FF282828`, the level cannot be read; in "Black and white" the wedge of the next item is white on its white back.
+  Run 2026-12-27 (`crop-rainbow-rows.png`, `crop-bw-rows.png`), Vibeke.
+- "Play from here" mark: a click on the lane sets the mark and "Remove mark" removes it without a line in the message
+  list, while the button and Ctrl+M write one. Run 2026-12-27 (lane by RangeValue), Vibeke.
+- UI Automation names show type names: rows `PanningAutomation 'Pan effect'`, `PowerPoint '...' SetByIndex 2`, device
+  items `AudioChannelLibrary.WaveOutInterfaceInfo`, image buttons `System.Windows.Media.DrawingImage`; the skin
+  editor's samples are exposed as working buttons ("1", "Press to start / stop"). Run 2026-12-27, Vibeke.
+- Settings, "Audio output" at the default width: the physical channel's description and device are cut ("Default
+  devic", "Default wi"). Run 2026-12-27 (`rainbow-G-audio-tab.png`), Vibeke.
+
+
+- A file dropped on the middle band of a playlist row, before either drop mark appears, is inserted before that row
+  with no mark shown. `WpfResources/Controls/PlaylistControl.vb:209-218, 329-346`. Read, not tried; Anna.
+- The drop mark of the playlist takes 2 px of layout height, so the rows shift while dragging.
+  `NextPlayer/Skins/PlaylistControl.xaml:486-511`. Read; Anna.
+- The colour swatches of the skin editor (the toolkit's `PART_ColorPickerToggleButton`) have no tool tip of their
+  own: "Back: #FF282828" sits on the grid around them, so UI Automation reports an empty help text and scripts find
+  a swatch only by its index. `WpfTemplates/Skins/SkinEditorControl.xaml` (`ColorEditorTemplate`, `Grid.ToolTip`).
+  Run 2026-12-26 (skin preview round 2), Wendy.
+- Skin colours of the main window: Anna's design (`C:\Temp\next-player\skin-streamline\round1\design.md`, five
+  rules, schemes A and B, seven decisions for the user) covers the entries above about "Black and white" (playing
+  parallel button, next row, effect graphs), Rainbow's point colour, the pressed setting toggle, the framed toggles
+  after a skin load, the reference icon that looks disabled and the disabled number field. Found while taking the
+  inventory (reading, and the screenshot `C:\Temp\next-player\bw-toggles\round1\after\dark-01-file-main.png`; Anna,
+  2026-12-26):
+  - The playing / next mark of a row is drawn over the line type icon, which shows behind it (both in row 0,
+    column 0). `NextPlayer/Skins/ActionStatusIndicator.xaml:68-104`.
+  - `IconOutlinePen` has no thickness, so the outline of the playing, next, stop and mark images is 1/100 of the
+    image (0.16 px at 16 px): the images have no visible edge. `NextPlayer/Skins/Graphics.xaml:20`.
+  - "Clear message log" draws its cross with the pen of the playlist icons (the main button colour) on a square
+    button; the other square buttons use `ActionButtonImagePen`. `NextPlayer/Skins/Graphics.xaml:1171`,
+    `NextPlayer/Skins/MessageLogControl.xaml:154`.
+  - `FileErrorImage` and `ErrorPen` are used nowhere; a file that failed to load is told only by the colour and
+    weight of its name, which in "Black and white" is the look of a manual item. `NextPlayer/Skins/Graphics.xaml:37,
+    408`, `NextPlayer/Skins/PlaylistControl.xaml:186`.
+  - The name of a failed file keeps the attention colour on the next and the selected item (`FailedTextStyle` is
+    not `PlaylistTextStyle`): 1.82 on the next item in DarkSkin. `NextPlayer/Skins/Texts.xaml:38`.
+- An inactive numbered parallel button keeps the tool tip "Press to start / stop" although pressing it does
+  nothing (`NextPlayer/Skins/Buttons.xaml`, `ParallelPlayFileButtonStyle`). Reading, Wendy.
+- "Black and white", "next" row: the graph line of a panning effect row is white on white. Render
+  `C:\Temp\next-player\paused-button\round1\after\bw-rows-PanningEffect-reference-on.png`, Wendy.
+- The manual is to be reworked as a whole later (user, 2026-12-25); until then it is not kept in step. Known gaps:
+  4.5 / 4.6 name the operations Multiply, Shift, Chain shift and show their pictures (now Apply to original / Apply
+  on top with the layer images), the quoted hint sentences in 4.6 (now a warning mark beside "Effect settings" whose
+  text says "not affected"), 4.4 has no "(Default)" on the panning bullet,
+  3.3 does not describe the add bar's groups and places, 6.3.2 "Audio libraries" describes the removed Media Player
+  mode and its switch (NAudio is the only player), 6.3.8 quotes the playlist setting "Update slides" with an "update
+  interval" (now the check box "Refresh the shown slide" with its "Interval" in minutes on the same row).
+- The settings dialog's tabs scroll (`ScrollViewerAutoStyle`), but their number fields take the mouse wheel whenever
+  the pointer is over them (`MouseWheelActiveTrigger` `MouseOver` in `IntegerUpDownStyle` / `SingleUpDownStyle`,
+  `NextPlayer/Skins/NumericUpDown.xaml:163`, `:173`): scrolling a tab past a field may change its value. The position
+  editor's fields take the wheel only after a click into them (`FocusedMouseOver`). Not tried with a real mouse. Wendy.
+- The position editor's hint "Rotate RC, move S+RC, zoom wheel" under the 3D view is cut at the default width (the
+  row is a `UniformGrid` with the division combo, each gets half of the left column; about 410 DIP needed),
+  `NextPlayer/Windows/AudioPositionEditorWindow.xaml` (the bottom `UniformGrid` of `LowerEditor`). Seen in the
+  off-screen renders, Wendy.
+
+## Manual
+
+What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be checked in the update of 2026-12-25
+(Donald; UI Automation run with `-Copy`, no PowerPoint, no playback):
+
+- 4.10 Auto follow: "The flags are cleared upon manual selection of an item in the list" (see the "Follow" entry
+  under UI: unchecking keeps the producer in the editor).
+- 4.4: "Set the volume to the maximum ... The maximum sample value ... is shown in the tooltip".
+- The keys: the manual names MediaPlayPause and MediaStop for "Stop"; now "Stop" is "Pause" (S, voice "Pause; Stop"),
+  MediaPlayPause pauses or resumes, MediaStop resets the playlist, "Resume" continues the parallels too, and the reset
+  ends the slide show. Claus.
+- 4.7 Slide and 6.3.8 PowerPoint definition (video format, "Browse by individual", kiosk time-out, the three
+  buttons): PowerPoint was not run; the pictures of the slide row and the slide preview are the old ones.
+- 6.1: report templates "under Resources/Templates", edited with "Visual Studio 2013 Community Edition".
+- 6.3.4: what the drop-down at the bottom of the position editor ("Speakers only") shows per logical channel.
+- 6.3.6: the microphone set-up path "Control Panel, Sound, Recording" on current Windows.
+- Pictures kept without a check of the expanded state: the environment drop-down (6.3.1, could not be opened by UI
+  Automation), the print and export windows (6.1, 6.2: same layout, other numbers in the example).
+- The window overview in section 2 (pic006) shows the message list's "Loading ..." line with the path of the
+  playlist copy the picture was taken from (`C:\Temp\next-player\manual-panning\...`), not an installation path.
+  Donald.
 
 
 ## Tests and code hygiene
@@ -182,10 +459,13 @@ built.
 - No test loads a `.tpl`: the file format has no guard in the suite. Rene.
 - `PlayerTests/Audio tests/AudioLibraryTest.vb` and `AudioManagerTest.vb` are `<None Include>`: not compiled and
   stale against the API. Delete or revive. Telma, Rene.
-- Doc comments that contradict the code, typos ("THe", region " Uiogger property "), block guard clauses, one
-  `And` on Booleans (`AudioPlaybackLibrary.AdjustPlaybackTime`): Karen's pass of 2026-12-23 over the trigger
-  files; only the members touched by the trigger fix were corrected.
+- Typo "THe" in doc comments (`AudioPlaybackLibrary.vb`, `ISoundProducer.vb`, `NotificationInfo.vb`,
+  `TriggerReference.vb`); doc comments that contradict the code and block guard clauses in the trigger files were
+  not all corrected (Karen's pass of 2026-12-23).
 - `PlayerActionCollection.ArrangeStructure` ignores `data.GlobalParallelCount` and `data.MaxActions`. Karen.
+- `PlayerActionFile.Stop` tests `intendedResume And mPlayer IsNot Nothing` (`And` on Booleans), and
+  `CommandMessages.StartPassive` (with its text in `WpfResources/Controls/MessageLogControl.vb:465`) is no longer
+  used since "Next" does nothing without a next action. Reading, Claus.
 - Mixed tabs and spaces within files (19 of 547 `.vb` files). Measured.
 - Every build of `GeometryVisualizers` copies its DLL into `%USERPROFILE%\Documents\Visual Studio 2019\Visualizers`
   (post-build event, `GeometryVisualizers/GeometryVisualizers.vbproj:258-262`): a build of another branch or
@@ -201,12 +481,34 @@ built.
   to the output. `NuGet.Frameworks` in both test projects is an orphan too (Microsoft.TestPlatform.ObjectModel
   stopped depending on it). Removing them needs a build and test run of their own. Dependency resolution of the
   package upgrade 2026-12-24, Steve.
-- The panning model tests (`ConstantPowerModelTests`, `ConstantVolumeModelTests`, `FixedModelTests`, 49 tests) read
-  the samples through `ITestDataWriter`, which `VolumeProvider` calls only in a Debug build
-  (`AudioChannelLibrary/Sample providers/VolumeProvider.vb:225`, `#If DEBUG`): against a Release build all 49 fail
-  with "Missing channel 1 - exist channels .". CI leaves them out of its Release run. CI run and local Release run
-  2026-12-24, Steve.
+- `player.ps1 invoke` fails with "Unable to find type [System.Windows.Automation.AutomationElement]" when the script
+  is started as `pwsh -NoProfile -File` or from `powershell.exe -Command` (it works from an interactive PowerShell 7
+  session, where the type is loaded already). `player.ps1 shot` of a window resized by UI Automation on a monitor
+  with scaling returns a cropped picture (800 x 752 of a 1000 x 940 window): the size is read DPI-unaware, the
+  window is printed in physical pixels. `.claude/scripts/player.ps1` (`invoke`, `shot`). Run 2026-12-25, Donald.
+- The four `*InterfaceInfo.vb` classes (`AudioChannelLibrary/Audio interfaces/`) still pass the property name as
+  `NameOf(...)` to `SetField` instead of the lambda form `Function() X` the conventions ask for. Reading, Karen and
+  Claus.
 - `Speak_David` and `Speak_Mix` compare the exact length of the synthesized audio, which depends on the voices
   installed; `Speak_Mix` needs a Russian voice for its Cyrillic words (a hosted runner has none: 199718 bytes
   instead of 415274). They could report inconclusive when a voice is missing. CI leaves `Speak_Mix` out.
   `VoiceControlLibraryTests/SpeechSynthesizerTests.cs:52, 77`. CI run 2026-12-24, Steve.
+- Smoke S2 takes 33 to 45 s only while the desktop is locked: every UI Automation pattern call into the player
+  (Invoke, Select, Expand, Collapse) then takes about 2.0 s (0.1 to 0.4 s unlocked; property reads and `FindAll`
+  stay fast), and S2 makes about 14 of them. All S2 times since 2026-12-23 follow the lock state (7 to 13 s while
+  unlocked, 33 to 45 s while locked); not a regression of the player. The timeouts of S1 and S7 above may have the
+  same cause. Timed step by step, run 2026-12-26 (live-run S10b, S10d), Vibeke.
+- The output level read-out shows "0 dB" for a held peak between about -0.5 dB and the full-scale threshold (0.98,
+  -0.18 dB) without the full-scale look: `FormatReadOut` rounds to whole dB (`CInt(Math.Round(...))`), so "0 dB"
+  appears in two looks. Needs a wording decision ("-0.2 dB", or "-1 dB" below full scale).
+  `WpfResources/Controls/LevelBarBallistics.vb:186`; pinned by `LevelBarBallistics_JustBelowThreshold_NotFullScale`.
+  Reading, Lars and Wendy.
+- `ToggleTextContentTemplate` is no longer used by any style or window since the text switches took
+  `FlatToggleTextContentTemplate`; remove it. `NextPlayer/Skins/Buttons.xaml:29`. Reading (search of the sources),
+  Wendy.
+- `CoordinateEditorControl.CanBeNegative` is set by no row since `Minimum` exists (a negative `Minimum` does the
+  same), and its description reads "Coordinate value". `NextPlayer/Settings/CoordinateEditorControl.vb:46-62` and the
+  trigger in `CoordinateEditorControl.xaml`. Reading, Wendy.
+- The `offscreen-style-check` skill's `app-load.ps1` fake `IConfiguration` lacks
+  `IVolumeConfiguration.EffectStepMilliseconds`: `Add-Type` fails and every script of the skill stops at once. A
+  patched copy: `C:\Temp\next-player\position-editor-fields\round1\scripts\app-load.ps1`. Wendy.

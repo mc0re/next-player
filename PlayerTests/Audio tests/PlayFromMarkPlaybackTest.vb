@@ -314,7 +314,7 @@ Public Class PlayFromMarkPlaybackTest
         AdvanceTo(3000)
 
         mDriver.PauseAll()
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.AreEqual(TimeSpan.FromSeconds(23), Producer("A").PlayPosition)
     End Sub
@@ -501,6 +501,7 @@ Public Class PlayFromMarkPlaybackTest
     Public Sub StartFromMark_SkippedStopEffectRunning_StartsAlongItsCurve()
         CreatePlaylist("PA:60 EF:30-S5")
         Effect("F").TargetList.Add(Producer("A"))
+        mDriver.TargetsChanged()
         SetMark("A", 20)
 
         Play("A")
@@ -514,6 +515,7 @@ Public Class PlayFromMarkPlaybackTest
     Public Sub StartFromMark_SkippedStopEffectEnded_TargetStopped()
         CreatePlaylist("PA:60 EF:10-S5")
         Effect("F").TargetList.Add(Producer("A"))
+        mDriver.TargetsChanged()
         SetMark("A", 20)
 
         Play("A")
@@ -529,6 +531,7 @@ Public Class PlayFromMarkPlaybackTest
     Public Sub StartFromMark_SkippedStopEffectEnded_ReportedAsEnded()
         CreatePlaylist("PA:60 EF:10-S5")
         Effect("F").TargetList.Add(Producer("A"))
+        mDriver.TargetsChanged()
         SetMark("A", 20)
 
         Play("A")
@@ -541,6 +544,7 @@ Public Class PlayFromMarkPlaybackTest
     Public Sub StartFromMark_SkippedStopEffectEnded_PlayingTargetStopped()
         CreatePlaylist("pG:100 PA:60 EF:10-S5")
         Effect("F").TargetList.Add(Producer("G"))
+        mDriver.TargetsChanged()
         Play("G")
         AdvanceTo(10000)
         SetMark("A", 20)
@@ -630,12 +634,13 @@ Public Class PlayFromMarkPlaybackTest
         CreateCrossFadeExample()
 
         Play("Love")
-        Assert.AreEqual("Creature@7000", Pending())
+        Assert.AreEqual("Creature@7000 Auto fade out@36228", Pending())
         AdvanceTo(7500)
 
         CollectionAssert.Contains(mDriver.Started, "Fade")
         Assert.IsTrue(Item("Creature").IsPlaying)
-        CollectionAssert.Contains(mDriver.Stopped, "Love")
+        Assert.IsTrue(Item("Love").IsPlaying)
+        CollectionAssert.Contains(mDriver.Started, "Auto fade out")
     End Sub
 
 
@@ -711,14 +716,15 @@ Public Class PlayFromMarkPlaybackTest
         SetMark("Love", 5)
 
         Play("Love")
-        Assert.AreEqual("Creature@2000", Pending())
+        Assert.AreEqual("Creature@2000 Auto fade out@31228", Pending())
         AdvanceTo(1500)
         Assert.IsFalse(Item("Creature").IsPlaying)
         AdvanceTo(2500)
 
         Assert.IsTrue(Item("Creature").IsPlaying)
         Assert.AreEqual(TimeSpan.FromMilliseconds(36775), Producer("Creature").PlayPosition)
-        CollectionAssert.Contains(mDriver.Stopped, "Love")
+        Assert.IsTrue(Item("Love").IsPlaying)
+        CollectionAssert.Contains(mDriver.Started, "Auto fade out")
     End Sub
 
 
@@ -746,9 +752,23 @@ Public Class PlayFromMarkPlaybackTest
 
         Assert.IsTrue(Item("B").IsPlaying)
         Assert.AreEqual(TimeSpan.FromSeconds(3), Producer("B").PlayPosition)
-        Assert.IsFalse(Item("A").IsPlaying)
-        CollectionAssert.AreEquivalent({"B", "Auto fade in"}, mDriver.Started)
+        Assert.IsTrue(Item("A").IsPlaying)
+        CollectionAssert.AreEquivalent({"A", "B", "Auto fade in", "Auto fade out"}, mDriver.Started)
         Assert.AreEqual("", Pending())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub StartFromMark_MarkInBeforeEndCrossFadeWindow_PreviousEndsWithFade()
+        CreatePlaylist("PA:60 PB:30-B5")
+        Item("B").ExecutionType = ExecutionTypes.MainCrossFade
+        SetMark("A", 58)
+        Play("A")
+
+        AdvanceTo(2000)
+
+        Assert.IsFalse(Item("A").IsPlaying)
+        Assert.IsTrue(Item("B").IsPlaying)
     End Sub
 
 #End Region
@@ -764,7 +784,7 @@ Public Class PlayFromMarkPlaybackTest
 
     ''' <summary>
     ''' "Love letters" with its "Fade effect", a parallel and the cross-fade into "Undiscovered creature", with the
-    ''' values of "All features example.tpl": the cross-fade starts 7 s after the start of "Love letters".
+    ''' values "All features example.tpl" had earlier: the cross-fade starts 7 s after the start of "Love letters".
     ''' </summary>
     Private Sub CreateCrossFadeExample()
         mList = TestPlaylistUtility.CreateCollection("PLove:208 EFade:1-S0 pChime:4 PCreature:182")

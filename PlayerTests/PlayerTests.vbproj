@@ -335,6 +335,7 @@
     <Compile Include="Audio tests\NotificationCollectionTest.vb" />
     <None Include="app.config" />
     <None Include="Audio tests\AudioManagerTest.vb" />
+    <Compile Include="Audio tests\FilePlaybackTest.vb" />
     <Compile Include="Audio tests\FixedModelTests.vb" />
     <Compile Include="Audio tests\AudioPhysicalChannelTests.vb" />
     <Compile Include="Audio tests\ConstantPowerModelTests.vb" />
@@ -344,13 +345,18 @@
     <Compile Include="Audio tests\PlaylistLibraryShould.vb" />
     <Compile Include="AudioLib helpers\TestActionEffect.vb" />
     <Compile Include="Common tests\BucketListTest.vb" />
+    <Compile Include="Common tests\EnvironmentConfigurationTest.vb" />
+    <Compile Include="Common tests\WorkerErrorTest.vb" />
     <Compile Include="Common tests\TestStorageItem.vb" />
     <Compile Include="Utility\TestPlaylistUtility.vb" />
     <Compile Include="Utility\TestPowerRequest.vb" />
     <Compile Include="Utility\TestTimeService.vb" />
+    <Compile Include="Utility\TestUnexpectedErrorReport.vb" />
     <Compile Include="AudioLib helpers\TestAudioEnvironmentStorage.vb" />
     <Compile Include="AudioLib helpers\TestConfig.vb" />
     <Compile Include="AudioLib helpers\TestMonoOutputInterface.vb" />
+    <Compile Include="AudioLib helpers\TestEndpointMeter.vb" />
+    <Compile Include="AudioLib helpers\TestEndpointOutputInterface.vb" />
     <Compile Include="AudioLib helpers\TestAudioWriter.vb" />
     <Compile Include="AudioLib helpers\TestChannelCollection.vb" />
     <Compile Include="AudioLib helpers\TestDataBuffer.vb" />
@@ -377,7 +383,21 @@
     <Compile Include="Layout tests\Room3DLayoutStepsTests.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />
     <Compile Include="Common tests\ConverterTest.vb" />
+    <Compile Include="Common tests\EffectGraphTest.vb" />
+    <Compile Include="Common tests\ActionStatusIndicatorTest.vb" />
+    <Compile Include="Common tests\ParallelPlayButtonTest.vb" />
+    <Compile Include="Common tests\AddFlyoutTest.vb" />
+    <Compile Include="Common tests\PlaylistAddMarkTest.vb" />
+    <Compile Include="Common tests\PopupNoteButtonTest.vb" />
+    <Compile Include="Common tests\LevelBarBallisticsTest.vb" />
+    <Compile Include="Common tests\RangeLimitConverterTest.vb" />
+    <Compile Include="Common tests\ReportPlayerActionTest.vb" />
     <Compile Include="Common tests\SkinConfigurationTest.vb" />
+    <Compile Include="Common tests\SkinEditorControlTest.vb" />
+    <Compile Include="Common tests\AddPlacementTest.vb" />
+    <Compile Include="Common tests\VoiceCommandListTest.vb" />
+    <Compile Include="Common tests\WindowFrameTest.vb" />
+    <Compile Include="Common tests\UnexpectedErrorLogTest.vb" />
     <None Include="Audio tests\AudioLibraryTest.vb" />
     <Compile Include="Audio tests\DurationLibraryTest.vb" />
     <Compile Include="AudioLib helpers\TestAction.vb" />
@@ -397,10 +417,16 @@
     <Compile Include="Geometry tests\Geometry3DTests.vb" />
     <Compile Include="Utility\TestAssert.vb" />
     <Compile Include="Audio tests\AudioPlaybackLibraryTriggerTest.vb" />
+    <Compile Include="Audio tests\PlaybackSnapshotThreadTest.vb" />
     <Compile Include="Audio tests\PlaylistEditTriggerTest.vb" />
     <Compile Include="Audio tests\PlayFromMarkModelTest.vb" />
     <Compile Include="Audio tests\PlayFromMarkPlaybackTest.vb" />
+    <Compile Include="Audio tests\PlayFromMarkRulesTest.vb" />
+    <Compile Include="Common tests\OutsideTextKeyGestureTest.vb" />
+    <Compile Include="Utility\TestPresentationSource.vb" />
     <Compile Include="Audio tests\SeekCatchUpPlaybackTest.vb" />
+    <Compile Include="Audio tests\PlaybackControlsTest.vb" />
+    <Compile Include="Audio tests\MissingFilePlaybackTest.vb" />
     <Compile Include="Audio tests\PlaybackStatusReportTest.vb" />
     <Compile Include="AudioLib helpers\TestFailingList.vb" />
     <Compile Include="AudioLib helpers\TestOperationQueue.vb" />
@@ -410,11 +436,31 @@
     <Compile Include="Audio tests\PlaybackKeepAwakeTest.vb" />
     <Compile Include="Audio tests\OperationQueueTest.vb" />
     <Compile Include="Audio tests\TimerTickSourceTest.vb" />
+    <Compile Include="AudioLib helpers\TestFailingEffectGenerator.vb" />
     <Compile Include="AudioLib helpers\TestFailingProducer.vb" />
     <Compile Include="AudioLib helpers\TestPlaybackDriver.vb" />
     <Compile Include="AudioLib helpers\TestPlayerCue.vb" />
     <Compile Include="AudioLib helpers\TestPlayerEffect.vb" />
     <Compile Include="AudioLib helpers\TestPlayerProducer.vb" />
+    <Compile Include="AudioLib helpers\TestAudioPlayer.vb" />
+    <Compile Include="AudioLib helpers\TestAudioChannelStorage.vb" />
+    <Compile Include="Audio tests\PanningEffectTest.vb" />
+    <Compile Include="Audio tests\PanningEffectFileTest.vb" />
+    <Compile Include="Audio tests\RelativeVolumeTest.vb" />
+    <Compile Include="Audio tests\AudioOutputTest.vb" />
+    <Compile Include="Audio tests\NAudioPlayerOutputTest.vb" />
+    <Compile Include="Audio tests\OutputKeepAwakeTest.vb" />
+    <Compile Include="Audio tests\OutputWarmUpTest.vb" />
+    <Compile Include="Audio tests\OutputLevelMeterTest.vb" />
+    <Compile Include="Audio tests\OutputLevelReaderTest.vb" />
+    <Compile Include="Audio tests\EndpointLookupTest.vb" />
+    <Compile Include="Audio tests\PositionOutputTest.vb" />
+    <Compile Include="Audio tests\DistancePanningTest.vb" />
+    <Compile Include="AudioLib helpers\TestCoefficientGenerator.vb" />
+    <Compile Include="Geometry tests\Room3DStereoWidthTest.vb" />
+    <Compile Include="Audio tests\WaveOutDeviceListTest.vb" />
+    <Compile Include="AudioLib helpers\TestFailingOutputInterface.vb" />
+    <Compile Include="AudioLib helpers\TestFailingWavePlayer.vb" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AudioPlayerLibrary\AudioPlayerLibrary.vbproj">
@@ -436,6 +482,10 @@
     <ProjectReference Include="..\PlayerActions\PlayerActions.vbproj">
       <Project>{7f41adba-2194-4f34-99ed-d2bbb599b8f3}</Project>
       <Name>PlayerActions</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\Reports\Reports.vbproj">
+      <Project>{9614fe14-f96f-4e82-9b04-c375b604def1}</Project>
+      <Name>Reports</Name>
     </ProjectReference>
     <ProjectReference Include="..\RoomDivisionLibrary\RoomDivisionLibrary.vbproj">
       <Project>{CFA433B8-85E2-4AB8-9AC1-5F65056D0748}</Project>

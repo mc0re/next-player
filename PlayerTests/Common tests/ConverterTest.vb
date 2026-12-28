@@ -249,4 +249,249 @@ Public Class ConverterTest
         Assert.AreEqual(Double.PositiveInfinity, actual)
     End Sub
 
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_SameColors_True()
+        Dim target As New ColorsAlikeConverter()
+
+        Dim actual = target.Convert(New Object() {Colors.White, Colors.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(True, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_BlackAndWhite_False()
+        Dim target As New ColorsAlikeConverter()
+
+        Dim actual = target.Convert(New Object() {Colors.Black, Colors.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(False, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_WithinTolerance_True()
+        Dim target As New ColorsAlikeConverter()
+
+        Dim actual = target.Convert(New Object() {Color.FromRgb(100, 100, 100), Color.FromRgb(120, 120, 120)}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(True, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_BeyondTolerance_False()
+        Dim target As New ColorsAlikeConverter()
+
+        Dim actual = target.Convert(New Object() {Color.FromRgb(100, 100, 100), Color.FromRgb(140, 140, 140)}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(False, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_TransparentBrush_False()
+        Dim target As New ColorsAlikeConverter()
+
+        Dim actual = target.Convert(New Object() {Brushes.Transparent, Brushes.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(False, actual)
+
+        actual = target.Convert(New Object() {New SolidColorBrush(Colors.White) With {.Opacity = 0.2}, Brushes.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(False, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_MissingValue_False()
+        Dim target As New ColorsAlikeConverter()
+
+        Dim actual = target.Convert(New Object() {DependencyProperty.UnsetValue, Brushes.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(False, actual)
+
+        actual = target.Convert(New Object() {Nothing, Brushes.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(False, actual)
+
+        actual = target.Convert(New Object() {Brushes.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(False, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_DrawingImageInFillColor_True()
+        Dim target As New ColorsAlikeConverter()
+        Dim group As New DrawingGroup()
+        group.Children.Add(New GeometryDrawing() With {.Geometry = Geometry.Parse("M 0,0 L 10,10"), .Pen = New Pen(Brushes.White, 2)})
+        Dim image As New DrawingImage(group)
+
+        Dim actual = target.Convert(New Object() {image, Brushes.White}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(True, actual)
+
+        actual = target.Convert(New Object() {image, New SolidColorBrush(Color.FromRgb(&H8B, &H86, &H81))}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(False, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_DrawingImageAnyColor_True()
+        Dim target As New ColorsAlikeConverter()
+        Dim group As New DrawingGroup()
+        group.Children.Add(New GeometryDrawing() With {.Geometry = Geometry.Parse("M 0,0 L 10,10"), .Brush = Brushes.Orange})
+        group.Children.Add(New GeometryDrawing() With {.Geometry = Geometry.Parse("M 0,0 L 10,10"), .Pen = New Pen(Brushes.White, 2)})
+        Dim image As New DrawingImage(group)
+
+        Dim actual = target.Convert(New Object() {Brushes.White, image}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(True, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ColorsAlikeConverter_GradientMean_Ok()
+        Dim target As New ColorsAlikeConverter()
+        Dim gradient As New LinearGradientBrush(Colors.Black, Colors.White, 90.0)
+
+        Dim actual = target.Convert(New Object() {gradient, Color.FromRgb(128, 128, 128)}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(True, actual)
+
+        actual = target.Convert(New Object() {gradient, Colors.Black}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+        Assert.AreEqual(False, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    <DataRow("#FF000000", True)>
+    <DataRow("#FF8B8681", False)>
+    <DataRow("#FF704378", False)>
+    Public Sub ColorsAlikeConverter_RectButtonGradients_Ok(baseColor As String, expected As Boolean)
+        Dim target As New ColorsAlikeConverter()
+        Dim baseClr = CType(ColorConverter.ConvertFromString(baseColor), Color)
+        Dim plain = RectButtonGradient(baseClr, "0", "0.4", "0.1", "-0.2")
+        Dim pressed = RectButtonGradient(baseClr, "-0.2", "0.2", "-0.1", "-0.4")
+
+        Dim actual = target.Convert(New Object() {plain, pressed}, GetType(Boolean), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(expected, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ContrastingInkConverter_DarkFill_FirstInk()
+        Dim target As New ContrastingInkConverter()
+        Dim fill = CType(ColorConverter.ConvertFromString("#FF282828"), Color)
+        Dim first = CType(ColorConverter.ConvertFromString("#FFD3D3D3"), Color)
+        Dim second = CType(ColorConverter.ConvertFromString("#FF000000"), Color)
+
+        Dim actual = target.Convert(New Object() {fill, first, second}, GetType(Color), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(first, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ContrastingInkConverter_LightFill_SecondInk()
+        Dim target As New ContrastingInkConverter()
+        Dim fill = CType(ColorConverter.ConvertFromString("#FFEAFC56"), Color)
+        Dim first = CType(ColorConverter.ConvertFromString("#FFD3D3D3"), Color)
+        Dim second = CType(ColorConverter.ConvertFromString("#FF282828"), Color)
+
+        Dim actual = target.Convert(New Object() {fill, first, second}, GetType(Color), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(second, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ContrastingInkConverter_FlatViolet_FirstInk()
+        Dim target As New ContrastingInkConverter()
+        Dim fill = CType(ColorConverter.ConvertFromString("#FF7F19FA"), Color)
+        Dim first = CType(ColorConverter.ConvertFromString("#FFD3D3D3"), Color)
+        Dim second = CType(ColorConverter.ConvertFromString("#FF282828"), Color)
+
+        Dim actual = target.Convert(New Object() {fill, first, second}, GetType(Color), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(first, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ContrastingInkConverter_RoundViolet_SecondInk()
+        Dim target As New ContrastingInkConverter()
+        Dim fill = CType(ColorConverter.ConvertFromString("#FF7F19FA"), Color)
+        Dim first = CType(ColorConverter.ConvertFromString("#FFD3D3D3"), Color)
+        Dim second = CType(ColorConverter.ConvertFromString("#FF282828"), Color)
+
+        Dim actual = target.Convert(New Object() {fill, first, second}, GetType(Color), "Round", CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(second, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ContrastingInkConverter_NotAColour_Unset()
+        Dim target As New ContrastingInkConverter()
+        Dim fill = CType(ColorConverter.ConvertFromString("#FF282828"), Color)
+        Dim second = CType(ColorConverter.ConvertFromString("#FF000000"), Color)
+
+        Dim actual = target.Convert(New Object() {fill, Nothing, second}, GetType(Color), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(DependencyProperty.UnsetValue, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub ContrastingInkConverter_BlackWhite_21()
+        Assert.AreEqual(21.0, ContrastingInkConverter.ContrastRatio(Colors.Black, Colors.White), 0.001)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub CapsCentringConverter_SegoeUI_Up()
+        Dim target As New CapsCentringConverter()
+
+        Dim actual = CType(target.Convert(New Object() {New FontFamily("Segoe UI"), 100.0}, GetType(Transform), Nothing, CultureInfo.InvariantCulture), TranslateTransform)
+
+        Assert.AreEqual(0.0, actual.X, 0.000001)
+        Assert.AreEqual(-6.396484375, actual.Y, 0.000001)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub CapsCentringConverter_HalfSize_HalfShift()
+        Dim target As New CapsCentringConverter()
+        Dim family As New FontFamily("Segoe UI")
+
+        Dim full = CType(target.Convert(New Object() {family, 100.0}, GetType(Transform), Nothing, CultureInfo.InvariantCulture), TranslateTransform)
+        Dim half = CType(target.Convert(New Object() {family, 50.0}, GetType(Transform), Nothing, CultureInfo.InvariantCulture), TranslateTransform)
+
+        Assert.AreEqual(full.Y / 2, half.Y, 0.000001)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub CapsCentringConverter_MissingValue_Identity()
+        Dim target As New CapsCentringConverter()
+
+        Dim noFamily = target.Convert(New Object() {DependencyProperty.UnsetValue, 12.0}, GetType(Transform), Nothing, CultureInfo.InvariantCulture)
+        Dim noSize = target.Convert(New Object() {New FontFamily("Segoe UI"), DependencyProperty.UnsetValue}, GetType(Transform), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreSame(Transform.Identity, noFamily)
+        Assert.AreSame(Transform.Identity, noSize)
+    End Sub
+
+
+    ' Builds a button gradient like RectButtonBackgroundBrush in WpfTemplates\Skins\Colors.xaml.
+    Private Shared Function RectButtonGradient(baseColor As Color, ParamArray changes() As String) As LinearGradientBrush
+        Dim offsets = {0.0, 0.1, 0.22, 1.0}
+        Dim converter As New ColorChangerConverter()
+        Dim result As New LinearGradientBrush() With {.StartPoint = New Point(0.5, 0), .EndPoint = New Point(0.5, 1)}
+
+        For i = 0 To changes.Length - 1
+            Dim stopColor = CType(converter.Convert(baseColor, GetType(Color), changes(i), CultureInfo.InvariantCulture), Color)
+            result.GradientStops.Add(New GradientStop(stopColor, offsets(i)))
+        Next
+
+        Return result
+    End Function
+
 End Class

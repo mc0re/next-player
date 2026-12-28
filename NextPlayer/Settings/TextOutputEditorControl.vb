@@ -15,6 +15,7 @@ Public Class TextOutputEditorControl
     Private Sub SetupPhysicalCommandExecuted(param As Object)
         Dim physicalChannel = CType(param, TextPhysicalChannel)
         Dim wnd As New TextChannelEditorWindow() With {
+            .Owner = Window.GetWindow(Me),
             .Channel = physicalChannel
         }
         wnd.Show()

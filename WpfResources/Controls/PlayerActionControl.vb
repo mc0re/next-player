@@ -28,7 +28,8 @@ Public Class PlayerActionControl
 
 
 	Private Shared Sub ActionChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
-		CType(obj, PlayerActionControl).KeepsContentHeight = TypeOf args.NewValue Is PlayerActionFile
+		CType(obj, PlayerActionControl).KeepsContentHeight =
+			TypeOf args.NewValue Is PlayerActionFile OrElse TypeOf args.NewValue Is PlayerActionPanningAutomation
 	End Sub
 
 #End Region
@@ -65,7 +66,8 @@ Public Class PlayerActionControl
 
 	''' <summary>
 	''' Whether the editor keeps the height its content needs and scrolls when the room is short, instead of
-	''' squeezing it: True for a file action, whose waveform must stay visible.
+	''' squeezing it: True for a file action, whose waveform must stay visible, and for a panning effect, whose graph
+	''' needs room for both halves.
 	''' </summary>
 	<Category("Layout"), Description("Whether the editor scrolls instead of squeezing its content")>
 	Public Property KeepsContentHeight As Boolean

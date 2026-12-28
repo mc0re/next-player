@@ -7,8 +7,16 @@
     another recorded player runs). What player.ps1 cannot do is here: refuse to run beside an unrecorded player of
     the copy folder, wait for the loaded playlist, find controls by exact tool tip, name, automation id and type,
     read texts, the message list, the playlist rows and combo box items, select a playlist row or a tab, toggle a
-    check box, close a dialog, read the log since the start, detect a crash, send a key only while the player is the
-    foreground window. Set $script:SmokeExe to start another build (another worktree's NextPlayer.exe).
+    check box, close a dialog, read the log since the start and the output levels in it (Get-OutputLevels, for a
+    player started with -Levels), detect a crash, post a key to the player. Set $script:SmokeExe to start another
+    build (another worktree's NextPlayer.exe), $script:SmokeLevels to a number of milliseconds to start with
+    "-Levels -LevelInterval <ms>".
+
+    Focus: nothing here takes the foreground or the keyboard focus by default, so the user can type beside a run.
+    UI Automation SetFocus brings the player to the foreground on an unlocked desktop, and the user's typing then
+    goes into it (Space is "Next"). The few steps that need the focus (Select-PlaylistRow -AllowFocus,
+    Send-PlayerVirtualKey -FocusElement, Send-PlayerKey) refuse on an unlocked desktop unless -AllowFocus is passed
+    (Assert-FocusAllowed; Test-DesktopLocked).
 #>
 
 $ErrorActionPreference = 'Stop'
@@ -17,7 +25,8 @@ Add-Type -Namespace SmokeUi -Name Native -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
-[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr w, IntPtr l);
+[DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint mapType);
 '@
 
 $script:Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
@@ -28,6 +37,7 @@ $script:Ct = [System.Windows.Automation.ControlType]
 $script:StartTime = $null
 $script:Owner = 'run-smoke'
 $script:SmokeExe = $null
+$script:SmokeLevels = 0
 
 
 #region Process and windows
@@ -56,11 +66,21 @@ function Assert-PlayerFree {
 
 
 function Get-PlayerWindowElements {
+    # The top-level windows of the player and the windows they own (settings, print, about, message boxes), which
+    # UI Automation lists under their owner, not at the top level.
     $id = Get-PlayerPid
     if (-not $id) { throw 'The player is not running (crashed or stopped).' }
 
     $cond = New-Object System.Windows.Automation.PropertyCondition($script:Ae::ProcessIdProperty, $id)
-    @($script:Ae::RootElement.FindAll($script:Scope::Children, $cond))
+    $isWindow = New-Object System.Windows.Automation.PropertyCondition($script:Ae::ControlTypeProperty, $script:Ct::Window)
+    $pending = New-Object System.Collections.Queue
+    foreach ($w in $script:Ae::RootElement.FindAll($script:Scope::Children, $cond)) { $pending.Enqueue($w) }
+
+    @(while ($pending.Count -gt 0) {
+        $w = $pending.Dequeue()
+        $w
+        foreach ($c in $w.FindAll($script:Scope::Children, $isWindow)) { $pending.Enqueue($c) }
+    })
 }
 
 
@@ -255,23 +275,50 @@ function Get-PlaylistDurations {
 }
 
 
-function Select-PlaylistRow([string]$Like) {
+function Test-DesktopLocked {
+    # The last Winlogon <Sens> notification: 4 = lock, 5 = unlock. False when none is found.
+    $e = Get-WinEvent -LogName 'Microsoft-Windows-Winlogon/Operational' -MaxEvents 40 -ErrorAction Ignore |
+        Where-Object { $_.Id -eq 811 -and $_.Message -match '<Sens>' } | Select-Object -First 1
+    [bool]($e -and $e.Message -match '\(4\)')
+}
+
+
+function Assert-FocusAllowed([bool]$AllowFocus, [string]$What) {
+    # A step that gives the player the keyboard focus or the foreground runs only on a locked desktop or with
+    # -AllowFocus: on an unlocked desktop the user's typing would go into the player.
+    if ($AllowFocus -or (Test-DesktopLocked)) { return }
+
+    throw "$What would focus the player on an unlocked desktop, where the user's keys would reach it. Pass -AllowFocus only when nobody types at the machine."
+}
+
+
+function Select-PlaylistRow([string]$Like, [switch]$AllowFocus) {
+    # Selects the row by SelectionItemPattern: no focus, no foreground; the window re-queries its commands after a
+    # selection without input, so the buttons of the selected action follow. -AllowFocus also gives the row the
+    # keyboard focus (UI Automation SetFocus), for keys posted to it afterwards.
     $rows = @(Get-PlaylistRowElements | Where-Object { $_.Current.Name -like $Like })
     if ($rows.Count -ne 1) { throw "Expected one playlist row like '$Like', found $($rows.Count)." }
 
     $rows[0].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $rows[0].SetFocus()
+
+    if ($AllowFocus) {
+        Assert-FocusAllowed $AllowFocus "Focusing the row '$Like'"
+        $rows[0].SetFocus()
+    }
+
     $rows[0]
 }
 
 
-function Send-PlayerKey([string]$Keys, $FocusElement) {
-    # SendKeys syntax ("{DEL}", " ", "{ENTER}"); sent only while a window of the player is in the foreground, so
-    # that no keystroke reaches another application. The element to receive the key is focused after the window
-    # was brought to the foreground (a focus set before that is lost when the window is activated).
+function Send-PlayerKey([string]$Keys, $FocusElement, [switch]$AllowFocus) {
+    # SendKeys syntax ("{DEL}", " ", "{ENTER}"): real input, so the player is made the foreground window first and the
+    # keys are sent only while it is (no keystroke reaches another application). Needs -AllowFocus on an unlocked
+    # desktop; on a locked one the foreground cannot be taken and it throws. Prefer Send-PlayerVirtualKey (posted).
+    Assert-FocusAllowed $AllowFocus "Send-PlayerKey '$Keys'"
     $id = Get-PlayerPid
     [SmokeUi.Native]::SetForegroundWindow((Get-Process -Id $id).MainWindowHandle) | Out-Null
     Start-Sleep -Milliseconds 300
+    # The element is focused after the window came to the foreground: a focus set before that is lost on activation.
     if ($FocusElement) { $FocusElement.SetFocus(); Start-Sleep -Milliseconds 200 }
     $fgPid = [uint32]0
     [SmokeUi.Native]::GetWindowThreadProcessId([SmokeUi.Native]::GetForegroundWindow(), [ref]$fgPid) | Out-Null
@@ -288,22 +335,27 @@ function Get-OwnedDialogs {
 }
 
 
-function Send-PlayerVirtualKey([byte]$Vk, $FocusElement, [switch]$Extended, $Window) {
-    # One key press by virtual-key code (0x2E Delete, 0x20 Space, 0x0D Enter), same foreground rule as Send-PlayerKey.
-    # -Window: the automation element of the window to activate first (a message box); default the main window.
+function Send-PlayerVirtualKey([byte]$Vk, $FocusElement, [switch]$Extended, $Window, [switch]$AllowFocus) {
+    # One key press by virtual-key code (0x2E Delete, 0x20 Space, 0x0D Enter), posted as WM_KEYDOWN / WM_KEYUP to the
+    # main window or -Window (the automation element of a message box): it reaches that window's focused element
+    # without the foreground, also on a locked desktop; no modifier state (Shift, Ctrl: live-lib.ps1 Post-KeyMod).
+    # -FocusElement first gives that element the keyboard focus (UI Automation SetFocus): needs -AllowFocus on an
+    # unlocked desktop, and on a locked one it may fail (then the key goes to whatever has the focus).
     $id = Get-PlayerPid
     $hwnd = if ($Window) { [IntPtr]$Window.Current.NativeWindowHandle } else { (Get-Process -Id $id).MainWindowHandle }
-    [SmokeUi.Native]::SetForegroundWindow($hwnd) | Out-Null
-    Start-Sleep -Milliseconds 300
-    if ($FocusElement) { $FocusElement.SetFocus(); Start-Sleep -Milliseconds 200 }
-    $fgPid = [uint32]0
-    [SmokeUi.Native]::GetWindowThreadProcessId([SmokeUi.Native]::GetForegroundWindow(), [ref]$fgPid) | Out-Null
-    if ($fgPid -ne $id) { throw "The player is not the foreground window; key $Vk not sent." }
 
-    $flags = if ($Extended) { 1 } else { 0 }
-    [SmokeUi.Native]::keybd_event($Vk, 0, $flags, [UIntPtr]::Zero)
-    Start-Sleep -Milliseconds 50
-    [SmokeUi.Native]::keybd_event($Vk, 0, $flags -bor 2, [UIntPtr]::Zero)
+    if ($FocusElement) {
+        Assert-FocusAllowed $AllowFocus "Send-PlayerVirtualKey $Vk with a focus element"
+        try { $FocusElement.SetFocus() } catch { Write-Warning "SetFocus before key $Vk failed: $($_.Exception.Message)" }
+        Start-Sleep -Milliseconds 200
+    }
+
+    $scan = [SmokeUi.Native]::MapVirtualKey($Vk, 0)
+    $lp = 1 -bor ($scan -shl 16) -bor $(if ($Extended) { 1 -shl 24 } else { 0 })
+    [SmokeUi.Native]::PostMessage($hwnd, 0x0100, [IntPtr]$Vk, [IntPtr]$lp) | Out-Null
+    Start-Sleep -Milliseconds 40
+    [SmokeUi.Native]::PostMessage($hwnd, 0x0101, [IntPtr]$Vk, [IntPtr]([long]$lp -bor (3L -shl 30))) | Out-Null
+    Start-Sleep -Milliseconds 300
 }
 
 #endregion
@@ -377,9 +429,10 @@ function Wait-Until([scriptblock]$Condition, [int]$Seconds = 10, [string]$What =
 function Start-SmokePlayer([string]$Playlist) {
     Assert-PlayerFree
     $script:StartTime = Get-Date
-    $exe = @{}
-    if ($script:SmokeExe) { $exe.Exe = $script:SmokeExe }
-    $out = & $script:Player start $Playlist -Copy -Owner $script:Owner @exe
+    $extra = @{}
+    if ($script:SmokeExe) { $extra.Exe = $script:SmokeExe }
+    if ($script:SmokeLevels -gt 0) { $extra.Levels = $true; $extra.LevelInterval = $script:SmokeLevels }
+    $out = & $script:Player start $Playlist -Copy -Owner $script:Owner @extra
     if ($LASTEXITCODE -ne 0) { throw "player.ps1 start failed: $out" }
 
     $name = [IO.Path]::GetFileNameWithoutExtension($Playlist)
@@ -398,9 +451,9 @@ function Stop-SmokePlayer {
 }
 
 
-function Get-LogSince([Nullable[datetime]]$Since = $script:StartTime) {
-    # Lines of C:\Temp\NextPlayer*.log written since the given time (default: the start of the running player);
-    # continuation lines (stack traces) included.
+function Get-LogSince([Nullable[datetime]]$Since = $script:StartTime, [Nullable[datetime]]$Until) {
+    # Lines of C:\Temp\NextPlayer*.log written since the given time (default: the start of the running player) and
+    # up to $Until when given; continuation lines (stack traces) included.
     if (-not $Since) { $Since = (Get-Process -Id (Get-PlayerPid)).StartTime }
     $lines = foreach ($f in (Get-ChildItem 'C:\Temp\NextPlayer*.log' | Sort-Object LastWriteTime)) {
         if ($f.LastWriteTime -lt $Since) { continue }
@@ -410,7 +463,8 @@ function Get-LogSince([Nullable[datetime]]$Since = $script:StartTime) {
 
     foreach ($l in $lines) {
         if ($l -match '^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})') {
-            $keep = [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss.fff', $null) -ge $Since.AddMilliseconds(-500)
+            $time = [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss.fff', $null)
+            $keep = $time -ge $Since.AddMilliseconds(-500) -and (-not $Until -or $time -le $Until)
         }
 
         if ($keep) { $l }
@@ -418,8 +472,34 @@ function Get-LogSince([Nullable[datetime]]$Since = $script:StartTime) {
 }
 
 
-function Get-LogErrors([Nullable[datetime]]$Since = $script:StartTime) {
-    Get-LogSince $Since | Where-Object { $_ -match '\[(ERR|FTL|WRN)\]|Exception' }
+function Get-LogErrors([Nullable[datetime]]$Since = $script:StartTime, [Nullable[datetime]]$Until) {
+    Get-LogSince $Since $Until | Where-Object { $_ -match '\[(ERR|FTL|WRN)\]|Exception' }
+}
+
+
+function Get-OutputLevels([Nullable[datetime]]$Since = $script:StartTime) {
+    # The "Output levels: 1 'Left' 0.5000/0.3536; 2 'Right' 0.0250/0.0177" lines of a player started with
+    # "player.ps1 start -Copy -Levels" since the given time: one object per channel and line (Time, Channel, Name,
+    # Peak, Rms; 1 = full scale). The lines of one reading share their Time. No line for a while means silence.
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    $channel = "(?<n>\d+) '(?<name>.*?)' (?<peak>[0-9.]+|NaN)/(?<rms>[0-9.]+|NaN)(?=; \d+ '|$)"
+
+    foreach ($l in (Get-LogSince $Since)) {
+        if ($l -notmatch '^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) .*?\] Output levels: (.*)$') { continue }
+
+        $time = [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss.fff', $inv)
+        if ($Since -and $time -lt $Since) { continue }
+
+        foreach ($m in [regex]::Matches($Matches[2], $channel)) {
+            [pscustomobject]@{
+                Time    = $time
+                Channel = [int]::Parse($m.Groups['n'].Value, $inv)
+                Name    = $m.Groups['name'].Value
+                Peak    = [double]::Parse($m.Groups['peak'].Value, $inv)
+                Rms     = [double]::Parse($m.Groups['rms'].Value, $inv)
+            }
+        }
+    }
 }
 
 

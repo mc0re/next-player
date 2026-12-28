@@ -20,6 +20,13 @@
     ''' </summary>
     Public Property StartPositions As New Dictionary(Of IPlayerAction, TimeSpan)()
 
+
+    ''' <summary>
+    ''' The number the library gave each start: once the UI thread has started the items, it reports them back
+    ''' (<see cref="AudioPlaybackLibrary.ActionsStarted"/>).
+    ''' </summary>
+    Public Property StartNumbers As New Dictionary(Of IPlayerAction, Integer)()
+
 #End Region
 
 
@@ -30,7 +37,8 @@
     ''' </summary>
     ''' <remarks>
     ''' An item that <paramref name="other"/> stops while these actions start it is not started at all: the stop came
-    ''' later (a cross-fade fired in the same call).
+    ''' later (a cross-fade fired in the same call). An item that <paramref name="other"/> starts while these actions
+    ''' resume it starts afresh instead.
     ''' </remarks>
     Public Sub Merge(other As AudioActions)
         For Each act In other.Stopping
@@ -40,6 +48,9 @@
             Stopping.Add(act)
         Next
 
+        Resuming.RemoveAll(Function(a) other.StartingNonProducers.Contains(a) OrElse
+                                       other.StartingProducers.Contains(TryCast(a, ISoundProducer)))
+
         StartingProducers.AddRange(other.StartingProducers)
         StartingNonProducers.AddRange(other.StartingNonProducers)
         Pausing.AddRange(other.Pausing)
@@ -47,6 +58,10 @@
 
         For Each pair In other.StartPositions
             StartPositions(pair.Key) = pair.Value
+        Next
+
+        For Each pair In other.StartNumbers
+            StartNumbers(pair.Key) = pair.Value
         Next
     End Sub
 
@@ -75,6 +90,7 @@
     ''' <returns>Whether it was starting</returns>
     Public Function CancelStart(act As IPlayerAction) As Boolean
         StartPositions.Remove(act)
+        StartNumbers.Remove(act)
 
         Dim count = StartingNonProducers.RemoveAll(Function(a) a Is act) +
                     StartingProducers.RemoveAll(Function(a) a Is act)

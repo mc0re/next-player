@@ -164,7 +164,7 @@ Public Class PlaylistEditTriggerTest
         AdvanceTo(10000)
 
         mDriver.PauseAll()
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.AreEqual("B@95000", Pending())
     End Sub
@@ -970,12 +970,12 @@ Public Class PlaylistEditTriggerTest
 
 
     <TestMethod>
-    Public Sub ChangeDelayBefore_TimeOfDayInPast_TriggerDropped()
+    Public Sub ChangeDelayBefore_TimeOfDayInPast_Tomorrow()
         StartCarrier("PC:1000 PK-w43800")
 
         Edit("K", Sub(a) a.DelayBefore = New TimeSpan(11, 50, 0))
 
-        Assert.AreEqual("", Pending())
+        Assert.AreEqual("K@11:50:00", Pending())
     End Sub
 
 
@@ -996,9 +996,37 @@ Public Class PlaylistEditTriggerTest
         mDriver.PauseAll()
 
         Edit("D", Sub(a) a.DelayBefore = TimeSpan.FromSeconds(4))
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.AreEqual("D@5000", Pending())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub ChangeDelayBefore_NotYetGiven_TickUsesSnapshot()
+        CreatePlaylist("PA:60 PB-S5")
+        Play("A")
+        Item("B").DelayBefore = TimeSpan.FromSeconds(8)
+
+        AdvanceTo(6000)
+
+        Assert.IsTrue(Item("B").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub ChangeDelayBefore_GivenBetweenTicks_NextTickUsesIt()
+        CreatePlaylist("PA:60 PB-S5")
+        Play("A")
+        AdvanceTo(1000)
+        Item("B").DelayBefore = TimeSpan.FromSeconds(8)
+        mDriver.EditsDone()
+
+        AdvanceTo(6000)
+        Assert.IsFalse(Item("B").IsPlaying)
+        AdvanceTo(9000)
+
+        Assert.IsTrue(Item("B").IsPlaying)
     End Sub
 
 #End Region
@@ -1174,7 +1202,7 @@ Public Class PlaylistEditTriggerTest
         mDriver.PauseAll()
 
         Seek("C", 501500)
-        mDriver.ResumeMain()
+        mDriver.ResumeAll()
 
         Assert.AreEqual("D@505000", Pending())
     End Sub

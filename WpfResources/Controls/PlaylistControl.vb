@@ -103,6 +103,18 @@ Public Class PlaylistControl
 
     Private mLastItemInFocus As Control
 
+
+    ''' <summary>
+    ''' The template part the mark is positioned in; Nothing before the template is applied.
+    ''' </summary>
+    Private mAddMarkHost As FrameworkElement
+
+
+    ''' <summary>
+    ''' Whether something is dragged over the list: the drop mark is shown then, not the add mark.
+    ''' </summary>
+    Private mIsDragging As Boolean
+
 #End Region
 
 
@@ -129,6 +141,77 @@ Public Class PlaylistControl
 #End Region
 
 
+#Region " AddMarkIndex dependency property "
+
+    Public Shared ReadOnly AddMarkIndexProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(AddMarkIndex), GetType(Integer), GetType(PlaylistControl),
+        New PropertyMetadata(-1, New PropertyChangedCallback(AddressOf AddMarkIndexChanged)))
+
+
+    Private Shared Sub AddMarkIndexChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        CType(obj, PlaylistControl).UpdateAddMark()
+    End Sub
+
+
+    <Category("Common Properties"), Description("The gap marked for the next add: 0 above the first action, the number of actions under the last; -1 for none")>
+    Public Property AddMarkIndex As Integer
+        Get
+            Return CInt(GetValue(AddMarkIndexProperty))
+        End Get
+        Set(value As Integer)
+            SetValue(AddMarkIndexProperty, value)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " AddMarkOffset read-only dependency property "
+
+    Private Shared ReadOnly AddMarkOffsetPropertyKey As DependencyPropertyKey = DependencyProperty.RegisterReadOnly(
+        NameOf(AddMarkOffset), GetType(Double), GetType(PlaylistControl),
+        New PropertyMetadata(0.0))
+
+
+    Public Shared ReadOnly AddMarkOffsetProperty As DependencyProperty = AddMarkOffsetPropertyKey.DependencyProperty
+
+
+    <Category("Common Properties"), Description("The vertical position of the marked gap in the list's content")>
+    Public Property AddMarkOffset As Double
+        Get
+            Return CDbl(GetValue(AddMarkOffsetProperty))
+        End Get
+        Private Set(value As Double)
+            SetValue(AddMarkOffsetPropertyKey, value)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " IsAddMarkShown read-only dependency property "
+
+    Private Shared ReadOnly IsAddMarkShownPropertyKey As DependencyPropertyKey = DependencyProperty.RegisterReadOnly(
+        NameOf(IsAddMarkShown), GetType(Boolean), GetType(PlaylistControl),
+        New PropertyMetadata(False))
+
+
+    Public Shared ReadOnly IsAddMarkShownProperty As DependencyProperty = IsAddMarkShownPropertyKey.DependencyProperty
+
+
+    <Category("Common Properties"), Description("Whether the add mark is shown: a gap is marked, its rows are laid out and nothing is dragged")>
+    Public Property IsAddMarkShown As Boolean
+        Get
+            Return CBool(GetValue(IsAddMarkShownProperty))
+        End Get
+        Private Set(value As Boolean)
+            SetValue(IsAddMarkShownPropertyKey, value)
+        End Set
+    End Property
+
+#End Region
+
+
 #Region " Init and clean-up "
 
     Private Sub LoadedHandler() Handles Me.Loaded
@@ -148,6 +231,17 @@ Public Class PlaylistControl
     Protected Overrides Function GetContainerForItemOverride() As DependencyObject
         Return New PlaylistItem()
     End Function
+
+#End Region
+
+
+#Region " Overrides "
+
+    Public Overrides Sub OnApplyTemplate()
+        MyBase.OnApplyTemplate()
+        mAddMarkHost = TryCast(GetTemplateChild("PART_AddMarkHost"), FrameworkElement)
+        UpdateAddMark()
+    End Sub
 
 #End Region
 
@@ -180,6 +274,8 @@ Public Class PlaylistControl
         End If
 
         mLastDragTarget = newItem
+        mIsDragging = True
+        UpdateAddMark()
         args.Handled = True
     End Sub
 
@@ -306,6 +402,8 @@ Public Class PlaylistControl
         CheckCoordinates(Nothing, mLastDragTarget, Nothing)
         mLastDragTarget = Nothing
         IsDraggingToEnd = False
+        mIsDragging = False
+        UpdateAddMark()
     End Sub
 
 
@@ -345,6 +443,66 @@ Public Class PlaylistControl
                            If(newTarget.IsDraggingOverBottom, DropItemParts.Bottom,
                            DropItemParts.None))
         End If
+    End Sub
+
+#End Region
+
+
+#Region " Add mark "
+
+    ''' <summary>
+    ''' The vertical position of the gap above the item at the index (the index = count: under the last item; an empty
+    ''' list: 0); Nothing when there is no such gap or its item is not laid out.
+    ''' </summary>
+    Public Shared Function GetAddMarkOffset(index As Integer, count As Integer, getBounds As Func(Of Integer, Rect?)) As Double?
+        If index < 0 OrElse index > count Then Return Nothing
+        If count = 0 Then Return 0.0
+
+        If index < count Then
+            Dim bounds = getBounds(index)
+            If Not bounds.HasValue Then Return Nothing
+
+            Return bounds.Value.Top
+        End If
+
+        Dim lastBounds = getBounds(count - 1)
+        If Not lastBounds.HasValue Then Return Nothing
+
+        Return lastBounds.Value.Bottom
+    End Function
+
+
+    ''' <summary>
+    ''' Place the mark at the gap of <see cref="AddMarkIndex"/>, or hide it.
+    ''' </summary>
+    Private Sub UpdateAddMark()
+        Dim offset = If(mIsDragging, CType(Nothing, Double?), GetAddMarkOffset(AddMarkIndex, Items.Count, AddressOf GetItemBounds))
+        IsAddMarkShown = offset.HasValue
+
+        If offset.HasValue Then
+            AddMarkOffset = offset.Value
+        End If
+    End Sub
+
+
+    ''' <summary>
+    ''' The bounds of the item's container in the mark's host, Nothing while it has none.
+    ''' </summary>
+    Private Function GetItemBounds(index As Integer) As Rect?
+        Dim container = TryCast(ItemContainerGenerator.ContainerFromIndex(index), FrameworkElement)
+        If container Is Nothing OrElse mAddMarkHost Is Nothing OrElse Not mAddMarkHost.IsAncestorOf(container) Then Return Nothing
+
+        Return container.TransformToAncestor(mAddMarkHost).TransformBounds(New Rect(container.RenderSize))
+    End Function
+
+
+    ''' <summary>
+    ''' Rows move, come and go: follow the gap while one is marked.
+    ''' </summary>
+    Private Sub LayoutUpdatedHandler(sender As Object, args As EventArgs) Handles Me.LayoutUpdated
+        If AddMarkIndex < 0 Then Return
+
+        UpdateAddMark()
     End Sub
 
 #End Region

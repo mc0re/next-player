@@ -11,6 +11,7 @@ Public Class EffectGenerator
     ) As IPlayerAction Implements IEffectGenerator.Generate
 
         Dim eff As New PlayerActionEffect(genType, duration) With {
+            .Name = If(genType = GeneratedVolumeAutomationTypes.FadeIn, "Auto fade in", "Auto fade out"),
             .TargetList = {target},
             .DelayType = If(genType = GeneratedVolumeAutomationTypes.FadeIn, DelayTypes.TimedFromStart, DelayTypes.TimedBeforeEnd),
             .DelayReference = DelayReferences.LastProducer,
@@ -22,7 +23,7 @@ Public Class EffectGenerator
             eff.DelayBefore = duration
         End If
 
-        target.GeneratedEffects.Add(eff)
+        target.GeneratedEffects = target.GeneratedEffects.Concat({eff}).ToList()
 
         Return eff
     End Function

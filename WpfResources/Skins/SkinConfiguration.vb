@@ -1,4 +1,5 @@
 ﻿Imports System.ComponentModel
+Imports System.Xml
 Imports System.Windows.Media
 Imports Common
 Imports System.IO
@@ -15,7 +16,7 @@ Public Class SkinConfiguration
 
 #Region " MainBackgroundColor notifying property "
 
-	Private mMainBackgroundColor As Color
+	Private mMainBackgroundColor As Color = Color.FromRgb(&H28, &H28, &H28)
 
 
 	<Category("Brushes"), Description("Windows background colour")>
@@ -33,7 +34,7 @@ Public Class SkinConfiguration
 
 #Region " FrameColor notifying property "
 
-	Private mFrameColor As Color
+	Private mFrameColor As Color = Color.FromRgb(&H8B, &H86, &H81)
 
 
 	<Category("Brushes"), Description("Frame colour")>
@@ -51,7 +52,7 @@ Public Class SkinConfiguration
 
 #Region " MainTextColor notifying property "
 
-	Private mMainTextColor As Color
+	Private mMainTextColor As Color = Color.FromRgb(&HD3, &HD3, &HD3)
 
 
 	<Category("Brushes"), Description("Ordinary text colour")>
@@ -127,7 +128,7 @@ Public Class SkinConfiguration
 
 #Region " ActionButtonBackgroundColor notifying property "
 
-	Private mActionButtonBackgroundColor As Color
+	Private mActionButtonBackgroundColor As Color = Color.FromRgb(&HEF, &H83, &H16)
 
 
 	<Category("Brushes"), Description("Background colour for main action buttons - add file, play, etc.")>
@@ -145,7 +146,7 @@ Public Class SkinConfiguration
 
 #Region " ActionButtonFrameColor notifying property "
 
-	Private mActionButtonFrameColor As Color
+	Private mActionButtonFrameColor As Color = Color.FromRgb(&H0, &H0, &H0)
 
 
 	<Category("Brushes"), Description("Frame colour for main action buttons - add file, play, etc.")>
@@ -163,7 +164,7 @@ Public Class SkinConfiguration
 
 #Region " ActionButtonTextColor notifying property "
 
-	Private mActionButtonTextColor As Color
+	Private mActionButtonTextColor As Color = Color.FromRgb(&H0, &H0, &H0)
 
 
 	<Category("Brushes"), Description("Text colour for main action buttons - add file, play, etc.")>
@@ -181,7 +182,7 @@ Public Class SkinConfiguration
 
 #Region " SecondaryActionButtonColor notifying property "
 
-	Private mSecondaryActionButtonColor As Color
+	Private mSecondaryActionButtonColor As Color = Color.FromRgb(&H40, &H3E, &H3B)
 
 
 	<Category("Brushes"), Description("Colour for secondary buttons - open file, ok, etc.")>
@@ -199,7 +200,7 @@ Public Class SkinConfiguration
 
 #Region " SecondaryButtonTextColor notifying property "
 
-	Private mSecondaryButtonTextColor As Color
+	Private mSecondaryButtonTextColor As Color = Color.FromRgb(&HEF, &H83, &H16)
 
 
 	<Category("Brushes"), Description("Text colour for secondary action buttons - open file, ok, etc.")>
@@ -214,6 +215,24 @@ Public Class SkinConfiguration
 
 #End Region
 
+
+#Region " SecondaryButtonFrameColor notifying property "
+
+	Private mSecondaryButtonFrameColor As Color = Color.FromRgb(&H0, &H0, &H0)
+
+
+	<Category("Brushes"), Description("Frame colour for secondary buttons - open file, ok, etc.")>
+	Public Property SecondaryButtonFrameColor As Color
+		Get
+			Return mSecondaryButtonFrameColor
+		End Get
+		Set(value As Color)
+			SetField(mSecondaryButtonFrameColor, value, Function() SecondaryButtonFrameColor)
+		End Set
+	End Property
+
+#End Region
+
 #End Region
 
 
@@ -221,7 +240,7 @@ Public Class SkinConfiguration
 
 #Region " GraphicsColor notifying property "
 
-	Private mGraphicsColor As Color
+	Private mGraphicsColor As Color = Color.FromRgb(&H8B, &H86, &H81)
 
 
 	<Category("Brushes"), Description("Colour for advanced graphics - waveforms, effects")>
@@ -239,10 +258,10 @@ Public Class SkinConfiguration
 
 #Region " GraphicsFrameColor notifying property "
 
-	Private mGraphicsFrameColor As Color
+	Private mGraphicsFrameColor As Color = Color.FromRgb(&H28, &H28, &H28)
 
 
-	<Category("Brushes"), Description("Frame colour for advanced graphics - waveforms, effects")>
+	<Category("Brushes"), Description("Retired, no longer drawn: kept so that older skin files load"), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
 	Public Property GraphicsFrameColor As Color
 		Get
 			Return mGraphicsFrameColor
@@ -257,7 +276,7 @@ Public Class SkinConfiguration
 
 #Region " GraphicsMarkColor notifying property "
 
-	Private mGraphicsMarkColor As Color
+	Private mGraphicsMarkColor As Color = Color.FromRgb(&HFA, &HF9, &HF9)
 
 
 	<Category("Brushes"), Description("Mark colour for advanced graphics - waveforms, effects")>
@@ -275,7 +294,7 @@ Public Class SkinConfiguration
 
 #Region " AttentionColor notifying property "
 
-	Private mAttentionColor As Color
+	Private mAttentionColor As Color = Color.FromRgb(&HFF, &H0, &H0)
 
 
 	<Category("Brushes"), Description("Colour for elements that need attention - playing item, erroneous file, etc.")>
@@ -329,7 +348,7 @@ Public Class SkinConfiguration
 
 #Region " DisabledTextColor notifying property "
 
-	Private mDisabledTextColor As Color
+	Private mDisabledTextColor As Color = Color.FromRgb(&H80, &H80, &H80)
 
 
 	<Category("Brushes"), Description("Disabled text colour")>
@@ -351,7 +370,7 @@ Public Class SkinConfiguration
 
 #Region " SelectedBackgroundColor notifying property "
 
-	Private mSelectedBackgroundColor As Color
+	Private mSelectedBackgroundColor As Color = Color.FromRgb(&H4D, &H4B, &H48)
 
 
 	<Category("Brushes"), Description("Background colour for selected item")>
@@ -369,7 +388,7 @@ Public Class SkinConfiguration
 
 #Region " SelectedForegroundColor notifying property "
 
-	Private mSelectedForegroundColor As Color
+	Private mSelectedForegroundColor As Color = Color.FromRgb(&H7C, &HB0, &HB8)
 
 
 	<Category("Brushes"), Description("Foreground (text) colour for selected item")>
@@ -387,7 +406,7 @@ Public Class SkinConfiguration
 
 #Region " SelectedFrameColor notifying property "
 
-	Private mSelectedFrameColor As Color
+	Private mSelectedFrameColor As Color = Color.FromRgb(&HD4, &HD4, &HD4)
 
 
 	<Category("Brushes"), Description("Frame colour for selected item")>
@@ -405,7 +424,7 @@ Public Class SkinConfiguration
 
 #Region " NextBackgroundColor notifying property "
 
-	Private mNextBackgroundColor As Color
+	Private mNextBackgroundColor As Color = Color.FromRgb(&H66, &H54, &H37)
 
 
 	<Category("Brushes"), Description("Background colour for next item")>
@@ -423,7 +442,7 @@ Public Class SkinConfiguration
 
 #Region " NextForegroundColor notifying property "
 
-	Private mNextForegroundColor As Color
+	Private mNextForegroundColor As Color = Color.FromRgb(&HEA, &HFC, &H56)
 
 
 	<Category("Brushes"), Description("Foreground (text) colour for next item")>
@@ -441,7 +460,7 @@ Public Class SkinConfiguration
 
 #Region " NextFrameColor notifying property "
 
-	Private mNextFrameColor As Color
+	Private mNextFrameColor As Color = Color.FromRgb(&HEA, &HFC, &H56)
 
 
 	<Category("Brushes"), Description("Frame colour for next item")>
@@ -463,7 +482,7 @@ Public Class SkinConfiguration
 
 #Region " ActionHeaderColor notifying property "
 
-	Private mActionHeaderColor As Color
+	Private mActionHeaderColor As Color = Color.FromRgb(&HD3, &HD3, &HD3)
 
 
 	<Category("Brushes"), Description("Action and playlist header text colour")>
@@ -517,7 +536,7 @@ Public Class SkinConfiguration
 
 #Region " SectionHeaderColor notifying property "
 
-	Private mSectionHeaderColor As Color
+	Private mSectionHeaderColor As Color = Color.FromRgb(&HD3, &HD3, &HD3)
 
 
 	<Category("Brushes"), Description("Section header text colour")>
@@ -571,7 +590,7 @@ Public Class SkinConfiguration
 
 #Region " ColumnHeaderColor notifying property "
 
-	Private mColumnHeaderColor As Color
+	Private mColumnHeaderColor As Color = Color.FromRgb(&HD3, &HD3, &HD3)
 
 
 	<Category("Brushes"), Description("Column header text colour")>
@@ -625,7 +644,7 @@ Public Class SkinConfiguration
 
 #Region " ItemHeaderColor notifying property "
 
-	Private mItemHeaderColor As Color
+	Private mItemHeaderColor As Color = Color.FromRgb(&HD3, &HD3, &HD3)
 
 
 	<Category("Brushes"), Description("Item header text colour")>
@@ -683,7 +702,7 @@ Public Class SkinConfiguration
 
 #Region " ManualStartColor notifying property "
 
-	Private mManualStartColor As Color
+	Private mManualStartColor As Color = Color.FromRgb(&HEA, &HFC, &H56)
 
 
 	<Category("Brushes"), Description("Manually started main-line action text colour")>
@@ -737,7 +756,7 @@ Public Class SkinConfiguration
 
 #Region " ActiveTextColor notifying property "
 
-	Private mActiveTextColor As Color
+	Private mActiveTextColor As Color = Color.FromRgb(&HFF, &HFF, &HFF)
 
 
 	<Category("Brushes"), Description("Active item text colour")>
@@ -791,7 +810,7 @@ Public Class SkinConfiguration
 
 #Region " CommentTextColor notifying property "
 
-	Private mCommentTextColor As Color
+	Private mCommentTextColor As Color = Color.FromRgb(&HEC, &HEC, &H3D)
 
 
 	<Category("Brushes"), Description("Comment item text colour")>
@@ -845,7 +864,7 @@ Public Class SkinConfiguration
 
 #Region " ProducerColor notifying property "
 
-	Private mProducerColor As Color
+	Private mProducerColor As Color = Color.FromRgb(&HEF, &H83, &H16)
 
 
 	<Category("Brushes"), Description("Producer colour")>
@@ -863,7 +882,7 @@ Public Class SkinConfiguration
 
 #Region " EffectButtonBackgroundColor notifying property "
 
-	Private mEffectButtonBackgroundColor As Color
+	Private mEffectButtonBackgroundColor As Color = Color.FromRgb(&H63, &HC9, &HC0)
 
 
 	<Category("Brushes"), Description("Effect background colour")>
@@ -881,9 +900,85 @@ Public Class SkinConfiguration
 #End Region
 
 
+#Region " Switches and icons "
+
+#Region " TimelineColor notifying property "
+
+	Private mTimelineColor As Color = Color.FromRgb(&H6F, &HA3, &HFF)
+
+
+	<Category("Brushes"), Description("Timeline switches and the timeline icon of a row")>
+	Public Property TimelineColor As Color
+		Get
+			Return mTimelineColor
+		End Get
+		Set(value As Color)
+			SetField(mTimelineColor, value, Function() TimelineColor)
+		End Set
+	End Property
+
+#End Region
+
+
+#Region " DelayReferenceColor notifying property "
+
+	Private mDelayReferenceColor As Color = Color.FromRgb(&H76, &HD6, &H72)
+
+
+	<Category("Brushes"), Description("Delay reference switches, the reference icon of a row and the clock icon")>
+	Public Property DelayReferenceColor As Color
+		Get
+			Return mDelayReferenceColor
+		End Get
+		Set(value As Color)
+			SetField(mDelayReferenceColor, value, Function() DelayReferenceColor)
+		End Set
+	End Property
+
+#End Region
+
+
+#Region " EffectTargetColor notifying property "
+
+	Private mEffectTargetColor As Color = Color.FromRgb(&H63, &HC9, &HC0)
+
+
+	<Category("Brushes"), Description("Target switches of an effect")>
+	Public Property EffectTargetColor As Color
+		Get
+			Return mEffectTargetColor
+		End Get
+		Set(value As Color)
+			SetField(mEffectTargetColor, value, Function() EffectTargetColor)
+		End Set
+	End Property
+
+#End Region
+
+
+#Region " SwitchColor notifying property "
+
+	Private mSwitchColor As Color = Color.FromRgb(&HEF, &H83, &H16)
+
+
+	<Category("Brushes"), Description("Start type, position, mute and effect operation switches; start type icons, drop and add marks")>
+	Public Property SwitchColor As Color
+		Get
+			Return mSwitchColor
+		End Get
+		Set(value As Color)
+			SetField(mSwitchColor, value, Function() SwitchColor)
+		End Set
+	End Property
+
+#End Region
+
+#End Region
+
+
 #Region " PlayIndicatorColor notifying property "
 
-	Private mPlayIndicatorColor As Color
+	Private mPlayIndicatorColor As Color = Color.FromRgb(&HEA, &HFC, &H56)
 
 
 	<Category("Brushes"), Description("Playing indicator colour")>
@@ -911,6 +1006,42 @@ Public Class SkinConfiguration
 		End Get
 		Set(value As Color)
 			SetField(mPlayFromMarkColor, value, Function() PlayFromMarkColor)
+		End Set
+	End Property
+
+#End Region
+
+
+#Region " MarkButtonColor notifying property "
+
+	Private mMarkButtonColor As Color = Color.FromRgb(&H40, &H3E, &H3B)
+
+
+	<Category("Brushes"), Description("Back of the buttons of the marks: Start, Stop, Set next, Set mark, Remove mark")>
+	Public Property MarkButtonColor As Color
+		Get
+			Return mMarkButtonColor
+		End Get
+		Set(value As Color)
+			SetField(mMarkButtonColor, value, Function() MarkButtonColor)
+		End Set
+	End Property
+
+#End Region
+
+
+#Region " PlayingTextColor notifying property "
+
+	Private mPlayingTextColor As Color = Color.FromRgb(&HFF, &HFF, &HFF)
+
+
+	<Category("Brushes"), Description("Playing item text colour")>
+	Public Property PlayingTextColor As Color
+		Get
+			Return mPlayingTextColor
+		End Get
+		Set(value As Color)
+			SetField(mPlayingTextColor, value, Function() PlayingTextColor)
 		End Set
 	End Property
 
@@ -955,7 +1086,7 @@ Public Class SkinConfiguration
 
 #Region " NextBorder notifying property "
 
-	Private mNextBorder As Double
+	Private mNextBorder As Double = 2
 
 
 	<Category("Common Properties"), Description("Border thickness for next action")>
@@ -991,7 +1122,7 @@ Public Class SkinConfiguration
 
 #Region " ClockFontColor notifying property "
 
-	Private mClockFontColor As Color
+	Private mClockFontColor As Color = Color.FromRgb(&HEC, &HEC, &H3D)
 
 
 	<Category("Brushes"), Description("Large clock colour")>
@@ -1043,10 +1174,48 @@ Public Class SkinConfiguration
 #End Region
 
 
+#Region " HasUnsavedChanges read-only property "
+
+	Private mHasUnsavedChanges As Boolean
+
+
+	''' <summary>
+	''' True while a file is being loaded: its settings do not count as changes.
+	''' </summary>
+	Private mIsLoading As Boolean
+
+
+	''' <summary>
+	''' Whether a setting has changed since the skin was last loaded or saved.
+	''' </summary>
+	<DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
+	Public ReadOnly Property HasUnsavedChanges As Boolean
+		Get
+			Return mHasUnsavedChanges
+		End Get
+	End Property
+
+#End Region
+
+
+#Region " Event listeners "
+
+	''' <summary>
+	''' A setting changed outside a load: the skin has unsaved changes.
+	''' </summary>
+	Private Sub SettingChangedHandler(sender As Object, args As PropertyChangedEventArgs) Handles Me.PropertyChanged
+		If mIsLoading Then Return
+
+		mHasUnsavedChanges = True
+	End Sub
+
+#End Region
+
+
 #Region " Stream load / save operations "
 
 	''' <summary>
-	''' Save skin to a stream as XML.
+	''' Save skin to a stream as XML; the skin then has no unsaved changes.
 	''' </summary>
 	Public Sub Save(strm As Stream)
 		Dim xmlStr = Markup.XamlWriter.Save(Me).Replace(" ", vbCrLf & vbTab)
@@ -1054,24 +1223,126 @@ Public Class SkinConfiguration
 		Using strw As New StreamWriter(strm)
 			strw.Write(xmlStr)
 		End Using
+
+		mHasUnsavedChanges = False
 	End Sub
 
 
 	''' <summary>
-	''' Load skin from an XML stream.
+	''' Load skin from an XML stream. Every attribute that names a property is read; a colour the file lacks keeps the
+	''' default of a new skin, or, for a colour added later than the file, the colour drawn in its place before. The skin
+	''' then has no unsaved changes.
 	''' </summary>
-	Public Sub Load(strm As Stream)
-		Try
-			Dim skin = Markup.XamlReader.Load(strm)
+	''' <returns>The attributes that were ignored: unknown to this player, or with a value it cannot read.</returns>
+	''' <remarks>A file that is not a skin shows a message box and changes nothing.</remarks>
+	Public Function Load(strm As Stream) As IList(Of String)
+		Dim ignored As New List(Of String)()
+		Dim root As XElement
 
-			For Each pi In GetType(SkinConfiguration).GetProperties()
-				Dim readVal = pi.GetValue(skin)
-				pi.SetValue(Me, readVal)
+		Try
+			root = XDocument.Load(strm).Root
+			If root.Name.LocalName <> NameOf(SkinConfiguration) Then Throw New InvalidDataException("Not a skin file")
+
+		Catch ex As Exception When TypeOf ex Is XmlException OrElse TypeOf ex Is InvalidDataException
+			MessageBox.Show(ex.Message, "Loading skin")
+			Return ignored
+		End Try
+
+		Dim loaded As New SkinConfiguration()
+		Dim readNames As New HashSet(Of String)()
+
+		For Each attr In root.Attributes()
+			If attr.IsNamespaceDeclaration OrElse attr.Name.Namespace <> XNamespace.None Then Continue For
+
+			Dim name = attr.Name.LocalName
+
+			If TryReadProperty(loaded, name, attr.Value) Then
+				readNames.Add(name)
+			Else
+				ignored.Add(name)
+			End If
+		Next
+
+		SetLaterColors(loaded, readNames)
+
+		mIsLoading = True
+
+		Try
+			For Each pi In WritableProperties()
+				pi.SetValue(Me, pi.GetValue(loaded))
 			Next
+		Finally
+			mIsLoading = False
+		End Try
+
+		mHasUnsavedChanges = False
+
+		Return ignored
+	End Function
+
+#End Region
+
+
+#Region " Utility "
+
+	''' <summary>
+	''' The properties a skin file sets.
+	''' </summary>
+	Private Shared Function WritableProperties() As IEnumerable(Of Reflection.PropertyInfo)
+		Return GetType(SkinConfiguration).GetProperties().Where(Function(pi) pi.CanWrite AndAlso pi.GetIndexParameters().Length = 0)
+	End Function
+
+
+	''' <summary>
+	''' Set the property <paramref name="name"/> of <paramref name="skin"/> from its text in a skin file.
+	''' </summary>
+	''' <returns>False when there is no such property or the text is not a value of its type.</returns>
+	Private Shared Function TryReadProperty(skin As SkinConfiguration, name As String, text As String) As Boolean
+		Dim pi = WritableProperties().FirstOrDefault(Function(p) p.Name = name)
+		If pi Is Nothing Then Return False
+
+		Try
+			pi.SetValue(skin, TypeDescriptor.GetConverter(pi.PropertyType).ConvertFromInvariantString(text))
+			Return True
 
 		Catch ex As Exception
-			MessageBox.Show(ex.Message, "Loading skin")
+			' The type converters throw plain exceptions for text they cannot read
+			Return False
 		End Try
+	End Function
+
+
+	''' <summary>
+	''' A colour added to the skin after a file was saved takes the colour that was drawn in its place before.
+	''' </summary>
+	Private Shared Sub SetLaterColors(skin As SkinConfiguration, readNames As ICollection(Of String))
+		If Not readNames.Contains(NameOf(TimelineColor)) Then
+			skin.TimelineColor = skin.AttentionColor
+		End If
+
+		If Not readNames.Contains(NameOf(DelayReferenceColor)) Then
+			skin.DelayReferenceColor = skin.ActionButtonBackgroundColor
+		End If
+
+		If Not readNames.Contains(NameOf(EffectTargetColor)) Then
+			skin.EffectTargetColor = skin.EffectButtonBackgroundColor
+		End If
+
+		If Not readNames.Contains(NameOf(SwitchColor)) Then
+			skin.SwitchColor = skin.ActionButtonBackgroundColor
+		End If
+
+		If Not readNames.Contains(NameOf(MarkButtonColor)) Then
+			skin.MarkButtonColor = skin.SecondaryActionButtonColor
+		End If
+
+		If Not readNames.Contains(NameOf(SecondaryButtonFrameColor)) Then
+			skin.SecondaryButtonFrameColor = skin.ActionButtonFrameColor
+		End If
+
+		If Not readNames.Contains(NameOf(PlayingTextColor)) Then
+			skin.PlayingTextColor = skin.ActiveTextColor
+		End If
 	End Sub
 
 #End Region

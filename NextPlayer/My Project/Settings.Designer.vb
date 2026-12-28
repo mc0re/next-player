@@ -136,7 +136,19 @@ Partial Friend NotInheritable Class MySettings
             Me("DefaultFollowAction") = value
         End Set
     End Property
-    
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("After")>  _
+    Public Property AddPlace() As Global.NextPlayer.AddPlaces
+        Get
+            Return CType(Me("AddPlace"),Global.NextPlayer.AddPlaces)
+        End Get
+        Set
+            Me("AddPlace") = value
+        End Set
+    End Property
+
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
      Global.System.Configuration.DefaultSettingValueAttribute("4")>  _
@@ -148,7 +160,31 @@ Partial Friend NotInheritable Class MySettings
             Me("PowerPointUpdateInterval") = value
         End Set
     End Property
-    
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("30")>  _
+    Public Property VolumeBlendMilliseconds() As Integer
+        Get
+            Return CType(Me("VolumeBlendMilliseconds"),Integer)
+        End Get
+        Set
+            Me("VolumeBlendMilliseconds") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("20")>  _
+    Public Property StopFadeMilliseconds() As Integer
+        Get
+            Return CType(Me("StopFadeMilliseconds"),Integer)
+        End Get
+        Set
+            Me("StopFadeMilliseconds") = value
+        End Set
+    End Property
+
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
      Global.System.Configuration.DefaultSettingValueAttribute("True")>  _
@@ -210,7 +246,7 @@ Partial Friend NotInheritable Class MySettings
     
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("450")>  _
+     Global.System.Configuration.DefaultSettingValueAttribute("480")>  _
     Public Property SettingsWindowWidth() As Double
         Get
             Return CType(Me("SettingsWindowWidth"),Double)
@@ -318,7 +354,7 @@ Partial Friend NotInheritable Class MySettings
     
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("400")>  _
+     Global.System.Configuration.DefaultSettingValueAttribute("600")>  _
     Public Property AudioPositionWindowWidth() As Double
         Get
             Return CType(Me("AudioPositionWindowWidth"),Double)
@@ -330,7 +366,7 @@ Partial Friend NotInheritable Class MySettings
     
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("550")>  _
+     Global.System.Configuration.DefaultSettingValueAttribute("650")>  _
     Public Property AudioPositionWindowHeight() As Double
         Get
             Return CType(Me("AudioPositionWindowHeight"),Double)
@@ -385,6 +421,30 @@ Partial Friend NotInheritable Class MySettings
         End Get
         Set
             Me("AboutWindowHeight") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("True")>  _
+    Public Property ShowDelayReferenceIcons() As Boolean
+        Get
+            Return CType(Me("ShowDelayReferenceIcons"),Boolean)
+        End Get
+        Set
+            Me("ShowDelayReferenceIcons") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("False")>  _
+    Public Property KeepOutputsAwake() As Boolean
+        Get
+            Return CType(Me("KeepOutputsAwake"),Boolean)
+        End Get
+        Set
+            Me("KeepOutputsAwake") = value
         End Set
     End Property
 End Class

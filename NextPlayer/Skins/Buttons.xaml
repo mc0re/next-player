@@ -24,7 +24,19 @@
 		</Grid>
 	</DataTemplate>
 
-	
+
+	<!-- Text of a toggle: capital letters centred in the box -->
+	<DataTemplate x:Key="ToggleTextContentTemplate">
+		<Grid>
+			<Viewbox>
+				<TextBlock Style="{DynamicResource ToggleButtonTextStyle}"
+					Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ButtonBase}}}"
+					Text="{Binding Mode=OneWay}"/>
+			</Viewbox>
+		</Grid>
+	</DataTemplate>
+
+
 	<ControlTemplate x:Key="RoundButtonTemplate" TargetType="{x:Type Button}">
 		<Grid Margin="{TemplateBinding Margin}">
 			<Ellipse Fill="{TemplateBinding Background}"
@@ -99,11 +111,15 @@
 	</Style>
 
 
-	<!-- "Remove all marks": in the mark's colour while it is enabled, that is, while any mark exists. -->
+	<!-- "Remove all marks": in the mark's colour while it is enabled, that is, while any mark exists; its image then in
+	     the ink that contrasts with that fill. -->
 	<Style x:Key="RemoveAllMarksButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource RoundImageButtonStyle}">
+		<Setter Property="Content" Value="{DynamicResource RemoveAllMarksButtonImage}"/>
+
 		<Style.Triggers>
 			<Trigger Property="IsEnabled" Value="True">
 				<Setter Property="Background" Value="{DynamicResource PlayFromMarkButtonBackgroundBrush}"/>
+				<Setter Property="Content" Value="{DynamicResource RemoveAllMarksButtonInkImage}"/>
 			</Trigger>
 			<Trigger Property="IsPressed" Value="True">
 				<Setter Property="Background" Value="{DynamicResource ActionButtonPressedBackgroundBrush}"/>
@@ -112,7 +128,136 @@
 	</Style>
 
 
-	<!-- Assumption: is contained in a DataTemplate with DataType=PlayerAction. -->
+	<!-- A playing parallel file: its disc, smaller, inside a band of the playing colour, the window colour between them.
+	     Drawn at 30 x 30 and scaled to the button. -->
+	<ControlTemplate x:Key="ParallelPlayingFileTemplate" TargetType="{x:Type Button}">
+		<Grid Margin="{TemplateBinding Margin}">
+			<Viewbox>
+				<Grid Width="30" Height="30">
+					<Ellipse Fill="{DynamicResource PlayIndicatorBrush}"/>
+					<Ellipse Margin="4" Fill="{DynamicResource BackgroundBrush}"/>
+					<Ellipse Margin="5" Fill="{TemplateBinding Background}"/>
+
+					<Ellipse StrokeThickness="{TemplateBinding BorderThickness}"
+							 Stroke="{TemplateBinding BorderBrush}"/>
+
+					<ContentPresenter x:Name="contentPresenter" Margin="6"
+									  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+									  RecognizesAccessKey="True"/>
+				</Grid>
+			</Viewbox>
+		</Grid>
+
+		<ControlTemplate.Triggers>
+			<Trigger Property="IsMouseOver" Value="True">
+				<Setter Property="Opacity" TargetName="contentPresenter" Value="{StaticResource MouseOverOpacity}"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
+	<!-- A playing parallel effect: as a file, the band cut in four -->
+	<ControlTemplate x:Key="ParallelPlayingEffectTemplate" TargetType="{x:Type Button}">
+		<Grid Margin="{TemplateBinding Margin}">
+			<Viewbox>
+				<Grid Width="30" Height="30">
+					<Ellipse Fill="{DynamicResource PlayIndicatorBrush}"/>
+
+					<Rectangle Width="30" Height="3" Fill="{DynamicResource BackgroundBrush}" RenderTransformOrigin="0.5,0.5">
+						<Rectangle.RenderTransform>
+							<RotateTransform Angle="45"/>
+						</Rectangle.RenderTransform>
+					</Rectangle>
+
+					<Rectangle Width="30" Height="3" Fill="{DynamicResource BackgroundBrush}" RenderTransformOrigin="0.5,0.5">
+						<Rectangle.RenderTransform>
+							<RotateTransform Angle="-45"/>
+						</Rectangle.RenderTransform>
+					</Rectangle>
+
+					<Ellipse Margin="4" Fill="{DynamicResource BackgroundBrush}"/>
+					<Ellipse Margin="5" Fill="{TemplateBinding Background}"/>
+
+					<Ellipse StrokeThickness="{TemplateBinding BorderThickness}"
+							 Stroke="{TemplateBinding BorderBrush}"/>
+
+					<ContentPresenter x:Name="contentPresenter" Margin="6"
+									  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+									  RecognizesAccessKey="True"/>
+				</Grid>
+			</Viewbox>
+		</Grid>
+
+		<ControlTemplate.Triggers>
+			<Trigger Property="IsMouseOver" Value="True">
+				<Setter Property="Opacity" TargetName="contentPresenter" Value="{StaticResource MouseOverOpacity}"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
+	<!-- A paused parallel file: its disc, smaller, between two arcs of the playing colour (a pause sign), edged in the
+	     window colour. Drawn at 30 x 30 and scaled to the button. -->
+	<ControlTemplate x:Key="ParallelPausedFileTemplate" TargetType="{x:Type Button}">
+		<Grid Margin="{TemplateBinding Margin}">
+			<Viewbox>
+				<Grid Width="30" Height="30">
+					<Path Fill="{DynamicResource PlayIndicatorBrush}" Stroke="{DynamicResource BackgroundBrush}" StrokeThickness="1"
+						  Data="M 26.88,6.68 A 14.5,14.5 0 0 1 26.88,23.32 L 24.42,21.60 A 11.5,11.5 0 0 0 24.42,8.40 Z
+								M 3.12,23.32 A 14.5,14.5 0 0 1 3.12,6.68 L 5.58,8.40 A 11.5,11.5 0 0 0 5.58,21.60 Z"/>
+
+					<Ellipse Margin="4" Fill="{DynamicResource BackgroundBrush}"/>
+					<Ellipse Margin="5" Fill="{TemplateBinding Background}"
+							 StrokeThickness="{TemplateBinding BorderThickness}" Stroke="{TemplateBinding BorderBrush}"/>
+
+					<ContentPresenter x:Name="contentPresenter" Margin="6"
+									  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+									  RecognizesAccessKey="True"/>
+				</Grid>
+			</Viewbox>
+		</Grid>
+
+		<ControlTemplate.Triggers>
+			<Trigger Property="IsMouseOver" Value="True">
+				<Setter Property="Opacity" TargetName="contentPresenter" Value="{StaticResource MouseOverOpacity}"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
+	<!-- A paused parallel effect: as a file, each arc cut in two -->
+	<ControlTemplate x:Key="ParallelPausedEffectTemplate" TargetType="{x:Type Button}">
+		<Grid Margin="{TemplateBinding Margin}">
+			<Viewbox>
+				<Grid Width="30" Height="30">
+					<Path Fill="{DynamicResource PlayIndicatorBrush}" Stroke="{DynamicResource BackgroundBrush}" StrokeThickness="1"
+						  Data="M 26.88,6.68 A 14.5,14.5 0 0 1 29.47,14 L 26.46,14 A 11.5,11.5 0 0 0 24.42,8.40 Z
+								M 29.47,16 A 14.5,14.5 0 0 1 26.88,23.32 L 24.42,21.60 A 11.5,11.5 0 0 0 26.46,16 Z
+								M 0.53,14 A 14.5,14.5 0 0 1 3.12,6.68 L 5.58,8.40 A 11.5,11.5 0 0 0 3.54,14 Z
+								M 3.12,23.32 A 14.5,14.5 0 0 1 0.53,16 L 3.54,16 A 11.5,11.5 0 0 0 5.58,21.60 Z"/>
+
+					<Ellipse Margin="4" Fill="{DynamicResource BackgroundBrush}"/>
+					<Ellipse Margin="5" Fill="{TemplateBinding Background}"
+							 StrokeThickness="{TemplateBinding BorderThickness}" Stroke="{TemplateBinding BorderBrush}"/>
+
+					<ContentPresenter x:Name="contentPresenter" Margin="6"
+									  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+									  RecognizesAccessKey="True"/>
+				</Grid>
+			</Viewbox>
+		</Grid>
+
+		<ControlTemplate.Triggers>
+			<Trigger Property="IsMouseOver" Value="True">
+				<Setter Property="Opacity" TargetName="contentPresenter" Value="{StaticResource MouseOverOpacity}"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
+	<!-- Assumption: is contained in a DataTemplate with DataType=PlayerAction.
+	     Armed: a disc in the file colour, the digit in the contrasting ink; playing: the same in a band of the playing
+	     colour; paused: between two arcs of it; inactive: ring and digit in the row's text colour. -->
 	<Style x:Key="ParallelPlayFileButtonStyle" TargetType="{x:Type res:ParallelPlayButton}" BasedOn="{StaticResource RoundButtonStyle}">
 		<Setter Property="ContentTemplate" Value="{DynamicResource TextContentTemplate}"/>
 		<Setter Property="Command" Value="{DynamicResource PlayStopParallelCommand}"/>
@@ -122,22 +267,50 @@
         <Setter Property="Visibility" Value="{Binding HasParallelIndex, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"/>
 		<Setter Property="IsEnabled" Value="{Binding IsActiveParallel}"/>
 		<Setter Property="IsPlaying" Value="{Binding IsPlaying}"/>
+		<Setter Property="IsPaused" Value="{Binding IsPaused}"/>
 		<Setter Property="Content" Value="{Binding ParallelIndex}"/>
         <Setter Property="ToolTip" Value="Press to start / stop"/>
         <Setter Property="Background" Value="{DynamicResource ProducerButtonBackgroundBrush}"/>
+		<Setter Property="Foreground" Value="{DynamicResource ProducerInkBrush}"/>
 
 		<Style.Triggers>
 			<Trigger Property="IsPressed" Value="True">
 				<Setter Property="Background" Value="{DynamicResource ProducerButtonPressedBackgroundBrush}"/>
 			</Trigger>
 			<Trigger Property="IsPlaying" Value="True">
-				<Setter Property="Background" Value="{DynamicResource ButtonPlayingBackgroundBrush}"/>
+				<Setter Property="Template" Value="{DynamicResource ParallelPlayingFileTemplate}"/>
 			</Trigger>
+
+			<!-- A press while paused starts the parallel again from its start; "Resume" continues it -->
+			<Trigger Property="IsPaused" Value="True">
+				<Setter Property="Template" Value="{DynamicResource ParallelPausedFileTemplate}"/>
+				<Setter Property="ToolTip" Value="Paused: press to restart; Resume continues"/>
+			</Trigger>
+
 			<Trigger Property="IsEnabled" Value="False">
 				<Setter Property="Template" Value="{DynamicResource RoundButtonInactiveTemplate}"/>
-				<Setter Property="Background" Value="{DynamicResource ProducerPlainBrush}"/>
+				<Setter Property="Background" Value="{DynamicResource MainTextBrush}"/>
 				<Setter Property="BorderBrush" Value="Transparent"/>
 			</Trigger>
+
+			<!-- Inactive on the next or the selected row: in that row's text colour, the selected one's last -->
+			<MultiTrigger>
+				<MultiTrigger.Conditions>
+					<Condition Property="IsEnabled" Value="False"/>
+					<Condition Property="res:PlaylistItem.IsNextItem" Value="True"/>
+				</MultiTrigger.Conditions>
+
+				<Setter Property="Background" Value="{DynamicResource NextForegroundBrush}"/>
+			</MultiTrigger>
+
+			<MultiTrigger>
+				<MultiTrigger.Conditions>
+					<Condition Property="IsEnabled" Value="False"/>
+					<Condition Property="res:PlaylistItem.IsSelectedItem" Value="True"/>
+				</MultiTrigger.Conditions>
+
+				<Setter Property="Background" Value="{DynamicResource SelectedForegroundBrush}"/>
+			</MultiTrigger>
 		</Style.Triggers>
 	</Style>
 
@@ -145,15 +318,21 @@
 	<!-- Assumption: is contained in a DataTemplate with DataType=PlayerAction. -->
 	<Style x:Key="ParallelPlayEffectButtonStyle" TargetType="{x:Type res:ParallelPlayButton}" BasedOn="{StaticResource ParallelPlayFileButtonStyle}">
 		<Setter Property="Background" Value="{DynamicResource EffectButtonBackgroundBrush}"/>
+		<Setter Property="Foreground" Value="{DynamicResource EffectInkBrush}"/>
 
 		<Style.Triggers>
 			<Trigger Property="IsPressed" Value="True">
 				<Setter Property="Background" Value="{DynamicResource EffectButtonPressedBackgroundBrush}"/>
 			</Trigger>
+			<Trigger Property="IsPlaying" Value="True">
+				<Setter Property="Template" Value="{DynamicResource ParallelPlayingEffectTemplate}"/>
+			</Trigger>
+			<Trigger Property="IsPaused" Value="True">
+				<Setter Property="Template" Value="{DynamicResource ParallelPausedEffectTemplate}"/>
+			</Trigger>
+			<!-- Again after the playing and paused templates; the colours of the inactive look come from the file style -->
 			<Trigger Property="IsEnabled" Value="False">
 				<Setter Property="Template" Value="{DynamicResource RoundButtonInactiveTemplate}"/>
-				<Setter Property="Background" Value="{DynamicResource EffectPlainBrush}"/>
-				<Setter Property="BorderBrush" Value="Transparent"/>
 			</Trigger>
 		</Style.Triggers>
 	</Style>
@@ -191,7 +370,7 @@
 	-->
 	<Style x:Key="RectButtonStyle" TargetType="{x:Type ButtonBase}">
 		<Setter Property="Background" Value="{DynamicResource RectButtonBackgroundBrush}"/>
-		<Setter Property="BorderBrush" Value="{DynamicResource ButtonFrameBrush}"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource RectButtonFrameBrush}"/>
 		<Setter Property="BorderThickness" Value="1"/>
 		<Setter Property="Foreground" Value="{DynamicResource RectButtonTextBrush}"/>
 		<Setter Property="Template" Value="{DynamicResource RectButtonTemplate}"/>
@@ -216,39 +395,70 @@
 	</Style>
 
 
+	<!-- "Set mark", "Remove mark": the images in the mark's colour on the back of the mark buttons -->
+	<Style x:Key="MarkButtonStyle" TargetType="{x:Type ButtonBase}" BasedOn="{StaticResource SquareImageButtonStyle}">
+		<Setter Property="Background" Value="{DynamicResource MarkButtonBackgroundBrush}"/>
+
+		<Style.Triggers>
+			<Trigger Property="IsPressed" Value="True">
+				<Setter Property="Background" Value="{DynamicResource MarkButtonPressedBackgroundBrush}"/>
+			</Trigger>
+		</Style.Triggers>
+	</Style>
+
+
+	<!-- Flat switch: frame and image in its colour (BorderBrush; the images draw in their group's brush). On, it is
+	     filled with that colour and its content drawn over the fill in the contrasting ink (Foreground). -->
 	<ControlTemplate x:Key="ToggleSettingButtonTemplate" TargetType="{x:Type ToggleButton}">
 		<Grid Margin="{TemplateBinding Margin}">
-			<Border Background="{TemplateBinding Background}"
+			<Border x:Name="Fill"
+					Background="{TemplateBinding Background}"
 					BorderThickness="{TemplateBinding BorderThickness}"
 					BorderBrush="{TemplateBinding BorderBrush}"/>
 
-			<ContentPresenter x:Name="contentPresenter"
-                              HorizontalAlignment="Stretch"
-                              RecognizesAccessKey="True"
-                              SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"
-                              VerticalAlignment="Stretch"
-                              Width="{Binding ActualHeight, RelativeSource={RelativeSource Self}}"/>
+			<Border x:Name="ContentBox"
+					Background="Transparent"
+					Width="{Binding ActualHeight, RelativeSource={RelativeSource Self}}">
+
+				<ContentPresenter x:Name="contentPresenter"
+								  RecognizesAccessKey="True"
+								  SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+			</Border>
+
+			<Rectangle x:Name="InvertedContent"
+					   Visibility="Collapsed"
+					   Fill="{TemplateBinding Foreground}"
+					   Width="{Binding ActualWidth, ElementName=ContentBox}">
+
+				<Rectangle.OpacityMask>
+					<VisualBrush Visual="{Binding ElementName=ContentBox}"/>
+				</Rectangle.OpacityMask>
+			</Rectangle>
 		</Grid>
+
+		<ControlTemplate.Triggers>
+			<Trigger Property="IsChecked" Value="True">
+				<Setter TargetName="Fill" Property="Background" Value="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}}"/>
+				<Setter TargetName="InvertedContent" Property="Visibility" Value="Visible"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
 	</ControlTemplate>
 
 
+	<!-- Switches that are no timeline, delay reference or effect target -->
 	<Style x:Key="ToggleImageSettingButtonStyle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource {x:Type ToggleButton}}">
 		<Setter Property="Template" Value="{DynamicResource ToggleSettingButtonTemplate}"/>
 		<Setter Property="ContentTemplate" Value="{DynamicResource ImageButtonContentTemplate}"/>
 		<Setter Property="Margin" Value="1"/>
 		<Setter Property="Padding" Value="5"/>
 		<Setter Property="BorderThickness" Value="1"/>
-		<Setter Property="BorderBrush" Value="{DynamicResource ActionButtonPlainBrush}"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource SwitchBrush}"/>
 		<Setter Property="Background" Value="Transparent"/>
-		<Setter Property="Foreground" Value="{DynamicResource ActionButtonPlainBrush}"/>
+		<Setter Property="Foreground" Value="{DynamicResource SwitchInkBrush}"/>
 		<Setter Property="Width" Value="{Binding ActualHeight, RelativeSource={RelativeSource Self}}"/>
 		<Setter Property="Height" Value="32"/>
-		
-		<Style.Triggers>
-			<Trigger Property="IsChecked" Value="True">
-				<Setter Property="Background" Value="{DynamicResource FrameBrush}"/>
-			</Trigger>
 
+		<Style.Triggers>
 			<Trigger Property="IsEnabled" Value="False">
 				<Setter Property="Opacity" Value="{StaticResource DisabledElementOpacity}"/>
 			</Trigger>
@@ -256,22 +466,120 @@
 	</Style>
 
 
-	<Style x:Key="ToggleTextButtonStyle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource RectButtonStyle}">
-		<Setter Property="Height" Value="26"/>
-		<Setter Property="Width" Value="{Binding ActualHeight, RelativeSource={RelativeSource Self}}"/>
-		
-		<Style.Triggers>
-			<Trigger Property="IsChecked" Value="True">
-				<Setter Property="Background" Value="{DynamicResource RectButtonPressedBackgroundBrush}"/>
-			</Trigger>
-		</Style.Triggers>
+	<Style x:Key="TimelineSwitchStyle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource ToggleImageSettingButtonStyle}">
+		<Setter Property="BorderBrush" Value="{DynamicResource TimelineBrush}"/>
+		<Setter Property="Foreground" Value="{DynamicResource TimelineInkBrush}"/>
 	</Style>
 
 
-	<Style x:Key="ToggleImageButtonStyle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource SquareImageButtonStyle}">
-		<Style.Triggers>
+	<Style x:Key="DelayReferenceSwitchStyle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource ToggleImageSettingButtonStyle}">
+		<Setter Property="BorderBrush" Value="{DynamicResource DelayReferenceBrush}"/>
+		<Setter Property="Foreground" Value="{DynamicResource DelayReferenceInkBrush}"/>
+	</Style>
+
+
+	<Style x:Key="EffectTargetSwitchStyle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource ToggleImageSettingButtonStyle}">
+		<Setter Property="BorderBrush" Value="{DynamicResource EffectTargetBrush}"/>
+		<Setter Property="Foreground" Value="{DynamicResource EffectTargetInkBrush}"/>
+	</Style>
+
+
+	<!-- Text of a flat switch: capital letters centred in the box, in the switch's colour -->
+	<DataTemplate x:Key="FlatToggleTextContentTemplate">
+		<Grid Margin="{Binding Padding, RelativeSource={RelativeSource AncestorType={x:Type ButtonBase}}}">
+			<Viewbox>
+				<TextBlock Style="{DynamicResource ToggleButtonTextStyle}"
+					Foreground="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType={x:Type ButtonBase}}}"
+					Text="{Binding Mode=OneWay}"/>
+			</Viewbox>
+		</Grid>
+	</DataTemplate>
+
+
+	<!-- Flat switch with text: the axis X Y Z, the view of the position editor, "B" / "I" of the skin editor -->
+	<Style x:Key="ToggleTextButtonStyle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource ToggleImageSettingButtonStyle}">
+		<Setter Property="ContentTemplate" Value="{DynamicResource FlatToggleTextContentTemplate}"/>
+		<Setter Property="Margin" Value="0"/>
+		<Setter Property="Padding" Value="3"/>
+		<Setter Property="Height" Value="26"/>
+	</Style>
+
+
+	<!-- Raised toggle with a frame. On, it lights up: filled with ToggleLook.LitBackground, its content drawn over the
+	     fill in the toggle's own background. Disabled, the content fades; on and disabled, the whole box. -->
+	<ControlTemplate x:Key="ToggleRectButtonTemplate" TargetType="{x:Type ToggleButton}">
+		<Grid>
+			<Border x:Name="Bd"
+					BorderThickness="{TemplateBinding BorderThickness}"
+					BorderBrush="{TemplateBinding BorderBrush}"
+					Background="{TemplateBinding Background}"
+					SnapsToDevicePixels="True">
+
+				<Grid>
+					<Border x:Name="ContentBox" Background="Transparent">
+						<ContentPresenter x:Name="contentPresenter"
+										  Margin="{TemplateBinding Padding}"
+										  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+										  RecognizesAccessKey="True"
+										  SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"
+										  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+					</Border>
+
+					<Rectangle x:Name="InvertedContent"
+							   Visibility="Collapsed"
+							   Fill="{TemplateBinding Background}">
+
+						<Rectangle.OpacityMask>
+							<VisualBrush Visual="{Binding ElementName=ContentBox}"/>
+						</Rectangle.OpacityMask>
+					</Rectangle>
+				</Grid>
+			</Border>
+		</Grid>
+
+		<ControlTemplate.Triggers>
+			<Trigger Property="IsMouseOver" Value="True">
+				<Setter Property="Opacity" TargetName="contentPresenter" Value="{StaticResource MouseOverOpacity}"/>
+			</Trigger>
+			<Trigger Property="IsEnabled" Value="False">
+				<Setter Property="Opacity" TargetName="contentPresenter" Value="{StaticResource DisabledTextOpacity}"/>
+			</Trigger>
 			<Trigger Property="IsChecked" Value="True">
-				<Setter Property="Background" Value="{DynamicResource RectButtonPressedBackgroundBrush}"/>
+				<Setter TargetName="Bd" Property="Background" Value="{Binding Path=(res:ToggleLook.LitBackground), RelativeSource={RelativeSource TemplatedParent}}"/>
+				<Setter TargetName="InvertedContent" Property="Visibility" Value="Visible"/>
+			</Trigger>
+
+			<!-- On and disabled: dimmed as a whole; the content keeps its colour, since faded content could hardly be
+			     told from the fill -->
+			<MultiTrigger>
+				<MultiTrigger.Conditions>
+					<Condition Property="IsChecked" Value="True"/>
+					<Condition Property="IsEnabled" Value="False"/>
+				</MultiTrigger.Conditions>
+
+				<Setter TargetName="Bd" Property="Opacity" Value="{StaticResource DisabledElementOpacity}"/>
+				<Setter TargetName="contentPresenter" Property="Opacity" Value="1"/>
+			</MultiTrigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
+	<!-- Raised toggle with an image ("Test channel"); on, lit with its symbol colour -->
+	<Style x:Key="ToggleImageButtonStyle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource SquareImageButtonStyle}">
+		<Setter Property="Template" Value="{DynamicResource ToggleRectButtonTemplate}"/>
+		<Setter Property="res:ToggleLook.LitBackground" Value="{DynamicResource RectButtonLitBackgroundBrush}"/>
+	</Style>
+
+
+	<!-- "Start", "Stop", "Set next": the images in the playing colour on the back of the mark buttons; on, lit with the
+	     playing colour -->
+	<Style x:Key="MarkToggleButtonStyle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource ToggleImageButtonStyle}">
+		<Setter Property="Background" Value="{DynamicResource MarkButtonBackgroundBrush}"/>
+		<Setter Property="res:ToggleLook.LitBackground" Value="{DynamicResource PlayIndicatorLitBackgroundBrush}"/>
+
+		<Style.Triggers>
+			<Trigger Property="IsPressed" Value="True">
+				<Setter Property="Background" Value="{DynamicResource MarkButtonPressedBackgroundBrush}"/>
 			</Trigger>
 		</Style.Triggers>
 	</Style>

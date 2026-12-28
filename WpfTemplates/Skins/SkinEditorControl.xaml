@@ -38,7 +38,7 @@
 				<Border Background="{Binding EditedColor, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ColorToWpfColorConverter}}"/>
 			</Border>
 
-			<xctk:ColorPicker Style="{DynamicResource ColorPickerStyle}"
+			<xctk:ColorPicker x:Name="PART_ColorPicker" Style="{DynamicResource ColorPickerStyle}"
 							  Visibility="{TemplateBinding EditMode, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=Edit}"
 							  SelectedColor="{Binding EditedColor, RelativeSource={RelativeSource TemplatedParent}}"/>
 		</Grid>
@@ -60,6 +60,7 @@
 				<ColumnDefinition Width="Auto" SharedSizeGroup="FgColor"/>
 				<ColumnDefinition Width="Auto" SharedSizeGroup="Weight"/>
 				<ColumnDefinition Width="Auto" SharedSizeGroup="Style"/>
+				<ColumnDefinition Width="Auto" SharedSizeGroup="Preview"/>
 			</Grid.ColumnDefinitions>
 
 			<TextBlock Style="{DynamicResource MainTextStyle}"
@@ -78,11 +79,11 @@
 									EditMode="{TemplateBinding FrameColorEditMode}"/>
 			
 			<res:ColorEditorControl Grid.Column="3" Style="{DynamicResource ColorEditorStyle}"
-									Description="Text"
+									Description="Colour"
 									EditedColor="{Binding ForeColor, RelativeSource={RelativeSource TemplatedParent}}"
 									EditMode="{TemplateBinding ForeColorEditMode}"/>
 
-			<!-- Bold button (ToggleImageSettingButtonStyle?) -->
+			<!-- Bold: a flat text switch; its text in the switch's colour (BorderBrush), drawn in the ink when on -->
 			<ToggleButton Grid.Column="4" Style="{DynamicResource ToggleTextButtonStyle}"
 						  ToolTip="Bold"
 						  Visibility="{TemplateBinding EditFontMode, Converter={StaticResource EnumToCollapsedVisibleConverter}, ConverterParameter=Hide}"
@@ -92,15 +93,19 @@
 
 				<ToggleButton.ContentTemplate>
 					<DataTemplate>
-						<TextBlock Style="{DynamicResource ButtonTextStyle}"
-								   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ButtonBase}}}"
-								   FontWeight="Bold" FontStyle="Normal"
-								   Text="B"/>
+						<Grid Margin="{Binding Padding, RelativeSource={RelativeSource AncestorType={x:Type ButtonBase}}}">
+							<Viewbox>
+								<TextBlock Style="{DynamicResource ToggleButtonTextStyle}"
+										   Foreground="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType={x:Type ButtonBase}}}"
+										   FontWeight="Bold" FontStyle="Normal"
+										   Text="B"/>
+							</Viewbox>
+						</Grid>
 					</DataTemplate>
 				</ToggleButton.ContentTemplate>
 			</ToggleButton>
 
-			<!-- Italic button (ToggleImageSettingButtonStyle?) -->
+			<!-- Italic: as bold -->
 			<ToggleButton Grid.Column="5" Style="{DynamicResource ToggleTextButtonStyle}"
 						  Content="I" ToolTip="Italic"
 						  Visibility="{TemplateBinding EditFontMode, Converter={StaticResource EnumToCollapsedVisibleConverter}, ConverterParameter=Hide}"
@@ -110,13 +115,21 @@
 
 				<ToggleButton.ContentTemplate>
 					<DataTemplate>
-						<TextBlock Style="{DynamicResource ButtonTextStyle}"
-								   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ButtonBase}}}"
-								   FontWeight="Normal" FontStyle="Italic"
-								   Text="I"/>
+						<Grid Margin="{Binding Padding, RelativeSource={RelativeSource AncestorType={x:Type ButtonBase}}}">
+							<Viewbox>
+								<TextBlock Style="{DynamicResource ToggleButtonTextStyle}"
+										   Foreground="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType={x:Type ButtonBase}}}"
+										   FontWeight="Normal" FontStyle="Italic"
+										   Text="I"/>
+							</Viewbox>
+						</Grid>
 					</DataTemplate>
 				</ToggleButton.ContentTemplate>
 			</ToggleButton>
+
+			<!-- Samples of the row's colours on the surfaces they are drawn on -->
+			<ContentPresenter Grid.Column="6" Margin="10,0,0,0" VerticalAlignment="Center"
+							  Content="{TemplateBinding Preview}"/>
 		</Grid>
 	</ControlTemplate>
 
@@ -130,11 +143,176 @@
 	</Style>
 
 
+	<!-- The letter "A" in the row's weight and style -->
+	<ControlTemplate x:Key="SkinPreviewTextTileTemplate" TargetType="{x:Type ContentControl}">
+		<Border Background="{TemplateBinding Background}"
+				BorderBrush="{TemplateBinding BorderBrush}"
+				BorderThickness="{TemplateBinding BorderThickness}">
+
+			<Viewbox StretchDirection="DownOnly">
+				<TextBlock Style="{DynamicResource MainTextStyle}"
+						   Foreground="{TemplateBinding Foreground}"
+						   FontWeight="{Binding EditedWeight, RelativeSource={RelativeSource AncestorType={x:Type res:FontEditorControl}}}"
+						   FontStyle="{Binding EditedStyle, RelativeSource={RelativeSource AncestorType={x:Type res:FontEditorControl}}}"
+						   Text="A"/>
+			</Viewbox>
+		</Border>
+	</ControlTemplate>
+
+
+	<!-- A block for lines, areas and images; BorderBrush outlines the block -->
+	<ControlTemplate x:Key="SkinPreviewBarTileTemplate" TargetType="{x:Type ContentControl}">
+		<Border Background="{TemplateBinding Background}">
+			<Border Width="10" Height="6"
+					Background="{TemplateBinding Foreground}"
+					BorderBrush="{TemplateBinding BorderBrush}"
+					BorderThickness="{TemplateBinding BorderThickness}"/>
+		</Border>
+	</ControlTemplate>
+
+
+	<!-- A block over the played part of a file (left half) and of an effect (right half) -->
+	<ControlTemplate x:Key="SkinPreviewPlayedBarTileTemplate" TargetType="{x:Type ContentControl}">
+		<Grid>
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="*"/>
+				<ColumnDefinition Width="*"/>
+			</Grid.ColumnDefinitions>
+
+			<Rectangle Fill="{DynamicResource ProducerPlainBrush}"/>
+			<Rectangle Grid.Column="1" Fill="{DynamicResource EffectPlainBrush}"/>
+
+			<Border Grid.ColumnSpan="2" Width="10" Height="6" Background="{TemplateBinding Foreground}"/>
+		</Grid>
+	</ControlTemplate>
+
+
+	<!-- The image given as Content -->
+	<ControlTemplate x:Key="SkinPreviewImageTileTemplate" TargetType="{x:Type ContentControl}">
+		<Border Background="{TemplateBinding Background}">
+			<Image Width="12" Height="12" Source="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"/>
+		</Border>
+	</ControlTemplate>
+
+
+	<!-- A round button filled with Foreground; its content fades while disabled, as RoundButtonTemplate does -->
+	<ControlTemplate x:Key="SkinPreviewRoundTileTemplate" TargetType="{x:Type ContentControl}">
+		<Border Background="{TemplateBinding Background}">
+			<Grid Width="16" Height="16">
+				<Ellipse Fill="{TemplateBinding Foreground}" Stroke="{DynamicResource ButtonFrameBrush}" StrokeThickness="1"/>
+
+				<TextBlock x:Name="Sample" Style="{DynamicResource ButtonTextStyle}"
+						   Foreground="{DynamicResource ButtonTextBrush}" FontSize="10"
+						   Text="A"/>
+			</Grid>
+		</Border>
+
+		<ControlTemplate.Triggers>
+			<Trigger Property="IsEnabled" Value="False">
+				<Setter TargetName="Sample" Property="Opacity" Value="{DynamicResource DisabledTextOpacity}"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
+	<!-- A square button filled with Foreground, with the image given as Content or else a letter; its content fades
+	     while disabled, as RectButtonTemplate does -->
+	<ControlTemplate x:Key="SkinPreviewSquareTileTemplate" TargetType="{x:Type ContentControl}">
+		<Border Background="{TemplateBinding Background}">
+			<Border Width="16" Height="16"
+					Background="{TemplateBinding Foreground}"
+					BorderBrush="{DynamicResource RectButtonFrameBrush}" BorderThickness="1">
+
+				<Grid x:Name="Sample">
+					<Image x:Name="SampleImage" Width="12" Height="12"
+						   Source="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"/>
+
+					<TextBlock x:Name="SampleText" Style="{DynamicResource ButtonTextStyle}"
+							   Foreground="{DynamicResource RectButtonTextBrush}" FontSize="10"
+							   Visibility="Collapsed"
+							   Text="A"/>
+				</Grid>
+			</Border>
+		</Border>
+
+		<ControlTemplate.Triggers>
+			<Trigger Property="Content" Value="{x:Null}">
+				<Setter TargetName="SampleImage" Property="Visibility" Value="Collapsed"/>
+				<Setter TargetName="SampleText" Property="Visibility" Value="Visible"/>
+			</Trigger>
+			<Trigger Property="IsEnabled" Value="False">
+				<Setter TargetName="Sample" Property="Opacity" Value="{DynamicResource DisabledTextOpacity}"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
+	<!-- A tile: not a control the user works with -->
+	<Style x:Key="SkinPreviewTileStyle" TargetType="{x:Type ContentControl}">
+		<Setter Property="Width" Value="16"/>
+		<Setter Property="Height" Value="20"/>
+		<Setter Property="HorizontalAlignment" Value="Left"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+		<Setter Property="Focusable" Value="False"/>
+		<Setter Property="IsTabStop" Value="False"/>
+		<Setter Property="Background" Value="{DynamicResource BackgroundBrush}"/>
+		<Setter Property="BorderThickness" Value="0"/>
+		<Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+		<Setter Property="Template" Value="{DynamicResource SkinPreviewTextTileTemplate}"/>
+	</Style>
+
+
+	<Style x:Key="SkinPreviewTextTileStyle" TargetType="{x:Type ContentControl}" BasedOn="{StaticResource SkinPreviewTileStyle}"/>
+
+
+	<Style x:Key="SkinPreviewBarTileStyle" TargetType="{x:Type ContentControl}" BasedOn="{StaticResource SkinPreviewTileStyle}">
+		<Setter Property="Template" Value="{DynamicResource SkinPreviewBarTileTemplate}"/>
+	</Style>
+
+
+	<Style x:Key="SkinPreviewPlayedBarTileStyle" TargetType="{x:Type ContentControl}" BasedOn="{StaticResource SkinPreviewTileStyle}">
+		<Setter Property="Template" Value="{DynamicResource SkinPreviewPlayedBarTileTemplate}"/>
+	</Style>
+
+
+	<Style x:Key="SkinPreviewImageTileStyle" TargetType="{x:Type ContentControl}" BasedOn="{StaticResource SkinPreviewTileStyle}">
+		<Setter Property="Template" Value="{DynamicResource SkinPreviewImageTileTemplate}"/>
+	</Style>
+
+
+	<Style x:Key="SkinPreviewRoundTileStyle" TargetType="{x:Type ContentControl}" BasedOn="{StaticResource SkinPreviewTileStyle}">
+		<Setter Property="Template" Value="{DynamicResource SkinPreviewRoundTileTemplate}"/>
+	</Style>
+
+
+	<Style x:Key="SkinPreviewSquareTileStyle" TargetType="{x:Type ContentControl}" BasedOn="{StaticResource SkinPreviewTileStyle}">
+		<Setter Property="Template" Value="{DynamicResource SkinPreviewSquareTileTemplate}"/>
+	</Style>
+
+
+	<!-- A real control shown as a sample: the border carries the tool tip, the control takes no input -->
+	<Style x:Key="SkinPreviewControlTileStyle" TargetType="{x:Type Border}">
+		<Setter Property="Height" Value="20"/>
+		<Setter Property="MinWidth" Value="16"/>
+		<Setter Property="Padding" Value="1"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+		<Setter Property="Background" Value="{DynamicResource BackgroundBrush}"/>
+		<Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+	</Style>
+
+
+	<!-- The samples of a row, side by side -->
+	<Style x:Key="SkinPreviewPanelStyle" TargetType="{x:Type StackPanel}">
+		<Setter Property="Orientation" Value="Horizontal"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+
+
 	<ControlTemplate x:Key="SkinEditorTemplate" TargetType="{x:Type res:SkinEditorControl}">
 		<StackPanel Grid.IsSharedSizeScope="True"
 					DataContext="{TemplateBinding Skin}" d:DataContext="{d:DesignInstance res:SkinConfiguration}">
 
-			<GroupBox Header="General settings" Style="{DynamicResource GroupBoxStyle}">
+			<GroupBox Header="Window" Style="{DynamicResource GroupBoxStyle}">
 				<StackPanel>
 					<res:FontEditorControl Description="Window and main text"
 										   BackColor="{Binding MainBackgroundColor}"
@@ -142,37 +320,74 @@
 										   ForeColor="{Binding MainTextColor}"
 										   EditFontMode="Edit"
 										   EditedWeight="{Binding MainFontWeight}"
-										   EditedStyle="{Binding MainFontStyle}"/>
-					
-					<res:FontEditorControl Description="Main action buttons"
-										   BackColor="{Binding ActionButtonBackgroundColor}"
-										   FrameColor="{Binding ActionButtonFrameColor}" FrameColorEditMode="Edit"
-										   ForeColor="{Binding ActionButtonTextColor}"
-										   EditFontMode="ReadOnly"
-										   EditedWeight="Bold"
-										   EditedStyle="Normal"/>
-					
-					<res:FontEditorControl Description="Secondary action buttons"
-										   BackColor="{Binding SecondaryActionButtonColor}"
-										   FrameColor="{Binding ActionButtonFrameColor}" FrameColorEditMode="ReadOnly"
-										   ForeColor="{Binding SecondaryButtonTextColor}"
-										   EditFontMode="ReadOnly"
-										   EditedWeight="Bold"
-										   EditedStyle="Normal"/>
-					
-					<res:FontEditorControl Description="Graphical elements"
-										   BackColor="{Binding GraphicsColor}"
-										   FrameColor="{Binding GraphicsFrameColor}" FrameColorEditMode="Edit"
-										   ForeColor="{Binding GraphicsMarkColor}"/>
-					
-					<res:FontEditorControl Description="Playing indicator"
-										   BackColorEditMode="Hide"
-										   ForeColor="{Binding PlayIndicatorColor}"/>
+										   EditedStyle="{Binding MainFontStyle}">
 
-					<res:FontEditorControl Description="&quot;Play from here&quot; mark"
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Foreground="{DynamicResource MainTextBrush}"
+												BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1"
+												ToolTip="Text on the window, with the frame colour"/>
+
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="Parallel button that cannot start: ring and digit in the row's text colour">
+									<res:ParallelPlayButton Style="{DynamicResource ParallelPlayFileButtonStyle}"
+															Margin="0" Height="18" Command="{x:Null}" Content="1"
+															Visibility="Visible" IsEnabled="False"
+															IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
+					<res:FontEditorControl Description="Disabled text"
 										   BackColorEditMode="Hide"
-										   ForeColor="{Binding PlayFromMarkColor}"
-										   ToolTip="Line, flag and time of the mark; the &quot;Remove all marks&quot; button while marks exist"/>
+										   ForeColor="{Binding DisabledTextColor}">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Foreground="{DynamicResource DisabledTextBrush}"
+												ToolTip="Disabled text and check marks"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
+					<res:FontEditorControl Description="Failed file"
+										   BackColorEditMode="Hide"
+										   ForeColor="{Binding AttentionColor}"
+										   EditFontMode="Edit"
+										   EditedWeight="{Binding FailedFontWeight}"
+										   EditedStyle="{Binding FailedFontStyle}"
+										   ToolTip="Name of a file that could not be loaded and its warning triangle; nothing else">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Foreground="{DynamicResource AttentionBrush}"
+												ToolTip="Name of a failed file"/>
+								<ContentControl Style="{DynamicResource SkinPreviewImageTileStyle}"
+												Content="{DynamicResource EffectTargetsWarningImage}"
+												ToolTip="Warning triangle of a failed file"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
+					<res:FontEditorControl Description="Large clock"
+										   BackColorEditMode="Hide"
+										   ForeColor="{Binding ClockFontColor}"
+										   EditFontMode="Edit"
+										   EditedWeight="{Binding ClockFontWeight}"
+										   EditedStyle="{Binding ClockFontStyle}">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Foreground="{DynamicResource ClockFontBrush}"
+												ToolTip="Large clock"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
 				</StackPanel>
 			</GroupBox>
 
@@ -183,104 +398,498 @@
 										   ForeColor="{Binding SectionHeaderColor}"
 										   EditFontMode="Edit"
 										   EditedWeight="{Binding SectionHeaderFontWeight}"
-										   EditedStyle="{Binding SectionHeaderFontStyle}"/>
-					
+										   EditedStyle="{Binding SectionHeaderFontStyle}">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Foreground="{DynamicResource SectionHeaderBrush}"
+												ToolTip="Section header"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
 					<res:FontEditorControl Description="Group and item header"
 										   BackColorEditMode="Hide"
 										   ForeColor="{Binding ActionHeaderColor}"
 										   EditFontMode="Edit"
 										   EditedWeight="{Binding ActionHeaderFontWeight}"
-										   EditedStyle="{Binding ActionHeaderFontStyle}"/>
-					
+										   EditedStyle="{Binding ActionHeaderFontStyle}">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Foreground="{DynamicResource ActionHeaderBrush}"
+												ToolTip="Group and item header"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
 					<res:FontEditorControl Description="Column header"
 										   BackColorEditMode="Hide"
 										   ForeColor="{Binding ColumnHeaderColor}"
 										   EditFontMode="Edit"
 										   EditedWeight="{Binding ColumnHeaderFontWeight}"
-										   EditedStyle="{Binding ColumnHeaderFontStyle}"/>
-					
+										   EditedStyle="{Binding ColumnHeaderFontStyle}">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Foreground="{DynamicResource ColumnHeaderBrush}"
+												ToolTip="Column header"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
 					<res:FontEditorControl Description="Item header"
 										   BackColorEditMode="Hide"
 										   ForeColor="{Binding ItemHeaderColor}"
 										   EditFontMode="Edit"
 										   EditedWeight="{Binding ItemHeaderFontWeight}"
-										   EditedStyle="{Binding ItemHeaderFontStyle}"/>
+										   EditedStyle="{Binding ItemHeaderFontStyle}">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Foreground="{DynamicResource ItemHeaderBrush}"
+												ToolTip="Item header"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
 				</StackPanel>
 			</GroupBox>
 
-			<GroupBox Header="Action types" Style="{DynamicResource GroupBoxStyle}">
+			<GroupBox Header="Buttons" Style="{DynamicResource GroupBoxStyle}">
 				<StackPanel>
-					<res:FontEditorControl Description="Producer"
-										   BackColorEditMode="Hide"
-										   ForeColor="{Binding ProducerColor}"/>
-					
-					<res:FontEditorControl Description="Effect"
-										   BackColorEditMode="Hide"
-										   ForeColor="{Binding EffectButtonBackgroundColor}"/>
-					
-					<res:FontEditorControl Description="Comment"
-										   BackColorEditMode="Hide"
-										   ForeColor="{Binding CommentTextColor}"
-										   EditFontMode="Edit"
-										   EditedWeight="{Binding CommentFontWeight}"
-										   EditedStyle="{Binding CommentFontStyle}"/>
-					
-					<res:FontEditorControl Description="Attention elements"
-										   BackColorEditMode="Hide"
-										   ForeColor="{Binding AttentionColor}"
-										   EditFontMode="Edit"
-										   EditedWeight="{Binding FailedFontWeight}"
-										   EditedStyle="{Binding FailedFontStyle}"/>
+					<res:FontEditorControl Description="Main buttons"
+										   BackColor="{Binding ActionButtonBackgroundColor}"
+										   FrameColor="{Binding ActionButtonFrameColor}" FrameColorEditMode="Edit"
+										   ForeColor="{Binding ActionButtonTextColor}"
+										   ToolTip="Round buttons: back, frame and symbol">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewRoundTileStyle}"
+												Foreground="{DynamicResource ActionButtonBackgroundBrush}"
+												ToolTip="Round button"/>
+								<ContentControl Style="{DynamicResource SkinPreviewRoundTileStyle}"
+												Foreground="{DynamicResource ActionButtonBackgroundBrush}"
+												IsEnabled="False"
+												ToolTip="Round button, disabled"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
+					<res:FontEditorControl Description="Secondary buttons"
+										   BackColor="{Binding SecondaryActionButtonColor}"
+										   FrameColor="{Binding SecondaryButtonFrameColor}" FrameColorEditMode="Edit"
+										   ForeColor="{Binding SecondaryButtonTextColor}"
+										   ToolTip="Square buttons: back, frame and image; a square toggle that is on is lit with the image colour">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewSquareTileStyle}"
+												Foreground="{DynamicResource RectButtonBackgroundBrush}"
+												Content="{DynamicResource OpenFileImage}"
+												ToolTip="Square button"/>
+								<ContentControl Style="{DynamicResource SkinPreviewSquareTileStyle}"
+												Foreground="{DynamicResource RectButtonBackgroundBrush}"
+												Content="{DynamicResource OpenFileImage}"
+												IsEnabled="False"
+												ToolTip="Square button, disabled"/>
+
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="Square toggle that is on (&quot;Test channel&quot;)">
+									<ToggleButton Style="{DynamicResource ToggleImageButtonStyle}"
+												  Margin="0" Height="18" IsChecked="True"
+												  Content="{DynamicResource PreviewImage}"
+												  IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
 				</StackPanel>
 			</GroupBox>
-			
-			<GroupBox Header="Playlist settings" Style="{DynamicResource GroupBoxStyle}">
+
+			<GroupBox Header="Switches and icons" Style="{DynamicResource GroupBoxStyle}">
+				<StackPanel>
+					<res:FontEditorControl Description="Timeline"
+										   BackColorEditMode="Hide"
+										   ForeColor="{Binding TimelineColor}"
+										   ToolTip="Timeline switches and the timeline icon of a row">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="Timeline switch, off: also the icon of a row">
+									<ToggleButton Style="{DynamicResource TimelineSwitchStyle}"
+												  Margin="0" Padding="2" Height="18" IsChecked="False"
+												  Content="{DynamicResource MainLineStopImage}"
+												  IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="Timeline switch, on">
+									<ToggleButton Style="{DynamicResource TimelineSwitchStyle}"
+												  Margin="0" Padding="2" Height="18" IsChecked="True"
+												  Content="{DynamicResource MainLineStopImage}"
+												  IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
+					<res:FontEditorControl Description="Delay reference"
+										   BackColorEditMode="Hide"
+										   ForeColor="{Binding DelayReferenceColor}"
+										   ToolTip="Delay reference switches, the reference icon of a row and the clock icon">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="Delay reference switch, off: also the reference icon of a row and the clock icon">
+									<ToggleButton Style="{DynamicResource DelayReferenceSwitchStyle}"
+												  Margin="0" Padding="2" Height="18" IsChecked="False"
+												  Content="{DynamicResource DelayReferencePlayClockImage}"
+												  IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="Delay reference switch, on">
+									<ToggleButton Style="{DynamicResource DelayReferenceSwitchStyle}"
+												  Margin="0" Padding="2" Height="18" IsChecked="True"
+												  Content="{DynamicResource DelayReferencePlayClockImage}"
+												  IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
+					<res:FontEditorControl Description="Effect targets"
+										   BackColorEditMode="Hide"
+										   ForeColor="{Binding EffectTargetColor}"
+										   ToolTip="Target switches of an effect">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="Target switch, off">
+									<ToggleButton Style="{DynamicResource EffectTargetSwitchStyle}"
+												  Margin="0" Padding="2" Height="18" IsChecked="False"
+												  Content="{DynamicResource EffectToLastMainImage}"
+												  IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="Target switch, on">
+									<ToggleButton Style="{DynamicResource EffectTargetSwitchStyle}"
+												  Margin="0" Padding="2" Height="18" IsChecked="True"
+												  Content="{DynamicResource EffectToLastMainImage}"
+												  IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
+					<res:FontEditorControl Description="Other switches and icons"
+										   BackColorEditMode="Hide"
+										   ForeColor="{Binding SwitchColor}"
+										   ToolTip="Start type, position, mute and effect operation switches; start type icons, drop and add marks">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="Start type switch, off: also the start type icon of a row">
+									<ToggleButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+												  Margin="0" Padding="2" Height="18" IsChecked="False"
+												  Content="{DynamicResource ManualDelayImage}"
+												  IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="Start type switch, on">
+									<ToggleButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+												  Margin="0" Padding="2" Height="18" IsChecked="True"
+												  Content="{DynamicResource ManualDelayImage}"
+												  IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="Text switch, on (axis of the panning editor)">
+									<ToggleButton Style="{DynamicResource ToggleTextButtonStyle}"
+												  Padding="2" Height="18" IsChecked="True"
+												  Content="X"
+												  IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+				</StackPanel>
+			</GroupBox>
+
+			<GroupBox Header="Playlist" Style="{DynamicResource GroupBoxStyle}">
 				<StackPanel>
 					<res:FontEditorControl Description="Selected item"
 										   BackColor="{Binding SelectedBackgroundColor}"
 										   FrameColor="{Binding SelectedFrameColor}" FrameColorEditMode="Edit"
-										   ForeColor="{Binding SelectedForegroundColor}"/>
-			
+										   ForeColor="{Binding SelectedForegroundColor}"
+										   ToolTip="The selected row: its text and its icons take the text colour">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Background="{DynamicResource SelectedBackgroundBrush}" Foreground="{DynamicResource SelectedForegroundBrush}"
+												BorderBrush="{DynamicResource SelectedFrameBrush}" BorderThickness="2"
+												ToolTip="Text and icons of the selected item, with its frame"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
 					<res:FontEditorControl Description="Next item"
 										   BackColor="{Binding NextBackgroundColor}"
 										   FrameColor="{Binding NextFrameColor}" FrameColorEditMode="Edit"
-										   ForeColor="{Binding NextForegroundColor}"/>
-			
+										   ForeColor="{Binding NextForegroundColor}"
+										   ToolTip="The next row: its text and its icons take the text colour">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Background="{DynamicResource NextBackgroundBrush}" Foreground="{DynamicResource NextForegroundBrush}"
+												BorderBrush="{DynamicResource NextFrameBrush}" BorderThickness="2"
+												ToolTip="Text and icons of the next item, with its frame"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
 					<res:FontEditorControl Description="Manually started item"
 										   BackColorEditMode="Hide"
 										   ForeColor="{Binding ManualStartColor}"
 										   EditFontMode="Edit"
 										   EditedWeight="{Binding ActiveManualFontWeight}"
-										   EditedStyle="{Binding ActiveManualFontStyle}"/>
-			
+										   EditedStyle="{Binding ActiveManualFontStyle}">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Foreground="{DynamicResource ManualStartBrush}"
+												ToolTip="Name of a manually started item; on the next and the selected item it takes their text colour"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
 					<res:FontEditorControl Description="Active item"
 										   BackColorEditMode="Hide"
 										   ForeColor="{Binding ActiveTextColor}"
 										   EditFontMode="Edit"
 										   EditedWeight="{Binding ActiveFontWeight}"
-										   EditedStyle="{Binding ActiveFontStyle}"/>
-			
+										   EditedStyle="{Binding ActiveFontStyle}">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Foreground="{DynamicResource ActiveTextBrush}"
+												ToolTip="Name of an active item"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
 					<res:FontEditorControl Description="Playing item"
 										   BackColorEditMode="Hide"
-										   ForeColor="{Binding ActiveTextColor}" ForeColorEditMode="ReadOnly"
+										   ForeColor="{Binding PlayingTextColor}"
 										   EditFontMode="Edit"
 										   EditedWeight="{Binding PlayingFontWeight}"
-										   EditedStyle="{Binding PlayingFontStyle}"/>
+										   EditedStyle="{Binding PlayingFontStyle}">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Foreground="{DynamicResource PlayingTextBrush}"
+												ToolTip="Name of a playing item"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
+					<res:FontEditorControl Description="Comment"
+										   BackColorEditMode="Hide"
+										   ForeColor="{Binding CommentTextColor}"
+										   EditFontMode="Edit"
+										   EditedWeight="{Binding CommentFontWeight}"
+										   EditedStyle="{Binding CommentFontStyle}">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Foreground="{DynamicResource CommentTextBrush}"
+												ToolTip="Comment on a row"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
 				</StackPanel>
 			</GroupBox>
-			
-			<GroupBox Header="Action pane settings" Style="{DynamicResource GroupBoxStyle}">
+
+			<GroupBox Header="Marks" Style="{DynamicResource GroupBoxStyle}">
 				<StackPanel>
-					<res:FontEditorControl Description="Large clock"
+					<res:FontEditorControl Description="Playing and next marks"
 										   BackColorEditMode="Hide"
-										   ForeColor="{Binding ClockFontColor}"
-										   EditFontMode="Edit"
-										   EditedWeight="{Binding ClockFontWeight}"
-										   EditedStyle="{Binding ClockFontStyle}"/>
-					
-					<res:FontEditorControl Description="Disabled text"
+										   ForeColor="{Binding PlayIndicatorColor}"
+										   ToolTip="The marks of a row and of their buttons; the band of a playing parallel button">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewImageTileStyle}"
+												Content="{DynamicResource PlayingImage}"
+												ToolTip="Playing mark on a row"/>
+								<ContentControl Style="{DynamicResource SkinPreviewImageTileStyle}"
+												Content="{DynamicResource PausedImage}"
+												ToolTip="Paused mark on a row"/>
+								<ContentControl Style="{DynamicResource SkinPreviewImageTileStyle}"
+												Background="{DynamicResource NextBackgroundBrush}"
+												Content="{DynamicResource NextImage}"
+												ToolTip="Next mark on the next item"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
+					<res:FontEditorControl Description="&quot;Play from here&quot; mark"
 										   BackColorEditMode="Hide"
-										   ForeColor="{Binding DisabledTextColor}"/>
+										   ForeColor="{Binding PlayFromMarkColor}"
+										   ToolTip="Line, flag and time of the mark; the &quot;Remove all marks&quot; button while marks exist">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Foreground="{DynamicResource PlayFromMarkBrush}"
+												ToolTip="Time of the mark on a row"/>
+								<ContentControl Style="{DynamicResource SkinPreviewImageTileStyle}"
+												Background="{DynamicResource GraphicsBrush}"
+												Content="{DynamicResource PlayFromMarkImage}"
+												ToolTip="Mark on the waveform"/>
+								<ContentControl Style="{DynamicResource SkinPreviewImageTileStyle}"
+												Background="{DynamicResource ProducerPlainBrush}"
+												Content="{DynamicResource PlayFromMarkImage}"
+												ToolTip="Mark over the played part"/>
+
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="&quot;Remove all marks&quot; while marks exist">
+									<Button Style="{DynamicResource RemoveAllMarksButtonStyle}"
+											Height="18" Padding="4"
+											IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
+					<res:FontEditorControl Description="Buttons of the marks"
+										   BackColor="{Binding MarkButtonColor}"
+										   ForeColorEditMode="Hide"
+										   ToolTip="Back of &quot;Start&quot;, &quot;Stop&quot;, &quot;Set next&quot;, &quot;Set mark&quot; and &quot;Remove mark&quot;; the images take the colours of the marks">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="&quot;Start&quot;">
+									<ToggleButton Style="{DynamicResource MarkToggleButtonStyle}"
+												  Margin="0" Height="18" IsChecked="False"
+												  Content="{DynamicResource PlayingImage}"
+												  IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="&quot;Set next&quot;, on">
+									<ToggleButton Style="{DynamicResource MarkToggleButtonStyle}"
+												  Margin="0" Height="18" IsChecked="True"
+												  Content="{DynamicResource NextImage}"
+												  IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="&quot;Set mark&quot;">
+									<Button Style="{DynamicResource MarkButtonStyle}"
+											Margin="0" Height="18"
+											Content="{DynamicResource PlayFromMarkImage}"
+											IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+				</StackPanel>
+			</GroupBox>
+
+			<GroupBox Header="Waveforms and graphs" Style="{DynamicResource GroupBoxStyle}">
+				<StackPanel>
+					<res:FontEditorControl Description="Graph"
+										   BackColor="{Binding GraphicsColor}"
+										   ForeColor="{Binding GraphicsMarkColor}"
+										   ToolTip="Back: waveform, graph area, slider and level tracks. Colour: start and stop lines, stop bar, reference curves and their names">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewBarTileStyle}"
+												Foreground="{DynamicResource GraphicsBrush}"
+												ToolTip="Waveform and graph area on the window"/>
+								<ContentControl Style="{DynamicResource SkinPreviewBarTileStyle}"
+												Background="{DynamicResource NextBackgroundBrush}" Foreground="{DynamicResource GraphicsBrush}"
+												ToolTip="Waveform on the next item"/>
+								<ContentControl Style="{DynamicResource SkinPreviewBarTileStyle}"
+												Background="{DynamicResource GraphicsBrush}" Foreground="{DynamicResource GraphicsMarkBrush}"
+												ToolTip="Lines, stop bar and curves on the graph"/>
+								<ContentControl Style="{DynamicResource SkinPreviewPlayedBarTileStyle}"
+												Foreground="{DynamicResource GraphicsMarkBrush}"
+												ToolTip="The same over the played part of a file and of an effect"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
+					<res:FontEditorControl Description="File"
+										   BackColorEditMode="Hide"
+										   ForeColor="{Binding ProducerColor}"
+										   ToolTip="Played part and level of a file; its parallel button">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewBarTileStyle}"
+												Background="{DynamicResource GraphicsBrush}" Foreground="{DynamicResource ProducerPlainBrush}"
+												ToolTip="Played part of a waveform, level on a slider"/>
+
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="Parallel button of a file: the digit takes the window's text or back colour, whichever shows better">
+									<res:ParallelPlayButton Style="{DynamicResource ParallelPlayFileButtonStyle}"
+															Margin="0" Height="18" Command="{x:Null}" Content="1"
+															Visibility="Visible" IsEnabled="True"
+															IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="The same, playing: a band in the playing colour">
+									<res:ParallelPlayButton Style="{DynamicResource ParallelPlayFileButtonStyle}"
+															Margin="0" Height="18" Command="{x:Null}" Content="1"
+															Visibility="Visible" IsEnabled="True" IsPlaying="True"
+															IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
+					<res:FontEditorControl Description="Effect"
+										   BackColorEditMode="Hide"
+										   ForeColor="{Binding EffectButtonBackgroundColor}"
+										   ToolTip="Played part, level and points of an effect; its parallel button">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewBarTileStyle}"
+												Background="{DynamicResource GraphicsBrush}" Foreground="{DynamicResource EffectPlainBrush}"
+												ToolTip="Played part of an effect graph"/>
+
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="Parallel button of an effect">
+									<res:ParallelPlayButton Style="{DynamicResource ParallelPlayEffectButtonStyle}"
+															Margin="0" Height="18" Command="{x:Null}" Content="1"
+															Visibility="Visible" IsEnabled="True"
+															IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+								<Border Style="{StaticResource SkinPreviewControlTileStyle}"
+										ToolTip="The same, playing: the band is cut in four">
+									<res:ParallelPlayButton Style="{DynamicResource ParallelPlayEffectButtonStyle}"
+															Margin="0" Height="18" Command="{x:Null}" Content="1"
+															Visibility="Visible" IsEnabled="True" IsPlaying="True"
+															IsHitTestVisible="False" Focusable="False" IsTabStop="False"/>
+								</Border>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
 				</StackPanel>
 			</GroupBox>
 		</StackPanel>

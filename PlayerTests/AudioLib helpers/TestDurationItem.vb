@@ -8,7 +8,7 @@ Public Class TestDurationItem
 
 #Region " FileName property "
 
-	Private ReadOnly mFileName As String
+	Private mFileName As String
 
 
 	Public ReadOnly Property FileName As String Implements IInputFile.FileName
@@ -16,6 +16,14 @@ Public Class TestDurationItem
 			Return mFileName
 		End Get
 	End Property
+
+
+	''' <summary>
+	''' Replace the file, as the operator does in the editor.
+	''' </summary>
+	Public Sub ReplaceFile(fileName As String)
+		mFileName = fileName
+	End Sub
 
 #End Region
 

@@ -23,6 +23,18 @@ Public MustInherit Class PlayerActionAutomation
     ''' </summary>
     Private mStartAt As TimeSpan
 
+
+    ''' <summary>
+    ''' Whether the next <see cref="Start"/> is a new start (prepared), not a resume.
+    ''' </summary>
+    Private mIsStartPrepared As Boolean
+
+
+    ''' <summary>
+    ''' Whether the effect was stopped for good (by a command or at its end): a resume does not start it again.
+    ''' </summary>
+    Private mIsStopped As Boolean
+
 #End Region
 
 
@@ -101,6 +113,10 @@ Public MustInherit Class PlayerActionAutomation
     Private WithEvents mTargetList As New ObservableCollection(Of ISoundProducer)
 
 
+    ''' <remarks>
+    ''' Set replaces the list as a whole: the playback worker, which reads it in a tick, sees the old list or the new
+    ''' one, never one cleared and half refilled.
+    ''' </remarks>
     <Description("Which actions this effect is applied for. Regulated by EffectTargetMain / Parallel.")>
     <XmlIgnore()>
     Public Property TargetList As IList(Of ISoundProducer) Implements ISoundAutomation.TargetList
@@ -108,12 +124,10 @@ Public MustInherit Class PlayerActionAutomation
             Return mTargetList
         End Get
         Set(value As IList(Of ISoundProducer))
-            mTargetList.Clear()
+            mTargetList = New ObservableCollection(Of ISoundProducer)(If(value, New List(Of ISoundProducer)()))
 
-            If value IsNot Nothing Then
-                For Each item In value
-                    mTargetList.Add(item)
-                Next
+            If IsPlaying Then
+                AssignTimeline()
             End If
 
             RaisePropertyChanged(Function() TargetList)
@@ -191,16 +205,17 @@ Public MustInherit Class PlayerActionAutomation
     ''' <summary>
     ''' Calculate current position and apply the effect.
     ''' </summary>
+    ''' <remarks>
+    ''' Runs on the playback worker. While no target plays (paused with the effect, or not yet started), the effect
+    ''' keeps its position and its state: the library decides when it ends or pauses. When the timeline stops, a
+    ''' target still playing takes over.
+    ''' </remarks>
     Public Overrides Sub UpdatePlayPosition()
-        If TimelineTarget Is Nothing Then
+        If TimelineTarget Is Nothing OrElse Not TimelineTarget.IsPlaying Then
             AssignTimeline()
         End If
 
-        If TimelineTarget Is Nothing OrElse Not TimelineTarget.IsPlaying Then
-            MyBase.Stop(True)
-            SetPlayPosition(TimeSpan.Zero)
-            Return
-        End If
+        If TimelineTarget Is Nothing OrElse Not TimelineTarget.IsPlaying Then Return
 
         Dim relPos = TimelineTarget.PlayPosition - TimelineStart
         SetPlayPosition(relPos)
@@ -241,22 +256,34 @@ Public MustInherit Class PlayerActionAutomation
     Public Overrides Sub PrepareStart()
         MyBase.PrepareStart()
         mStartAt = TimeSpan.Zero
+        mIsStartPrepared = True
+        mIsStopped = False
     End Sub
 
 
     ''' <summary>
-    ''' Find main timeline, assign reference point: the effect begins where it was prepared to.
+    ''' Find main timeline, assign reference point: a prepared start begins where it was prepared to, a resume goes
+    ''' on from where the effect was paused.
     ''' </summary>
+    ''' <remarks>
+    ''' An effect stopped for good is not resumed: a finished effect stays finished. The effect plays before it applies
+    ''' its value: a target composes the chain of its playing effects, so this one must count from its first report.
+    ''' </remarks>
     Public Overrides Sub Start()
-        If AssignTimeline() Then
-            TimelineStart = TimelineTarget.PlayPosition - mStartAt
+        Dim isResume = Not mIsStartPrepared
+        mIsStartPrepared = False
+        Dim isStarted = Not (isResume AndAlso mIsStopped)
 
-            If mStartAt > TimeSpan.Zero Then
+        If isStarted AndAlso AssignTimeline() Then
+            If isResume Then
+                TimelineStart = TimelineTarget.PlayPosition - PlayPosition
+            Else
+                TimelineStart = TimelineTarget.PlayPosition - mStartAt
                 SetPlayPosition(mStartAt)
             End If
 
-            ApplyEffect(OperationType)
             MyBase.Start()
+            ApplyEffect(OperationType)
         End If
 
         mStartAt = TimeSpan.Zero
@@ -270,6 +297,7 @@ Public MustInherit Class PlayerActionAutomation
         MyBase.Stop(intendedResume)
 
         If Not intendedResume Then
+            mIsStopped = True
             ApplyEffect(EffectOperationTypes.Bypass)
         End If
     End Sub
@@ -283,7 +311,21 @@ Public MustInherit Class PlayerActionAutomation
     Public Sub PrepareStartAt(position As TimeSpan) Implements ISoundAutomation.PrepareStartAt
         MyBase.PrepareStart()
         mStartAt = position
+        mIsStartPrepared = True
+        mIsStopped = False
     End Sub
+
+
+    ''' <inheritdoc/>
+    ''' <remarks>
+    ''' A volume or panning effect holds its last value while its targets play, a paused target keeps it for "Resume";
+    ''' one that stops itself at the end of its duration ("Stop after") has ended its targets.
+    ''' </remarks>
+    Public Overridable ReadOnly Property EndsWithTargets As Boolean Implements ISoundAutomation.EndsWithTargets
+        Get
+            Return True
+        End Get
+    End Property
 
 #End Region
 

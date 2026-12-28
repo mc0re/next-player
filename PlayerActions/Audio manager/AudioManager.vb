@@ -1,4 +1,5 @@
-﻿Imports System.Collections.Specialized
+﻿Imports System.Collections.Concurrent
+Imports System.Collections.Specialized
 Imports System.Threading
 Imports AudioPlayerLibrary
 Imports Common
@@ -95,6 +96,9 @@ Public Class AudioManager
 
     Private Const PausedFlag = 4
 
+
+    Private Const SoundingFlag = 8
+
 #End Region
 
 
@@ -135,12 +139,6 @@ Public Class AudioManager
 
 
     ''' <summary>
-    ''' The number of the newest snapshot of the list; an older one still queued is skipped.
-    ''' </summary>
-    Private mSnapshotNumber As Integer
-
-
-    ''' <summary>
     ''' The status flags (<see cref="ActiveFlag"/>, ...) the worker stored after its last operation.
     ''' </summary>
     Private mStatusFlags As Integer
@@ -156,6 +154,43 @@ Public Class AudioManager
     ''' 1 once <see cref="Dispose"/> has run.
     ''' </summary>
     Private mIsDisposed As Integer
+
+
+    ''' <summary>
+    ''' How often the progress is updated during playback.
+    ''' </summary>
+    Private WithEvents mTickSource As ITickSource
+
+
+    ''' <summary>
+    ''' The ticks not yet given to the library; a tick operation is queued when the first one comes.
+    ''' </summary>
+    Private mPendingTicks As Integer
+
+
+    ''' <summary>
+    ''' The time of <see cref="mTickSource"/> at the last tick operation, or when the playlist clock last started [ms].
+    ''' </summary>
+    ''' <remarks>Worker only.</remarks>
+    Private mLastTickTime As Double
+
+
+    ''' <summary>
+    ''' The number of the last run of each producer the worker has started (1 for the first start).
+    ''' </summary>
+    Private ReadOnly mIssuedRuns As New ConcurrentDictionary(Of IPlayerAction, Integer)()
+
+
+    ''' <summary>
+    ''' The number of the run of each producer the creator's thread has started last: an end belongs to that run.
+    ''' </summary>
+    Private ReadOnly mAppliedRuns As New ConcurrentDictionary(Of IPlayerAction, Integer)()
+
+
+    ''' <summary>
+    ''' Reports a failed operation once while the same failure repeats.
+    ''' </summary>
+    Private ReadOnly mErrorFilter As New RepeatedErrorFilter()
 
 #End Region
 
@@ -203,6 +238,17 @@ Public Class AudioManager
 
 
     ''' <summary>
+    ''' Whether a sound producer plays: something is heard (a text or slide cue does not count).
+    ''' </summary>
+    ''' <remarks>Any thread: the status after the last operation that has run.</remarks>
+    Public ReadOnly Property IsSounding As Boolean Implements IAudioManager.IsSounding
+        Get
+            Return (Volatile.Read(mStatusFlags) And SoundingFlag) <> 0
+        End Get
+    End Property
+
+
+    ''' <summary>
     ''' Whether the playback is temporarily stalled.
     ''' </summary>
     ''' <remarks>Any thread: the status after the last operation that has run.</remarks>
@@ -230,7 +276,7 @@ Public Class AudioManager
     ''' <remarks>The events are raised on the synchronization context current here.</remarks>
     Public Sub New(actionList As PlayerActionCollection, queue As IOperationQueue, tickSource As ITickSource)
         mCallbackSc = SynchronizationContext.Current
-        mAudioLib = New AudioPlaybackLibrary()
+        mAudioLib = New AudioPlaybackLibrary() With {.TickInterval = tickSource.Interval}
         mQueue = queue
         mTickSource = tickSource
         mActionList = actionList
@@ -257,10 +303,10 @@ Public Class AudioManager
     ''' <summary>
     ''' Set a new playlist to operate on. Resets the status.
     ''' </summary>
-    ''' <remarks>Call it on the UI thread: the list is copied here.</remarks>
+    ''' <remarks>Call it on the UI thread: the list and the values of its items are copied here.</remarks>
     Public Sub SetPlaylist(actionList As PlayerActionCollection) Implements IAudioManager.SetPlaylist
         mActionList = actionList
-        Dim snapshot = actionList.Items.Cast(Of IPlayerAction)().ToList()
+        Dim snapshot = PlaylistSnapshot.Take(actionList.Items.Cast(Of IPlayerAction)())
 
         StartOperation(Sub()
                            ProcessActions(mAudioLib.SetPlaylist(snapshot), False)
@@ -295,10 +341,17 @@ Public Class AudioManager
 
 
     ''' <inheritdoc/>
+    ''' <remarks>
+    ''' Call it on the UI thread: an edit not yet given to the library is given first, so the start sees the list as
+    ''' the operator does (a deleted item is not started); the "play from here" mark is read here.
+    ''' </remarks>
     Public Sub Play(
         item As IPlayerAction, interrupt As ExecutionTypes, command As ManualStarts) Implements IAudioManager.Play
+        FlushPlaylistSnapshot()
+        Dim mark = TryCast(item, ISoundProducer)?.UsablePlayFromPosition
+
         StartOperation(Sub()
-                           ProcessActions(mAudioLib.Play(item, interrupt, command))
+                           ProcessActions(mAudioLib.Play(item, interrupt, command, mark))
                            ReportState()
                        End Sub)
     End Sub
@@ -307,10 +360,11 @@ Public Class AudioManager
     ''' <inheritdoc/>
     ''' <remarks>
     ''' The start is given as a new operation once the creator's thread has stopped the item: operations given in
-    ''' between run before it.
+    ''' between run before it. Call it on the UI thread: an edit not yet given to the library is given first.
     ''' </remarks>
     Public Sub Restart(
         item As IPlayerAction, interrupt As ExecutionTypes, command As ManualStarts) Implements IAudioManager.Restart
+        FlushPlaylistSnapshot()
         StartOperation(Sub()
                            ' Must stop the playback to calculate the correct time
                            ProcessActions(mAudioLib.StopSingle(item), postAction:=Sub() Play(item, interrupt, command))
@@ -318,6 +372,18 @@ Public Class AudioManager
     End Sub
 
 
+    ''' <inheritdoc/>
+    ''' <remarks>Call it on the UI thread: an edit not yet given to the library is given first.</remarks>
+    Public Sub SetNextAction(item As IPlayerAction) Implements IAudioManager.SetNextAction
+        FlushPlaylistSnapshot()
+        StartOperation(Sub()
+                           mAudioLib.SetNextAction(item)
+                           ReportState()
+                       End Sub)
+    End Sub
+
+
+    ''' <inheritdoc/>
     Public Sub StopSingle(item As IPlayerAction) Implements IAudioManager.StopSingle
         StartOperation(Sub()
                            ProcessActions(mAudioLib.StopSingle(item))
@@ -326,6 +392,10 @@ Public Class AudioManager
     End Sub
 
 
+    ''' <inheritdoc/>
+    ''' <remarks>
+    ''' The playlist clock stands until <see cref="ResumeAll"/>, also while a parallel started meanwhile plays.
+    ''' </remarks>
     Public Sub PauseAll() Implements IAudioManager.PauseAll
         StartOperation(Sub()
                            ProcessActions(mAudioLib.PauseAll())
@@ -334,9 +404,11 @@ Public Class AudioManager
     End Sub
 
 
-    Public Sub ResumeMain() Implements IAudioManager.ResumeMain
+    ''' <inheritdoc/>
+    ''' <remarks>Does nothing when the playback is not paused (a second "Resume" given before the first has run).</remarks>
+    Public Sub ResumeAll() Implements IAudioManager.ResumeAll
         StartOperation(Sub()
-                           ProcessActions(mAudioLib.ResumeMain())
+                           ProcessActions(mAudioLib.ResumeAll())
                            ReportState()
                        End Sub)
     End Sub
@@ -344,15 +416,15 @@ Public Class AudioManager
 #End Region
 
 
-#Region " Action list event handlers "
+#Region " Event listeners "
 
     ''' <summary>
     ''' A change that can move triggers or the structure: let the library reconcile once the edit has finished.
     ''' </summary>
     ''' <remarks>
     ''' Runs on the thread that changed the list, usually the UI thread. A move is a removal and an insertion,
-    ''' a removal does not say what was removed, and every change is raised twice; so the library is never called
-    ''' from here, but once per burst of changes (<see cref="TakePlaylistSnapshot"/> is posted).
+    ''' a removal does not say what was removed, and one edit can change several properties; so the library is never
+    ''' called from here, but once per burst of changes (<see cref="TakePlaylistSnapshot"/> is posted).
     ''' </remarks>
     Private Sub ActionListChangedHandler(sender As Object, args As NotifyCollectionChangedEventArgs) Handles mActionList.CollectionChanged
         Dim pargs = CType(args, PlayerNotifyCollectionChangedEventArgs)
@@ -365,27 +437,39 @@ Public Class AudioManager
 
 
     ''' <summary>
-    ''' Copy the edited list and give it to the library.
+    ''' Copy the edited list with the values of its items and give it to the library.
     ''' </summary>
     ''' <remarks>
-    ''' Runs on the UI thread after the command that edited the list has finished; the newest snapshot wins.
+    ''' Runs on the UI thread after the command that edited the list has finished, so after the structure was
+    ''' arranged. Every snapshot is applied, in the order taken: an operation queued between two of them (a start
+    ''' that flushed the first) sees the list as it was when it was given. Does nothing when a start has taken the
+    ''' snapshot already (<see cref="FlushPlaylistSnapshot"/>).
     ''' </remarks>
     Private Sub TakePlaylistSnapshot()
-        Interlocked.Exchange(mIsSnapshotPosted, 0)
-        Dim snapshot = mActionList.Items.Cast(Of IPlayerAction)().ToList()
-        Dim number = Interlocked.Increment(mSnapshotNumber)
+        If Interlocked.Exchange(mIsSnapshotPosted, 0) = 0 Then Return
 
-        StartOperation(Sub() ApplyPlaylistSnapshot(snapshot, number))
+        Dim snapshot = PlaylistSnapshot.Take(mActionList.Items.Cast(Of IPlayerAction)())
+
+        StartOperation(Sub() ApplyPlaylistSnapshot(snapshot))
     End Sub
 
 
     ''' <summary>
-    ''' Reconcile the library with a snapshot, unless a newer one is queued behind it.
+    ''' Give an edit whose snapshot is posted but not yet taken to the library now, ahead of the operation that follows.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread; the posted call then finds nothing to do.</remarks>
+    Private Sub FlushPlaylistSnapshot()
+        If Volatile.Read(mIsSnapshotPosted) = 0 Then Return
+
+        TakePlaylistSnapshot()
+    End Sub
+
+
+    ''' <summary>
+    ''' Reconcile the library with a snapshot.
     ''' </summary>
     ''' <remarks>Runs on the worker.</remarks>
-    Private Sub ApplyPlaylistSnapshot(snapshot As IReadOnlyList(Of IPlayerAction), number As Integer)
-        If number <> Volatile.Read(mSnapshotNumber) Then Return
-
+    Private Sub ApplyPlaylistSnapshot(snapshot As PlaylistSnapshot)
         ProcessActions(mAudioLib.PlaylistChanged(snapshot), False)
         ReportState()
     End Sub
@@ -394,18 +478,6 @@ Public Class AudioManager
 
 
 #Region " Progress timer "
-
-    ''' <summary>
-    ''' How often the progress is updated during playback.
-    ''' </summary>
-    Private WithEvents mTickSource As ITickSource
-
-
-    ''' <summary>
-    ''' The ticks not yet given to the library; a tick operation is queued when the first one comes.
-    ''' </summary>
-    Private mPendingTicks As Integer
-
 
     ''' <summary>
     ''' Start the progress timer.
@@ -438,7 +510,7 @@ Public Class AudioManager
     Private Sub RequestTick()
         If Interlocked.Increment(mPendingTicks) > 1 Then Return
 
-        StartOperation(AddressOf AdvancePlaylistTime)
+        StartOperation(AddressOf AdvancePlaylistTime, True)
     End Sub
 
 
@@ -446,15 +518,22 @@ Public Class AudioManager
     ''' Let the library move the play positions and the playlist clock, then apply the triggers that fired.
     ''' </summary>
     ''' <remarks>
-    ''' Runs on the worker. Without a playing main producer the playlist clock moves one interval for every tick
-    ''' that came since the last tick operation. A tick that comes after a reset or after the manager is disposed is
-    ''' harmless: the library is inactive and starts nothing, a disposed queue ignores the post.
+    ''' Runs on the worker. Without a playing main producer the playlist clock moves by the time the tick source
+    ''' measured since the last tick operation (or since the clock started), however many ticks came meanwhile.
+    ''' A tick that comes after a reset or after the manager is disposed is harmless: the library is inactive and
+    ''' starts nothing, a disposed queue ignores the post.
     ''' The state is reported when the tick started or stopped something, or changed whether the playback is active,
     ''' playing or paused (a started item plays only after the UI thread has started it); not on every tick.
     ''' </remarks>
     Private Sub AdvancePlaylistTime()
-        Dim ticks = Interlocked.Exchange(mPendingTicks, 0)
-        Dim upd = mAudioLib.AdvancePlaylistTime(ticks * mTickSource.Interval)
+        Interlocked.Exchange(mPendingTicks, 0)
+
+        Dim now = mTickSource.Time
+        Dim upd = mAudioLib.AdvancePlaylistTime(Math.Max(0, now - mLastTickTime))
+        mLastTickTime = now
+
+        ' A tick that runs through ends a repeating failure: the same failure later is reported again
+        mErrorFilter.Forget()
         RaisePlaybackTimeChanged(TimeSpan.FromMilliseconds(upd.PlaybackTime))
 
         If upd.HasActions Then
@@ -473,9 +552,10 @@ Public Class AudioManager
     ''' <summary>
     ''' Queue a library operation behind those given before.
     ''' </summary>
+    ''' <param name="isTick">Whether it is a tick: a tick that fails as the one before is not reported again</param>
     ''' <remarks>Any thread.</remarks>
-    Private Sub StartOperation(operation As Action)
-        mQueue.Post(Sub() RunOperation(operation))
+    Private Sub StartOperation(operation As Action, Optional isTick As Boolean = False)
+        mQueue.Post(Sub() RunOperation(operation, isTick))
     End Sub
 
 
@@ -485,16 +565,22 @@ Public Class AudioManager
     ''' <remarks>
     ''' Runs on the worker; the next operation runs as usual after a failure. A failed operation may have changed
     ''' the library before it threw: its status is stored and reported, so the window shows what the library holds.
+    ''' The playlist clock counts the time from the operation that starts it (a start, a resume), not before.
     ''' </remarks>
-    Private Sub RunOperation(operation As Action)
+    Private Sub RunOperation(operation As Action, isTick As Boolean)
         Dim isFailed = False
+        Dim wasClockRunning = IsClockRunning()
 
         Try
             operation()
-        Catch ex As Exception
+        Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
             isFailed = True
-            ReportFailure(ex)
+            ReportFailure(ex, isTick)
         End Try
+
+        If Not wasClockRunning Then
+            mLastTickTime = mTickSource.Time
+        End If
 
         Try
             If isFailed Then
@@ -502,17 +588,30 @@ Public Class AudioManager
             Else
                 StoreStatus()
             End If
-        Catch ex As Exception
-            ReportFailure(ex)
+        Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
+            ReportFailure(ex, isTick)
         End Try
     End Sub
 
 
     ''' <summary>
-    ''' Log a failed operation with its stack and show it in the message list.
+    ''' Count a failed operation as unexpected, every time; log it with its stack and show it in the message list; a
+    ''' tick that fails as the tick before it (same type, same throw site) is only counted and written as a short debug
+    ''' line, so a tick that fails every time floods nothing.
     ''' </summary>
-    ''' <remarks>Runs on the worker.</remarks>
-    Private Sub ReportFailure(ex As Exception)
+    ''' <param name="isTick">Whether a tick failed; the failure of any other operation is always shown</param>
+    ''' <remarks>
+    ''' Runs on the worker, or on the creator's thread for a failure while applying a batch. A tick that runs through
+    ''' forgets the failure.
+    ''' </remarks>
+    Private Sub ReportFailure(ex As Exception, isTick As Boolean)
+        InterfaceMapper.GetImplementation(Of IUnexpectedErrorReport)(True)?.Report(ex, NameOf(AudioManager))
+
+        If isTick AndAlso Not mErrorFilter.IsNew(ex) Then
+            Logger?.Debug("Playback operation failed again: {Message}", ex.Message)
+            Return
+        End If
+
         Logger?.Error(ex, "Playback operation failed")
         InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
             "Playback operation failed: {0}", ex.Message)
@@ -537,7 +636,8 @@ Public Class AudioManager
         Dim state = CreateState(status)
         Dim flags = If(status.IsActive, ActiveFlag, 0) Or
                     If(status.IsPlaying, PlayingFlag, 0) Or
-                    If(status.IsManuallyPaused, PausedFlag, 0)
+                    If(status.IsManuallyPaused, PausedFlag, 0) Or
+                    If(status.IsSounding, SoundingFlag, 0)
 
         Volatile.Write(mState, state)
         Volatile.Write(mStatusFlags, flags)
@@ -549,8 +649,8 @@ Public Class AudioManager
     ''' Copy what the window shows of the library's status.
     ''' </summary>
     ''' <remarks>
-    ''' Runs on the worker. The active parallels may hold Nothing: the library copies the parallel lists while the UI
-    ''' thread rebuilds them.
+    ''' Runs on the worker; reads the values the library holds, not the items. The manual parallels are those the
+    ''' structure numbers, in the order of their numbers: the parallel key N starts the one at position N.
     ''' </remarks>
     Private Function CreateState(playbackStatus As PlaybackStatus) As PlaylistState
         Return New PlaylistState With {
@@ -558,7 +658,12 @@ Public Class AudioManager
             .ActiveMainProducer = playbackStatus.ActiveMainProducer,
             .LastMainProducer = playbackStatus.LastMainProducer,
             .ManualParallels = (From a In playbackStatus.ActiveParallels
-                                Where a IsNot Nothing AndAlso a.DelayType = DelayTypes.Manual).ToList(),
+                                Where a IsNot Nothing
+                                Let values = mAudioLib.GetValues(a)
+                                Where values.DelayType = DelayTypes.Manual AndAlso
+                                      values.IsEnabled AndAlso
+                                      values.CanExecute
+                                Select a).ToList(),
             .NextAction = playbackStatus.NextAction
             }
     End Function
@@ -572,56 +677,142 @@ Public Class AudioManager
     Private Sub ProcessActions(
         playActions As AudioActions,
         Optional startTimer As Boolean = True,
-        Optional postAction As Action = Nothing
-        )
+        Optional postAction As Action = Nothing)
+
         StoreStatus()
 
-        mCallbackSc.Post(Sub()
-                             For Each act In playActions.Pausing
-                                 act.Stop(True)
-                                 RaisePlaybackEnded(act)
-                             Next
+        Dim runs As New Dictionary(Of IPlayerAction, Integer)()
 
-                             For Each act In playActions.Stopping
-                                 act.Stop(False)
-                                 UnwatchProducer(act)
-                                 RaisePlaybackEnded(act)
-                             Next
+        For Each act In playActions.StartingProducers
+            runs(act) = mIssuedRuns.AddOrUpdate(act, 1, Function(a, run) run + 1)
+        Next
 
-                             ' First prepare to start the producers, so non-producers have references
-                             For Each act In playActions.StartingProducers
-                                 WatchProducer(act)
-                                 PrepareProducer(act, playActions)
-                             Next
-
-                             ' Start the non-producers, so their effect is applied at once
-                             For Each act In playActions.StartingNonProducers
-                                 PrepareNonProducer(act, playActions)
-                                 act.Start()
-                                 RaisePlaybackStarted(act)
-                             Next
-
-                             ' Finally start the producers
-                             For Each act In playActions.StartingProducers
-                                 act.Start()
-                                 RaisePlaybackStarted(act)
-                             Next
-
-                             ' Start the producers with applied automations
-                             For Each act In playActions.Resuming
-                                 act.Start()
-                                 RaisePlaybackStarted(act)
-                             Next
-
-                             RaiseStateChanged(Volatile.Read(mState))
-                             postAction?.Invoke()
-                         End Sub, Nothing)
+        mCallbackSc.Post(Sub() ApplyActions(playActions, runs, postAction), Nothing)
 
         If startTimer Then
             RequestTick()
             StartProgressTimer()
         End If
     End Sub
+
+
+    ''' <summary>
+    ''' Apply what the library decided: pause, stop, prepare and start the items, then report the starts back and run
+    ''' <paramref name="postAction"/>.
+    ''' </summary>
+    ''' <param name="runs">The run number of every starting producer</param>
+    ''' <remarks>
+    ''' Runs on the creator's thread. Each item is applied on its own: one that throws is reported
+    ''' (<see cref="ReportFailure"/>) and the rest of the batch goes on. A starting producer whose prepare or start
+    ''' throws is not reported started; the library passes it over as a failed open (<see cref="ProcessStartFailed"/>).
+    ''' </remarks>
+    Private Sub ApplyActions(
+        playActions As AudioActions, runs As Dictionary(Of IPlayerAction, Integer), postAction As Action)
+
+        ' A stop that throws still counts: the item no longer plays for the library and the window
+        For Each act In playActions.Pausing
+            ApplySafely(Sub()
+                            Try
+                                act.Stop(True)
+                            Finally
+                                RaisePlaybackEnded(act)
+                            End Try
+                        End Sub)
+        Next
+
+        For Each act In playActions.Stopping
+            ApplySafely(Sub()
+                            Try
+                                act.Stop(False)
+                            Finally
+                                UnwatchProducer(act)
+                                RaisePlaybackEnded(act)
+                            End Try
+                        End Sub)
+        Next
+
+        ' First prepare to start the producers, so non-producers have references
+        Dim failed As New HashSet(Of ISoundProducer)()
+
+        For Each act In playActions.StartingProducers
+            Dim isApplied = ApplySafely(Sub()
+                                            mAppliedRuns(act) = runs(act)
+                                            WatchProducer(act)
+                                            PrepareProducer(act, playActions)
+                                        End Sub)
+
+            If Not isApplied Then
+                failed.Add(act)
+            End If
+        Next
+
+        ' Start the non-producers, so their effect is applied at once
+        For Each act In playActions.StartingNonProducers
+            ApplySafely(Sub()
+                            PrepareNonProducer(act, playActions)
+                            act.Start()
+                            RaisePlaybackStarted(act)
+                        End Sub)
+        Next
+
+        ' Finally start the producers, and those resumed with their applied automations
+        For Each act In playActions.StartingProducers.Where(Function(p) Not failed.Contains(p))
+            Dim isApplied = ApplySafely(Sub()
+                                            act.Start()
+                                            RaisePlaybackStarted(act)
+                                        End Sub)
+
+            If Not isApplied Then
+                failed.Add(act)
+            End If
+        Next
+
+        For Each act In playActions.Resuming
+            ApplySafely(Sub()
+                            act.Start()
+                            RaisePlaybackStarted(act)
+                        End Sub)
+        Next
+
+        ' A producer that could not be prepared or started is passed over, as a failed open
+        For Each act In failed
+            Dim producer = act
+            Dim run = runs(producer)
+            ApplySafely(Sub() UnwatchProducer(producer))
+            StartOperation(Sub() ProcessStartFailed(producer, run))
+        Next
+
+        ' The play positions now belong to these starts
+        Dim started = playActions.StartNumbers.
+                      Where(Function(pair) Not failed.Contains(TryCast(pair.Key, ISoundProducer))).
+                      ToDictionary(Function(pair) pair.Key, Function(pair) pair.Value)
+
+        If started.Any() Then
+            StartOperation(Sub() mAudioLib.ActionsStarted(started))
+        End If
+
+        ApplySafely(Sub() RaiseStateChanged(Volatile.Read(mState)))
+
+        If postAction IsNot Nothing Then
+            ApplySafely(postAction)
+        End If
+    End Sub
+
+
+    ''' <summary>
+    ''' Run one step of a batch; a failure is reported and the batch goes on.
+    ''' </summary>
+    ''' <returns>Whether the step ran through</returns>
+    ''' <remarks>Runs on the creator's thread.</remarks>
+    Private Function ApplySafely(applyStep As Action) As Boolean
+        Try
+            applyStep()
+            Return True
+        Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
+            ReportFailure(ex, False)
+            Return False
+        End Try
+    End Function
 
 
     ''' <summary>
@@ -656,13 +847,14 @@ Public Class AudioManager
 
 
     ''' <summary>
-    ''' Listen to the seeks and the end of a starting producer, once however often it is started.
+    ''' Listen to the seeks, the end and a failed start of a starting producer, once however often it is started.
     ''' </summary>
     ''' <remarks>Runs on the UI thread.</remarks>
     Private Sub WatchProducer(act As ISoundProducer)
         UnwatchProducer(act)
         AddHandler act.PositionChanged, AddressOf PositionChangedHandler
         AddHandler act.EndReached, AddressOf EndReachedHandler
+        AddHandler act.StartFailed, AddressOf StartFailedHandler
     End Sub
 
 
@@ -675,6 +867,7 @@ Public Class AudioManager
 
         RemoveHandler producer.PositionChanged, AddressOf PositionChangedHandler
         RemoveHandler producer.EndReached, AddressOf EndReachedHandler
+        RemoveHandler producer.StartFailed, AddressOf StartFailedHandler
     End Sub
 
 
@@ -694,8 +887,73 @@ Public Class AudioManager
     Private Sub EndReachedHandler(act As ISoundProducer)
         UnwatchProducer(act)
 
-        StartOperation(Sub() ProcessActions(mAudioLib.NotifyEndReached(act)))
+        Dim run = GetRun(mAppliedRuns, act)
+        StartOperation(Sub() ProcessEnd(act, run))
     End Sub
+
+
+    ''' <summary>
+    ''' Let the library end the given run of a producer, unless the producer was started again since that run: the
+    ''' start has stopped the run already, and its end must not stop the new one.
+    ''' </summary>
+    ''' <remarks>Runs on the worker.</remarks>
+    Private Sub ProcessEnd(act As ISoundProducer, run As Integer)
+        If GetRun(mIssuedRuns, act) <> run Then
+            Logger?.Information($"End of an earlier run of '{mAudioLib.GetValues(act).Name}' ignored: it was started again.")
+            Return
+        End If
+
+        ProcessActions(mAudioLib.NotifyEndReached(act))
+    End Sub
+
+
+    ''' <summary>
+    ''' Event handler for a start that failed: the file is missing or could not be opened.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread (the start) or on the player's thread (the open).</remarks>
+    Private Sub StartFailedHandler(act As ISoundProducer)
+        UnwatchProducer(act)
+
+        Dim run = GetRun(mAppliedRuns, act)
+        StartOperation(Sub() ProcessStartFailed(act, run))
+    End Sub
+
+
+    ''' <summary>
+    ''' Let the library pass over the given run of a producer that could not start, unless it was started again since.
+    ''' </summary>
+    ''' <remarks>Runs on the worker.</remarks>
+    Private Sub ProcessStartFailed(act As ISoundProducer, run As Integer)
+        If GetRun(mIssuedRuns, act) <> run Then
+            Logger?.Information($"Failed start of an earlier run of '{mAudioLib.GetValues(act).Name}' ignored: it was started again.")
+            Return
+        End If
+
+        ProcessActions(mAudioLib.NotifyStartFailed(act))
+    End Sub
+
+
+    ''' <summary>
+    ''' Whether the playlist clock runs: the playback is active and not paused.
+    ''' </summary>
+    ''' <remarks>Runs on the worker.</remarks>
+    Private Function IsClockRunning() As Boolean
+        Dim status = mAudioLib.PlaybackStatus
+
+        Return status.IsActive AndAlso Not status.IsManuallyPaused
+    End Function
+
+
+    ''' <summary>
+    ''' The number of the run of a producer kept in <paramref name="runs"/>; 0 before its first start.
+    ''' </summary>
+    ''' <remarks>Any thread.</remarks>
+    Private Shared Function GetRun(runs As ConcurrentDictionary(Of IPlayerAction, Integer), act As IPlayerAction) As Integer
+        Dim run = 0
+        runs.TryGetValue(act, run)
+
+        Return run
+    End Function
 
 #End Region
 

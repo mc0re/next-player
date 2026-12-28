@@ -6,6 +6,18 @@ Public Class PlaybackStatus
 
     Private ReadOnly mTimeService As ITimeService
 
+
+    ''' <summary>
+    ''' The wall time each action set for a time of day fires at in this run, with the time it was worked out for.
+    ''' </summary>
+    Private ReadOnly mTimesOfDay As New Dictionary(Of IPlayerAction, Tuple(Of TimeSpan, Double))()
+
+
+    ''' <summary>
+    ''' Gives the values of an action the library works with.
+    ''' </summary>
+    Private ReadOnly mValuesOf As Func(Of IPlayerAction, ActionValues)
+
 #End Region
 
 
@@ -21,6 +33,12 @@ Public Class PlaybackStatus
     ''' Whether any action is being played.
     ''' </summary>
     Public Property IsPlaying As Boolean
+
+
+    ''' <summary>
+    ''' Whether a sound producer plays: something is heard. A text or slide cue that stays playing does not count.
+    ''' </summary>
+    Public Property IsSounding As Boolean
 
 
     ''' <summary>
@@ -125,8 +143,20 @@ Public Class PlaybackStatus
 
 #Region " Init and clean-up "
 
+    ''' <summary>
+    ''' A status that reads the values of the actions from the actions themselves, on the calling thread.
+    ''' </summary>
     Public Sub New()
+        Me.New(AddressOf ActionValues.Take)
+    End Sub
+
+
+    ''' <summary>
+    ''' A status that reads the values of the actions through the given resolver.
+    ''' </summary>
+    Friend Sub New(valuesOf As Func(Of IPlayerAction, ActionValues))
         mTimeService = InterfaceMapper.GetImplementation(Of ITimeService)()
+        mValuesOf = valuesOf
     End Sub
 
 #End Region
@@ -140,6 +170,7 @@ Public Class PlaybackStatus
     Public Sub Reset()
         IsActive = False
         IsPlaying = False
+        IsSounding = False
         IsManuallyPaused = False
 
         ActiveMainProducer = Nothing
@@ -151,6 +182,7 @@ Public Class PlaybackStatus
         PlaylistTime = 0
         ActiveTimeAnchor.ResetAnchor()
         ActiveTimeAnchor.SetTimeAnchor(0)
+        mTimesOfDay.Clear()
 
         ' Wall time starts at midnight
         WallTimeAnchor.ResetAnchor()
@@ -171,7 +203,7 @@ Public Class PlaybackStatus
         ActiveMainProducer = producer
 
         If producer IsNot Nothing Then
-            NextAction = producer.NextAction
+            NextAction = mValuesOf(producer).NextAction
         End If
 
         SetMainAction(producer, False)
@@ -187,10 +219,39 @@ Public Class PlaybackStatus
             ActiveMainAction = act
 
             If act IsNot Nothing Then
-                NextAction = act.NextAction
+                NextAction = mValuesOf(act).NextAction
             End If
         End If
     End Sub
+
+
+    ''' <summary>
+    ''' The wall time at which an action set for a time of day (its delay since midnight) fires in this run: the next
+    ''' time the wall clock shows that time, counted from the first time it is asked in the run.
+    ''' </summary>
+    ''' <remarks>
+    ''' Runs on the playback worker. A time that has just passed means tomorrow. The answer stays for the run, so
+    ''' triggers set again (an edit, a pause, a stop-all start) neither move it nor arm a fired action for the next
+    ''' day; a new run (reset) or a changed time works it out again from now. Local wall time: the time service counts
+    ''' the local clock, so a daylight-saving change moves the clock, not the target.
+    ''' </remarks>
+    Public Function GetTimeOfDay(act As IPlayerAction) As Double
+        Dim delay = mValuesOf(act).DelayBefore
+        Dim known As Tuple(Of TimeSpan, Double) = Nothing
+        If mTimesOfDay.TryGetValue(act, known) AndAlso known.Item1 = delay Then Return known.Item2
+
+        Dim now = mTimeService.GetCurrentTime()
+        Dim today = mTimeService.ToDateTime(now).Date
+        Dim target = mTimeService.GetTime(today + delay)
+
+        If target < now Then
+            target = mTimeService.GetTime(today.AddDays(1) + delay)
+        End If
+
+        mTimesOfDay(act) = Tuple.Create(delay, target)
+
+        Return target
+    End Function
 
 
     ''' <summary>

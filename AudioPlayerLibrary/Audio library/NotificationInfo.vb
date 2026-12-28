@@ -1,4 +1,6 @@
 ﻿Imports System.Diagnostics.CodeAnalysis
+
+
 ''' <summary>
 ''' Mini-class for storing the notification information.
 ''' </summary>
@@ -63,15 +65,6 @@ Public Class NotificationInfo
             If(IsAbsolute, Position > wallTick, Position > playTick),
             If(IsAbsolute, Position >= wallTick, Position >= playTick))
     End Function
-
-
-    ''' <summary>
-    ''' Update trigger timer.
-    ''' </summary>
-    ''' <param name="startTime">New trigger time</param>
-    Public Sub UpdatePosition(startTime As Double)
-        _Position = startTime
-    End Sub
 
 
     ''' <summary>

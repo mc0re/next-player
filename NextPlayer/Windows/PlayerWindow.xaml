@@ -7,6 +7,7 @@
 		DataContext="{Binding RelativeSource={RelativeSource Self}}"
 		Background="{DynamicResource BackgroundBrush}"
 		Foreground="{DynamicResource MainTextBrush}"
+		Style="{DynamicResource SkinWindowStyle}"
 		Left="{res:ConfigBinding PlayerWindowPosition.Left}"
 		Top="{res:ConfigBinding PlayerWindowPosition.Top}"
 		Width="{res:ConfigBinding PlayerWindowPosition.Width}"
@@ -39,9 +40,13 @@
 		<CommandBinding Command="{StaticResource NewPlaylistCommand}" Executed="NewPlaylistCommandExecuted"/>
 		<CommandBinding Command="{StaticResource AddFilesCommand}" Executed="AddFilesCommandExecuted" CanExecute="AddFilesCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource AddAutoVolumeCommand}" Executed="AddAutoVolumeCommandExecuted" CanExecute="AddAutoVolumeCommandCanExecute"/>
+		<CommandBinding Command="{StaticResource AddAutoPanningCommand}" Executed="AddAutoPanningCommandExecuted" CanExecute="AddAutoPanningCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource AddCommentCommand}" Executed="AddCommentCommandExecuted" CanExecute="AddCommentCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource AddPowerPointCommand}" Executed="AddPowerPointCommandExecuted" CanExecute="AddPowerPointCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource AddTextCommand}" Executed="AddTextCommandExecuted" CanExecute="AddTextCommandCanExecute"/>
+		<CommandBinding Command="{StaticResource AddPlaceBeforeCommand}" Executed="AddPlaceBeforeCommandExecuted"/>
+		<CommandBinding Command="{StaticResource AddPlaceAfterCommand}" Executed="AddPlaceAfterCommandExecuted"/>
+		<CommandBinding Command="{StaticResource AddPlaceEndCommand}" Executed="AddPlaceEndCommandExecuted"/>
 
 		<!-- Playlist modification commands -->
 		<CommandBinding Command="{StaticResource DeleteFileCommand}" Executed="DeleteFileCommandExecuted" CanExecute="ListModificationCommandCanExecute"/>
@@ -55,9 +60,10 @@
 		<CommandBinding Command="{StaticResource SetNextCommand}" Executed="SetNextCommandExecuted" CanExecute="IsSelectionPlayableMainCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource PlayNextCommand}" Executed="PlayNextCommandExecuted" CanExecute="HasNextActionCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource PlayAgainCommand}" Executed="PlayAgainCommandExecuted" CanExecute="HasActiveActionCommandCanExecute"/>
-		<CommandBinding Command="{StaticResource StopCommand}" Executed="StopCommandExecuted" CanExecute="IsPlayingCommandCanExecute"/>
+		<CommandBinding Command="{StaticResource StopCommand}" Executed="PauseCommandExecuted" CanExecute="IsPlayingCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource ResumeCommand}" Executed="ResumeCommandExecuted" CanExecute="IsResumeCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource ResetPlaylistCommand}" Executed="ResetPlaylistCommandExecuted"/>
+		<CommandBinding Command="MediaCommands.TogglePlayPause" Executed="TogglePauseCommandExecuted"/>
 		<CommandBinding Command="{StaticResource StartPlaylistCommand}" Executed="StartPlaylistCommandExecuted"/>
 		<CommandBinding Command="{StaticResource PlayStopParallelCommand}" Executed="PlayStopParallelCommandExecuted"/>
 		<CommandBinding Command="{StaticResource SelectActionCommand}" Executed="SelectActionCommandExecuted"/>
@@ -88,6 +94,7 @@
 		<CommandBinding Command="{StaticResource ExportCommand}" Executed="ExportCommandExecuted"/>
 		<CommandBinding Command="{StaticResource ShowAboutCommand}" Executed="ShowAboutCommandExecuted"/>
 		<CommandBinding Command="{StaticResource CloseWindowCommand}" Executed="CloseWindowCommandExecuted"/>
+		<CommandBinding Command="{StaticResource CancelWindowCommand}" Executed="CloseWindowCommandExecuted"/>
 		<CommandBinding Command="{StaticResource SelectActiveCommand}" Executed="SelectActiveCommandExecuted" CanExecute="HasActiveActionCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource SelectNextCommand}" Executed="SelectNextCommandExecuted" CanExecute="HasNextActionCommandCanExecute"/>
 
@@ -101,8 +108,12 @@
         <KeyBinding Key="O" Modifiers="Ctrl" Command="{StaticResource LoadPlaylistCommand}" CommandTarget="{Binding ElementName=Playlist}"/>
         <KeyBinding Key="S" Modifiers="Ctrl" Command="{StaticResource SavePlaylistCommand}" CommandTarget="{Binding ElementName=Playlist}"/>
 		<KeyBinding Key="MediaNextTrack" Command="{StaticResource PlayNextCommand}"/>
-		<KeyBinding Key="MediaPlayPause" Command="{StaticResource StopCommand}"/>
-		<KeyBinding Key="MediaStop" Command="{StaticResource StopCommand}"/>
+		<KeyBinding Key="MediaPlayPause" Command="MediaCommands.TogglePlayPause"/>
+		<KeyBinding Key="MediaStop" Command="{StaticResource ResetPlaylistCommand}"/>
+		<!-- "Play from here" marks of the selected item from anywhere in the window; Shift+M types "M" in a text box -->
+		<KeyBinding Key="M" Modifiers="Ctrl" Command="{StaticResource SetPlayFromMarkCommand}"/>
+		<res:OutsideTextKeyBinding Key="M" Modifiers="Shift" Command="{StaticResource RemovePlayFromMarkCommand}"/>
+		<KeyBinding Key="M" Modifiers="Ctrl+Shift" Command="{StaticResource RemoveAllPlayFromMarksCommand}"/>
     </Window.InputBindings>
 
 
@@ -110,7 +121,7 @@
         <Grid.ColumnDefinitions>
 			<ColumnDefinition Width="{res:ConfigBinding MainWindowSplit}" MinWidth="288"/>
             <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="*" MinWidth="358"/>
+            <ColumnDefinition Width="*" MinWidth="375"/>
         </Grid.ColumnDefinitions>
 		
 		<local:CommandItemCollector DataContext="{Binding ElementName=Playlist}">
@@ -121,6 +132,7 @@
 			<Grid.RowDefinitions>
 				<RowDefinition Height="Auto"/>
 				<RowDefinition/>
+				<RowDefinition Height="Auto"/>
 			</Grid.RowDefinitions>
 
 			<Grid>
@@ -178,6 +190,89 @@
 								 Background="{x:Null}"
 								 BorderBrush="{DynamicResource FrameBrush}"
 								 Foreground="{DynamicResource MainTextBrush}"/>
+
+			<!-- Add bar: three groups whose flyouts add at the default place (a row) or at a named place (its place
+				 buttons); the list buttons act on the selection -->
+			<DockPanel x:Name="AddBar" Grid.Row="2" LastChildFill="False"
+					   res:AddFlyoutButton.FlyoutStateChanged="AddFlyoutStateChangedHandler">
+
+				<res:AddFlyoutButton x:Name="AddMediaButton" Style="{DynamicResource AddFlyoutButtonStyle}"
+									 Content="{DynamicResource AddFileButtonImage}"
+									 FlyoutBoundary="{Binding ElementName=AddBar}"
+									 ToolTip="Add media (audio, text, slide)"
+									 AutomationProperties.Name="Add media (audio, text, slide)">
+
+					<res:AddFlyoutButton.FlyoutContent>
+						<StackPanel>
+							<res:AddFlyoutRow Style="{DynamicResource AddFlyoutRowStyle}"
+											  ItemId="AddFilesItem" Text="Audio files..." ItemName="audio files"
+											  Image="{DynamicResource AddFileButtonImage}"
+											  Command="{StaticResource AddFilesCommand}"
+											  DefaultParameter="{Binding AddPlacement.DefaultPlace}"/>
+							<res:AddFlyoutRow Style="{DynamicResource AddFlyoutRowStyle}"
+											  ItemId="AddTextItem" Text="Text" ItemName="text"
+											  Image="{DynamicResource AddTextButtonImage}"
+											  Command="{StaticResource AddTextCommand}"
+											  DefaultParameter="{Binding AddPlacement.DefaultPlace}"/>
+							<res:AddFlyoutRow Style="{DynamicResource AddFlyoutRowStyle}"
+											  ItemId="AddPowerPointItem" Text="PowerPoint slide" ItemName="PowerPoint slide"
+											  Image="{DynamicResource AddPptButtonImage}"
+											  Command="{StaticResource AddPowerPointCommand}"
+											  DefaultParameter="{Binding AddPlacement.DefaultPlace}"/>
+						</StackPanel>
+					</res:AddFlyoutButton.FlyoutContent>
+				</res:AddFlyoutButton>
+
+				<res:AddFlyoutButton x:Name="AddEffectButton" Style="{DynamicResource AddFlyoutButtonStyle}"
+									 Content="{DynamicResource AddEffectButtonImage}"
+									 FlyoutBoundary="{Binding ElementName=AddBar}"
+									 ToolTip="Add effect (volume, panning)"
+									 AutomationProperties.Name="Add effect (volume, panning)">
+
+					<res:AddFlyoutButton.FlyoutContent>
+						<StackPanel>
+							<res:AddFlyoutRow Style="{DynamicResource AddFlyoutRowStyle}"
+											  ItemId="AddAutoVolumeItem" Text="Volume effect" ItemName="volume effect" KeyText="[.]"
+											  Image="{DynamicResource AddEffectButtonImage}"
+											  Command="{StaticResource AddAutoVolumeCommand}"
+											  DefaultParameter="{Binding AddPlacement.DefaultPlace}"/>
+							<res:AddFlyoutRow Style="{DynamicResource AddFlyoutRowStyle}"
+											  ItemId="AddAutoPanningItem" Text="Panning effect" ItemName="panning effect" KeyText="[,]"
+											  Image="{DynamicResource AddPanningEffectButtonImage}"
+											  Command="{StaticResource AddAutoPanningCommand}"
+											  DefaultParameter="{Binding AddPlacement.DefaultPlace}"/>
+						</StackPanel>
+					</res:AddFlyoutButton.FlyoutContent>
+				</res:AddFlyoutButton>
+
+				<res:AddFlyoutButton x:Name="AddCommentButton" Style="{DynamicResource AddFlyoutButtonStyle}"
+									 Content="{DynamicResource AddCommentButtonImage}"
+									 FlyoutBoundary="{Binding ElementName=AddBar}"
+									 ToolTip="Add comment"
+									 AutomationProperties.Name="Add comment">
+
+					<res:AddFlyoutButton.FlyoutContent>
+						<res:AddFlyoutRow Style="{DynamicResource AddFlyoutRowStyle}"
+										  ItemId="AddCommentItem" Text="Comment" ItemName="comment" KeyText="[;]"
+										  Image="{DynamicResource AddCommentButtonImage}"
+										  Command="{StaticResource AddCommentCommand}"
+										  DefaultParameter="{Binding AddPlacement.DefaultPlace}"/>
+					</res:AddFlyoutButton.FlyoutContent>
+				</res:AddFlyoutButton>
+
+				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource DeleteButtonImage}"
+						DockPanel.Dock="Right"
+						Command="{StaticResource DeleteFileCommand}"
+						ToolTipService.ShowOnDisabled="True" ToolTip="Remove selected action"/>
+				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource MoveDownButtonImage}"
+						DockPanel.Dock="Right"
+						Command="{StaticResource ListItemDownCommand}"
+						ToolTipService.ShowOnDisabled="True" ToolTip="Move selected action down"/>
+				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource MoveUpButtonImage}"
+						DockPanel.Dock="Right"
+						Command="{StaticResource ListItemUpCommand}"
+						ToolTipService.ShowOnDisabled="True" ToolTip="Move selected action up"/>
+			</DockPanel>
 		</Grid>
 		
 		<GridSplitter HorizontalAlignment="Center" Grid.Column="1" Style="{DynamicResource PanelSplitterStyle}"/>
@@ -194,7 +289,7 @@
 				<Grid>
 					<Border Height="{Binding ActualHeight, ElementName=ClockText}" HorizontalAlignment="Left" Padding="4">
 						<Image Source="{DynamicResource DelayReferencePlayClockImage}"
-							   ToolTip="Player clock: time since last start"/>
+							   ToolTip="Playlist clock: time since the playlist started, without pauses"/>
 					</Border>
 					
 					<TextBlock Name="ClockText"
@@ -274,12 +369,12 @@
 						<Button Style="{DynamicResource RoundImageButtonStyle}"
 								Content="{DynamicResource ResumeButtonImage}"
 								Command="{StaticResource ResumeCommand}"
-								ToolTipService.ShowOnDisabled="True" ToolTip="Resume playback (main line only)"/>
+								ToolTipService.ShowOnDisabled="True" ToolTip="Resume playback"/>
 				
 						<Button Style="{DynamicResource RoundImageButtonStyle}"
-								Content="{DynamicResource StopButtonImage}"
+								Content="{DynamicResource PauseButtonImage}"
 								Command="{StaticResource StopCommand}"
-								ToolTipService.ShowOnDisabled="True" ToolTip="Stop/pause the playback"/>
+								ToolTipService.ShowOnDisabled="True" ToolTip="Pause playback"/>
 				
 						<Button Style="{DynamicResource RoundImageButtonStyle}"
 								Content="{DynamicResource ResetButtonImage}"
@@ -292,7 +387,6 @@
 								ToolTipService.ShowOnDisabled="True" ToolTip="Start the playlist in passive mode"/>
 
                         <Button Style="{DynamicResource RemoveAllMarksButtonStyle}"
-								Content="{DynamicResource RemoveAllMarksButtonImage}"
 								Command="{StaticResource RemoveAllPlayFromMarksCommand}"
 								ToolTipService.ShowOnDisabled="True" ToolTip="Remove all &quot;play from here&quot; marks"/>
                     </StackPanel>

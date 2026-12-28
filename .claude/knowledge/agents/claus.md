@@ -10,7 +10,12 @@
 - The manager's `IsActive` / `IsPlaying` / `IsManuallyPaused` are flags the worker stores (`StoreStatus`) after every
   operation and in `ProcessActions` before posting the UI lambda; store before posting, or the lambda's
   `StateChanged` can carry an older state than the operation's own. Ticks: a counter, one tick operation per
-  0-to-1 step, the clock moves `count * Interval`. A failed operation still stores and reports the status: the
+  0-to-1 step; the step given to the library is the time measured on `ITickSource.Time` since the last tick
+  operation (`mLastTickTime`, reset by `RunOperation` after any operation that found the clock standing).
+  `TestTickSource.Fire()` adds one `Interval` to its time, `Fire(ms)` a late tick. The library's `TickInterval` (set
+  by the manager, 0 in `TestPlaybackDriver`) is the floor of a tick step and the jitter allowed before a clock
+  jump counts as a seek. A late end of an earlier run is ignored by run numbers (`mIssuedRuns` on the worker,
+  `mAppliedRuns` in the UI lambda, compared in `ProcessEnd`). A failed operation still stores and reports the status: the
   library may have changed before the throw (`Play` sets `IsActive` before it reads the item's start position;
   `TestFailingProducer` throws there on demand).
 - Test the manager with `TestOperationQueue`, `TestTickSource`, `TestSynchronizationContext` and
@@ -20,8 +25,27 @@
   `C:\Temp\next-player\playback-threading\round1\harness` (csc of VS 18, `-platform:x86`); its exe config needs the
   runtime section of `NextPlayer.exe.config` (the old one has pre-upgrade redirects). `Verify2.exe mgr M5` runs one
   scenario.
-- The library works on a copy of the list (`SetPlaylist`, `PlaylistChanged(snapshot)`); item properties are still
-  read live from the items.
+- The library works on a `PlaylistSnapshot` taken on the UI thread (items + `ActionValues` per item); it reads values
+  only through `ValuesOf` (deleted items keep their last values, generated effects are taken when made). Still live:
+  `IsPlaying`, `IsActive`, `PlayPosition`, `GeneratedEffects`, and item code (`UpdatePlayPosition`, `CheckCanStart`).
+  A test that edits an item must give the edit (`mDriver.EditsDone()`; the driver flushes before `Play`); targets
+  set by hand need `mDriver.TargetsChanged()`. `TestAction.Guard()` + `PlaybackSnapshotThreadTest` prove no owned
+  value is read on another thread. The mark travels with the command (`Play(act, interrupt, command, mark)`).
+- Starts are numbered (`AudioActions.StartNumbers`); the UI batch reports them (`ActionsStarted`); the clock and a
+  seek follow a producer only after that (`mApplied`). The manager queues the immediate tick before that report, so
+  the real orders are apply, tick, report (the driver's default) and tick, apply, report
+  (`TestPlaybackDriver.IsTickFirst`): pin any rule that reads item state in a tick in both. A producer whose prepare
+  or start throws is not reported but passed to `ProcessStartFailed`. Every snapshot is applied (none skipped).
+- `ArrangeStructure` sets `TargetList` / `Effects` whole and only when they change (`ApplyEffectLinks`); both setters
+  replace the collection instance. An effect never pauses itself in `UpdatePlayPosition`.
+- `Common.BoundedFileCheck.Default.Exists(path)`: `File.Exists` on a pool thread, 250 ms, Nothing = not reachable,
+  one check per path at a time, no cache. Used by `PlayerActionFile.CheckCanStart` and `CreatePlayer`.
+- Effects end when `EndsWithTargets` and none of their snapshot targets is in `mPlayingList` (`EndFinishedEffects`);
+  test effects (`TestPlayerEffect`, `TestActionEffect`) answer False, so they play until stopped.
+- `AudioManager.ApplyActions` applies each item of a batch guarded (`ApplySafely`); only tick failures are
+  deduplicated (`RepeatedErrorFilter.Forget` after a tick that runs through). "Next" for `mLastStartedMain` that is
+  no longer `NextAction` is dropped (a double press). Patch series without commits: a private index
+  (`GIT_INDEX_FILE=<scratch>/idx git read-tree HEAD`, `git add` the state, `git diff` = the next step).
 - Anchors: `mAnchors` holds one `TriggerReference` per action started since the reset, with `State`
   (`AnchorStates`: Running, Paused, Ended, Stopped). Only Running and Ended anchors trigger dependants
   (`GetAnchor`, passed to `NotificationCollection` as its anchor resolver). The end time comes from a base
@@ -34,18 +58,34 @@
 - The reconcile runs on `PlaylistChanged`, `ResumeMain` and `RecalculateNotifications` (seek); never while
   `PlaybackStatus.IsActive` is False. A seek first moves `PlaylistTime` with the main producer and lowers
   `mLastPlayTick` on a seek back.
+- "Next" (`PlaybackStatus.NextAction`) changes only at a main start (`PlayMain`) or when the operator sets it
+  (`SetNextAction`, through `IAudioManager.SetNextAction` from the window's "set next" command; the window used to
+  keep it only locally, and every state report overwrote it). An end keeps it (`NotifyEndReached`, `EndCaughtUp`
+  restore it around `SetMainProducer` / `SetMainAction`, which recompute it). An edit keeps a chosen next while it
+  is in the list and can play (`KeepChosenNext`); otherwise the edit rule (`SetNextAfterLastStarted`) applies.
 - `ActiveMainAction` is not "the main action started last": `SetMainProducer` never overwrites it, so for files it
   stays at the first main item. `SetActiveActions` alone gives a wrong "Next" after an edit; `PlaylistChanged`
   uses `mLastStartedMain` and the position in the list instead.
-- Generated fades (`EffectGenerator`): `ReferenceAction` is the target, fade-in from start, fade-out before end with
-  `DelayBefore` = fade length; they live in `mGeneratedList`, not in the playlist. `CreateFadeOutEffects` makes one
-  copy per playing main producer, all on the same target.
+- Generated fades (`EffectGenerator`, which names them "Auto fade in / out"; a volume effect made with the
+  `PlayerActionEffect(genType)` constructor, as the add bar does, is "Fade out" / "Fade in"): `ReferenceAction` is the
+  target, fade-in from start, fade-out before end with
+  `DelayBefore` = fade length, `ExecutionType` Parallel (a pause pauses them with their track); they live
+  in `mGeneratedList` and in the producer's `GeneratedEffects`. The structure no longer clears `GeneratedEffects`:
+  the library drops them for producers at rest (`DropGeneratedAtRest` in `PlaylistChanged` / `Reset`, pending =
+  `NotificationCollection.IsPending`) and stale ones at the producer's next start. A fade-out keeps its length
+  through an edit; `UpdateFadeOuts` only adds or drops one when the follower becomes / stops being a cross-fade.
 - Cross-fade (`MainCrossFade`): `DelayBefore` is both the start delay and the fade length (fade-in of the item,
   fade-out of the producer before it). Setting the execution type forces `TimedBeforeEnd` / `LastProducer`
   (`PlayerAction.ExecutionType`), but a loaded file applies its own `DelayType` afterwards, so a `.tpl` can hold a
-  "from start" cross-fade (the example's "Undiscovered creature"). A fade-out is generated only when the producer's
-  `NextAction` is the cross-fade item: an effect between them means no fade-out. Any cross-fade start stops the
-  playing main items at once (`StopMainSounds`).
+  "from start" cross-fade (the example's "Undiscovered creature"). A fade-out is generated when the next main
+  PRODUCER after the track (`GetNextMainProducer`, `GetCrossFadeAfter`) cross-fades: effect rows and text /
+  PowerPoint cues between are passed (comments, disabled rows, parallels are never in the `NextAction` chain); a
+  main producer between (MainContinuePrev) takes the fade-out, the first track is cut. A cross-fade start by its trigger or
+  "Next" (`FadeOutPrevious`) keeps a previous track with a fade-out playing (`mFadingOut`; a waiting fade-out starts
+  now, in a catch-up from the cross-fade's time); the fade-out's "Stop after" ends it (`SimulateEndReached`). A track
+  without a fade-out and the other main rows stop at once, except effects on a fading track (`mFadeCompanions`, stop
+  when it has ended). Any later main producer start ends a running fade at once (`EndFadingOut`); a double-click or
+  "Play again" (`MainStopPrev`) cuts as before. `GetTriggeredActions` skips an action of the batch already playing.
 - `SetNotification` sets no trigger before the last tick; a start from the mark catches those up itself
   (`CatchUpSkipped` with the marked action as the chain: skipped triggers in time order via the Friend
   `NotificationCollection.GetTriggerInfo`, each started by its own start path anchored at its trigger time).
@@ -71,6 +111,17 @@
   Whether the marked action really starts is known only after `CatchUpSkipped` (a caught-up cross-fade or stopping
   effect cancels it; `CancelStart` also drops its `StartPositions` entry): `Play` keeps the mark from `StartFromMark`
   and `ReportStartFromMark` sends `StartedFromMark` or `EndedBeforeMark` afterwards.
+- Time of day: `NotificationCollection.GetStartTime` asks `PlaybackStatus.GetTimeOfDay(act)`: the next time the wall
+  clock shows the action's time, worked out the first time it is asked in the run and kept (memo per action and
+  delay; cleared by `PlaybackStatus.Reset`, which every new run calls). No grace period; a fired one is not armed
+  again in the run (its target is in the past). The time services count local wall time naively (`GetTime(Date.Now)`
+  as if UTC), so DST moves the clock, not the target. Time-of-day triggers are never caught up (absolute).
+- The log line "Trigger 'X' activated because 'Y' position is between a and b, must be c" gives the playlist clock
+  (ticks before and after), not Y's play position. Only the main producer's reader drives the clock; a parallel's
+  "from start" dependants run on the clock from the parallel's anchor, so its own open does not delay them.
+- The playlist clock follows the leading main producer from its anchor's start (`GetClockStart`), not from the
+  item's `StartTime`: a seek rebases every playing anchor (`RecalculateNotifications`), so a later change of the
+  leader (an end, a failed start, a deletion) does not move the clock.
 - `IPlayerAction.StartTime` is "when the start position was (or would have been) played": a start from a mark sets
   it back by the skipped part, a seek moves the anchor's start along (`TriggerReference.CalculateEndTime`). With
   that one rule the clock, the ends and the "from start" dependants stay right.
@@ -85,11 +136,106 @@
 - Between a start and the next tick nothing "plays" (`IsPlaying` False) and a fired trigger is no longer pending:
   a state built on `IsPlaying` and the pending triggers flickers there (an `IsStarting` counter bridged it; removed
   with the keep-awake rule). `IsActive` stays True after the last sound until a reset.
-- The playlist clock runs while `IsActive AndAlso Not IsManuallyPaused` (`AdjustPlaybackTime`; a manual pause
-  pauses the main file too). Keep-awake: `PlaybackKeepAwake.IsAwakeNeeded(isActive, isManuallyPaused)` is the one
-  decision (user: held while the clock runs); the window updates it in `StateChangedHandler`. `powercfg /requests`
+- The playlist clock runs while `IsActive AndAlso Not IsManuallyPaused` (`AdjustPlaybackTime`). The operator's
+  pause (`PauseAll`, user's decision 2026-12-26) pauses everything in `mPlayingList` (main, parallels, their effects,
+  generated fades) and the main-line cues still `IsPlaying` (texts, slides: not in `mPlayingList`, kept in
+  `mPausedCues`; `IsRunning` counts them). `ResumeAll` (was `ResumeMain`) resumes anchors in state Paused and the
+  cues, lowers `mLastPlayTick` to the clock and reconciles; nothing unless paused. Any start on the main line (or
+  waiting) ends a pause, by the operator or a time-of-day trigger: `StopPaused` stops what is paused in
+  `mPlayingList` (parallels too) and resumes the paused cues (a main start leaves cues alone). A parallel start keeps
+  the pause. `AudioActions.Merge`: a start of an item another part resumes drops the resume (no double `Start`).
+- Items on resume: `Start()` without `PrepareStart` = resume. `PlayerActionText` restarts its timer from its
+  position without showing the text again; `PlayerActionPowerPoint` sends nothing and keeps its refresh timer
+  through a pause (`Stop(True)`), only `Stop(False)` stops it.
+- Pause and seek: `PlayerAction.IsPaused` (base, XmlIgnore) is set by `Stop(True)`, cleared by `PrepareStart`,
+  `Start`, `Stop(False)`. A seek of a paused file moves its paused player (`OnPlayPositionChanged`) and, through
+  `RecalculateNotifications`, the clock; a paused tick fires no playlist-time trigger, and `ResumeMain` + its tick
+  catch up what the seek passed. The library needed no change for it; only the views bind to `IsPlaying`.
+- Manual restart (`IsRestartBy`: PlaySelected, PlayAgain = double-click, "set active", replay): `Play` stops the
+  playing parallels in the item's dependant chain (`StopParallelDependants`, before the anchor and `AddTriggers`),
+  so they are triggered again or caught up from the mark. Main-line dependants follow the interrupt type.
+- Only a reset also stops every action of `mActionList` still `IsPlaying` or paused (`StopListedStillPlaying`:
+  main-line slide and text actions stay playing after their start and are never in `mPlayingList`). The window's
+  `ResetPlayer` (reset, load, new list) also hides the text windows (`PlayerActionText.Reset`; the renderer windows
+  are hidden and reused per channel, not closed) and ends the slide shows the player connected to
+  (`PlayerActionPowerPoint.Reset` -> `PresenterFactory.EndSlideShows` -> `PowerPointReference.EndSlideShow`,
+  `View.Exit` of the show windows of its presentation; PowerPoint stays open; the next slide runs the show again,
+  `RestartSlideShow`, reusing the open presentation). Not verified with PowerPoint.
+  A "Stop all" start (`StopAllSounds` from `PlayMain`) stops only `mPlayingList` (user's rule: a scrolling text,
+  an auto-hide text, the slide refresh go on). `StopAll_CuePlaying_KeepsPlaying`, `Reset_CuePlaying_Stopped`.
+- Operator commands vs the library: "Pause" (routed command and voice key still `StopCommand`: it is the key of
+  the stored voice settings; button, S, voice "Pause; Stop") is `PauseAll`; Media keys: Play/Pause =
+  `MediaCommands.TogglePlayPause` (`TogglePauseCommandExecuted`: resume when paused, else pause), Next track =
+  `PlayNextCommand`, Stop = `ResetPlaylistCommand`, Previous unbound (window `InputBindings`, focus needed).
+  "Play again" goes through `Restart` with `MainStopPrev` (the `MainStopAll` it passes is dropped);
+  "Start playlist" / `StartWaiting` passes `MainStopAll` with no action, which stops nothing. So `MainStopAll` acts
+  only as an item's own execution type (and in tests as an interrupt). "Next" (button, keys, voice, parallel key 0)
+  is disabled and does nothing without a next action (user's decision 2026-12-26; it used to start the waiting mode
+  when the list has global parallels, which ended a pause).
+- Decided (user): a triggered main-line effect row replaces the operator's chosen "Next" (Rene's R7): "until a main
+  start" stands. Do not raise it again.
+- An end cut short (`NotifyEndReached` more than `mTickStep` before the anchor's predicted end, or a target of a
+  caught-up stopping effect): `TriggerReference.EndAt(now)` and `ReconcileTriggers(True)`, so "after end" counts
+  from the real end and a passed "before end" is caught up as after a seek. A stopped or skipped item keeps its rules.
+- Effects (parallel and main-line) end by the library's record (see above), checked each tick; a paused target
+  stays in `mPlayingList`, so a pause keeps the effect for "Resume". An effect that was the active main action hands
+  that on; "Next" stays. `PlayerActionAutomation.Start` plays (`MyBase.Start`) before it applies its value.
+- A start of an item no longer in `mActionList`: "Next" starts `GetMainAfter` (its old followers), anything else
+  nothing. `AudioManager.Play`/`Restart` flush a posted snapshot first (`FlushPlaylistSnapshot`), or the library would
+  not know of the delete yet.
+- Driver tests: one `AdvanceTo` over a trigger starts the item at that tick, anchored there: step through the
+  trigger time (`AdvanceTo(5000)`, `AdvanceTo(8000)`) when a dependant of the dependant must fire at its own time.
+- `IsRunning(act, playActions)`: an item the current call stops (still `IsPlaying` until the UI thread stops it)
+  is not running, so "Play again" re-triggers or catches up its main-line dependants. `GetTriggerInfo` no longer
+  checks `IsPlaying`: its callers filter (`SetNotification` with `isStopping`, `IsRunning`).
+- `PlayMain` applies `interruptType` only to producers; an effect, text or PowerPoint row stops only by its own
+  execution type. `mPlayingList` holds an item once.
+- Effects: `PlayerActionAutomation.Start` after `PrepareStart` / `PrepareStartAt` is a new start, without it a
+  resume (goes on from `PlayPosition`, which a paused tick keeps); after `Stop(False)` (by command or its own end) a
+  resume does nothing. The panning automation passes the volume on (`GetEffectiveVolume`) and applies no balance.
+- `PlaybackControlsTest` (driver) covers pause/resume, starts from the list, restarts, seeks seen first by a tick
+  and effect resumes; `PlayerActionEffect` lives in `PlayerActionVolumeAutomation.vb` and needs an
+  `IVolumeConfiguration` (`TestConfig`).
+- A producer that cannot start: the library asks `ISoundProducer.CheckCanStart` on the worker (`PlayMain` after its
+  stops, `PlayParallel`); False = passed over: `ActionStarted` (its trigger is used up), `SkipDependants` (anchor
+  Stopped, dependants' triggers dropped), on the main line `ContinueMainWithout` (clock follows the main producer
+  still playing, `LastMainProducer` = it for "Play again") and `NextAction` = its follower. An open that fails later
+  raises `StartFailed` (UI or player thread); the manager passes it on run-checked like an end, `NotifyStartFailed`
+  always returns the producer in `Stopping`. `PlayerActionFile.CheckCanStart` = has a player or the file exists
+  (a playing/paused file restarts from memory); it marks `IsLoadingFailed` and logs "File not found: <file>".
+  A producer passed over (either way) goes into `mPassedOver` until it starts; "Next" (pass-over branch, failed open
+  unless chosen, the edit rule and "Next" on a deleted item, all through `GetMainAfter` / `PassOverIdleRows`) passes
+  the main-line effect rows whose targets are all passed over. Rows below a disabled or deleted track are attached
+  to the track above by the structure, so they are not passed (open question in the Backlog).
+  "Started main/parallel action" is logged only for an action that really starts (`Play`, after `PlayMain`).
+- Keep-awake: `PlaybackKeepAwake.IsAwakeNeeded(isActive, isManuallyPaused, isSounding)` is the one
+  decision (user: held while the clock runs or a sound plays); the window updates it in `StateChangedHandler`.
+  `IsSounding` (library `PlaybackStatus`, manager flag 8) = a sound producer in `mPlayingList` plays; unlike
+  `IsPlaying` it ignores a parallel text / slide cue (those are in `mPlayingList` when started as parallels).
+  A change of it reports the state on the next tick (`GetStatusFlags`); a parallel's end reports through
+  `ProcessActions`. `powercfg /requests`
   needs an elevated prompt (not available to agents): prove it with the log lines "Keep-awake request taken" /
   "released".
+
+- Worker errors: `Common.RepeatedErrorFilter` (`IsNew`: same type and throw site - method and IL offset of the
+  first stack frame - as the last reported one is not new; `IsFatal`: OOM, stack overflow, thread abort, access
+  violation). Used by `AudioManager.RunOperation` / `ReportFailure` (repeats only as a Debug line),
+  `OperationQueue` (backstop), `NAudioPlayer` (dispatcher `UnhandledException`, `Execute`) and
+  `BackgroundWorkerPool` (per item; Common has no Serilog, so its stack goes to `Trace`). Catches use
+  `When Not RepeatedErrorFilter.IsFatal(ex)` (checks the whole inner chain). The UI-thread side (Wendy,
+  `NextPlayer/Diagnostics`) has its own.
+- Those generic catches also call `IUnexpectedErrorReport.Report(ex, source)` (optional in `InterfaceMapper`;
+  `Application` implements it), every occurrence and before their repeat filter: `UnexpectedErrorLog.Add` counts a
+  repeat cheaply by its site key, so the closing box shows "(N times)". It logs the first one and adds no
+  message-list line. Expected failures (missing file, `StartFailed`) never reach it. Test double:
+  `TestUnexpectedErrorReport` (PlayerTests/Utility).
+- `Dispatcher.Invoke` of a throwing action (.NET Framework 4.8): the caller catches it, the dispatcher's
+  `UnhandledException` is not raised (probed in Windows PowerShell with an `Add-Type` C# class).
+  `BackgroundWorkerPool.Dispose` (any thread, no wait) sets the closed flag and `CompleteAdding` under one lock
+  that `QueueWorkItem` also takes (a later request is dropped), cancels, and releases the queue and the token source
+  only when all workers have ended (`ContinueWhenAll`); `ShutdownToken` is a cached token, readable afterwards.
+  `System.Timers.Timer` swallows exceptions of `Elapsed` handlers; NAudio's WaveOut / WASAPI / DirectSound playback
+  loops catch `Read` exceptions and stop with `PlaybackStopped`.
 
 ## Playback items (`PlayerActions/Data models`)
 
@@ -97,27 +243,79 @@
   must set it after the base call (`PlayerActionFile` puts it at the start position, also at the natural end).
 - `PlayerActionFile.StopPlayer` claims the player with `Interlocked.Exchange`; the UI, the tick and the player
   thread all reach it.
-- A property change of a derived class reaches the list with `ChangedProperty = Nothing`: not a trigger or
-  structure change, and `IsSaveNeeded` stays False when the property is `<XmlIgnore>` (the item flag is set in
-  `PlayerAction.RaisePropertyChanged`). The collection's `IsSaveNeeded` setter is private; `Save(stream, path)`
-  clears it in a test.
+- The item flag `IsSaveNeeded` is set in `PlayerAction.RaisePropertyChanged` for saved properties (no `XmlIgnore`,
+  or `SerializedAs`); the collection only ORs in the changed item's flag. The collection's `IsSaveNeeded` setter is
+  private; `Save(stream, path)` clears it in a test (only with real action types: the test doubles are not public,
+  the serializer refuses them).
 - "Play from here" on `PlayerActionFile`: `CanSetPlayFromPosition` (not `IsLoadingFailed`, `HasDuration`,
   `Duration > 0`) gates `IsPlayFromPositionUsable` / `UsablePlayFromPosition`. A file missing at load gets
   `IsLoadingFailed = True` and `HasDuration = False` from `DurationLibrary` at once (the saved `Duration` stays).
   `HasPlayFromPosition` is an overridable base property, so the list (and the window's re-query) sees its change.
+- Effects on a file form chains per kind, composed by the file itself (no play-position key): volume =
+  saved volume through the playing `PlayerActionEffect`s of `Effects` (list order) then `GeneratedEffects` (fades on
+  top), each step `PlayerActionEffect.ChainVolume(previous, own)`; position = own position through the playing
+  panning effects of its mode (`ChainPosition`). The value an effect passes is ignored for chain members; the result
+  is effectuated when the last playing member reports, or a member that no longer plays (a stop). So the order in
+  which a tick applies the effects (start order) does not matter. `GetEffectiveVolume` / `GetEffectivePosition` of a
+  file return the saved volume / own position; test doubles keep the simple pass-through.
+- Panning effect: curves hold -1..1 (`AutomationPointCollection.MinimumY = -1`, set by the effect when it creates
+  its lists; `Add` clamps, the serializer adds through the getter's list); a curve without points leaves its axis
+  (`GetAnimationValue` alone would give 1 for an empty list). Offsets (`Multiply` from the own position,
+  `ChainMultiply` from the chain) are not clamped; the one 2D clamp is `PlayerActionFile.SetPlaybackInfo`
+  (also catches an own `Balance` beyond -1..1, which the keyboard panning commands can produce). 3D coordinates
+  beyond -1..1 reach `PositionCoefficientGenerator`, which takes the gains of `Room3D.LimitToRoom(source)` and
+  the real distance to the audience centre (quieter, later). Effective positions never touch the saved
+  `Balance`/`X`/`Y`/`Z`; `PrepareStartAt` and a `SoundPositionMode` change reset them. An effect moves only targets
+  of its own mode (`ISoundProducer.PositionMode`: Nothing for a file fixed to channels); the others count in
+  `HasUnaffectedTargets` (user's rule: mixed modes are ignored).
+- A start runs over three threads: `PrepareStartAt` (UI) creates the `NAudioPlayer`, sets `PlayPosition` in an
+  `Execute` and queues `Open`; the non-producers of the batch start (an effect's `Start` reads its target's
+  `PlayPosition` for `TimelineStart`; a slide cue may open PowerPoint, an effect's `Execute` waits for the queued open);
+  only then `Start` puts the player at `PlayPosition` and plays. A tick in that window used to read the not yet
+  positioned player (0) into `PlayPosition`: every start at a position began at 0 and its effect rows lagged by the
+  start position. Now `mIsStartPending` stops the reads until `Start`, and `NAudioPlayer.Position` reads back a set
+  position until the player thread applied it. Test doubles (`TestPlayerProducer`, `TestAudioPlayer`) are
+  synchronous and cannot show such races: `FilePlaybackTest` plays real `PlayerActionFile`s on a real `NAudioPlayer`
+  through the driver (shared `NAudioPlayer` instance via `SetInstance`, so one started file per test; a
+  `PlayerActionCollection` maps itself as `IAudioChannelStorage`: set `TestAudioChannelStorage` after creating it;
+  `TestPlayerCue.StartHook` = a tick while a cue holds the UI thread; `TestFailingWavePlayer.Provider` lets a test
+  read what an output would play).
+- `NAudioPlayer.Execute` is `Dispatcher.Invoke` (Send priority): it runs before queued `Open` / position / `Play`
+  operations, so a read in it sees the state before them.
+- `PlayerActionFile` can "play" in a test without a player: a path that does not exist, `PrepareStart`, `Start`
+  (IsPlaying True, `mPlayer` Nothing, `StartFailed` raised to nobody), then move `PlayPosition` by hand. Through
+  the library (driver, manager) such a file is passed over instead.
+- `ActionType` is the class name minus "PlayerAction" ("Effect", "PanningAutomation"); the report templates
+  (`Reports/Templates/*.rdlc`) choose rows by it, and `ReportPlayerAction` mirrors properties by name (a source
+  property marked `IgnoreForReport` is skipped).
+- Relative volume ("Emphasize up / down"): `RelativeVolume` (PlayerActions/Helper classes) is the rule, the window
+  handlers only call it. A step raises one side (x (1 + VolumeStep)); only what would pass full volume lowers the
+  other side; the others share one factor. Levels: `PlayerAction.VolumeTop` / `ScaleVolume` (file `Volume`, "Set"
+  effect points; Apply effects, panning and text have none). Saved volumes are rounded to 4 decimals
+  (`RoundVolume`): on that grid x k then / k is exact, / k then x k may move one unit once, then cycles exactly.
+  `PlayerActionFile.Volume` compares exactly (it used to drop changes below VolumePrecision, also on load).
+- Playlist save decision: `PlayerActionCollection.CanAffectXml` (item args and list-property args) on the one rule
+  `ActionPropertyInfo.IsSavedProperty`; `PropertyInfo.CustomAttributes` holds `CustomAttributeData`, never the
+  attribute: use `GetCustomAttribute(Of T)()`.
 - `Enumerable.ToList` on an `ICollection` uses `CopyTo`, and not even that for an empty one: a failing test list
   must throw there too and must not be empty.
 
 ## Playlist change events
 
-- `BindingList(Of PlayerAction)` only sees base-class properties: a derived property must be relayed under a base
-  name (`StartPositionReadOnly`, `StopPositionReadOnly` from `PlayerActionFile`), whose attributes
-  (`<AffectsTriggers>`, `<AffectsStructure>`) then count.
+- `BindingList(Of PlayerAction)` names only base-class properties (descriptor from `typeof(PlayerAction)`); the
+  collection takes a derived one from `PlayerAction.RaisedProperty` (`<ThreadStatic>`, set around the raise; the
+  binding list relays synchronously on the raising thread). `ActionPropertyInfo` (cached per type and name) says
+  `IsSaved` and `IsReported`; the collection raises an item change only when reported: saved, or
+  `<AffectsStructure>` / `<AffectsTriggers>` / `<AffectsCommands>` (`HasPlayFromPosition`, which the window's
+  command re-query needs). Play state (position, effective volume / position, `IsPlaying`, `IsNext`, ...) raises no
+  list event; rows bind to the items directly. A property with its attribute on a base name is still relayed under it
+  (`StartPositionReadOnly`). Each list change is raised once (one `ListChanged` handler).
+- Measured (500 items, 4 playing files with a volume effect, 100 ms tick): before 240 list events/s, 480 UI posts/s,
+  3.3 ms/s on the raising thread, 3.7 ms/s on the UI; after 0, 0, 0.33 ms/s, 0 (throw-away MSTest with a real
+  `Dispatcher` and a `DispatcherFrame` to run the posts).
 - `AudioManager.ActionListChangedHandler` only posts `TakePlaylistSnapshot` once per burst; the snapshot is taken on
   the UI thread when the post runs and travels in its operation with a number; an older one is skipped when a newer
   one is queued. `SetPlaylist` must not clear anything of a later snapshot (Rene's M6).
-- The library's copies of `Parallels` (`act.Parallels.ToList()`) taken on the worker while `ArrangeStructure`
-  rebuilds the list can hold `Nothing`: anything enumerating `ActiveParallels` must skip it until step 2.
 - `PlayerActions` references Serilog (since playback-threading step 1).
 - `PlaylistStructureLibrary.ArrangeStructure` clears `ReferenceAction` and `NextAction` of skipped (disabled) items
   and the `NextAction` of the last main item.
@@ -125,19 +323,88 @@
 ## Tests
 
 - `TestPlaybackDriver` mirrors `AudioManager`: list changes set a flag, `EditsDone()` calls `PlaylistChanged`
-  without a tick, `PositionChanged` calls `RecalculateNotifications`.
+  without a tick, `PositionChanged` calls `RecalculateNotifications`. Ends and failed starts are queued and given to
+  the library after the current tick or `Process` (an effect's `SimulateEndReached` inside `AdvancePlaylistTime`
+  must not re-enter the library before the clock moved). `Reset()` mirrors `AudioManager.Reset`.
+- Parallel offer: `OfferParallels` sets `ActiveParallels` = globals (`mGlobalParallels`) + parallels of
+  `mParallelOwner` (last main track or cue started, not an effect row; before any start / when deleted: `NextAction`);
+  `AudioManager.CreateState` keeps the manual, enabled, executable ones, so key N = `ParallelIndex` N.
+  `PlaylistStructureLibrary.GetGlobalParallels` is pure (the worker calls it); `ArrangeStructure` numbers globals.
+  A main-line effect row owns no parallels: those below it belong to the last main action above that is not an
+  effect row (`StructureDataDuringCalc.ParallelOwner`; `ParallelParent` too), numbered on across the rows. Only
+  `EffectTargetParallel = All` still means "the parallels since the last main row" (`ParallelsBelowLastMain`); trigger
+  references of parallels are unchanged (an effect row is still "the last action").
+- Tests of playback rules must use the example's shape: a track, its main-line effect rows (targets through
+  `EffectTargetMain = Last` + `ArrangeStructure`, or by hand + `TargetsChanged`), then its parallels or the next
+  track. Tests without effect rows between let the cross-fade, parallel-offer and "Next" defects of the live run
+  (2026-12-26) pass; two `PlayFromMarkPlaybackTest.CrossFadeExample_*` tests had even pinned the wrong cut.
 - To show that a test catches a fault: comment out the one call, `player.ps1 build`, run the named tests, restore.
 - `TestPlaybackDriver.Restart` mirrors "Again"; `TestMessageLog.Commands` records `LogCommandExecuted` as
   "Message arg1 arg2"; `TestFailingList` throws on enumeration on demand.
+- A new worktree may sit on an older commit than the branch with the latest fixes: compare with
+  `git log HEAD..feature/<branch>` before starting and fast-forward (`git merge --ff-only`) while it is clean.
+  A fresh worktree needs `MSBuild NextPlayer.sln -t:restore -p:RestorePackagesConfig=true` before the first build.
+- The Write tool writes UTF-8 without BOM and LF line ends: convert a new file with
+  `[IO.File]::WriteAllText(path, text -replace "(?<!\r)\n", "\r\n", (New-Object Text.UTF8Encoding($true)))`.
 - Lars may edit in parallel when told not to build: two agents building the same solution at once collide.
+- A player the user runs from `NextPlayer\bin\Debug` locks `NextPlayer.exe`: the solution build fails, and
+  `PlayerTests` references `NextPlayer`. Report it; to go on with tests meanwhile build the test project alone:
+  `MSBuild PlayerTests\PlayerTests.vbproj -p:BuildProjectReferences=false -p:Configuration=Debug` (no `Platform`),
+  then `player.ps1 test`. It compiles against the outputs as they are.
+- Patches per step while others edit the same tree: `make-patch.ps1` pattern = a private index
+  (`GIT_INDEX_FILE`), `git add` the files that are only mine, for shared files hash a blob of the base content with
+  my exact replacements (`git hash-object -w`, `git update-index --cacheinfo`), `git diff --cached`; the next step's
+  base is the previous step's index (`git write-tree` of it).
 - `player.ps1 build` takes 2-4 s when the output is up to date (after Lars built): compare the timestamps of the
   DLLs with the sources rather than rebuild.
 - To learn what the library does in a case, add a throw-away `Assert.Fail($"pending={...}; started={...}")` test,
   build, run it by name, delete it; `driver.Started` lists non-producers before producers of one call.
 - `TestPlayerCue` is a non-audio item (stands for text / PowerPoint); `Assert.AreSame(Of Object)` when comparing a
   `PlayerAction` with an interface-typed status property (type inference fails otherwise).
+- Missing / failing sources in tests: `TestPlayerProducer.IsSourceMissing` (CheckCanStart False) and `IsOpenFailing`
+  (Start raises StartFailed); the driver passes failed starts to the library after its tick, as the manager does;
+  `TestMessageLog.FileErrors` records `LogFileError`. Tests: `MissingFilePlaybackTest`, `AudioManagerQueueTest`.
 - `TestPlaylistUtility.CreateCollection` names cannot hold spaces; set `ExecutionType = MainCrossFade` before the
-  delay type, which it overwrites. Build the list, change it, then create the driver.
+  delay type, which it overwrites. Build the list, change it, then create the driver. `EffectTargetMain` of the test
+  effects does not notify: call `mList.ArrangeStructure()` after setting it.
+- Log lines in a test: `New LoggerConfiguration().WriteTo.Sink(New InMemorySink())` (`Serilog.Sinks.InMemory`,
+  referenced by PlayerTests) set as `ILogger` before the driver; `sink.LogEvents` + `RenderMessage()`.
+
+## Durations (`AudioPlayerLibrary/Duration library`)
+
+- `DurationLibrary` has one measuring thread ("Duration measuring"): requests are queued (`BlockingCollection`) and
+  measured one at a time; each result is applied on the request's `SynchronizationContext` and dropped when the
+  item's file was replaced meanwhile. `Shutdown` completes the queue (pending requests are skipped) and cannot be
+  undone, so no test calls it.
+
+## Window, settings and commands (`NextPlayer`)
+
+- NAudio is the only player (`MediaPlayerWrapper` and the environment option `UseNAudio` are gone).
+  `EnvironmentConfigurationElement.UseNAudio` stays as an `<Obsolete>` `ConfigurationProperty`: `user.config`
+  (`EnvironmentSection`, `<Environment ... UseNAudio="true">`) of older versions carries it, and an unknown attribute
+  throws `ConfigurationErrorsException`. An element property never set is not written (Modified save). Test a
+  configuration section without the user's files: `OpenMappedExeConfiguration` on a temp file that declares the
+  section (`EnvironmentConfigurationTest`; `ConfigurationManager` is ambiguous with `NextPlayer.ConfigurationManager`).
+  `.tpl` files never held the option (`PlaylistEnvironmentConfiguration`).
+- `InvalidateProperty` of a dependency property whose value is the same instance raises nothing.
+
+- A per-computer setting needs four places: `My Project/Settings.settings`, `Settings.Designer.vb` (generated, edit
+  by hand in its style), `app.config` `<userSettings>`, and `AppConfiguration` (`LoadSettings` / `SaveSettings`
+  copy each one). `MySettings` is `Friend`: a test reaches it by reflection (`Assembly.GetType("NextPlayer.MySettings")`)
+  and round-trips a value with `SettingsProperty` / `SettingsPropertyValue` (`SerializeAs.String`), without files.
+  `AppConfiguration.Instance` cannot be created in a test (speech synthesizer, interface mappings).
+- Plain saved properties of `AppConfiguration` (`DefaultFollowAction`, `AddPlace`) do not notify: bind the UI to a
+  notifying owner (`PlayerWindow.AddPlacement`), not `{res:ConfigBinding ...}`.
+- New voice commands reach existing settings disabled (`CheckVoiceCommands`). A voice command without an index
+  executes with parameter Nothing.
+- Playlist keys belong in `ItemsPresenter.InputBindings` (`Skins/PlaylistControl.xaml`): they are seen before
+  `ListBox.OnKeyDown`, which handles Up / Down / End (also with Ctrl, which only moves the focus). A gesture on the
+  window or on the command comes too late. The list box adjusts `SelectedIndex` on an insert above the selection
+  without raising `SelectionChanged`: read it live, or refresh after list changes.
+- Add placement: `AddPlacement` (`NextPlayer/Configuration`) holds the rules and is tested without the window;
+  the add handlers in `PlayerWindow.xaml.vb` only pass `args.Parameter` and `Playlist.SelectedIndex`. A property
+  named like its type (`AddPlacement As AddPlacement`) still reaches the type's Shared members without a warning.
+
 
 ## Running the player
 
@@ -160,8 +427,9 @@
 - `AudioPhysicalChannel`: `AudioInterface` and `AudioInterfaceType` set each other. The type setter creates a fresh
   interface only when the type differs from the current interface's, so the instance the `XmlSerializer` loads is
   kept (`AudioPhysicalChannelTests`). The constructor first creates the default type, which the load then replaces.
-- A device missing at load is only found at playback: WASAPI `CreatePlayer` returns `Nothing` (channel skipped,
-  no message), ASIO logs and returns `Nothing`, DirectSound fails in NAudio's playback thread.
+- A device missing at load is only found at playback: WASAPI and Wave Out (a saved number above the device count,
+  kept as saved) `CreatePlayer` return `Nothing`, ASIO logs and returns `Nothing` (`NAudioPlayer` reports "Output
+  ... is not available" and leaves it out), DirectSound fails in NAudio's playback thread.
 - The real interfaces need `Application.Current` (their constructors post to the dispatcher) and WaveOut queries the
   devices: unit tests use `TestMono/Stereo/TripleOutputInterface` (`SetupTestIo`) and an `XmlSerializer` with those
   as extra types.
@@ -172,3 +440,229 @@
   `PlayerActionCollection.Serializer` by reflection (no `AfterLoad`, so no `IConfiguration`). Output differs from
   the file only in the root's namespace order and `Metadata` player name / version.
 - A playback start sends about 13 property notifications to every endpoint client.
+
+## Audio output (`NextPlayer/Audio/NAudioPlayer.vb`, `AudioChannelLibrary/Sample providers/VolumeProvider.vb`)
+
+- `NAudioPlayer` creates fresh device players on every open (`CloseUnsafe(False)` stops and disposes them): WASAPI
+  and ASIO accept one `Init` only. `Open(file, 0)` reads the duration from the stream and opens no output (the
+  duration probe). No usable output = `MediaFailed`; a failing output's Play/Pause/Stop is released and counts as
+  stopped (`RunOnOutputs`); `mDispatcher` is `WithEvents` and its `UnhandledException` keeps the thread alive.
+- `Dispatcher.Invoke` (`Execute`) runs at Send priority, ahead of queued `BeginExecute` operations: it is no barrier
+  for a test. Wait with `SpinWait.SpinUntil` on an observable state instead.
+- Errors of the voice-feedback player must not go to the message list: `LogAudioError` is also spoken through that
+  same player (loop). `NAudioPlayer.mIsMessageListUsed` and the `isReporting` argument of `VolumeProvider` say so.
+- `AudioPlaybackInfo.CoefficientGenerator` notifies; every `VolumeProvider` of a file takes the new generator. Mute
+  and disabled link/output give empty coefficients in `UpdateCoefficients`, so they blend like any change. The blend
+  is a TIME (`IVolumeConfiguration.VolumeBlendMilliseconds`, app setting, default 30), not one read: the audio
+  thread keeps `mBlendFrom` / `mBlendTarget` / `mBlendFrame` across reads, a change mid-blend starts from what is
+  heard (`GetBlendedCoefficients`); the first read with frames blends from silence (start blend). From or to
+  silence the delay of a modifier stays (`ChannelModifierCollection.Transition`). `TestConfig` blends 100 ms (= one
+  4410-frame read of the tests), `PlaybackTestUtility.TestPlayback` sets 0, `FilePlaybackTest` 20 (its 20 ms reads).
+- Pause / resume / stop (2026-12-27): `NAudioPlayer.Pause` never pauses a device; each `VolumeProvider.Pause` fades
+  (raised cosine, `StopFadeMilliseconds`, default 20) and then returns full-length silence without reading the
+  source, so the device keeps running and the reader holds where the fade ended (counts as played; a resume does
+  not set the position again, `PlayerActionFile.Start` sets it only for a prepared start). `Stop` / `Dispose` fade
+  first (`FadeOutThen`, a `DispatcherTimer` on the player thread polls `VolumeProvider.IsFadedOut` = never read, or
+  faded and then twice the largest read of silence read; 2 s fallback) and close later; `Dispose` closes at once when
+  nothing sounds. `Execute` drops an action the closing player cancels (`OperationCanceledException When
+  HasShutdownStarted`).
+- NAudio passes the device buffer to `ISampleProvider.Read` as a `WaveBuffer` (byte array seen as Single):
+  `buffer.Length` and `Array.Clear` count BYTES there. Clear or fill sample by sample; the old
+  `Array.Clear(buffer, offset, buffer.Length - offset)` only works because offset is 0. A partial clear replays old
+  samples (seen as 135 ms bursts every 300 ms during a pause). Test with a real `WaveBuffer`.
+- A short source read at the end used to return a short read: the device pads its buffer with zeros, a gap in the
+  delayed rest of an output with a delay (50 ms hole on the 500 ms delayed output of smoke section P). `ReadSource`
+  now fills the read with the source and then the tail.
+- Start latency (measured 2026-12-27, `C:\Temp\next-player\start-delay\round1`): a start opens every link's device
+  (`Init` = `waveOutOpen`) one after the other on the player thread; library start to first buffer read 0.3-0.6 s on
+  the first start of a process, 0.1-0.3 s later (also after a reset or load: nothing is held). Fresh process's first
+  `waveOutOpen` 140-925 ms; then the first output of a start 110-170 ms, others 12-40 ms, 11-60 ms while any output of
+  the process is open (WASAPI shared about the same). `harness\OpenTiming.exe [waveout|wasapi]` times it silently
+  (Init only). `instrumentation.diff` there = the stopwatch marks (`SW.Mark` module in Common) that showed it.
+- WaveOutEvent (300 ms, 2 buffers of 150 ms) reads both buffers at `Play` on a pool thread, then one per 150 ms: the
+  reader (and `PlayPosition`, and the playlist clock that follows the main producer) leads the sound by up to 300 ms
+  and moves in 150 ms steps; at the end it holds at the duration until the buffers have played out (0.3-0.6 s).
+  The level meter counts at read time, not at hearing time. Every start blends in from silence (see above); the
+  smoke tones have 10 ms raised-cosine fades (first window RMS 0.3498 instead of 0.3536).
+- Hearing what the device gets, without ears: WASAPI loopback of the default endpoint
+  (`C:\Temp\next-player\pause-click\round1\harness\LoopCap.exe record|analyze|dump`): it records the engine mix
+  AFTER the endpoint's APO (the Realtek one cross-feeds L/R and adds gain), and delivers nothing while no stream
+  plays, so keep a silent WASAPI stream open during the capture or the timeline shrinks and every stop looks like a
+  step to zero. `analyze` lists onsets/ends (5 ms envelope) and second-difference spikes. A cut while the engine
+  runs shows as a kink and a 10-15 ms decay; a device click after the engine (DAC, driver) is invisible to it.
+  `run-capture.ps1` there plays sections A to E of `Output levels.tpl` with cuts, pause, resume and reset.
+- Start latency fixes: `PlayerActionFile.mIsOpening` (set before `Open`, cleared by MediaOpened / MediaFailed /
+  StopPlayer) keeps the tick's `UpdatePlayPosition` from waiting in `Execute` for a device open; `Start` sets the
+  player position without `Execute` (the setter queues it); the library holds the playlist clock while the active
+  main producer's start is not yet reported applied (`IsStartPending` in `AdjustPlaybackTime`). `OutputWarmUp`
+  (NextPlayer/Audio) opens and closes one output per device in the background on playlist / environment / channel
+  change, each device once per process until `DevicesUpdated` (the storage's `PropertyChanged` fires during
+  playback: a `BindingList` relays item changes). Measured (loopback, log line to first sound): first start 0.47 s
+  before, 0.19 s after (later starts 0.13-0.17 s both). `TestAudioPlayer` raises `MediaOpened` in `Open` unless
+  `IsOpenDeferred` (`CompleteOpen`), counts `Execute`.
+- Gains below 0.01 used to be cut in two places (`ChannelModifierCollection.Transition` held the ends of a
+  transition within 1 %, `ProcessAndWriteSamples` skipped a source gain below `RelativeVolumePrecision`): with
+  time-based blends that made a 1 % step at a start from silence. Both now treat only exact 0 / 1 specially.
+- A scratch stopwatch build: `git worktree add --detach <scratch>\wt HEAD`, a junction `wt\packages` to the repo's
+  `packages`, `MSBuild wt\NextPlayer.sln -t:restore -p:RestorePackagesConfig=true` (DrawingLibrary's Helix package),
+  then `wt\.claude\scripts\player.ps1 build`; run it with `player.ps1 start <tpl> -Exe wt\...\NextPlayer.exe` (no
+  `-Copy`: that would overwrite `run\Debug`) and put `outputLevels:logIntervalMs` into wt's `NextPlayer.exe.config`
+  by hand. Remove the junction (`cmd /c rmdir`) BEFORE `git worktree remove --force`, or it may delete the repo's
+  packages. Press items with `player.ps1 invoke 'Start next action "<name>"'` (the tip carries the name).
+- Levels: every `VolumeProvider.Read` adds what it wrote for its device channel (peak, sum of squares, frames) to
+  `AudioPhysicalChannel.LevelMeter` (`OutputLevelMeter`, CAS on Doubles, no lock, no allocation; NaN left out);
+  `ReadAndReset()` is for one reader. `NextPlayer/Audio/OutputLevelLog.vb` logs all meters (Debug, "Output levels:
+  1 'Left' 0.5000/0.3536; ...") when the app setting `outputLevels:logIntervalMs` is set (test copies only).
+  `PanningCoefficientGenerator` bakes volume and panning in at construction: a volume change of an
+  `AudioPlaybackInfo` reaches the provider only with a new `CoefficientGenerator` (the player sets one).
+- `VolumeProvider.Detach` must be called when a provider is dropped (link, output and info outlive it). The test
+  data writer (`ITestDataWriter`) is used whenever one is registered (Debug and Release); `TestAudioWriter` zeroes
+  what it records, so tests that read a provider's output set `ITestDataWriter` to `Nothing` first.
+- Tests: `TestFailingOutputInterface` / `TestFailingWavePlayer` (throw on Play/Stop, unavailable device, one Init
+  only); `AudioOutputTest.CreateProvider` builds a provider without a player; handler leaks are counted through the
+  `PropertyChangedEvent` field of `PropertyChangedHelper`.
+- `WaveStream.TotalTime` is rounded to milliseconds (`TimeSpan.FromSeconds`).
+- 2D output (`PanningCoefficientGenerator`): per output `model(PanningModel, |P|/2) * ConstantPower(|s - P/2|)`,
+  `s` = the output's X among the logical channel's enabled outputs scaled to -0.5..0.5 (0 when all X are equal);
+  `GetModelValue` is 0 outside 0..1. `Fixed` and `ConstantPower` give the same factor at P = 0, so "fixed to
+  channels" sounds like panning at balance 0. The source channels reach an output through the link's mapping
+  (`SourceToMono`; the default mapping pans the links -1..1, so stereo L/R stay apart). A first-start environment
+  creates links with index and count (`CreateNewLink`); links from `TestAudioEnvironmentStorage` have neither, so
+  their default mappings pan 0: give the mapping in the definition (`"1:0:+|-1,++|-1"`).
+- `New PlayerActionFile(fileName)` is the constructor of a new action (add dialog, drag and drop); the
+  parameterless one is the serializer's. `SoundPositionMode` has no `DefaultValue`: always written to the `.tpl`.
+- The example's environment on the user's computer is "Default" / MC-ASPIRE (chosen by machine id and the name in
+  the user's settings): two outputs on the two channels of one WaveOut device, X -1 / 1, links mapping both source
+  channels with link panning -1 / +1. A balance of -1 / +1 there gives the far output about 0.05 of the near one's
+  level (`FilePlaybackTest.PanEffect_Runs_OutputGainsMove` reads it from the output providers).
+- Levels of a physical channel for a view: `OutputLevelReader` (UI thread: `Update()` per timer tick, `Dispose`)
+  gives both figures at once (user, 2026-12-26: player's figure main, device's a thin marker): `PlayerPeak` (the
+  channel's `OutputLevelMeter.ReadDisplayPeak()`, every update), `DevicePeak` (0 without a meter), `DeviceSource`
+  (`OutputLevelSource.None` / `EndpointChannel` / `EndpointMaster`), `HasDeviceLevel`. Endpoint from `AudioOutputInterfaceBase.FindEndpointId()` (WASAPI `DeviceId`;
+  DirectSound `PKEY_AudioEndpoint_GUID` = the DirectSound GUID, empty = default console endpoint; Wave Out
+  `waveOutMessage` DRV_QUERYFUNCTIONINSTANCEID(SIZE) &H811/&H812 gives the endpoint ID string, -1 = default; ASIO and
+  test interfaces Nothing = no device level; `ReadDisplayPeak` is a second slot independent of `ReadAndReset`). `EndpointMeter` declares its own COM interfaces because NAudio's `MMDevice.Dispose` releases neither
+  the device nor the activated `AudioMeterInformation`; release with `ReleaseComObject` (not Final: an RCW can be shared).
+- Measured on the user's machine (Realtek "Speakers", hardware meter, volume 0 and muted): the endpoint meter reads the
+  full level (0.986 for a full-scale test tone, 0.347 for a 0.25 sine: the driver's effects change it) - it is before
+  the endpoint volume and mute; a tone on channel 2 reads 0.53 on channel 1 (driver cross-feed). Idle it reads 2e-10.
+  The Dell monitor endpoint (software meter) is audible at 0.25: never play to it. Scratch check: 32-bit Windows
+  PowerShell, load the DLLs from `PlayerTests\bin\Debug`, `SetInstance(Of IVolumeConfiguration)` a `TestConfig`,
+  `SetType(Of IAudioOutputInterface, WaveOutAudioInterface)`, `New AudioPhysicalChannel()`, `PlayTestSound()` (silent
+  failure without `IVolumeConfiguration`), poll a reader; check the default endpoint is muted first.
+- The Realtek "Speakers" endpoint meter has no channel separation (Realtek APO active in the endpoint's
+  `FxProperties`, enhancements not disabled, Mono audio off): a 0.25 tone on one channel reads -5.3..+5.4 dB on the
+  other from 60 Hz to 10 kHz (at 250 Hz the other channel reads louder); "Love letters" panned hard left (player and
+  session meters 18 dB apart) reads within 2 dB. The per-process session meter (`IAudioSessionControl2` of the
+  process, cast to `IAudioMeterInformation`, per channel) follows the player's own meter within about 1 dB. Probes:
+  `C:\Temp\next-player\pan-check\round1` (`LevelProbe.cs` endpoint + session per channel to CSV, `Crossfeed.cs` tone on
+  one channel through `WaveOutEvent`, `crossfeed.ps1`; Add-Type of NAudio code needs `netstandard.dll` from the
+  runtime directory as a reference).
+- Audio environments live in the playlist (`EnvironmentList`, picked by machine fingerprint and name); the name
+  comes from `My.Settings.EnvironmentName` (app.config default "Default", not in the user's `user.config`). A `-Copy`
+  player of a copied playlist therefore gets the user's outputs. The user's settings are
+  `%LOCALAPPDATA%\MC\NextPlayer.exe_Url_<hash>\2.1.2.0\user.config` (one per exe path).
+- Example playlist: "Love letters" is stereo, its left channel about 4 dB louder; a 2D balance of +1 plays only its
+  right channel (the image moves as a whole). In the committed example the "Pan effect" (12 s, ends at -0.06 and
+  holds it) is masked: the "Fade effect" dips to 0 at 3.4 s (hard left at 2.7-3 s), "Big Ben" starts at 5 s and
+  "Undiscovered creature" cross-fades in from 7 s ("from start", though its description says before the end), so
+  even the player's meter shows L/R within 0.5 dB around the hard right at 9 s.
+  Re-measured at volume 0.478 unmuted: the same figures to four digits (the endpoint meter is before the volume).
+  The committed example (since the pan change) still has "Big Ben chime" (centred, 0.38, 76 s) at playlist clock 5 s:
+  it hides the right half of the sweep; hard left reads R = 0.000 on the player's meter.
+- Static panning gains, master `1c0ee37` against the branch (harness `C:\Temp\next-player\pan-check\round3\PanGains.cs`:
+  C# against the `PlayerTests` DLLs, whose `TestAudioEnvironmentStorage`, `TestMonoOutputInterface`,
+  `TestInputStream` and `TestConfig` are Public; reads a real `VolumeProvider`): 2D identical (balance 0.7 gives 0.31 / 0.74,
+  -7.5 dB); 3D the same L/R but -6 dB at the centre (0.5 per output instead of 1.0: the distance factor is capped at
+  1 since the audio review). On master the "Pan effect" set the target's VOLUME to its curve (the file stayed at its
+  own balance); now it sets the position (Assign) and holds its last value after the curve.
+- Decided (user, 2026-12-26): a panning effect holds its last position after its curve for as long as its producer
+  plays ("hold, for this producer"); the file's own position does not come back. No change needed.
+- Level sources: the endpoint meter is the adapter's hardware meter when it has one (Realtek speakers and the Jabra
+  Link 370 headset both do, `QueryHardwareSupport` 0x7), before the endpoint volume; on the Realtek speakers it is
+  after the driver's channel mixing, on the headset it is exact (other channel -78 dB). The headset is its own
+  endpoint and was the default on 2026-12-26 afternoon: outputs on Wave Out device -1 follow the default. A silent
+  separation check: `C:\Temp\next-player\level-source\round1\HeadsetSeparation.cs` (WASAPI to an endpoint id,
+  plays only while that endpoint is muted at volume 0).
+- Never focus the player while the user may type (desktop unlocked): `Select-PlaylistRow` (SetFocus),
+  `Send-PlayerKey` / `Send-PlayerVirtualKey` (foreground) send the user's keys into it; the smoke's S6 uses
+  `Select-PlaylistRow`. Start items with Invoke on "Start next action" only, check the foreground after the start.
+- To stage a tracked file without the user's local edits: `git cat-file blob HEAD:<path>` to the scratchpad, edit
+  it, `git hash-object -w --no-filters`, `git update-index --cacheinfo 100644,<sha>,<path>`; then edit the working
+  copy separately. The example `.tpl` is LF in HEAD, mostly CRLF in the user's working copy.
+- UI runs: the editor's 'Start "<name>"' is a toggle button (TogglePattern does not run its command); start a row
+  with Enter on the selected row (`Send-PlayerVirtualKey 0x0D $row`, "set active"). `Get-OutputLevels | Export-Csv`
+  drops the milliseconds of `Time`: tabulate from the objects.
+- `Room2DLayouter` publishes a finished `LayoutState` (one reference) so player threads never see a half-built
+  layout; `Polygon2D.Contains` counts a point on a side as outside (walls are handled in the layouter).
+- 3D since 2026-12-27 is distance-based (`DistancePanning` module: law and constants; task
+  `distance-based-panning.md` has the formulas and an old/new table). `PositionCoefficientGenerator` makes ONE
+  modifier per output with a coefficient per source channel (stereo = 2 points `Room3D.StereoWidth` m apart along X,
+  each with its own gains; the delays are the file's, from the source itself, user 2026-12-28: no comb);
+  `VolumeProvider.ProcessAndWriteSamples` still adds modifiers (for reflections). Delays follow the source: aligned at
+  `Room3D.GetAudienceCentre` in the audience area, from the source on or outside the floor-plan outline of the outputs
+  (`DistancePanning.GetFloorOutline`, computed once in the factory), mixed by `GetSourceShare` between (at least 1 m);
+  formulas and old/new table in the task file. `ProjectToAudience` and the layouters' triangles are no longer used by playback (only `GetLayouter(..).Room` and
+  the editor's division view). The factory ignores the link's mapping panning in 3D (share 1/sqrt(N) per channel)
+  but keeps its channel selection, volume, phase and delay (`SoundPositionUtility.GetOutputVolume`).
+- The fall-off is `Room3D.DistanceFalloff` (dB per doubling, default 12, clamped 3..18, rounded 0.1); the generator
+  reads it per creation and passes it to `DistancePanning.GetGains` (exponent F / 6, so 6 dB reproduces the old k = 1
+  numbers exactly). `GetOutsideFactor` stays the inverse distance law at any fall-off. A test that wants the old
+  6 dB numbers pins `New Room3D With {.DistanceFalloff = 6}` (`PositionModelTests`). The position editor's fields are
+  `CoordinateEditorControl` (Unit, Minimum, Maximum, Increment as Double DPs bound into the `SingleUpDown` through
+  style setters, so `CanBeNegative`'s trigger still wins; `Note` shows a `PopupNoteButton` with `AboutImage`).
+- Effect glide (2026-12-27): an update by a running effect (`PlayerActionFile.SetEffectiveVolume` /
+  `SetEffectivePosition` with a sender) sets `AudioPlaybackInfo.GlideMilliseconds` = `IVolumeConfiguration.
+  EffectStepMilliseconds` (the playback tick); `VolumeProvider.GetChangeFrames` ramps it over Max(blend, glide, 2 x
+  largest read). Own property changes (volume, balance, X/Y/Z, mute) pass 0 = the configured blend. Before it, C main's
+  pan was a staircase in the loopback: 30 ms ramps and 120-270 ms holds, steps at read times (Wave Out reads its two
+  150 ms buffers sometimes back to back, and the effect follows `PlayPosition`, which moves with the reads), the last
+  step 0.117 -> 0 (the 2D square-root law falls steeply at the hard side).
+- The user's default endpoint since 2026-12-27 evening is "Headset Earphone (Jabra Link 370)": a USB dongle (VID
+  0B0E PID 245E) with a Bluetooth link to the headset; loopback shows exact levels (no APO). The dongle's hardware
+  meter follows the engine within 30-50 ms; anything after the dongle (link wake, close) is invisible to every probe.
+  `C:\Temp\next-player\end-click\round1\harness\MeterProbe.exe <s> <out> <pid> [keepalive]` polls endpoint and session
+  meters (~16 ms) and can hold a silent stream; `Env.exe <wav> <time> <s> <ms>` prints a peak envelope;
+  `run-cap.ps1` / `run-meter.ps1 -Press '<s>:<tip>[|<name>]'` press items while recording.
+- Keep outputs awake (user setting `KeepOutputsAwake`, default off, user's decision 2026-12-28 after the A/B: with a
+  silent stream the first sound on the Jabra played fully): `NextPlayer/Audio/OutputKeepAwake.vb` holds one silent
+  `SilenceProvider` stream (float 44.1 kHz) per shared device (`OutputWarmUp.GetDeviceKey`) of the enabled physical
+  channels of `IAudioEnvironmentStorage`. Driven by `OutputWarmUp.Run` (pool thread, run lock, 500 ms debounce):
+  `Update(storage, OutputWarmUp.KeepOutputsAwake, isRenewed)` before the warm-up; held and failed devices go into the
+  warm set (no double open / log). `AppConfiguration.KeepOutputsAwakeChanged` sets the Shared flag (it requests a
+  run); `DevicesUpdated` sets `mIsRenewNeeded` (new streams opened before the old ones close, failures forgotten);
+  `Application.OnExit` calls `OutputWarmUp.Shutdown` (UI thread, waits for a run in progress). A failed open or a
+  stream that stops by itself (`PlaybackStopped`; only marks and requests a run) is logged once and left alone until
+  `DevicesUpdated` or the setting is switched on again. `AudioOutputInterfaceBase.IsShared` (False only for ASIO)
+  decides; WASAPI here is always shared mode (`WasapiAudioInterface.CreatePlayer`), there is no exclusive mode.
+- Endpoint running or idle, without a stream of one's own: `C:\Temp\next-player\keep-outputs-awake\round1\harness\
+  EndpointState.exe watch <s> <out> <pid>` (WASAPI loopback frames per 250 ms: ~12000 at 48 kHz = running, 0 = idle;
+  plus the session state of the pid) and `EndpointState.exe play <ms>` (another program's silent shared stream).
+  `run-check.ps1 -Pass off|on` there writes the run copy's `user.config` (`NextPlayer.exe_Url_jktqk5m0...` = the
+  `run\Debug` copy) and plays "F stereo centre" of the end-click copy of "Output levels 2.tpl". Measured: off = 0
+  frames between and after sounds; on = continuous from the open (5 s after start) through the sounds, another
+  program plays meanwhile. Only the next action can be started by `invoke 'Start next action "<name>"'`.
+- `Room3D` has no `Imports`: an attribute needs its namespace (`<ComponentModel.DefaultValue(...)>`).
+- Gains harness without a build of the app: `C:\Temp\next-player\distance-panning\round2\build-run.ps1` (runs
+  `DistGains.exe <falloff>` for 3, 6, 12, 18 into `gains-<F>.txt`; round1 is the 6 dB original) copies
+  `PlayerTests\bin\Debug\*.dll`, compiles `DistGains.cs` with the VS 18 csc (x86) and writes `gains.txt` (per output
+  the coefficient per source channel summed over the modifiers, their delays, and the smoke expectations computed
+  as peak = 0.7071 gL + 0.3536 gR). C# calls the VB parameterised `Volume(i)` as `get_Volume(i)`; fill
+  `AudioPhysicalChannel.AudioInterfaceTypeList` with `TestMonoOutputInterface` before `New TestAudioEnvironmentStorage`.
+  The old model's numbers: `C:\Temp\next-player\3d-centre-stereo\round1\gains.txt`.
+- Delay harness: `C:\Temp\next-player\auto-delay\round1\build-run.ps1` (`AutoDelay.cs`: old/new delay table, sweeps
+  with ms per metre, test values, smoke expectations with stereo peaks from the waveform on the sample grid; arg = the
+  fall-off). Run it only while nobody builds (it copies `PlayerTests\bin\Debug`).
+- A moving delay: `ChannelModifierCollection.Transition` interpolates the delay (no two-tap cross-fade, no comb). The
+  provider rounds incoming delays to whole frames (`ToWholeFrames` in `UpdateCoefficients`) and, only while a blend
+  runs, reads a delay between frames from both (linear). Whole-frame reading of a moving delay skipped / repeated
+  samples (residual 0.14 of the amplitude at 1 kHz, 0.70 at 5 kHz); measure with
+  `AudioOutputTest.VolumeProvider_MovingDelay_NoSampleSteps` (NAudio `SampleProviders.SignalGenerator` as source,
+  residual of y(n+1) - 2 cos(w) y(n) + y(n-1)).
+- Different delays per channel on one output would change the smoke's stereo PEAKS (the 441 / 882 Hz crests no
+  longer meet), never the RMS; with one delay per output peak = 0.7071 gL + 0.3536 gR again. The harness computes
+  them from the waveform either way (`C:\Temp\next-player\stereo-centre-delays\round1\build-run.ps1` is the current
+  copy of the delay harness).
+- A test that a stereo 3D output has no comb: an impulse on both channels (`TestInputStream(2, "0,0 x 4500; 1,1;
+  0,0 x 4500")`), read twice 4410 frames (the first read is the start blend of `TestConfig`), exactly one non-zero
+  sample = sum of the channel coefficients (`PositionOutputTest.VolumeProvider_StereoAlikeOnBothChannels_...`).

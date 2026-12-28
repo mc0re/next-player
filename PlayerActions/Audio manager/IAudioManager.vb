@@ -42,6 +42,11 @@ Public Interface IAudioManager
 
     ReadOnly Property IsManuallyPaused As Boolean
 
+    ''' <summary>
+    ''' Whether a sound producer plays: something is heard (a text or slide cue does not count).
+    ''' </summary>
+    ReadOnly Property IsSounding As Boolean
+
 #End Region
 
 
@@ -81,21 +86,28 @@ Public Interface IAudioManager
 
 
     ''' <summary>
+    ''' The operator sets the action "Next" starts, also one before the current track.
+    ''' </summary>
+    ''' <remarks>It stays until a main start or the operator changes it; the end of a track does not change it.</remarks>
+    Sub SetNextAction(item As IPlayerAction)
+
+
+    ''' <summary>
     ''' Request stopping the given parallel action.
     ''' </summary>
     Sub StopSingle(item As IPlayerAction)
 
 
     ''' <summary>
-    ''' Pause all playback (stops the parallel timelines).
+    ''' The operator's pause: the main line, the parallels, their effects and the running texts pause where they are.
     ''' </summary>
     Sub PauseAll()
 
 
     ''' <summary>
-    ''' Resume playback on the main timeline.
+    ''' Resume everything the operator's pause has paused.
     ''' </summary>
-    Sub ResumeMain()
+    Sub ResumeAll()
 
 #End Region
 

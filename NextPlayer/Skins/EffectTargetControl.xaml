@@ -5,29 +5,29 @@
 	xmlns:audio="http://schemas.nikitins.dk/audio">
 
 	<res:EnumToBooleanConverter x:Key="EnumToTrueFalseConverter" NonMatchEnumValue="{x:Static audio:EffectTargets.None}"/>
-	<res:MultiplyConverter x:Key="MarginBetweenGroupsConverter" Multiplier="0.25"/>
+	<res:MultiplyConverter x:Key="MarginBetweenGroupsConverter" Multiplier="0.07"/>
 
 
 	<ControlTemplate x:Key="EffectTargetControlTemplate" TargetType="{x:Type res:EffectTargetControl}">
 		<StackPanel Orientation="Horizontal">
-			<ToggleButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+			<ToggleButton Style="{DynamicResource EffectTargetSwitchStyle}"
 						  Content="{DynamicResource EffectToLastMainImage}"
 						  IsChecked="{Binding EffectTargetMain, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Last}"
 						  ToolTip="Target last main-line producer"/>
 
-			<ToggleButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+			<ToggleButton Style="{DynamicResource EffectTargetSwitchStyle}"
 						  Content="{DynamicResource EffectToAllMainImage}"
 						  IsChecked="{Binding EffectTargetMain, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=All}"
 						  ToolTip="Target all playing main-line producers"/>
 
 			<Grid Width="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource MarginBetweenGroupsConverter}}"/>
 			
-			<ToggleButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+			<ToggleButton Style="{DynamicResource EffectTargetSwitchStyle}"
 						  Content="{DynamicResource EffectToLastParallelImage}"
 						  IsChecked="{Binding EffectTargetParallel, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Last}"
 						  ToolTip="Target last parallel-line producer"/>
 
-			<ToggleButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+			<ToggleButton Style="{DynamicResource EffectTargetSwitchStyle}"
 						  Content="{DynamicResource EffectToAllParallelImage}"
 						  IsChecked="{Binding EffectTargetParallel, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=All}"
 						  ToolTip="Target all playing parallel-line producers"/>
@@ -37,6 +37,8 @@
 
 	<Style x:Key="EffectTargetControlStyle" TargetType="{x:Type res:EffectTargetControl}">
 		<Setter Property="Template" Value="{DynamicResource EffectTargetControlTemplate}"/>
+		<!-- The gap to the groups on its left: wider than the one between its own two groups -->
+		<Setter Property="Margin" Value="6,0,0,0"/>
 	</Style>
 
 </ResourceDictionary>

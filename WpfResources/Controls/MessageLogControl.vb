@@ -468,8 +468,8 @@ Public Class MessageLogControl
             Case CommandMessages.Stopped
                 AddVoiceMessage(String.Format("Stopped {0}.", args))
 
-            Case CommandMessages.StoppedAll
-                AddVoiceMessage("Playlist stopped.")
+            Case CommandMessages.Paused
+                AddVoiceMessage("Playlist paused.")
 
             Case CommandMessages.Selected
                 AddVoiceMessage(String.Format("Selected {0}, {1}.", args))
@@ -486,15 +486,58 @@ Public Class MessageLogControl
             Case CommandMessages.MarkSet
                 AddVoiceMessage(String.Format("Mark at {0:mm\:ss}.", args))
 
+            Case CommandMessages.MarkNotSetNoPosition
+                AddTextMessage("No playback position: mark not set.")
+                AddVoiceMessage("No playback position: mark not set.")
+
+            Case CommandMessages.MarkNotSetNotLoaded
+                AddTextMessage("File not loaded: mark not set.")
+                AddVoiceMessage("File not loaded: mark not set.")
+
             Case CommandMessages.MarkRemoved
                 AddVoiceMessage("Mark removed.")
 
             Case CommandMessages.MarksRemoved
                 AddVoiceMessage(String.Format("{0} mark(s) removed.", args))
 
+            Case CommandMessages.AddPlaceBefore
+                AddVoiceMessage("New actions go before the selected action.")
+
+            Case CommandMessages.AddPlaceAfter
+                AddVoiceMessage("New actions go after the selected action.")
+
+            Case CommandMessages.AddPlaceEnd
+                AddVoiceMessage("New actions go at the end of the playlist.")
+
+            Case CommandMessages.RelativeVolumeSet
+                Dim line = FormatRelativeVolume(CDbl(args(0)), CDbl(args(1)))
+                AddTextMessage(line)
+                AddVoiceMessage(line)
+
             Case Else
                 AddTextMessage(String.Format("Unknown command message '{0}'.", message))
         End Select
+    End Sub
+
+#End Region
+
+
+#Region " API "
+
+    ''' <summary>
+    ''' Show the line of an unexpected error in the message list, without voice feedback.
+    ''' </summary>
+    ''' <remarks>
+    ''' Any thread.
+    ''' </remarks>
+    Public Sub LogUnexpectedError(line As String)
+        Dispatcher.BeginInvoke(
+            Sub()
+                If line = mLastLine Then Return
+
+                mLastLine = line
+                ShowTextMessage(line)
+            End Sub)
     End Sub
 
 #End Region
@@ -529,16 +572,23 @@ Public Class MessageLogControl
         If message = mLastLine Then Return
 
         mLastLine = message
+        Dispatcher.BeginInvoke(Sub() ShowTextMessage(message))
+    End Sub
 
-        Dispatcher.BeginInvoke(
-            Sub()
-                If IsLoaded Then
-                    Text = Text & message & vbCrLf
-                    mScroller?.ScrollToEnd()
-                Else
-                    OfflineText = OfflineText & message & vbCrLf
-                End If
-            End Sub)
+
+    ''' <summary>
+    ''' Add the line to the list, or keep it until the list is loaded.
+    ''' </summary>
+    ''' <remarks>
+    ''' UI thread.
+    ''' </remarks>
+    Private Sub ShowTextMessage(message As String)
+        If IsLoaded Then
+            Text = Text & message & vbCrLf
+            mScroller?.ScrollToEnd()
+        Else
+            OfflineText = OfflineText & message & vbCrLf
+        End If
     End Sub
 
 
@@ -566,6 +616,29 @@ Public Class MessageLogControl
             Dim ms = $"{time.Minute}:{time.Second}"
             Return hr + ms
         End If
+    End Function
+
+
+    ''' <summary>
+    ''' The line of a relative volume step: what changed, by how many percent.
+    ''' </summary>
+    Private Shared Function FormatRelativeVolume(selectedFactor As Double, othersFactor As Double) As String
+        Dim parts = {DescribeChange("this action", selectedFactor), DescribeChange("other actions", othersFactor)}.
+            Where(Function(part) part IsNot Nothing).
+            ToList()
+
+        If parts.Count = 0 Then Return "No volume changed."
+
+        Dim line = String.Join(", ", parts) & "."
+        Return Char.ToUpper(line(0)) & line.Substring(1)
+    End Function
+
+
+    Private Shared Function DescribeChange(subject As String, factor As Double) As String
+        If factor = 1 Then Return Nothing
+
+        Dim verb = If(factor > 1, "raised", "lowered")
+        Return $"{subject} {verb} by {Math.Abs(factor - 1):P1}"
     End Function
 
 #End Region

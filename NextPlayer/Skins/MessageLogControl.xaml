@@ -46,7 +46,7 @@
 	<Style x:Key="BooleanStatusIndicatorStyle" TargetType="{x:Type res:BooleanStatusIndicator}">
 		<Setter Property="Template" Value="{DynamicResource BooleanStatusIndicatorTemplate}"/>
 		<Setter Property="Padding" Value="4"/>
-		<Setter Property="Background" Value="{DynamicResource ActionButtonPlainBrush}"/>
+		<Setter Property="Background" Value="{DynamicResource SwitchBrush}"/>
 		<Setter Property="BorderBrush" Value="{DynamicResource FrameBrush}"/>
 		<Setter Property="ToolTip" Value="Background calculations ongoing"/>
 		

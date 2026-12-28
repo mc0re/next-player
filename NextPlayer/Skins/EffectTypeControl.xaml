@@ -13,31 +13,81 @@
 						 GroupName="OperationType"
 						 Content="{DynamicResource EffectAssignImage}"
 						 IsChecked="{Binding OperationType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Assign}"
-						 ToolTip="Effect's volume is assigned to targets"/>
+						 AutomationProperties.Name="Set"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Set the volume; previous volume effects are ignored"/>
 
 			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
 						 GroupName="OperationType"
-						 Content="{DynamicResource EffectMultiplyImage}"
+						 Content="{DynamicResource EffectApplyImage}"
 						 IsChecked="{Binding OperationType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Multiply}"
-						 ToolTip="Effect's volume is multiplied with the original target's volume"/>
+						 AutomationProperties.Name="Apply to original"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Apply to the target's own volume (multiplies it); previous volume effects are ignored"/>
 
 			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
 						 GroupName="OperationType"
-						 Content="{DynamicResource EffectChainMultiplyImage}"
+						 Content="{DynamicResource EffectChainApplyImage}"
 						 IsChecked="{Binding OperationType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=ChainMultiply}"
-						 ToolTip="Effect's volume is multiplied with the target's effective volume"/>
+						 AutomationProperties.Name="Apply on top"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Apply on top of the previous volume effects (multiplies the volume they reached)"/>
 
 			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
 						 GroupName="OperationType"
 						 Content="{DynamicResource EffectBypassImage}"
 						 IsChecked="{Binding OperationType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Bypass}"
-						 ToolTip="Effect's volume modification is bypassed"/>
+						 AutomationProperties.Name="Bypass"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Effect is bypassed (no change to the volume)"/>
 		</DockPanel>
 	</ControlTemplate>
 
 
 	<Style x:Key="EffectTypeControlStyle" TargetType="{x:Type res:EffectTypeControl}">
 		<Setter Property="Template" Value="{StaticResource EffectTypeControlTemplate}"/>
+	</Style>
+
+
+	<ControlTemplate x:Key="PanningEffectTypeControlTemplate" TargetType="{x:Type res:EffectTypeControl}">
+		<DockPanel LastChildFill="False">
+			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+						 GroupName="OperationType"
+						 Content="{DynamicResource EffectAssignImage}"
+						 IsChecked="{Binding OperationType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Assign}"
+						 AutomationProperties.Name="Set"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Set the position; previous panning effects are ignored"/>
+
+			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+						 GroupName="OperationType"
+						 Content="{DynamicResource EffectApplyImage}"
+						 IsChecked="{Binding OperationType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Multiply}"
+						 AutomationProperties.Name="Apply to original"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Apply to the target's own position (shifts it); previous panning effects are ignored"/>
+
+			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+						 GroupName="OperationType"
+						 Content="{DynamicResource EffectChainApplyImage}"
+						 IsChecked="{Binding OperationType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=ChainMultiply}"
+						 AutomationProperties.Name="Apply on top"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Apply on top of the previous panning effects (shifts the position they reached)"/>
+
+			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+						 GroupName="OperationType"
+						 Content="{DynamicResource EffectBypassImage}"
+						 IsChecked="{Binding OperationType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Bypass}"
+						 AutomationProperties.Name="Bypass"
+						 ToolTipService.ShowOnDisabled="True"
+						 ToolTip="Effect is bypassed (no change to the position)"/>
+		</DockPanel>
+	</ControlTemplate>
+
+
+	<Style x:Key="PanningEffectTypeControlStyle" TargetType="{x:Type res:EffectTypeControl}">
+		<Setter Property="Template" Value="{StaticResource PanningEffectTypeControlTemplate}"/>
 	</Style>
 
 </ResourceDictionary>

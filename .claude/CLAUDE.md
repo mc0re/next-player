@@ -62,7 +62,8 @@ all the actions):
   `"Examples\Playlists\All features example.tpl"` and say in the report that the last playlist was changed.
 - `start -Copy` runs the player from a copy of its build output (`C:\Temp\next-player\run\<Configuration>\`): a build
   works while it runs, and the copy has user settings of its own (defaults at first, the user's are not touched).
-  UI test runs use it; `status` shows where the player was started from.
+  UI test runs use it; `status` shows where the player was started from. `-Copy -Levels` makes the copy log the
+  output level of each physical channel (`Get-OutputLevels` in `.claude/tests/ui/smoke-lib.ps1`).
 - Never press a transport button (next, resume, start the playlist) in a run unless the scenario says so: it plays
   sound on the user's speakers. `stop` closes only the player the script started; it kills the process when a modal
   dialog or the save question blocks the close, so close dialogs first.

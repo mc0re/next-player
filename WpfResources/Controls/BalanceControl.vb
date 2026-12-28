@@ -10,7 +10,7 @@ Public Class BalanceControl
 
     Protected Overrides Sub ProgressValueChanged(progress As Double)
         Dim bnd = GetBindingExpression(ValueProperty)
-        progress = Math.Round(progress, 2)
+        progress = Math.Round(RangeLimitConverter.Limit(progress, Minimum, Maximum), 2)
 
         Dim obj = bnd.ResolvedSource
         Dim propName = bnd.ResolvedSourcePropertyName

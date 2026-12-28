@@ -67,17 +67,26 @@ Public Class DirectSoundAudioInterface
     Public Sub New()
         DeviceGuid = Guid.Empty
         WeakEventManager(Of AudioChangedListener, EventArgs).
-            AddHandler(AudioChangedListener.Instance, "DevicesUpdated", AddressOf DevicesUpdatedHanlder)
+            AddHandler(AudioChangedListener.Instance, "DevicesUpdated", AddressOf DevicesUpdatedHandler)
         UpdateDeviceInfo()
     End Sub
 
 #End Region
 
 
-#Region " IAudioOutputInterface methods "
+#Region " IAudioOutputInterface implementation "
 
     Public Overrides Function CreatePlayer() As IWavePlayer
         Return New DirectSoundOut(DeviceGuid, Latency)
+    End Function
+
+#End Region
+
+
+#Region " API "
+
+    Public Overrides Function FindEndpointId() As String
+        Return EndpointLookup.FindDirectSoundEndpointId(DeviceGuid)
     End Function
 
 #End Region
@@ -88,18 +97,19 @@ Public Class DirectSoundAudioInterface
     ''' <summary>
     ''' React on audio device updates.
     ''' </summary>
-    Private Sub DevicesUpdatedHanlder(sender As Object, args As EventArgs)
+    Private Sub DevicesUpdatedHandler(sender As Object, args As EventArgs)
         UpdateDeviceInfo()
     End Sub
 
 
     Private Sub UpdateDeviceInfo()
         Dim devList = DirectSoundOut.Devices.ToList()
-        If sDeviceList IsNot Nothing AndAlso devList.Count = sDeviceList.Count Then
-            Return
-        End If
 
-        Application.Current.Dispatcher.BeginInvoke(
+        Dim isListCurrent = sDeviceList IsNot Nothing AndAlso
+            devList.Select(Function(d) d.Guid).SequenceEqual(sDeviceList.ToList().Select(Function(d) d.DeviceGuid))
+        If isListCurrent Then Return
+
+        Application.Current?.Dispatcher.BeginInvoke(
             Sub()
                 UpdateDeviceInfoUnsafe(devList)
                 RaisePropertyChanged(Function() DeviceList)

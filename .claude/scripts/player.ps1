@@ -8,16 +8,22 @@
                                          "FullyQualifiedName~DelayedBuffer" or "TestCategory=DelayedBuffer";
                                          -Coverage adds a line coverage table per production assembly; the run uses
                                          Tests.runsettings (CodeCoverage.runsettings with -Coverage)
-    player.ps1 start [playlist.tpl] [-Copy] [-Owner <name>] [-Exe <NextPlayer.exe>] [-Replace]
+    player.ps1 start [playlist.tpl] [-Copy [-Levels [-LevelInterval <ms>]]] [-Owner <name>] [-Exe <NextPlayer.exe>]
+                     [-Replace]
                                          start NextPlayer\bin\<Configuration>\NextPlayer.exe (or -Exe, for example the
                                          build of another worktree) and record it in C:\Temp\next-player\player.json;
                                          -Copy mirrors the exe's folder to C:\Temp\next-player\run\<Configuration>\ first
                                          and starts the copy: builds are not blocked by the running player, the run is
                                          not changed by a build, and the copy keeps its own user settings (see below).
+                                         -Levels (only with -Copy) writes the app setting outputLevels:logIntervalMs
+                                         (-LevelInterval, default 250) into the copy's NextPlayer.exe.config: the player
+                                         then logs "Output levels: ..." lines (peak/rms per physical channel) to
+                                         C:\Temp\NextPlayer*.log; without it the copy gets the built config unchanged.
                                          Refuses while the recorded player still runs (it may be another agent's);
                                          -Replace stops it first (only with its -Owner, when one was recorded)
-    player.ps1 status                    the recorded player (owner, start time, exe and its build time, playlist), its
-                                         windows, and any other NextPlayer process (never stop those)
+    player.ps1 status                    the recorded player (owner, start time, exe and its build time, playlist,
+                                         whether it logs output levels), its windows, and any other NextPlayer process
+                                         (never stop those)
     player.ps1 tree [depth] [-All]       UI Automation tree of the player's windows (default depth 6), read in one
                                          cached call (works during playback); off-screen elements only with -All
     player.ps1 invoke <text>             press the one enabled, on-screen button whose tool tip, name or automation id
@@ -46,6 +52,8 @@ param(
     [string]$Owner,
     [switch]$Coverage,
     [switch]$Copy,
+    [switch]$Levels,
+    [int]$LevelInterval = 250,
     [switch]$Replace,
     [switch]$All
 )
@@ -57,6 +65,7 @@ $StateFile = Join-Path $StateDir 'player.json'
 $LegacyPidFile = Join-Path $StateDir 'player.pid'
 $RunDir = Join-Path $StateDir 'run'
 $TimeFormat = 'yyyy-MM-dd HH:mm:ss'
+$LevelSetting = 'outputLevels:logIntervalMs'
 New-Item -ItemType Directory -Force $StateDir | Out-Null
 
 
@@ -106,6 +115,53 @@ function Format-State($state) {
     if ($state.Source) { "  copy of:  $($state.Source)" }
     if ($state.ExeTime) { "  built:    $($state.ExeTime)" }
     "  playlist: $(if ($state.Playlist) { $state.Playlist } else { '(the last playlist of its user settings)' })"
+    # recorded since the -Levels switch exists; older records have no such property
+    if ($null -ne $state.Levels) { "  levels:   $(if ($state.Levels -gt 0) { "logged every $($state.Levels) ms ($LevelSetting)" } else { 'not logged' })" }
+}
+
+
+function Get-LevelInterval([string]$exePath) {
+    # The output level interval in the exe's config (0 when the setting is missing or not a positive number).
+    $config = "$exePath.config"
+    if (-not (Test-Path $config)) { return 0 }
+
+    $node = ([xml](Get-Content $config -Raw)).SelectSingleNode("/configuration/appSettings/add[@key='$LevelSetting']")
+    $ms = 0
+    if (-not $node -or -not [int]::TryParse($node.GetAttribute('value'), [ref]$ms) -or $ms -lt 0) { return 0 }
+
+    $ms
+}
+
+
+function Set-LevelSetting([string]$config, [int]$ms) {
+    # Adds outputLevels:logIntervalMs to the appSettings of a copy's config (never the build output's).
+    $doc = New-Object System.Xml.XmlDocument
+    $doc.PreserveWhitespace = $true
+    $doc.Load($config)
+    $settings = $doc.SelectSingleNode('/configuration/appSettings')
+
+    if (-not $settings) {
+        $settings = $doc.CreateElement('appSettings')
+        $doc.DocumentElement.AppendChild($settings) | Out-Null
+    }
+
+    @($settings.SelectNodes("add[@key='$LevelSetting']")) | ForEach-Object { $settings.RemoveChild($_) | Out-Null }
+    $add = $doc.CreateElement('add')
+    $add.SetAttribute('key', $LevelSetting)
+    $add.SetAttribute('value', $ms.ToString([Globalization.CultureInfo]::InvariantCulture))
+    $last = $settings.SelectNodes('add') | Select-Object -Last 1
+
+    if ($last) {
+        # same indentation as the entry before it
+        $indent = $last.PreviousSibling
+        $settings.InsertAfter($add, $last) | Out-Null
+        if ($indent -is [System.Xml.XmlWhitespace]) { $settings.InsertBefore($doc.CreateWhitespace($indent.Value), $add) | Out-Null }
+    }
+    else {
+        $settings.AppendChild($add) | Out-Null
+    }
+
+    $doc.Save($config)
 }
 
 
@@ -130,13 +186,26 @@ function Stop-Player($process) {
 }
 
 
-function Get-PlayerWindows($process) {
+function Get-PlayerWindows($process, [switch]$Owned) {
+    # -Owned: also the windows the top-level ones own (settings, print, about, message boxes), which UI Automation
+    # lists under their owner, not at the top level.
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-    $condition = New-Object System.Windows.Automation.PropertyCondition(
-        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
+    $ae = [System.Windows.Automation.AutomationElement]
+    $children = [System.Windows.Automation.TreeScope]::Children
+    $condition = New-Object System.Windows.Automation.PropertyCondition($ae::ProcessIdProperty, $process.Id)
+    $top = $ae::RootElement.FindAll($children, $condition)
+    if (-not $Owned) { return $top }
 
-    [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
-        [System.Windows.Automation.TreeScope]::Children, $condition)
+    $isWindow = New-Object System.Windows.Automation.PropertyCondition(
+        $ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)
+    $pending = New-Object System.Collections.Queue
+    foreach ($w in $top) { $pending.Enqueue($w) }
+
+    while ($pending.Count -gt 0) {
+        $w = $pending.Dequeue()
+        $w
+        foreach ($c in $w.FindAll($children, $isWindow)) { $pending.Enqueue($c) }
+    }
 }
 
 
@@ -147,6 +216,7 @@ function Format-Element($info) {
     if ($info.Name) { $parts += "name='$($info.Name)'" }
     if ($info.AutomationId) { $parts += "id='$($info.AutomationId)'" }
     if ($info.HelpText) { $parts += "tip='$($info.HelpText)'" }
+    if ($info.ItemStatus) { $parts += "status='$($info.ItemStatus)'" }
     if (-not $info.IsEnabled) { $parts += 'disabled' }
     if ($info.IsOffscreen) { $parts += 'offscreen' }
 
@@ -165,7 +235,7 @@ function Write-CachedTree($element, [int]$level, [int]$maxDepth) {
 function New-CacheRequest {
     $ae = [System.Windows.Automation.AutomationElement]
     $request = New-Object System.Windows.Automation.CacheRequest
-    foreach ($p in 'Name', 'AutomationId', 'HelpText', 'ControlType', 'IsEnabled', 'IsOffscreen') { $request.Add($ae::"${p}Property") }
+    foreach ($p in 'Name', 'AutomationId', 'HelpText', 'ItemStatus', 'ControlType', 'IsEnabled', 'IsOffscreen') { $request.Add($ae::"${p}Property") }
 
     $request
 }
@@ -240,6 +310,15 @@ switch ($Action) {
     }
 
     'start' {
+        $logLevels = $Levels -or $PSBoundParameters.ContainsKey('LevelInterval')
+
+        if ($logLevels -and -not $Copy) {
+            throw ('-Levels needs -Copy: the setting goes into the copy''s NextPlayer.exe.config, never into the build ' +
+                'output or app.config.')
+        }
+
+        if ($logLevels -and $LevelInterval -le 0) { throw "-LevelInterval must be a positive number of milliseconds (got $LevelInterval)." }
+
         $state = Read-State
         $previous = Get-Player $state
 
@@ -275,6 +354,9 @@ switch ($Action) {
             # robocopy reports copied files with 1 to 7; the caller must not read that as a failure
             $global:LASTEXITCODE = 0
             $exePath = $copyExe
+            # The mirror restores a config changed by an earlier -Levels run (its time differs); copied again to be sure
+            Copy-Item "$source.config" "$copyExe.config" -Force
+            if ($logLevels) { Set-LevelSetting "$copyExe.config" $LevelInterval }
         }
 
         $playlist = if ($Argument) { (Resolve-Path $Argument).Path } else { '' }
@@ -291,6 +373,7 @@ switch ($Action) {
             Source            = $source
             ExeTime           = (Get-Item $(if ($source) { $source } else { $exePath })).LastWriteTime.ToString($TimeFormat)
             Playlist          = $playlist
+            Levels            = Get-LevelInterval $exePath
         }
         $state | ConvertTo-Json | Set-Content $StateFile
         Remove-Item $LegacyPidFile -ErrorAction Ignore
@@ -315,7 +398,7 @@ switch ($Action) {
         if ($process) {
             "NextPlayer process $($process.Id), responding=$($process.Responding)"
             Format-State $state
-            Get-PlayerWindows $process | ForEach-Object { '  window:   ' + (Format-Element $_.Current) }
+            Get-PlayerWindows $process -Owned | ForEach-Object { '  window:   ' + (Format-Element $_.Current) }
         }
         elseif ($state) {
             "No player started by this script is running; the last one (process $($state.Pid)) has exited (see ""player.ps1 crashes""):"
@@ -360,6 +443,7 @@ switch ($Action) {
         $process = Get-PlayerOrThrow
         $state = Read-State
         Assert-Owner $state 'invoke'
+        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
         $ae = [System.Windows.Automation.AutomationElement]
         $text = New-Object System.Windows.Automation.OrCondition(
             (New-Object System.Windows.Automation.PropertyCondition($ae::HelpTextProperty, $Argument)),
@@ -402,7 +486,7 @@ switch ($Action) {
         $handle = $process.MainWindowHandle
 
         if ($Window) {
-            $match = @(Get-PlayerWindows $process | Where-Object { $_.Current.Name -like "*$Window*" })
+            $match = @(Get-PlayerWindows $process -Owned | Where-Object { $_.Current.Name -like "*$Window*" })
             if ($match.Count -ne 1) { throw "$($match.Count) windows match '$Window'; see ""player.ps1 status""." }
 
             $handle = [IntPtr]$match[0].Current.NativeWindowHandle

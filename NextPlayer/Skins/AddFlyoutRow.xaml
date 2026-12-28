@@ -1,0 +1,150 @@
+﻿<ResourceDictionary
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:local="clr-namespace:NextPlayer;assembly="
+	xmlns:res="http://nextplayer.nikitins.dk/Resources"
+	xmlns:common="http://nextplayer.nikitins.dk/Common">
+
+	<common:StringFormatConverter x:Key="StringFormatConverter"/>
+
+
+	<!-- The row part of a flyout row: transparent, the row's template draws its looks -->
+	<ControlTemplate x:Key="AddFlyoutRowPartTemplate" TargetType="{x:Type Button}">
+		<Border Background="Transparent">
+			<ContentPresenter/>
+		</Border>
+	</ControlTemplate>
+
+
+	<!-- A row of an add flyout: the round button of the type, its name and key (the row: adds at the default place),
+	     then the three place buttons (before the selected action, after it, at the end of the playlist). The row
+	     under the pointer or the keyboard cursor has the look of the selected playlist row; its frame moves to the
+	     place button under the pointer or the cursor. -->
+	<ControlTemplate x:Key="AddFlyoutRowTemplate" TargetType="{x:Type res:AddFlyoutRow}">
+		<Grid x:Name="RowGrid" Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
+			<Grid Margin="{TemplateBinding Padding}">
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="*"/>
+					<ColumnDefinition Width="Auto"/>
+					<ColumnDefinition Width="Auto"/>
+					<ColumnDefinition Width="Auto"/>
+				</Grid.ColumnDefinitions>
+
+				<Button x:Name="PART_Row" Template="{StaticResource AddFlyoutRowPartTemplate}"
+						Focusable="False"
+						Command="{TemplateBinding Command}"
+						AutomationProperties.Name="{TemplateBinding Text}"
+						AutomationProperties.AutomationId="{TemplateBinding ItemId}">
+
+					<Grid>
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="*"/>
+							<ColumnDefinition Width="Auto"/>
+						</Grid.ColumnDefinitions>
+
+						<Grid Width="36" Height="36" Margin="3,0,5,0">
+							<Ellipse x:Name="TypeButton"
+									 Fill="{DynamicResource ActionButtonBackgroundBrush}"
+									 Stroke="{DynamicResource ButtonFrameBrush}" StrokeThickness="2"/>
+							<Image Margin="10" Source="{TemplateBinding Image}"/>
+						</Grid>
+
+						<TextBlock x:Name="NameText" Grid.Column="1"
+								   Style="{DynamicResource MainTextStyle}" VerticalAlignment="Center"
+								   TextTrimming="CharacterEllipsis"
+								   Text="{TemplateBinding Text}"/>
+
+						<TextBlock x:Name="KeyText" Grid.Column="2" Margin="4,0,6,0"
+								   Style="{DynamicResource MainTextStyle}" VerticalAlignment="Center"
+								   Text="{TemplateBinding KeyText}"/>
+					</Grid>
+				</Button>
+
+				<res:AddPlaceButton x:Name="PART_Place1" Grid.Column="1"
+									Style="{DynamicResource AddPlaceButtonStyle}"
+									Content="{DynamicResource AddPlaceBeforeImage}"
+									Command="{TemplateBinding Command}"
+									CommandParameter="{x:Static local:AddPlaces.Before}"
+									DefaultParameter="{TemplateBinding DefaultParameter}"
+									ToolTip="{Binding ItemName, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource StringFormatConverter}, ConverterParameter='Add {0} before selected action'}"
+									AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
+									AutomationProperties.AutomationId="{Binding ItemId, RelativeSource={RelativeSource TemplatedParent}, StringFormat={}{0}Before}"/>
+
+				<res:AddPlaceButton x:Name="PART_Place2" Grid.Column="2"
+									Style="{DynamicResource AddPlaceButtonStyle}"
+									Content="{DynamicResource AddPlaceAfterImage}"
+									Command="{TemplateBinding Command}"
+									CommandParameter="{x:Static local:AddPlaces.After}"
+									DefaultParameter="{TemplateBinding DefaultParameter}"
+									ToolTip="{Binding ItemName, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource StringFormatConverter}, ConverterParameter='Add {0} after selected action'}"
+									AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
+									AutomationProperties.AutomationId="{Binding ItemId, RelativeSource={RelativeSource TemplatedParent}, StringFormat={}{0}After}"/>
+
+				<res:AddPlaceButton x:Name="PART_Place3" Grid.Column="3"
+									Style="{DynamicResource AddPlaceButtonStyle}"
+									Content="{DynamicResource AddPlaceEndImage}"
+									Command="{TemplateBinding Command}"
+									CommandParameter="{x:Static local:AddPlaces.End}"
+									DefaultParameter="{TemplateBinding DefaultParameter}"
+									ToolTip="{Binding ItemName, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource StringFormatConverter}, ConverterParameter='Add {0} at end of playlist'}"
+									AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
+									AutomationProperties.AutomationId="{Binding ItemId, RelativeSource={RelativeSource TemplatedParent}, StringFormat={}{0}End}"/>
+			</Grid>
+
+			<Border x:Name="RowFrame"
+					IsHitTestVisible="False" Visibility="Hidden"
+					BorderBrush="{DynamicResource SelectedFrameBrush}"
+					BorderThickness="{res:SkinBinding NextBorder, ConverterType={x:Type res:ThicknessValueConverter}}"/>
+		</Grid>
+
+		<ControlTemplate.Triggers>
+			<Trigger SourceName="RowGrid" Property="IsMouseOver" Value="True">
+				<Setter TargetName="RowGrid" Property="Background" Value="{DynamicResource SelectedBackgroundBrush}"/>
+				<Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter TargetName="KeyText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+			</Trigger>
+			<Trigger SourceName="PART_Row" Property="IsMouseOver" Value="True">
+				<Setter TargetName="RowFrame" Property="Visibility" Value="Visible"/>
+			</Trigger>
+			<Trigger SourceName="PART_Row" Property="IsPressed" Value="True">
+				<Setter TargetName="TypeButton" Property="Fill" Value="{DynamicResource ActionButtonPressedBackgroundBrush}"/>
+			</Trigger>
+			<Trigger Property="CursorColumn" Value="0">
+				<Setter TargetName="RowGrid" Property="Background" Value="{DynamicResource SelectedBackgroundBrush}"/>
+				<Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter TargetName="KeyText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter TargetName="RowFrame" Property="Visibility" Value="Visible"/>
+			</Trigger>
+			<Trigger Property="CursorColumn" Value="1">
+				<Setter TargetName="RowGrid" Property="Background" Value="{DynamicResource SelectedBackgroundBrush}"/>
+				<Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter TargetName="KeyText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter TargetName="PART_Place1" Property="IsCursor" Value="True"/>
+			</Trigger>
+			<Trigger Property="CursorColumn" Value="2">
+				<Setter TargetName="RowGrid" Property="Background" Value="{DynamicResource SelectedBackgroundBrush}"/>
+				<Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter TargetName="KeyText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter TargetName="PART_Place2" Property="IsCursor" Value="True"/>
+			</Trigger>
+			<Trigger Property="CursorColumn" Value="3">
+				<Setter TargetName="RowGrid" Property="Background" Value="{DynamicResource SelectedBackgroundBrush}"/>
+				<Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter TargetName="KeyText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter TargetName="PART_Place3" Property="IsCursor" Value="True"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
+	<Style x:Key="AddFlyoutRowStyle" TargetType="{x:Type res:AddFlyoutRow}">
+		<Setter Property="Template" Value="{DynamicResource AddFlyoutRowTemplate}"/>
+		<Setter Property="Background" Value="{DynamicResource BackgroundBrush}"/>
+		<Setter Property="Height" Value="40"/>
+		<Setter Property="Padding" Value="0,0,3,0"/>
+		<Setter Property="Focusable" Value="False"/>
+		<Setter Property="IsTabStop" Value="False"/>
+	</Style>
+
+</ResourceDictionary>

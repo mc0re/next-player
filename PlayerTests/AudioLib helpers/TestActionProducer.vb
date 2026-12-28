@@ -11,6 +11,8 @@ Friend Class TestActionProducer
 
     Public Event PositionChanged As ISoundProducer.PositionChangedEventHandler Implements ISoundProducer.PositionChanged
 
+    Public Event StartFailed(sender As ISoundProducer) Implements ISoundProducer.StartFailed
+
 #End Region
 
 
@@ -26,7 +28,7 @@ Friend Class TestActionProducer
     Public Property Effects As IList(Of ISoundAutomation) = New List(Of ISoundAutomation)() Implements ISoundProducer.Effects
 
 
-    Public ReadOnly Property GeneratedEffects As IList(Of ISoundAutomation) = New List(Of ISoundAutomation)() Implements ISoundProducer.GeneratedEffects
+    Public Property GeneratedEffects As IReadOnlyList(Of ISoundAutomation) = New List(Of ISoundAutomation)() Implements ISoundProducer.GeneratedEffects
 
 
     Public Property IsMuted As Boolean Implements ISoundProducer.IsMuted
@@ -38,7 +40,23 @@ Friend Class TestActionProducer
     Public Property Balance As Double Implements ISoundProducer.Balance
 
 
+    Private mUsablePlayFromPosition As TimeSpan?
+
     Public ReadOnly Property UsablePlayFromPosition As TimeSpan? Implements ISoundProducer.UsablePlayFromPosition
+        Get
+            CheckThread(NameOf(UsablePlayFromPosition))
+            Return mUsablePlayFromPosition
+        End Get
+    End Property
+
+
+    Public ReadOnly Property PositionMode As PositionAutomationModes? Implements ISoundProducer.PositionMode
+
+
+    Public ReadOnly Property OwnPosition As SoundPosition Implements ISoundProducer.OwnPosition
+
+
+    Public ReadOnly Property EffectivePosition As SoundPosition Implements ISoundProducer.EffectivePosition
 
 #End Region
 
@@ -60,6 +78,11 @@ Friend Class TestActionProducer
 #Region " API "
 
 
+    Public Function CheckCanStart() As Boolean Implements ISoundProducer.CheckCanStart
+        Return True
+    End Function
+
+
     ''' <inheritdoc/>
     Public Function GetEffectiveVolume() As Double Implements ISoundProducer.GetEffectiveVolume
         Return Volume
@@ -67,6 +90,16 @@ Friend Class TestActionProducer
 
 
     Public Sub SetEffectiveVolume(sender As ISoundAutomation, newVolume As Double) Implements ISoundProducer.SetEffectiveVolume
+
+    End Sub
+
+
+    Public Function GetEffectivePosition() As SoundPosition Implements ISoundProducer.GetEffectivePosition
+        Return OwnPosition
+    End Function
+
+
+    Public Sub SetEffectivePosition(sender As ISoundAutomation, position As SoundPosition?) Implements ISoundProducer.SetEffectivePosition
 
     End Sub
 

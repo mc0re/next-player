@@ -173,14 +173,6 @@ Public Interface IPlayerAction
     ''' </summary>
     Sub UpdatePlayPosition()
 
-
-    ''' <summary>
-    ''' Raise or sink the volume by the given amount in percent.
-    ''' </summary>
-    ''' <param name="delta">Negative - sink, positive - raise; 0.1 is 10% higher, -0.1 is 10% lower</param>
-    ''' <remarks>Non-0 volume must remain non-0, limit is VolumePrecision</remarks>
-    Sub ModifyVolume(delta As Single)
-
 #End Region
 
 End Interface

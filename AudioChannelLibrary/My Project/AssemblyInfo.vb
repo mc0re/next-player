@@ -17,4 +17,4 @@ Imports System.Runtime.InteropServices
 'The following GUID is for the ID of the typelib if this project is exposed to COM
 <Assembly: Guid("8300ce15-8e31-4930-bf40-ff4f7fcaaaf7")>
 
-'<Assembly: InternalsVisibleTo("PlayerTests")>
+<Assembly: Runtime.CompilerServices.InternalsVisibleTo("PlayerTests")>

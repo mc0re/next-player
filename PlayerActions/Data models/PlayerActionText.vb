@@ -268,7 +268,17 @@ Public Class PlayerActionText
     End Sub
 
 
+    ''' <summary>
+    ''' Show the text; after a pause (<see cref="PlayerAction.IsPaused"/>) the text is still shown and its scrolling and
+    ''' hiding go on from where they were.
+    ''' </summary>
     Public Overrides Sub Start()
+        If IsPaused Then
+            MyBase.Start()
+            ResumePositionTimer()
+            Return
+        End If
+
         MyBase.Start()
         Dim storage = InterfaceMapper.GetImplementation(Of ITextChannelStorage)()
         Dim ch = storage.Logical.Channel(Channel)
@@ -337,12 +347,21 @@ Public Class PlayerActionText
 
 
     Private Sub StartPositionTimer()
+        SetPlayPosition(TimeSpan.Zero)
+        ResumePositionTimer()
+    End Sub
+
+
+    ''' <summary>
+    ''' Run the timer from the play position as it is.
+    ''' </summary>
+    Private Sub ResumePositionTimer()
+        StopPositionTimer()
         mTimer = New DispatcherTimer With {
             .Interval = TimeSpan.FromMilliseconds(TimerStep)
         }
         AddHandler mTimer.Tick, AddressOf PositionTimerTick
         mLastTickTime = Date.UtcNow
-        SetPlayPosition(TimeSpan.Zero)
         mTimer.Start()
     End Sub
 

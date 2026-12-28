@@ -9,7 +9,7 @@ Points of interest:
 - Fully adjustible in-between delays
 - Parallel and cross-fade playback
 - 3D sound
-- Volume automation
+- Volume and panning effects
 - Voice control
 - Playlist printing
 - PowerPoint integration

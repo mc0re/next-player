@@ -70,6 +70,22 @@ Public Class OperationQueueTest
 
 
     <TestMethod>
+    Public Sub OperationQueue_OperationThrows_CountedAsUnexpected()
+        Dim errors As New TestUnexpectedErrorReport()
+        InterfaceMapper.SetInstance(Of IUnexpectedErrorReport)(errors)
+        Dim done As New ManualResetEventSlim(False)
+        Using queue As New OperationQueue("Test operations")
+            queue.Post(Sub() Throw New InvalidOperationException("Test"))
+            queue.Post(Sub() done.Set())
+
+            Assert.IsTrue(done.Wait(TimeSpan.FromSeconds(5)))
+        End Using
+
+        Assert.AreEqual(NameOf(OperationQueue), errors.Reports.Single().Source)
+    End Sub
+
+
+    <TestMethod>
     Public Sub OperationQueue_Dispose_QueuedRunThenWorkerEnds()
         Dim lockObject As New Object()
         Dim ran As New List(Of String)()

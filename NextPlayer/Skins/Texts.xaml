@@ -6,6 +6,7 @@
 
 	
 	<res:EnumToBooleanConverter x:Key="EnumToTrueFalseConverter"/>
+	<res:CapsCentringConverter x:Key="CapsCentringConverter"/>
 	
 	
 	<Style x:Key="MainTextStyle" TargetType="{x:Type TextBlock}">
@@ -15,6 +16,15 @@
         <Setter Property="FontStyle" Value="{res:SkinBinding MainFontStyle}"/>
 
 		<Style.Triggers>
+			<!-- On the next or the selected row every text takes that row's text colour, the selected one's last; the
+			     triggers beat the colour setters of the styles based on this one -->
+			<Trigger Property="res:PlaylistItem.IsNextItem" Value="True">
+				<Setter Property="Foreground" Value="{DynamicResource NextForegroundBrush}"/>
+			</Trigger>
+			<Trigger Property="res:PlaylistItem.IsSelectedItem" Value="True">
+				<Setter Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+			</Trigger>
+
 			<Trigger Property="IsEnabled" Value="False">
 				<Setter Property="Foreground" Value="{DynamicResource DisabledTextBrush}"/>
 			</Trigger>
@@ -88,16 +98,24 @@
 		<Setter Property="FontWeight" Value="Bold"/>
 	</Style>
 
-	
+
+	<!-- Text of a toggle button: capital letters centred in the line -->
+	<Style x:Key="ToggleButtonTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource ButtonTextStyle}">
+		<Setter Property="RenderTransform">
+			<Setter.Value>
+				<MultiBinding Converter="{StaticResource CapsCentringConverter}">
+					<Binding Path="FontFamily" RelativeSource="{RelativeSource Self}"/>
+					<Binding Path="FontSize" RelativeSource="{RelativeSource Self}"/>
+				</MultiBinding>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+
 	<Style x:Key="PlaylistTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MainTextStyle}">
 		<Setter Property="VerticalAlignment" Value="Top"/>
 		
 		<Style.Triggers>
-			<!-- Colour set here can be overwriten by active/playing -->
-			<DataTrigger Binding="{Binding IsNext}" Value="True">
-				<Setter Property="Foreground" Value="{DynamicResource NextForegroundBrush}"/>
-			</DataTrigger>
-
 			<!-- Colour set here can be overwriten by active/playing. The style is set later. -->
 			<MultiDataTrigger>
 				<MultiDataTrigger.Conditions>
@@ -123,15 +141,20 @@
 			</DataTrigger>
 			
 			<DataTrigger Binding="{Binding IsPlaying}" Value="True">
-				<Setter Property="Foreground" Value="{DynamicResource ActiveTextBrush}"/>
+				<Setter Property="Foreground" Value="{DynamicResource PlayingTextBrush}"/>
                 <Setter Property="FontWeight" Value="{res:SkinBinding PlayingFontWeight}"/>
                 <Setter Property="FontStyle" Value="{res:SkinBinding PlayingFontStyle}"/>
 			</DataTrigger>
 
-			<!-- Access to "res:PlaylistItem.IsSelectedItem" produces a TypeNameParserException exception that "res" is unknown -->
-			<DataTrigger Binding="{Binding (res:PlaylistItem.IsSelectedItem), RelativeSource={RelativeSource Self}}" Value="True">
+			<!-- On the next and the selected row the row's text colour wins over manual, active and playing; their font
+			     stays. A trigger on the attached property itself: a binding path "(res:...)" is not always resolved at run
+			     time. -->
+			<Trigger Property="res:PlaylistItem.IsNextItem" Value="True">
+				<Setter Property="Foreground" Value="{DynamicResource NextForegroundBrush}"/>
+			</Trigger>
+			<Trigger Property="res:PlaylistItem.IsSelectedItem" Value="True">
 				<Setter Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
-			</DataTrigger>
+			</Trigger>
 			
 			<!-- Font style set before here can be overwriten here. The colour is set before. -->
 			<MultiDataTrigger>
@@ -152,6 +175,15 @@
 	<Style x:Key="LabelForTextBoxStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MainTextStyle}">
 		<Setter Property="VerticalAlignment" Value="Center"/>
 		<Setter Property="Margin" Value="0,0,4,0"/>
+	</Style>
+
+
+	<!-- Air between the rows of a settings tab or editor window: check boxes, number rows, the file row -->
+	<Thickness x:Key="SettingRowMargin">0,3</Thickness>
+
+
+	<Style x:Key="SettingRowStyle" TargetType="{x:Type FrameworkElement}">
+		<Setter Property="Margin" Value="{StaticResource SettingRowMargin}"/>
 	</Style>
 
 

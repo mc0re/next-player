@@ -30,6 +30,12 @@ Friend Class TestPlayerEffect
     End Sub
 
 
+    ''' <summary>
+    ''' False: a test effect plays until it is stopped, unless a test says it ends with its targets.
+    ''' </summary>
+    Public Property EndsWithTargets As Boolean Implements ISoundAutomation.EndsWithTargets
+
+
     Public Sub PrepareStartAt(position As TimeSpan) Implements ISoundAutomation.PrepareStartAt
         MyBase.PrepareStart()
         StartedAt = position

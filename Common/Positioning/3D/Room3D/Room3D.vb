@@ -247,6 +247,89 @@ Public Class Room3D
 #End Region
 
 
+#Region " StereoWidth notifying property "
+
+    ''' <summary>
+    ''' The default of <see cref="StereoWidth"/> [m]; environments saved without it load with it.
+    ''' </summary>
+    Public Const DefaultStereoWidth As Double = 0.5
+
+
+    ''' <summary>
+    ''' The largest <see cref="StereoWidth"/> [m]: wider than most halls, where the channels beyond the walls play as at
+    ''' the walls.
+    ''' </summary>
+    Public Const MaximumStereoWidth As Double = 20
+
+
+    Private mStereoWidth As Double = DefaultStereoWidth
+
+
+    ''' <summary>
+    ''' The distance between the left and the right channel of a stereo file placed in the room (m), along X: each
+    ''' channel is a point of its own, centred at the position; 0 plays both at the position (a mono mix).
+    ''' </summary>
+    ''' <remarks>Limited to 0..<see cref="MaximumStereoWidth"/>.</remarks>
+    <ComponentModel.DefaultValue(DefaultStereoWidth)>
+    Public Property StereoWidth As Double
+        Get
+            Return mStereoWidth
+        End Get
+        Set(value As Double)
+            value = Math.Max(0, Math.Min(MaximumStereoWidth, value))
+            value = Math.Round(value, AbsoluteCoordPrecisionDigits)
+            SetField(mStereoWidth, value, NameOf(StereoWidth))
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " DistanceFalloff notifying property "
+
+    ''' <summary>
+    ''' The default of <see cref="DistanceFalloff"/> [dB]; environments saved without it load with it.
+    ''' </summary>
+    Public Const DefaultDistanceFalloff As Double = 12
+
+
+    ''' <summary>
+    ''' The least <see cref="DistanceFalloff"/> [dB]: below it the outputs play a sound nearly alike wherever it is.
+    ''' </summary>
+    Public Const MinimumDistanceFalloff As Double = 3
+
+
+    ''' <summary>
+    ''' The largest <see cref="DistanceFalloff"/> [dB]: above it a sound jumps from output to output.
+    ''' </summary>
+    Public Const MaximumDistanceFalloff As Double = 18
+
+
+    Private mDistanceFalloff As Double = DefaultDistanceFalloff
+
+
+    ''' <summary>
+    ''' How much quieter an output plays a sound placed in the room for each doubling of its distance to the sound
+    ''' [dB]: higher keeps a sound at the outputs nearest to it, lower spreads it over more outputs.
+    ''' </summary>
+    ''' <remarks>
+    ''' Limited to <see cref="MinimumDistanceFalloff"/>..<see cref="MaximumDistanceFalloff"/>, rounded to 0.1 dB.
+    ''' </remarks>
+    <ComponentModel.DefaultValue(DefaultDistanceFalloff)>
+    Public Property DistanceFalloff As Double
+        Get
+            Return mDistanceFalloff
+        End Get
+        Set(value As Double)
+            value = Math.Max(MinimumDistanceFalloff, Math.Min(MaximumDistanceFalloff, value))
+            value = Math.Round(value, 1)
+            SetField(mDistanceFalloff, value, NameOf(DistanceFalloff))
+        End Set
+    End Property
+
+#End Region
+
+
 #Region " RoomSize read-only property "
 
     <NonSerialized>
@@ -531,6 +614,14 @@ Public Class Room3D
 
 
     ''' <summary>
+    ''' The middle of the audience area (at plane Z=0).
+    ''' </summary>
+    Public Function GetAudienceCentre() As IPoint3D
+        Return Point3DHelper.Create((AudienceRight - AudienceLeft) / 2, (AudienceFront - AudienceBack) / 2, 0)
+    End Function
+
+
+    ''' <summary>
     ''' Project the given point to the audience (at plane Z=0).
     ''' </summary>
     Public Function ProjectToAudience(c As IPoint3D) As IPoint3D
@@ -549,6 +640,17 @@ Public Class Room3D
         End If
 
         Return Point3DHelper.Create(projX, projY, 0)
+    End Function
+
+
+    ''' <summary>
+    ''' The point of the room nearest to the given one: the point itself when inside, else on the walls.
+    ''' </summary>
+    Public Function LimitToRoom(c As IPoint3D) As IPoint3D
+        Return Point3DHelper.Create(
+            Math.Max(-XLeft, Math.Min(XRight, c.X)),
+            Math.Max(-YBack, Math.Min(YFront, c.Y)),
+            Math.Max(-ZBelow, Math.Min(ZAbove, c.Z)))
     End Function
 
 

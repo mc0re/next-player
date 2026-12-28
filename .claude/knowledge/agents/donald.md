@@ -14,13 +14,41 @@
   `Shift+M`, `Ctrl+Shift+M`; voice "Mark here", "Remove mark", "Remove all marks".
 - Time tool tips name the format in brackets: `Duration (minutes:seconds)`, `"Play from here" mark
   (minutes:seconds.milliseconds)`. A "not used" state reads `<reason>: not used`.
-- The clock at the top of the main window (area 5): user-facing "player clock" (manual, tool tips `Player clock:
-  time since last start`, `Delay refers to the player clock`); the code, its comments, the task files and the log
-  say "playlist clock" (the log line `... because 'playlist clock' position is ...` is matched by the smoke test S8).
-  The enum description `DelayReferences.MainClock` is "Playlist clock": left alone (enum description).
+- The clock at the top of the main window (area 5) is the "playlist clock" everywhere (user's decision): manual
+  (area 5 paragraph, 4.3 delay references, keep-awake in 5.1), tool tips `Playlist clock: time since the playlist
+  started, without pauses` and `Delay refers to the playlist clock`, code, task files and log (the log line
+  `... because 'playlist clock' position is ...` is matched by the smoke test S8). The enum member stays
+  `MainClock`; "player clock" survives only in the `About.rtf` release history (2.1.2), which is left as written.
+- The other clock is "time of day" wherever the user sees it (user's decision 2026-12-25): tool tip `Delay refers to
+  the time of day`, enum description "Time of day", manual 4.3 bullet "Time of day; delay specifies ...", 5.1 "an
+  action started at a time of day", passive mode "by the playlist clock or at a time of day". Code comments,
+  identifiers (`WallClock`, `DelayReferenceWallClockImage`), tests and log lines ("wall time") keep "wall clock".
+- What plays on one speaker is a "physical channel" in every message, log line and manual sentence (user's decision
+  2026-12-25), the settings' term; never "output". Messages: `Physical channel '<description>' is not available.`,
+  `... cannot be opened: <error>`, `... cannot play / stop the test tone: <error>`, `... plays nothing: its device
+  channel N does not exist, the device has M channel(s).`, `The delay of X ms on physical channel '<d>' is outside
+  0 to 1000 ms; Y ms is used.`, `<Operation> failed on physical channel '<d>': <error>`, and the open failure
+  `Logical channel N has no physical channel that can be opened.` (shown after the file name). Serilog placeholder
+  `{PhysicalChannel}`. The settings column "Out ch" (manual "Output channel") is the device channel number, which
+  the message calls "device channel"; "Audio output" (settings tab) and the code's `Output` names stay.
+- The enum descriptions of `DelayReferences` ("Playlist clock", "Time of day", ...) are user-visible: via
+  `PlayerAction.DelayReferenceName` they appear in the start-delay tool tips of the action editor
+  (`StartDelayControl.xaml`: `"Playlist clock" start + 00:05`) and in the printed reports ("Start ... into
+  'Playlist clock'"). They are not serialized (the `.tpl` holds the member name `MainClock`), so their wording may
+  change.
 - Seeks and the mark share one catch-up rule: the manual states it in full in 5.3 ("A start from the mark brings the
   show to where it would be ..."); 5.2 (waveform bar) gives the short form and refers to 5.3. "Moving the playback
   position" is the manual's term for a seek.
+- Effects: "volume effect" and "panning effect" everywhere the user looks (manual, editor headers, reports, add bar
+  tool tip "Add volume effect", voice "Add volume effect" / "Add panning effect"; a saved voice configuration keeps
+  its old phrase). Only identifiers say "automation" (`AddAutoPanningCommand`, `PlayerActionPanningAutomation`). The
+  panning effect has "2D" / "3D" modes (mode tool tips "Effect moves the sound by panning (left - right)" / "... by
+  coordinates (X, Y, Z)"). Operations: four buttons per editor, names in `AutomationProperties.Name` and tool tips in
+  `NextPlayer/Skins/EffectTypeControl.xaml` (2026-12-25: Set / Multiply / Chain multiply / Bypass, Set / Shift /
+  Chain shift / Bypass). The user wants one "apply"-based term and the same icons for buttons 2 and 3 of both
+  effects, and the 2D / 3D hint line behind a "?" icon with "affected": read the XAML before quoting them.
+- The manual describes the player as it is: no "yet", "now", "new feature"; an unbuilt button is simply not
+  mentioned (3.3 says the key and the voice command).
 - Messages of the message list: `<name>: <what happened>.`; voice texts are short sentences ("Playing <name>.").
   `MessageLogControl.LogCommandExecuted` holds the texts of `CommandMessages`; `AddVoiceMessage` only speaks,
   `AddTextMessage` only writes.
@@ -36,9 +64,20 @@
 
 ## The manual
 
-- `NextPlayer/Resources/LocalHelp.rtf` is Word RTF, pure ASCII, CRLF (83 814 lines, 11 MB of hex pictures), git
-  attribute `diff=astextplain`. The application shows it in `AboutWindow` with `TextRange.Load(..., DataFormats.Rtf)`
+- `NextPlayer/Resources/LocalHelp.rtf` is Word RTF, pure ASCII, CRLF (about 75 700 lines, 10 MB, mostly hex
+  pictures), git attribute `diff=astextplain`. It is a WPF `Resource` of the exe: the About window shows a change
+  only after a build, so check it with a FlowDocument render instead. The application shows it in `AboutWindow` with `TextRange.Load(..., DataFormats.Rtf)`
   (WPF reader): paragraphs, bold/italic, fonts, `\ls` bullet lists and pictures are safe.
+- Section numbers are typed text, not Word numbering; a cross reference is a `REF _Ref...` field whose `\fldrslt`
+  holds the number and title as text (some references are plain text, e.g. "(section 4.9 Comment action)"). A new
+  section means renumbering the following headings and every `\fldrslt` / plain reference by hand: grep the number.
+  Since 2026-12-25: 3.2.4 Panning effect, 3.2.5 Slide output, 3.2.6 Text output, 3.2.7 Status icons; 4.6 Panning
+  effect, 4.7 Slide, 4.8 Text outputs, 4.9 Comment action, 4.10 Auto follow.
+- The sentence to change when the add bar gets a panning button: 3.3, after `[,]`: "The voice command “Add panning
+  effect” does the same." (add the button picture as for `[.]`).
+- Pictures and text of the effect operations: 4.5 pic070 (the four volume buttons, `*` pressed) and pic071-pic074
+  (one icon per bullet), 4.6 pic082 (2D editor) and pic083 (3D, Y selected); crops of a 1000 x 940 shot at
+  (409, 390, 984, 698) still fit after the right pane's `MinWidth` change.
 - No key list; keys are written inline as `[Ctrl+M]` at the start of an item. Cross references read
   `(section 4.4 Audio file)`. Quotes are `\'93` / `\'94`, apostrophes `\rquote`, dashes `\endash`.
 - Section 5.1 is a run of picture-plus-key paragraphs; a plain body paragraph after `[Z]` (before the 5.2 heading)
@@ -52,3 +91,57 @@
 - Check after an edit: load with WPF in Windows PowerShell 5.1 (`powershell.exe -STA`, a `FlowDocument` and
   `TextRange.Load`), write `TextRange.Text` to a file and diff it with the text before; walk `List` / `ListItem`
   to see that bullets became list items; also load into `System.Windows.Forms.RichTextBox`.
+- Text appended into a group that holds only punctuation (`{\rtlch ... \insrsidN .}`) has no `\loch\f31506` and
+  renders in the serif default font: close that group and open one with `\hich\af31506\dbch\af31505\loch\f31506`.
+  Only a page render shows this; the plain-text diff does not.
+
+## Runs for screenshots
+
+- The started player comes to the foreground: keys typed on the desktop meanwhile reach the playlist ("." added an
+  effect, Space started "Next" in the run of 2026-12-25; the message list showed "not ready for key '`'"). Keep the
+  run short, look at the log and the message list after it, restore the example with `git checkout` if it changed.
+- `player.ps1 invoke` works from the PowerShell tool, not from `powershell.exe -Command` or `pwsh -File`.
+- Locked session ("Windows Default Lock Screen" in the foreground, `LogonUI` running): a plain shot is black, but a
+  shot after a 1 px resize nudge is right. `C:\Temp\next-player\manual-panning\round2\scripts\lib.ps1`
+  (`Save-NudgedShot`: TransformPattern resize to height + 1, 700 ms, back, 900 ms, then `player.ps1 shot`) worked for
+  every shot of 2026-12-25, including after a row change and an expander collapse. Look at each picture anyway. Do not
+  leave a player running into the unlock (it takes the user's keys).
+- Taller effect graphs for pictures: collapse the editor's "Common" expander (`ExpandCollapsePattern` of the Group
+  named "Common"); the 3D axis buttons are radio buttons found by tool tip (`SelectionItemPattern.Select`). Crops at
+  the 1000 x 940 px window: effect settings box (409, 390, 984, 698), volume graph (408, 432, 982, 668), tool row
+  (409, 670, 984, 697); scale 7.06 twips per px like pic066.
+- `C:\Temp\next-player\manual-panning\round3\scripts\shots.ps1` takes the 2D, 3D (axis Y) and volume editor shots in
+  one run (about a minute with the player started on round1's `Panning example.tpl`); round3's `embed_pictures.py`
+  replaces pictures by name (`REPLACE`), checking each against a fresh extraction in `round3\old`.
+- Effects cannot be added without keys: write them into the playlist copy as XML
+  (`C:\Temp\next-player\manual-panning\round1\scripts\make_playlists.py`: a 2D and a 3D panning effect after "Love
+  letters" and "Flute music"; the `Source files` folder is copied beside `Playlists` so the relative paths work).
+
+## Pictures of the manual
+
+- 138 pictures in 256 `{\pict` groups (2026-12-25, after the panning pictures): an inline picture is `{\*\shppict{\pict ...\pngblip ...}}`
+  followed by `{\nonshppict{\pict ...\wmetafile8 ...}}` (the WMF fallback, same goal size); a floating picture is a
+  `{\shp ...}` with the PNG in `{\sp{\sn pib}{\sv {\pict ...}}}` and the WMF in `{\shprslt ...}`, and its own box
+  `\shpinst\shpleft\shptop\shpright\shpbottom` (twips) that must follow a size change. A `{\*\listpicture` in the
+  list table is pic001. The WPF reader shows 127 of them.
+- Displayed size = `\picwgoal` x `\picscalex` / 100 (twips; 567 per cm); `\picw` / `\pich` are the goal in 0.01 mm
+  (goal x 2540 / 1440), independent of the pixels. `\bliptag` is the first 32 bits of `\blipuid` (signed); a new
+  picture gets the MD5 of its PNG as uid. Hex lines are 128 characters, CRLF.
+- Old pictures: the default skin at about 100 %, small crops (icons 27 to 45 px, rows about 280 px wide), the window
+  overview (pic006, areas tinted and numbered) on a transparent canvas of aspect 1.373.
+- Tools (scripts kept in `C:\Temp\next-player\manual-update\round1\scripts\`): `extract_pictures.py` (every group
+  to `picNNN.png` / `-fallback.wmf` plus `index.txt` with line, size and the text around), `embed_pictures.py`
+  (replace by name, insert at a placeholder word copied from a template picture, WMF fallback generated as an 8 bit
+  DIBSTRETCHBLT, shape boxes fitted, dry run without `--write`), `render-rtf.ps1` (FlowDocument pages to PNG, by
+  page or by text), `wmf-render.ps1` (a fallback WMF to PNG), `shot.ps1` (DPI-aware PrintWindow), `ui.ps1` (select,
+  tab, resize, close, invoke by position through UI Automation), `setmark.ps1` (the "play from here" lane takes a
+  `RangeValuePattern.SetValue` in ms: a mark without the mouse). Python with Pillow is installed (run without `-I`).
+- Numbering before the panning pictures (`C:\Temp\next-player\manual-panning\round2\old\index.txt`): pic006 window
+  overview, pic014 volume effect row, pic022 volume status bar, pic073 effect targets, pic078 volume graph, pic079
+  "Stop after" row, pic110 print window, pic112 export window. Four pictures were inserted after it (panning row in
+  3.2.4, status bar in 3.2.7, 2D and 3D editors in 4.6): extract again before the next pass. The embed script's `R`,
+  `REPLACE`, `INSERT` are edited per pass (round2's copy gives each insert its own `\shplid`); replacing an old picture
+  shrinks the file a lot (the old WMF fallbacks were uncompressed). A placeholder inside a bullet after `\line` puts
+  the picture under the bullet's text.
+- Numbering: the extraction names every group except a `\nonshppict` one, so a shape's WMF result has a number of
+  its own (pic026 after pic025); an inserted picture shifts the numbers after it in a new extraction.

@@ -119,6 +119,8 @@
     <Compile Include="Data models\PlayerActionAutomation.vb" />
     <Compile Include="Data models\PlayerActionPanningAutomation.vb" />
     <Compile Include="Data models\SoundPositionModes.vb" />
+    <Compile Include="Helper classes\ActionPropertyInfo.vb" />
+    <Compile Include="Helper classes\AffectsCommandsAttribute.vb" />
     <Compile Include="Helper classes\AffectsStructureAttribute.vb" />
     <Compile Include="Data models\AutomationPoint.vb" />
     <Compile Include="Data models\EffectOperationTypes.vb" />
@@ -137,6 +139,7 @@
     <Compile Include="Helper classes\IPresenterReference.vb" />
     <Compile Include="Helper classes\PowerPointReference.vb" />
     <Compile Include="Helper classes\PresenterFactory.vb" />
+    <Compile Include="Helper classes\RelativeVolume.vb" />
     <Compile Include="Helper classes\SerializedAsAttribute.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />
     <Compile Include="My Project\Application.Designer.vb">

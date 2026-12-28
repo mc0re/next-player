@@ -8,31 +8,31 @@
 
 	<ControlTemplate x:Key="SetParallelControlTemplate" TargetType="{x:Type res:SetParallelControl}">
 		<DockPanel>
-			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+			<RadioButton Style="{DynamicResource TimelineSwitchStyle}"
 						 GroupName="ExecutionType"
 						 Content="{DynamicResource MainLineContinueImage}"
 						 IsChecked="{Binding ExecutionType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=MainContinuePrev}"
 						 ToolTip="Main timeline, continue all previous"/>
 
-			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+			<RadioButton Style="{DynamicResource TimelineSwitchStyle}"
 						 GroupName="ExecutionType"
 						 Content="{DynamicResource MainLineStopImage}"
 						 IsChecked="{Binding ExecutionType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=MainStopPrev}"
 						 ToolTip="Main timeline, stop main previous"/>
 
-			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+			<RadioButton Style="{DynamicResource TimelineSwitchStyle}"
 						 GroupName="ExecutionType"
 						 Content="{DynamicResource MainLineStopAllImage}"
 						 IsChecked="{Binding ExecutionType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=MainStopAll}"
 						 ToolTip="Main timeline, stop all previous"/>
 
-			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+			<RadioButton Style="{DynamicResource TimelineSwitchStyle}"
 						 GroupName="ExecutionType"
 						 Content="{DynamicResource MainCrossFadeImage}"
 						 IsChecked="{Binding ExecutionType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=MainCrossFade}"
 						 ToolTip="Main timeline, crossfade with previous main"/>
 
-			<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+			<RadioButton Style="{DynamicResource TimelineSwitchStyle}"
 						 GroupName="ExecutionType"
 						 Content="{DynamicResource ParallelLineImage}"
 						 IsChecked="{Binding ExecutionType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Parallel}"

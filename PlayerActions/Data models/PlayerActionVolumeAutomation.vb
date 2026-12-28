@@ -98,14 +98,15 @@ Public Class PlayerActionEffect
     ''' <summary>
     ''' Set default values.
     ''' </summary>
+    ''' <remarks>The name is that of an effect added by hand; the generated fades are named by their generator.</remarks>
     Private Sub SetDefaults(genType As GeneratedVolumeAutomationTypes, dur As TimeSpan)
         If genType = GeneratedVolumeAutomationTypes.FadeOut Then
-            Name = "Auto fade out"
+            Name = "Fade out"
             mAutomationPointList.Add(New AutomationPoint(0, 1))
             mAutomationPointList.Add(New AutomationPoint(dur.TotalMilliseconds, 0))
             HasDuration = True
         Else
-            Name = "Auto fade in"
+            Name = "Fade in"
             mAutomationPointList.Add(New AutomationPoint(0, 0))
             mAutomationPointList.Add(New AutomationPoint(dur.TotalMilliseconds, 1))
         End If
@@ -120,11 +121,23 @@ Public Class PlayerActionEffect
 
 #Region " PlayerAction overrides "
 
-    Public Overrides Sub ModifyVolume(delta As Single)
+    ''' <summary>
+    ''' The highest point of a "Set" effect; an effect applied to its targets' volume has no volume of its own.
+    ''' </summary>
+    Friend Overrides ReadOnly Property VolumeTop As Single?
+        Get
+            If OperationType <> EffectOperationTypes.Assign OrElse AutomationPointList.Count = 0 Then Return Nothing
+
+            Return AutomationPointList.Max(Function(pt) pt.Y)
+        End Get
+    End Property
+
+
+    Friend Overrides Sub ScaleVolume(factor As Double)
         If OperationType <> EffectOperationTypes.Assign Then Return
 
         For Each pt In AutomationPointList
-            pt.Y = CalculateVolume(pt.Y, delta)
+            pt.Y = CalculateVolume(pt.Y, factor)
         Next
     End Sub
 
@@ -165,6 +178,28 @@ Public Class PlayerActionEffect
             [Stop](False)
         End If
     End Sub
+
+
+    ''' <summary>
+    ''' This effect's step in its target's chain of volume effects at the current play position.
+    ''' </summary>
+    ''' <param name="previous">The volume the earlier effects of the chain reached</param>
+    ''' <param name="own">The target's saved volume</param>
+    Friend Function ChainVolume(previous As Double, own As Double) As Double
+        Select Case OperationType
+            Case EffectOperationTypes.Assign
+                Return EffectiveVolume
+
+            Case EffectOperationTypes.Multiply
+                Return own * EffectiveVolume
+
+            Case EffectOperationTypes.ChainMultiply
+                Return previous * EffectiveVolume
+
+            Case Else
+                Return own
+        End Select
+    End Function
 
 
     Private Sub SetInitialVolume()

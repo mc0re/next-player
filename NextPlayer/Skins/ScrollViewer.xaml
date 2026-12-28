@@ -208,6 +208,16 @@
 						   Stroke="{TemplateBinding BorderBrush}"/>
 			</Grid>
 		</Border>
+
+		<!-- The corner only between two scroll bars: without them its empty frame draws a dot (in every text box) -->
+		<ControlTemplate.Triggers>
+			<Trigger Property="ComputedHorizontalScrollBarVisibility" Value="Collapsed">
+				<Setter TargetName="Corner" Property="Visibility" Value="Collapsed"/>
+			</Trigger>
+			<Trigger Property="ComputedVerticalScrollBarVisibility" Value="Collapsed">
+				<Setter TargetName="Corner" Property="Visibility" Value="Collapsed"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
 	</ControlTemplate>
 
 

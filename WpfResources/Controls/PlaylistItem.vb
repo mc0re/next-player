@@ -46,6 +46,39 @@ Public Class PlaylistItem
 #End Region
 
 
+#Region " IsNextItem attached dependency property "
+
+	''' <summary>
+	''' Whether the row shows the next action; inherited by the row's content.
+	''' </summary>
+	Public Shared ReadOnly IsNextItemProperty As DependencyProperty = DependencyProperty.RegisterAttached(
+		NameOf(IsNextItem), GetType(Boolean), GetType(PlaylistItem),
+		New FrameworkPropertyMetadata(False, FrameworkPropertyMetadataOptions.Inherits))
+
+
+	Public Property IsNextItem As Boolean
+		Get
+			Return GetIsNextItem(Me)
+		End Get
+		Set(value As Boolean)
+			SetIsNextItem(Me, value)
+		End Set
+	End Property
+
+
+	<AttachedPropertyBrowsableForChildren()>
+	Public Shared Function GetIsNextItem(elem As UIElement) As Boolean
+		Return CBool(elem.GetValue(IsNextItemProperty))
+	End Function
+
+
+	Public Shared Sub SetIsNextItem(elem As UIElement, value As Boolean)
+		elem.SetValue(IsNextItemProperty, value)
+	End Sub
+
+#End Region
+
+
 #Region " IsDraggingOverTop dependency property "
 
 	Public Shared ReadOnly IsDraggingOverTopProperty As DependencyProperty = DependencyProperty.Register(

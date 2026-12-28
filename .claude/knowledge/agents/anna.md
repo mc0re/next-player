@@ -3,10 +3,16 @@
 ## Where things are
 
 - Main window: `NextPlayer/Windows/PlayerWindow.xaml`. Left pane (min 288 px): tool bar, playlist, add / move /
-  delete buttons - 8 round buttons of 36 px, the bar is full. Right pane (min 358 px; window min 700 px): clock,
-  "Now" / "Next" panels, transport bar, action editor, "Follow" check boxes, message list.
+  delete buttons - 8 round buttons of 36 px, the bar is full. Right pane (`MinWidth="375"`; window min 700 px):
+  clock, "Now" / "Next" panels, transport bar, action editor, "Follow" check boxes, message list.
+- Width at the window minimum with the own frame (`Skins/Window.xaml`: 1 px outline + 4 px inset per side):
+  700 = 10 frame + 288 + 5 splitter + 375 + 22 spare; the default split of 310 for the left pane fits it exactly,
+  which is why the right pane cannot grow. Design a bar under the playlist for 288 px.
+- The add bar is not in `PlayerWindow.xaml`: it is a `DockPanel` at the end of `PlaylistControlTemplate`
+  (`Skins/PlaylistControl.xaml`), i.e. inside the template of a `ListBox`. Consequences: its buttons are not in the
+  UI Automation tree (`Backlog.md`), and probably not reachable with Tab (read, not run).
 - Transport bar: 6 round buttons at the left (36 px, "Next" 56 px) and 2 volume buttons at the right = 308 px;
-  one more 36 px button still fits the 358 px minimum, two do not.
+  one more 36 px button still fits the right pane's minimum (375), two do not.
 - Playlist row: `PlaylistItemFileTemplate` in `NextPlayer/Skins/PlaylistControl.xaml`. The "Now" and "Next" panels
   show the same template (`PlaylistTemplateSelector`): what a row shows, they show too. Row grid: status indicator
   (36 px: line type, delay type, volume bar - no free cell), parallel button, name over a 24 px waveform, duration
@@ -67,6 +73,31 @@
   Taken: Space, X, Z, S, D, R, Enter, Delete, Ctrl+Up, Ctrl+Down, `.`, `;`, 0-9, Shift+0-9. Window level: Ctrl+O,
   Ctrl+S, MediaNextTrack, MediaPlayPause, MediaStop. Taken by the "play from here" mark: Ctrl+M (set; a bare
   M was judged too easy to hit during a show), Shift+M (remove), Ctrl+Shift+M (remove all).
+- Free and reserved: `,` (`OemComma`) for "add panning effect". `PlaylistControl.TextInputHandler`
+  (`WpfResources/Controls`) turns typed characters into key events for those bindings: space, Enter, `.`, `,`, `+`,
+  `-`, letters and digits; `+` and `-` are mapped but bound to nothing; any other character logs a key error.
+  `;` is bound as `OemSemicolon` (the US position) and has no case there: on a Danish layout (`;` = Shift+comma)
+  it probably does nothing but log (read, not tried).
+- Adding: `Add...CommandExecuted` in `PlayerWindow.xaml.vb` can always execute (also during playback), insert
+  before the selected row (at the end without a selection), select the new row and leave the focus on the pressed
+  button (no `SetPlaylistInFocus`; Space then presses the button again). Other ways in: files dropped from Explorer
+  (`PlaylistControl.DropHandler`; a dropped text becomes a comment; Ctrl+drag copies a row), allowed by the
+  environment setting "Allow drag-and-drop on playlist" (`IsEditEnabled`, default on), which does not lock the
+  buttons.
+- All six add commands go through one helper, `AddItemToList(idx, act)` (insert at `idx`, append when negative,
+  select): one rule for every type, also for buttons, keys and voice. "Before the selection, then select the new
+  row" makes a series come out in reverse. `AddFilesToPlaylist` raises its index after every file even from -1:
+  several files with nothing selected land as "first at the end, the rest from the top" (read, not run).
+- A drop is placed by the half of the row under the pointer (`IsDraggingOverTop` / `IsDraggingOverBottom`, a 2 px
+  mark in `DragPositionBrush` = `ActionButtonPlainBrush` that takes layout height; `IsDraggingToEnd` draws the same
+  line under the last row). The playlist is a `ListBox` with single selection.
+- The voice control starts a routed command by its name with no parameter or an index (`CommandParameterTypes`:
+  none, parallel index, item index): a choice among fixed values needs one command per value.
+- A modifier on a punctuation key is not layout-safe: `;` is Shift+comma on Danish and German keyboards.
+- `player.ps1 invoke <text>` matches tool tip, name or automation id exactly, in every window of the process,
+  and needs the invoke pattern: a `ToggleButton` is not found, a `Button` and a leaf `MenuItem` are. `Invoke-Ui` of
+  `tests/ui/smoke-lib.ps1` looks for `Button`s inside one window. An image button needs a tool tip, an element with
+  image and text an `AutomationProperties.Name`.
 - Voice phrases: `Common/Voice commands/CommandList.vb` (groups, description, default phrase, `Confirm` flag).
   Reserved by the same design: "Mark here", "Remove mark", "Remove all marks".
 - `IMessageLog.LogCommandExecuted` ("Playing <name>.", "Volume 0.80.") is spoken only. Text in the message list
@@ -74,6 +105,95 @@
   "--- <reason>" and does not clear. Identical consecutive lines are written once.
 - A change of a property marked `<XmlIgnore>` does not make the playlist "modified"; `Clone` (copy of an action)
   copies only the saved properties.
+
+## Effects (volume, panning)
+
+- Classes (`PlayerActions/Data models`): `PlayerActionAutomation` (base), `PlayerActionEffect` = the volume effect
+  (its file is `PlayerActionVolumeAutomation.vb`), `PlayerActionPanningAutomation`. A new volume effect is
+  `New PlayerActionEffect(GeneratedVolumeAutomationTypes.FadeOut)`. `EffectOperationTypes`: `Bypass`, `Assign`,
+  `Multiply` (on the target's own value, ignores previous effects), `ChainMultiply` (after previous effects; the
+  default of the base class, so of a volume effect - the panning class sets `Assign` in its constructor). For the
+  panning effect "multiply" means "add" (an offset). The members are written into the `.tpl`: never rename them.
+- Operation buttons: `Skins/EffectTypeControl.xaml`, one template per effect, four `RadioButton`s each with an
+  `AutomationProperties.Name` (scripts: `Find-Ui -Name ... -Type 'RadioButton'`; `player.ps1 invoke` does not find
+  them). Built: `=`, `*`, `**`, bypass and `=`, `+`, `++`, bypass (Set / Multiply / Chain multiply, Set / Shift /
+  Chain shift). The user wants one pair for both editors on the word "apply": round 3 proposes "Apply" (one solid
+  layer) and "Chain apply" (a layer over the edge of a second one), the arithmetic only in the tool tip. The names
+  are also printed by `Reports/Reports/ReportPlayerAction.GetOperationName` (tested in `ReportPlayerActionTest`).
+- Row A of the panning editor at the pane's minimum: operations, 8, the 2D / 3D switch, the targets leave 0.8 DIP at
+  125 % scaling, where a margin of 1 is rounded to one pixel (a setting toggle then takes 33.6, not 34). By the XAML
+  the row needs 356.5 against about 353: at 100 % the switch and the targets probably touch (computed, not run).
+  Nothing more fits into that row.
+- The hint "Targets using ... are not moved by this effect." (`PlayerActionControl.xaml`, shown while
+  `HasUnaffectedTargets`) takes 22 to 40 px from the graph. Round 3: a warning mark in the expander's header line.
+- Expander (`Skins/Expander.xaml`): the header is one `ToggleButton` over the whole line (circle icon in a 19 px
+  column, then the header content, left-aligned) that fades as a whole under the pointer; `HeaderTemplate` can be
+  set per expander. The line right of the title is free: the place for a mark that must cost no height.
+- There is no warning or information image in `Graphics.xaml`: `FileErrorImage` is a cross in `ErrorPen`,
+  `AboutImage` the question mark of the tool bar. `AttentionBrush` on the DarkSkin background is 3.7 : 1.
+- The reports print enum values by `ToString` (`ReportDataMirror.CopyFields`): "Operation: ChainMultiply". A display
+  text needs `AddPropertyMap` in `Reports/Reports/ReportPlayerAction.vb`; the `.rdlc` templates can stay.
+- A saved voice configuration keeps its phrases: `AppConfiguration.CheckVoiceCommands` takes the default phrase of
+  `CommandList.vb` only for a command that is not in the settings yet.
+- `res:TypedTemplateSelector` matches the exact type, never a base class: a new action class needs its own entry in
+  `PlaylistTemplateSelector` (rows, "Now", "Next"), `ActionTemplateSelector` (editor,
+  `Skins/PlayerActionControl.xaml`), `VolumeBarSelector` (the bar of the status indicator,
+  `Skins/ActionStatusIndicator.xaml`) and `EffectListTemplateSelector` (the small round buttons on file rows).
+- Graph: `res:PointListEditor` (`WpfResources/Controls`, `Skins/PointListEditor.xaml`). Click on empty area adds a
+  point that follows the pointer, drag moves, the drag ends when the pointer leaves (no capture), right click on a
+  point removes it, and so does "Remove selected point" for the point pressed last. The tool tip follows while
+  dragging; its format is the property `PointToolTipFormat` ({0} the time in ms as a number, {1} the value), set per
+  style or template; `EffectGraphTest` asserts the texts. The value range is 0..1, or -1..1 with `MinimumY="-1"`.
+  The row shows the curve with `res:PointListProgressVisualizer`, 14 px high; the editor graph is half as long again
+  as the last point unless "Stop after" is checked (`NoDurationFactor="1.5"`).
+- Editor widths: the room inside an expander is the right pane minus about 21.5 DIP (measured on a screenshot: pane
+  476, content 454.4), so about 353 at the pane's `MinWidth="375"`. A `ToggleImageSettingButtonStyle` button takes 34
+  (frame 30 x 30, image area 20 x 20: a wide image such as two signs side by side gets 2.1 px strokes, a square one
+  3.3), a `ToggleTextButtonStyle` one 26, a `SquareImageButtonStyle` at `Height="22"` 24. The target group is 144.5
+  wide. Row A of the panning editor is a left `StackPanel` and the right-aligned targets in one cell: when the pane
+  is too narrow they overlap instead of wrapping.
+- DarkSkin: the image of a pressed setting toggle (orange on the grey `FrameBrush` fill) has a contrast of 1.4; the
+  pressed state is carried by the fill, a thin image is hard to read there.
+- Precedents in the position editor (`Windows/AudioPositionEditorWindow.xaml`): the view switch "X-Y / Z-Y / X-Z" is
+  three `RadioButton`s in `ToggleTextButtonStyle`; the directions are worded "In front (+Y)", "Behind (-Y)",
+  "Above (+Z)", "Below (-Z)". The file's panning switch (`SoundPositionModeControl`) has the images
+  `PositionPanningImage` and `PositionCoordinatesImage`.
+- "Producer" in the UI and the manual is an audio file and nothing else (`ISoundProducer` is implemented by
+  `PlayerActionFile` only): the effect targets, the delay reference "last started producer", "Follow ... Producer".
+  The manual writes "sound producer" / "sound-producing action (currently file only)". Text and slide actions only
+  share the producer colour of their parallel button; the skin editor's "Action types" are Producer / Effect /
+  Comment.
+- Designs: `C:\Temp\next-player\panning-effect\round1\panning-effect-design.md` (editor, row) and
+  `round2\add-bar-design.md` (add bar with flyouts, option C accepted by the user);
+  `C:\Temp\next-player\add-bar\round1\add-placement-design.md` (a sticky place for every add - before / after the
+  selected action, at the end - as a fourth group button, a caption in the add flyouts, a mark in the list). The
+  user's decisions are in `.claude/tasks/panning-effect.md`.
+  `C:\Temp\next-player\effect-operations\round1\effect-operations-design.md`: the four operations of both effects
+  (sign = own value, sign twice = chained; names Set / Multiply or Shift / Chain ... / Bypass); built, then
+  superseded for buttons 2 and 3 by `round3\effect-operations-design-round3.md` (the "apply" pair, the hint mark).
+  `C:\Temp\next-player\add-bar\round2\add-placement-design-round2.md`: the user's add model - three place buttons
+  (cells of 36 x 40) on every flyout row, the default place drawn pressed, a place button adds and becomes the
+  default, the comment gets a one-row flyout, flyouts 280 px wide, no place button on the bar.
+- Decided by the user for the add bar: a place button adds and sets the default; a new installation starts with
+  "after the selected action"; the first group needs a name and "producer" is out ("media" proposed).
+- Words that are taken: "output" = channels and devices (settings tabs, position editor); "source" = where a sound
+  comes from; "content(s)" = what the playlist holds; "Media Player" = the fallback audio library (a proper name);
+  "cue" is not used anywhere - the player says "action".
+
+
+## Pop-ups and lists
+
+- The only pop-up of the player is the drop-down of the combo boxes (`Skins/ComboBox.xaml`): 1 px `FrameBrush` on
+  `BackgroundBrush`, `SystemDropShadowChrome`; the highlighted item (`ComboBoxItemContainerStyle`) takes
+  `SelectedBackgroundBrush`, a border of `SelectedFrameBrush` in the skin's `NextBorder` thickness (2 in all three
+  skins) and `SelectedForegroundBrush` - the look of the selected playlist row. There is no `ContextMenu` or
+  `MenuItem` style. Playlist rows have no hover look.
+- Commands inside a list: `EnvironmentSelector` (`Settings/EnvironmentSelector.xaml`) puts `res:NamedCommand` items
+  ("Make a copy", "Manage...") after a separator into a combo box. "..." (three dots) marks an item that opens a
+  dialog.
+- "Black and white": the selected colours are the background colours, so a selection or highlight shows only by
+  its white border; a pressed round button is light grey (lightness -0.2 of white) instead of white.
+
 
 ## Skins and brushes
 
@@ -99,8 +219,8 @@
   one), and an attribute the player does not know fails the whole load ("Loading skin" box). Only the path is
   stored (`My.Settings.CurrentSkin`); DarkSkin is an embedded resource, the two other skins are content files and,
   says the manual, "more for demonstration purpose": weigh a finding in them accordingly.
-- Skin editor: `SkinEditorTemplate` in `WpfTemplates/Skins/SkinEditorControl.xaml`, groups "General settings",
-  "Headers", "Action types", "Playlist settings", "Action pane settings". A row is a `FontEditorControl`
+- Skin editor: `SkinEditorTemplate` in `WpfTemplates/Skins/SkinEditorControl.xaml`, groups "General",
+  "Headers", "Action types", "Playlist", "Action pane". A row is a `FontEditorControl`
   (`Description` = the label; `BackColor` / `FrameColor` / `ForeColor` with an edit mode each; optional bold and
   italic). The tool tip of a picker is built by the template ("Back: #AARRGGBB", "Frame: ...", "Text: ..."); a
   one-colour row uses `ForeColor` with `BackColorEditMode="Hide"`. The manual (6.3.7 "Appearance") lists no
@@ -114,6 +234,67 @@
   the "next" row. In "Black and white" greys appear only through opacity (dimmers, disabled images); in "Rainbow"
   `ButtonTextBrush` is light peach and the skin's own button images have a contrast below 2.
 - Mouse-over convention: the content of a button fades to `MouseOverOpacity`; there is no hover background brush.
+- Pairs: only six skin entries are pairs (window, main buttons, secondary buttons, graphical elements, selected,
+  next). Every other colour is a single swatch whose implied background is the window colour: a mark that must show
+  on another surface (graph, played part, a button fill, a next / selected row) gets a disc or a fill of
+  `BackgroundBrush`, or an edge in `ButtonTextBrush` (mark line, pennant, reference curves use a 3 px casing under
+  a 1 px line). The points of the effect graphs carry a 12 px disc of `BackgroundBrush` in every skin.
+- Gradients: every gradient brush of `Colors.xaml` is one skin colour plus fixed HSL lightness shifts (square
+  button 0 / +0.4 / +0.1 / -0.2 at 0 / 0.1 / 0.22 / 1; pressed -0.2 / +0.2 / -0.1 / -0.4; round 0 / +0.24 / +0.7 /
+  0). Black clips to a #666 band, white to flat; text on a square button has no single contrast (DarkSkin 1.0 to
+  2.9, mean 1.3). A button in another base colour is a derived brush (no skin colour, no file change).
+- Contrast by luminance in DarkSkin: orange on the grey square button 1.3, on a pressed toggle 1.4, on the slider
+  track 1.4; teal on the graph 1.8; red on the graph 1.1 - all carried by hue. On the window colour everything is
+  above 3.6. Black and white: graph, producer, effect, marks and attention are all white, so no progress shows
+  anywhere (waveform, effect graph, volume level). Rainbow: button text (peach) on five fills, 1.3 on orange; no
+  single violet works on window, graph and effect button at once.
+- Nothing can be removed or renamed in `SkinConfiguration` without breaking saved skins; font sizes and `NextBorder`
+  are in the file but not in the skin editor. `MouseOverOpacity` and `DisabledElementOpacity` are both 0.6.
+- Skin editor geometry: 21 rows for the 31 colours; a row is 26 high, the fixed columns are three swatches and
+  "B" / "I" of 26 each (130; hidden ones keep their place, the columns are shared size groups). The settings window
+  opens 450 wide by default (`SettingsWindowWidth`, stored per computer): content 397, so 267 for the label; the
+  longest labels are 150 ("Secondary action buttons"), 138, 133, 130 and wrap when the room is less. The settings
+  window and the channel windows are not modal (`Show`).
+- The brushes of `Colors.xaml` follow the skin while it is edited (`SkinColorBinding`): anything drawn with them in
+  the editor is a live preview for free. A selected row's name always takes the selected text colour (the last
+  trigger of `PlaylistTextStyle`): manual, active and playing names appear on the window and the next row only.
+- Colour pop-up: `xctk:ColorPicker` of toolkit 5.1.2 in `ColorEditorTemplate`, 250 x 307 under the swatch, right
+  edges aligned; tabs "Standard" (only recent colours are on) and "Advanced". The colour applies while dragged;
+  click outside keeps; Esc puts back the colour of the opening (`_initialColor` in `ColorPicker.OnKeyDown`, read
+  with `ildasm /text /item=Xceed.Wpf.Toolkit.ColorPicker`, in the Windows SDK's "NETFX 4.8 Tools"). Buttons inside
+  it need the pop-up's template. Its text inherits the window's light colour on a light background.
+- A picker in a run: the swatches are the 31 elements with automation id `PART_ColorPickerToggleButton` in the
+  "Settings" window (`TogglePattern`); the pop-up is a window of class `Popup` (`PART_RSlider` takes
+  `RangeValuePattern.SetValue`). Put the value back and press "Set default skin" before closing.
+- Physical channel window: `NextPlayer/Windows/AudioChannelEditorWindow.xaml`, title "Audio <n>", 250 x 278
+  (`SizeToContent="Height"`, minimum width 200), opened by "Setup channel" in the list
+  (`Settings/AudioOutputEditorControl.xaml`); expanders "General" and "Audio properties" (wedge of 14, the level
+  panel of 40: caption line and `LevelBarControl`, "Delay (ms)", "Reverse phase"); content 240 wide, 216 inside a
+  group, group frames 5 from the content edge; with both groups collapsed the window is 93 high. The list's
+  rows have no spare width at 450. `OutputLevelReader` gives `PlayerPeak`, `DevicePeak`, `DeviceSource` (none,
+  channel, whole device) and `HasDeviceLevel`; `LevelBarBallistics` turns a peak into positions, hold and read-out.
+- Two figures on one level bar (`C:\Temp\next-player\level-bar\round1\design.md`: strip under the title bar, group
+  of its own, above or under the wedge; recommended the strip with the device as a thin bar in a lane of the same
+  box). Learned: a thin bar needs 1 px of window colour around it or it reads as a thick frame line; in DarkSkin the
+  frame and "disabled text" are the same grey (1.10), so a grey mark in the box is lost; in "Black and white" two
+  white bars are told apart by thickness and that gap; a mark that can be absent needs a shape for "absent" other
+  than "zero" (no lane against an empty lane). A read-only display inside a group hides with the group and moves when
+  a group above it is collapsed; outside the groups, at the top, it does neither.
+- A level or progress that must read in every skin: `ActionButtonPlainBrush` in a box of `FrameBrush` on the window
+  colour (5.57 / 5.57 / 21), not on the graph colour (1.36 / 1.19 / 1.00); a state that colour cannot carry in
+  "Black and white" gets a shape (a wider mark).
+- Design: `C:\Temp\next-player\skin-preview\round1\design.md` (preview column of the skin editor as a grid of eight
+  fixed places W N S G P C B D, 64 tiles; "OK" / "Cancel" in the colour pop-up; output level bar under the wedge:
+  dB scale -60..0, hold mark, captions "Output level (device)" / "(player)" / "not available"). Its
+  `src\build.js` draws the skin editor, a channel window and a meter in HTML for the three skins straight from the
+  `.tps` files (`render.sh <name> <w> <h> [scale]`).
+- Review with all numbers and pictures: `C:\Temp\next-player\skin-colours\round1\skin-colours.md`; `src\contrast.js`
+  there computes every drawn pair per skin from the `.tps` files (gradient means as `ColorsAlikeConverter`).
+- Candidates of a control are best judged on the real styles: `offscreen-style-check\app-load.ps1`, then a real
+  `Button` with the style and local values for what the candidate changes (`Background`, `BorderBrush`, a
+  `DrawingImage` built from the live brushes), a skin value set on `$skin` after `Load-Skin`; render at 288 DPI and
+  at 120 DPI (real size). Examples: `C:\Temp\next-player\skin-colours\round1\src\render-*.ps1`. Needs a copy of
+  `bin\Debug`, no build.
 - Per-environment safety switches exist ("Allow click on progress bar in playlist", "Allow drag-and-drop on
   playlist", `SettingsWindow.xaml`); the kinds of configuration are in `NextPlayer/Configuration/Readme.txt`.
 
@@ -131,7 +312,126 @@
   the scratchpad and crop with a few lines of `System.Drawing` (the Read tool scales a large picture down).
 - The geometry of every button image is in `Skins/Graphics.xaml` (`PathGeometry Figures`, 100 x 100 grid, pen 20):
   paste it into an SVG `path` and scale by content size / 120 (the pen counts into the bounds).
+- A generator exists, reuse it before drawing by hand: `C:\Temp\next-player\panning-effect\round2\src\` (`lib.js`:
+  the three skins' colours, the images of `Graphics.xaml`, round / square / toggle buttons, check box, text box,
+  expander, playlist rows, status indicator, effect graphs; `bar.js`: group button, flyout, the bottom of the left
+  pane; `build.js <folder>` writes the pages, `render.sh <name> <width> <height>` renders one). `C:\Temp` is not
+  kept for ever: if the folder is gone, the description here is what to rebuild.
+  `C:\Temp\next-player\add-bar\round1\src\` is the newer copy: `place.js` adds group buttons of 48 px, a flyout
+  with a caption line, a flyout of setting-toggle rows, the insertion mark and a pane with a selectable row;
+  `render.sh` takes the scale as a fourth argument (1 = real size).
+- A new button image is judged at real size first: draw the candidates in the button at 100 %, 125 % and enlarged
+  (`glyphtest.js` there), render at scale 1, then crop and enlarge with nearest-neighbour `System.Drawing`. A plus
+  over a plain line reads as the plus-minus sign; a framed row and a plus stay legible at 16 px with pen 20.
+- A solid image: one `GeometryDrawing` with `Brush` and `Pen` of the same colour (round corners come from the pen).
+  An open line in the same image needs a `GeometryDrawing` of its own with the pen only - a brush fills an open
+  figure. A cut-out (an exclamation mark in a triangle) works with one filled drawing and no pen: `PathGeometry`
+  fills even-odd. `ColorsAlikeConverter` (the inverted pressed image of "Black and white") reads every brush and
+  pen of the group.
+- What failed at real size: an arrow on a bar is "download" (and near "Next" and eject), a single chain link is a
+  zero, two arrows are "fast forward", stairs and bars are "volume"; a flat diamond (a layer) is free. A faded
+  image (the mouse-over convention) makes the hovered one of several small framed buttons the least visible: use a
+  ring around it instead.
+- Newer generators: `C:\Temp\next-player\effect-operations\round3\src\` (`glyphs.js`: images made of solid and
+  stroked parts, `toggle()`, `measure()`; `render.sh <name> <w> <h> <scale> <folder under next-player>`) and
+  `C:\Temp\next-player\add-bar\round2\src\rows.js` (flyout rows with place buttons, the bar of three group
+  buttons, `pane()` returning the flyout's geometry for pointers and tool tips). `sed -i` on these scratch files is
+  fine; never on the repository.
+- A whole window with the real styles, without the player: `C:\Temp\next-player\level-bar\round1\src\`
+  (`render-windows.ps1` dot-sources `app-load.ps1` of `offscreen-style-check`, loads `Xceed.Wpf.Toolkit.dll` for
+  `xctk:`, builds the window as a XAML string - a copy of `SkinWindowTemplate` around real expanders, text box,
+  check boxes, `VolumeControl` - and renders it per skin at 192 DPI; `suggestions.ps1` / `parts.ps1` hold the
+  variants, `sheets.js` lays the PNGs out with captions, `render.sh` renders a sheet at scale 1). The render of the
+  built window came out at the real size (250 x 278). Positions inside a bar are two star columns, so no width is
+  computed. Pitfalls in Windows PowerShell: a function named `R` is the alias of `Invoke-History`;
+  `[Math]::Min(1, x)` takes the integer overload (write `1.0`); `-File ... -Arg a,b,c` passes one string (split it);
+  the first measure pass applies the templates, so measure again before taking the size; one Chrome render per Bash
+  call (Chrome may wait out its `timeout`).
+- Real screenshots of every action editor and settings tab in the three skins:
+  `C:\Temp\next-player\bw-toggles\round1\after\<skin>-NN-<screen>.png` (at 125 %). Look there before starting the
+  player; a few lines of `System.Drawing` (`GetPixel` along one row, printing the colour runs) measure a frame or a
+  gap to the pixel.
+- To judge an image at its real size, render with `--force-device-scale-factor=1` and draw the control at 1, 1.25
+  (`transform='scale(1.25)'`) and 4 times; `C:\Temp\next-player\effect-operations\round1\src\build.js` does it
+  (`toggle()` there draws a setting toggle with its true measures; `settingToggle()` of `lib.js` is 2 px too big).
+- Scale: the mock-ups are rendered at 2x (1 DIP = 2 image pixels); screenshots of the player on this machine are at
+  125 % (875 px = 700 DIP). The Read tool shrinks a picture wider or higher than about 2000 px: keep a page at or
+  below 1010 x 1100 CSS pixels, or crop the part to look at.
+- The manual as plain text: `powershell.exe -STA -File .claude\skills\rtf-check\rtf-text.ps1 -Path
+  NextPlayer\Resources\LocalHelp.rtf -Out <scratchpad>\manual.txt` (the `rtf-check` skill); section 3.3 lists the
+  add bar and its keys.
 - `node` is installed: contrast ratios (WCAG relative luminance) and hue distances for a colour proposal take a
   ten-line script; give the figures per skin in the spec.
 - Manual text without Word: strip the RTF of `NextPlayer/Resources/LocalHelp.rtf` with a few regular expressions
   in a scratch script (it is 10 MB because of the pictures) and search the lines.
+
+
+## Colour roles of the main window (streamlining)
+
+- Design: `C:\Temp\next-player\skin-streamline\round1\design.md` (inventory by element, five rules, schemes A and
+  B, values of the three skins, decisions); `contrast.md` beside it holds every element today / B / A.
+- Who draws what, beyond the notes above: every square button's fill is the secondary pair, but its image may come
+  from elsewhere - "Start" / "Stop" / "Set next" (`PlaySequenceControl.xaml`) use `PlayIndicatorBrush`, the mark's
+  two buttons `PlayFromMarkBrush`, "Clear message log" (`ClearImage`) the pen of the playlist icons. An inactive
+  parallel button is `RoundButtonInactiveTemplate`: ring and digit in the type colour on the row. Line type icons
+  are `ExecutionTypePen` = `AttentionBrush`. The playing / next mark is drawn over the line type icon (same grid
+  cell). `IconOutlinePen` has no thickness: on the 100 grid its outline is 0.16 px, i.e. not there.
+- `DisabledTextBrush` has four uses (a `MainTextStyle` text in a disabled control, a disabled text box, the check
+  mark of a disabled check box, the time of an unused mark); buttons, setting toggles, rows and number fields look
+  disabled by other means. `FileErrorImage` and `ErrorPen` are unused: a failed file has no mark.
+- Counted: 65 combinations of a colour as foreground on a kind of surface in the main window; 17 / 21 / 8 of 40
+  kinds of element below 3 : 1 (DarkSkin / Rainbow / Black and white).
+- For any colour X, the better of "window text on X" and "window colour on X" is at least the square root of the
+  window pair's ratio (3.1 for 9.85): a fill without a pair can take its ink that way. Judge it against the mean
+  of the gradient, not the flat colour (the round gradient goes up to +0.7 lightness: light text on a violet button
+  is 2.2, dark is 4.5).
+- A skin attribute can be retired without breaking files: keep the property, stop drawing and showing it. Removing
+  the property makes old files fail; a missing attribute loads as transparent. A scheme that adds no attribute needs
+  no migration at all - only the place where a colour is drawn changes.
+- The user wants "Black and white" in two colours by intent (he set the mark white himself): state by inversion
+  (the next item white with black text), by a ring (playing parallel button), by a triangle (failed file); a grey
+  only for an area on an area (played part, level), and then the grey the skin has for disabled text.
+- Generator for whole-window mock-ups with switchable colour rules: `...\skin-streamline\round1\src\` - `extract.js`
+  reads every `DrawingImage` of `Graphics.xaml` into `images.json` (brush, pen, figures; WPF path data is valid SVG
+  path data), `draw.js` `img(key, x, y, w, h, ink)` fits it at run time in the page (`getBBox` plus half the pen),
+  `theme.js` answers "which colour here" per scheme (`T` today, `A`, `B`) from the `.tps` files, `build.js` draws the
+  main window (13 rows in all states, panels, transport, file editor) and the skin editor; `contrast.js` writes the
+  table. A render takes about 15 s: more than six in one Bash call run past the two-minute limit, start them in the
+  background. `...\round2\src\` is the newer copy: scheme `C`, portrait pages per pane for a phone (the window drawn
+  once and cut with a nested `<svg viewBox>`, 400 CSS px wide at 2x), a close-up sheet of the button kinds.
+- Round 2 (`...\skin-streamline\round2\design.md`), after the user's answer to round 1: he found B "too much orange"
+  (69 orange elements in the sketched DarkSkin window today, 81 in B, 55 in round 2) and wants groups of switches in
+  colours of their own. The groups in the XAML: timeline = `SetParallelControl` (the UI says "timeline", the user
+  "playback line"; same images in `ActionStatusIndicator`), delay reference = `DelayReferenceControl` (the user's
+  "anchor"; same images as the reference icon of a row and the clock icon of `PlayerWindow`), effect targets =
+  `EffectTargetControl`, the rest (start type, position mode, mute, effect operation, slide, scroll, axis) "other".
+- The user's rules so far: a button that starts something is raised (gradient, gloss), a switch is flat; the buttons
+  of a mark carry the mark's colour (he accepts a new back colour for that); a playing parallel file must be told
+  from a playing parallel effect; more colours are fine when the editor groups them logically; less orange.
+- A dark colour does not work as the fill of a round button: the round gradient (+0.24, +0.7 lightness) turns
+  #403E3B into a mid grey, pink on it is 2.05. Square gradients keep a dark fill dark (4.41).
+- Count before proposing "one colour for all symbols": a unifying rule can add colour where the user sees it most
+  (B put the accent on line icons, mark buttons and filled switches).
+
+
+## Position editor (right column)
+
+- `Windows/AudioPositionEditorWindow.xaml`; the single-field rows are `Settings/CoordinateEditorControl.xaml`. One
+  shared size scope with the groups `Name`, `Field`, `Unit`: label | star (info mark) | field | unit; the outputs
+  table is name | star (min 8) | X 3 Y 3 Z | unit, so its Z column sits under the single fields.
+- Measures (DIP, four short output names): column content 293.5; `Name` 92.8, set by the widest label ("Distance
+  fall-off") or the widest output name; a field 49.4 (Auto: it grows with the widest value in any field, minimum
+  37); `Unit` 18.5, set by "dB"; row pitch 28. The outputs table is always the widest row, so it sets the column's
+  width; the views get what is left (153 at the minimum window width, client 470).
+- An output name is not trimmed: a 160 DIP name makes the column 361 and the views 104 at the minimum width, and
+  the info marks (placed after the shared `Name` column) move away from their labels.
+- Units: the position editor writes the unit after the field ("m", "dB"); elsewhere the player has it in the label
+  ("Delay (ms)" in the channel window and the outputs list). No settings table has a unit in a column header.
+  Proposed in round 3 (`C:\Temp\next-player\position-editor-fields\round3\outputs-units.png`): headers "X", "Y",
+  "Z" and "m" in the unit column of every output row; the table without the unit column would be 18.5 narrower but
+  leaves the single fields 18.5 short of Z.
+- Variants of this window with the real styles and no player: `...\position-editor-fields\round3\src\
+  render-editor.ps1 -Bin <copy of bin\Debug> -Out <dir> -Xaml <scratch copy of the window XAML> -Sizes 470x680
+  [-Outputs 8] [-LongNames]` (Windows PowerShell, `-STA`); it prints the rectangles of every label, field, unit and
+  header to `metrics.txt`. A comparison sheet is an HTML page that crops those PNGs (`overflow: hidden` boxes),
+  rendered with Chrome at scale 1.

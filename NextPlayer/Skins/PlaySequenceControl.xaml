@@ -12,7 +12,7 @@
 	
 	<ControlTemplate x:Key="PlaySequenceControlTemplate" TargetType="{x:Type res:PlaySequenceControl}">
 		<DockPanel LastChildFill="False">
-			<ToggleButton Style="{DynamicResource ToggleImageButtonStyle}"
+			<ToggleButton Style="{DynamicResource MarkToggleButtonStyle}"
 						  Content="{DynamicResource PlayingImage}"
 						  IsChecked="{Binding IsActive, Mode=OneWay}"
 						  IsEnabled="{Binding IsPlaying, Converter={StaticResource BooleanNotConverter}}"
@@ -20,7 +20,7 @@
 						  ToolTipService.ShowOnDisabled="True"
 						  ToolTip="{Binding Name, Converter={StaticResource StringFormatConverter}, ConverterParameter='Start &quot;{0}&quot;'}"/>
 
-            <ToggleButton Style="{DynamicResource ToggleImageButtonStyle}"
+            <ToggleButton Style="{DynamicResource MarkToggleButtonStyle}"
 						  Content="{DynamicResource StopImage}"
 						  IsChecked="{Binding IsActive, Mode=OneWay}"
 						  IsEnabled="{Binding IsPlaying}"
@@ -28,7 +28,7 @@
 						  ToolTipService.ShowOnDisabled="True"
 						  ToolTip="{Binding Name, Converter={StaticResource StringFormatConverter}, ConverterParameter='Stop &quot;{0}&quot;'}"/>
 
-            <ToggleButton Style="{DynamicResource ToggleImageButtonStyle}"
+            <ToggleButton Style="{DynamicResource MarkToggleButtonStyle}"
 						  Content="{DynamicResource NextImage}"
 						  IsChecked="{Binding IsNext, Mode=OneWay}"
 						  Command="{StaticResource SetNextCommand}"

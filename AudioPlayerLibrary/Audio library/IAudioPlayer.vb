@@ -28,6 +28,7 @@ Public Interface IAudioPlayer
 	''' <summary>
 	''' Position from the start of the input.
 	''' </summary>
+	''' <remarks>A position set is read back at once, before the player has moved there.</remarks>
 	Property Position As TimeSpan
 
 

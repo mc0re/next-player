@@ -211,7 +211,7 @@
                         <Paragraph>
                           <TextRuns>
                             <TextRun>
-                              <Value>=Fields!ActionType.Value</Value>
+                              <Value>=IIf(Fields!ActionType.Value = "PanningAutomation", "Panning effect", Fields!ActionType.Value)</Value>
                               <Style>
                                 <FontSize>9pt</FontSize>
                                 <FontWeight>=IIf(Fields!IsEnabled.Value, "Bold", "Normal")</FontWeight>
@@ -363,7 +363,7 @@
                         <Paragraph>
                           <TextRuns>
                             <TextRun>
-                              <Value>=Fields!ActionType.Value</Value>
+                              <Value>=IIf(Fields!ActionType.Value = "PanningAutomation", "Panning effect", Fields!ActionType.Value)</Value>
                               <Style>
                                 <FontSize>9pt</FontSize>
                                 <TextDecoration>=IIf(Fields!IsEnabled.Value, "Default", "LineThrough")</TextDecoration>
@@ -514,7 +514,7 @@
                         <Paragraph>
                           <TextRuns>
                             <TextRun>
-                              <Value>=Fields!ActionType.Value</Value>
+                              <Value>=IIf(Fields!ActionType.Value = "PanningAutomation", "Panning effect", Fields!ActionType.Value)</Value>
                               <Style>
                                 <FontSize>9pt</FontSize>
                                 <TextDecoration>=IIf(Fields!IsEnabled.Value, "Default", "LineThrough")</TextDecoration>
@@ -665,7 +665,7 @@
                         <Paragraph>
                           <TextRuns>
                             <TextRun>
-                              <Value>=Fields!ActionType.Value</Value>
+                              <Value>=IIf(Fields!ActionType.Value = "PanningAutomation", "Panning effect", Fields!ActionType.Value)</Value>
                               <Style>
                                 <FontSize>9pt</FontSize>
                                 <TextDecoration>=IIf(Fields!IsEnabled.Value, "Default", "LineThrough")</TextDecoration>
@@ -1475,7 +1475,7 @@
                         <Paragraph>
                           <TextRuns>
                             <TextRun>
-                              <Value>="Operation: " &amp; Fields!OperationType.Value &amp;
+                              <Value>=IIf(Fields!ActionType.Value = "PanningAutomation", "Panning (" &amp; Fields!PositionMode.Value &amp; "), operation: ", "Operation: ") &amp; Fields!OperationType.Value &amp;
  IIf(Fields!HasDuration.Value, ", stop at " &amp; Code.TimeToString(Fields!Duration.Value), "")</Value>
                               <Style>
                                 <FontSize>9pt</FontSize>
@@ -1709,7 +1709,7 @@
                 </TablixMember>
                 <TablixMember>
                   <Visibility>
-                    <Hidden>=Fields!ActionType.Value &lt;&gt; "Effect"</Hidden>
+                    <Hidden>=Fields!ActionType.Value &lt;&gt; "Effect" And Fields!ActionType.Value &lt;&gt; "PanningAutomation"</Hidden>
                   </Visibility>
                 </TablixMember>
                 <TablixMember>
@@ -2225,6 +2225,10 @@
         </Field>
         <Field Name="OperationType">
           <DataField>OperationType</DataField>
+          <rd:TypeName>System.String</rd:TypeName>
+        </Field>
+        <Field Name="PositionMode">
+          <DataField>PositionMode</DataField>
           <rd:TypeName>System.String</rd:TypeName>
         </Field>
         <Field Name="ParallelIndex">

@@ -40,7 +40,6 @@ Public Class TimerTickSourceTest
             Assert.IsTrue(first.Wait(TimeSpan.FromSeconds(5)))
 
             source.Stop()
-            Thread.Sleep(50)
 
             Dim after = Volatile.Read(count)
 

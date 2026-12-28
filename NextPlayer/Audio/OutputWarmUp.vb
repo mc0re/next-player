@@ -1,0 +1,293 @@
+﻿Imports System.ComponentModel
+Imports System.Diagnostics
+Imports System.Threading
+Imports System.Threading.Tasks
+Imports System.Windows
+Imports AudioChannelLibrary
+Imports Common
+Imports NAudio.Wave
+Imports Serilog
+
+
+''' <summary>
+''' Opens and closes one output per device of the current audio environment in the background, without playing: the
+''' first open of a device in a process is the slow one, and it should not delay the first start.
+''' </summary>
+''' <remarks>
+''' Requested when a playlist or an environment is applied, when the environment's channels change, when the devices
+''' change and when <see cref="KeepOutputsAwake"/> changes; a burst of requests runs once. ASIO is left out; a device
+''' that fails to open is only logged. The same run holds the silent streams of <see cref="OutputKeepAwake"/> while the
+''' setting is on: a held device needs no warm-up.
+''' </remarks>
+Public NotInheritable Class OutputWarmUp
+
+#Region " Constants "
+
+    ''' <summary>
+    ''' How long a request waits for more before the warm-up runs (ms).
+    ''' </summary>
+    Private Const DelayMilliseconds As Integer = 500
+
+#End Region
+
+
+#Region " Fields "
+
+    ''' <summary>
+    ''' The instance of the application; Nothing before <see cref="Start"/>.
+    ''' </summary>
+    Private Shared sInstance As OutputWarmUp
+
+
+    Private ReadOnly mLogger As ILogger
+
+
+    ''' <summary>
+    ''' 1 while a run is queued and has not started.
+    ''' </summary>
+    Private mIsQueued As Integer
+
+
+    ''' <summary>
+    ''' One run at a time.
+    ''' </summary>
+    Private ReadOnly mRunLock As New Object()
+
+
+    ''' <summary>
+    ''' The environment whose changes are listened to: the one of the last run.
+    ''' </summary>
+    Private WithEvents mStorage As IAudioEnvironmentStorage
+
+
+    ''' <summary>
+    ''' The devices opened since the devices last changed: only the first open in a process is slow.
+    ''' </summary>
+    ''' <remarks>Guarded by <see cref="mRunLock"/>.</remarks>
+    Private ReadOnly mWarmDevices As New HashSet(Of Object)()
+
+
+    ''' <summary>
+    ''' The silent streams held while <see cref="KeepOutputsAwake"/> is on.
+    ''' </summary>
+    ''' <remarks>Used under <see cref="mRunLock"/>.</remarks>
+    Private ReadOnly mKeepAwake As OutputKeepAwake
+
+
+    ''' <summary>
+    ''' Whether the devices changed since the last run: the held streams are opened again.
+    ''' </summary>
+    ''' <remarks>Guarded by <see cref="mRunLock"/>.</remarks>
+    Private mIsRenewNeeded As Boolean
+
+
+    ''' <summary>
+    ''' Whether the application is closing: nothing is opened any more.
+    ''' </summary>
+    ''' <remarks>Guarded by <see cref="mRunLock"/>.</remarks>
+    Private mIsShutDown As Boolean
+
+#End Region
+
+
+#Region " KeepOutputsAwake property "
+
+    ''' <summary>
+    ''' 1 while the setting is on.
+    ''' </summary>
+    Private Shared sKeepOutputsAwake As Integer
+
+
+    ''' <summary>
+    ''' Whether a silent stream is held on each shared output device of the current environment.
+    ''' </summary>
+    ''' <remarks>Set on any thread (the settings, on the UI thread); a change is applied by the next run.</remarks>
+    Public Shared Property KeepOutputsAwake As Boolean
+        Get
+            Return Volatile.Read(sKeepOutputsAwake) = 1
+        End Get
+        Set(value As Boolean)
+            Dim old = Interlocked.Exchange(sKeepOutputsAwake, If(value, 1, 0))
+            If old <> If(value, 1, 0) Then Request()
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " Init and clean-up "
+
+    Private Sub New(logger As ILogger)
+        mLogger = logger
+        mKeepAwake = New OutputKeepAwake(logger, AddressOf Request)
+        WeakEventManager(Of AudioChangedListener, EventArgs).AddHandler(
+            AudioChangedListener.Instance, NameOf(AudioChangedListener.DevicesUpdated), AddressOf DevicesUpdatedHandler)
+    End Sub
+
+
+    ''' <summary>
+    ''' Create the instance of the application and warm up the current environment.
+    ''' </summary>
+    Public Shared Sub Start(logger As ILogger)
+        sInstance = New OutputWarmUp(logger)
+        Request()
+    End Sub
+
+
+    ''' <summary>
+    ''' Close the held streams; nothing is opened afterwards.
+    ''' </summary>
+    ''' <remarks>Called on the UI thread when the application exits; waits for a run in progress.</remarks>
+    Public Shared Sub Shutdown()
+        Dim inst = sInstance
+        If inst Is Nothing Then Return
+
+        SyncLock inst.mRunLock
+            inst.mIsShutDown = True
+            inst.mKeepAwake.Close()
+        End SyncLock
+    End Sub
+
+#End Region
+
+
+#Region " Event listeners "
+
+    ''' <summary>
+    ''' A device came, went or changed: every device is opened again.
+    ''' </summary>
+    Private Sub DevicesUpdatedHandler(sender As Object, args As EventArgs)
+        SyncLock mRunLock
+            mWarmDevices.Clear()
+            mIsRenewNeeded = True
+        End SyncLock
+
+        Request()
+    End Sub
+
+
+    Private Sub StorageChangedHandler(sender As Object, args As PropertyChangedEventArgs) Handles mStorage.PropertyChanged
+        Request()
+    End Sub
+
+#End Region
+
+
+#Region " API "
+
+    ''' <summary>
+    ''' Warm up the outputs of the current environment in the background, a little later.
+    ''' </summary>
+    ''' <remarks>Called on any thread; does nothing before <see cref="Start"/>.</remarks>
+    Public Shared Sub Request()
+        Dim inst = sInstance
+        If inst Is Nothing OrElse Interlocked.Exchange(inst.mIsQueued, 1) = 1 Then Return
+
+        Task.Delay(DelayMilliseconds).ContinueWith(Sub(t) inst.Run(), TaskScheduler.Default)
+    End Sub
+
+
+    ''' <summary>
+    ''' Open and close one output of each device the enabled physical channels use, ASIO left out.
+    ''' </summary>
+    ''' <param name="warmDevices">Devices to leave out; the ones opened are added. Nothing: open all.</param>
+    ''' <returns>The number of devices opened</returns>
+    ''' <remarks>Runs on the calling thread and waits for each open; a failing device is logged.</remarks>
+    Public Shared Function WarmUp(
+        storage As IAudioEnvironmentStorage, logger As ILogger, Optional warmDevices As ISet(Of Object) = Nothing
+    ) As Integer
+        Dim channels = storage.Physical.Where(Function(ph) ph.IsEnabled AndAlso ph.AudioInterface IsNot Nothing).ToList()
+        Dim opened = 0
+
+        For Each device In channels.Where(Function(ph) ph.AudioInterface.IsShared).
+                                    GroupBy(Function(ph) GetDeviceKey(ph.AudioInterface))
+            If warmDevices IsNot Nothing AndAlso warmDevices.Contains(device.Key) Then Continue For
+
+            Dim ph = device.First()
+
+            Try
+                Using player = ph.AudioInterface.CreatePlayer()
+                    If player Is Nothing Then
+                        logger?.Warning("Warm-up: physical channel {PhysicalChannel} is not available", ph.Description)
+                        Continue For
+                    End If
+
+                    player.Init(New SilenceProvider(
+                        WaveFormat.CreateIeeeFloatWaveFormat(44100, Math.Max(1, ph.AudioInterface.Channels))))
+                End Using
+
+                opened += 1
+                warmDevices?.Add(device.Key)
+
+            Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
+                logger?.Warning(ex, "Warm-up: physical channel {PhysicalChannel} cannot be opened", ph.Description)
+            End Try
+        Next
+
+        Return opened
+    End Function
+
+#End Region
+
+
+#Region " Utility "
+
+    ''' <summary>
+    ''' Hold or close the silent streams, warm up the other devices of the current environment and listen to its
+    ''' changes.
+    ''' </summary>
+    ''' <remarks>Runs on a pool thread: the streams are opened and closed there, never on the UI or audio thread.</remarks>
+    Private Sub Run()
+        Interlocked.Exchange(mIsQueued, 0)
+
+        SyncLock mRunLock
+            If mIsShutDown Then Return
+
+            Try
+                Dim storage = InterfaceMapper.GetImplementation(Of IAudioEnvironmentStorage)(True)
+
+                If storage IsNot mStorage Then
+                    mStorage = storage
+                End If
+
+                ' A held device is warm; a failed one was just tried
+                mKeepAwake.Update(storage, KeepOutputsAwake, mIsRenewNeeded)
+                mIsRenewNeeded = False
+                mWarmDevices.UnionWith(mKeepAwake.Devices)
+                mWarmDevices.UnionWith(mKeepAwake.FailedDevices)
+                If storage Is Nothing Then Return
+
+                Dim watch = Stopwatch.StartNew()
+                Dim opened = WarmUp(storage, mLogger, mWarmDevices)
+                If opened = 0 Then Return
+
+                mLogger?.Debug("Warm-up: {Count} output device(s) opened and closed in {Milliseconds} ms",
+                               opened, watch.ElapsedMilliseconds)
+
+            Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
+                ' The channels may change while they are read; the change requests another run
+                mLogger?.Warning(ex, "Warm-up of the audio outputs failed")
+            End Try
+        End SyncLock
+    End Sub
+
+
+    ''' <summary>
+    ''' What tells the devices apart; an output of a kind not known here counts as a device of its own.
+    ''' </summary>
+    Friend Shared Function GetDeviceKey(output As IAudioOutputInterface) As Object
+        Dim waveOut = TryCast(output, WaveOutAudioInterface)
+        If waveOut IsNot Nothing Then Return $"WaveOut {waveOut.DeviceNumber}"
+
+        Dim wasapi = TryCast(output, WasapiAudioInterface)
+        If wasapi IsNot Nothing Then Return $"WASAPI {wasapi.DeviceId}"
+
+        Dim directSound = TryCast(output, DirectSoundAudioInterface)
+        If directSound IsNot Nothing Then Return $"DirectSound {directSound.DeviceGuid}"
+
+        Return output
+    End Function
+
+#End Region
+
+End Class

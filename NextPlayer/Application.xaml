@@ -14,6 +14,7 @@ ShutdownMode="OnMainWindowClose">
 				<ResourceDictionary Source="Skins/NumberEditor.xaml"/>
                 <ResourceDictionary Source="Skins/Graphics.xaml"/>
                 <ResourceDictionary Source="Skins/Buttons.xaml"/>
+                <ResourceDictionary Source="Skins/Window.xaml"/>
                 <ResourceDictionary Source="Skins/ScrollViewer.xaml"/>
                 <ResourceDictionary Source="Skins/Expander.xaml"/>
                 <ResourceDictionary Source="Skins/GridSplitter.xaml"/>
@@ -31,9 +32,14 @@ ShutdownMode="OnMainWindowClose">
                 <ResourceDictionary Source="Skins/SetParallelControl.xaml"/>
 				<ResourceDictionary Source="Skins/EffectTypeControl.xaml"/>
 				<ResourceDictionary Source="Skins/EffectTargetControl.xaml"/>
+				<ResourceDictionary Source="Skins/PopupNoteButton.xaml"/>
+				<ResourceDictionary Source="Skins/AddPlaceButton.xaml"/>
+				<ResourceDictionary Source="Skins/AddFlyoutRow.xaml"/>
+				<ResourceDictionary Source="Skins/AddFlyoutButton.xaml"/>
 				<ResourceDictionary Source="Skins/SetSlideControl.xaml"/>
 				<ResourceDictionary Source="Skins/ScrollModeControl.xaml"/>
 				<ResourceDictionary Source="Skins/SoundPositionModeControl.xaml"/>
+				<ResourceDictionary Source="Skins/CoordinateAxisSelector.xaml"/>
 				<ResourceDictionary Source="Skins/CoordinatesEditorControl.xaml"/>
 				
 				<!-- Larger controls with sliders and editors -->
@@ -42,6 +48,7 @@ ShutdownMode="OnMainWindowClose">
 				<ResourceDictionary Source="Skins/PlayPositionControl.xaml"/>
 				<ResourceDictionary Source="Skins/PlayFromMarkLane.xaml"/>
                 <ResourceDictionary Source="Skins/VolumeControl.xaml"/>
+                <ResourceDictionary Source="Skins/LevelBarControl.xaml"/>
 				<ResourceDictionary Source="Skins/BalanceControl.xaml"/>
 				<ResourceDictionary Source="Skins/EffectListControl.xaml"/>
 				

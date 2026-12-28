@@ -12,8 +12,10 @@
 		Top="{local:SettingBinding SettingsWindowTop}"
 		Width="{local:SettingBinding SettingsWindowWidth}"
 		Height="{local:SettingBinding SettingsWindowHeight}"
+		ShowInTaskbar="False"
 		Background="{DynamicResource BackgroundBrush}"
 		Foreground="{DynamicResource MainTextBrush}"
+		Style="{DynamicResource SkinWindowStyle}"
 		Icon="../Resources/Logo.ico">
 
 	<Window.Resources>
@@ -44,7 +46,7 @@
             <TabItem Style="{DynamicResource TabItemStyle}" Header="Playlist settings">
                 <ScrollViewer Style="{DynamicResource ScrollViewerAutoStyle}">
                     <StackPanel>
-                        <DockPanel>
+                        <DockPanel Style="{DynamicResource SettingRowStyle}">
                             <TextBlock Style="{DynamicResource ItemHeaderStyle}" VerticalAlignment="Center"
 									Text="Presentation file:"/>
 
@@ -67,33 +69,49 @@
 									Text="{res:PlaylistBinding PresentationFile.ShortFileName}"/>
                         </DockPanel>
 
-                        <DockPanel>
-                            <CheckBox DockPanel.Dock="Left" Style="{DynamicResource CheckBoxStyle}"
-									Content="Update slides"
-									IsChecked="{res:ConfigBinding UseUpdateTimer}"/>
+                        <!-- The check box on the left (its title wraps when narrow); the interval on the same row, its field
+                             in the value column of the number rows, disabled while the box is unchecked -->
+                        <Grid Style="{DynamicResource SettingRowStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
 
-                            <xctk:IntegerUpDown DockPanel.Dock="Right" Style="{DynamicResource IntegerUpDownStyle}"
-											Value="{res:ConfigBinding PowerPointUpdateInterval}"/>
+                            <CheckBox x:Name="RefreshSlideCheckBox" Style="{DynamicResource CheckBoxWithTextStyle}"
+								Margin="0" HorizontalAlignment="Left" VerticalAlignment="Center"
+								Content="Refresh the shown slide"
+								ToolTip="Refresh the shown slide regularly, so a kiosk presentation does not go back to the first slide"
+								IsChecked="{res:ConfigBinding UseUpdateTimer}"/>
 
-                            <TextBlock Style="{DynamicResource MainTextStyle}"
-									HorizontalAlignment="Right" VerticalAlignment="Center"
-									Text="Update interval [minutes]"/>
-                        </DockPanel>
+                            <TextBlock Grid.Column="1" Style="{DynamicResource LabelForTextBoxStyle}" Margin="8,0,4,0"
+										IsEnabled="{Binding IsChecked, ElementName=RefreshSlideCheckBox}"
+										ToolTip="How often the shown slide is refreshed" ToolTipService.ShowOnDisabled="True"
+										Text="Interval"/>
+
+                            <xctk:IntegerUpDown Grid.Column="2" Style="{DynamicResource IntegerUpDownStyle}" VerticalAlignment="Center"
+												Minimum="1" Maximum="60"
+												IsEnabled="{Binding IsChecked, ElementName=RefreshSlideCheckBox}"
+												ToolTip="How often the shown slide is refreshed" ToolTipService.ShowOnDisabled="True"
+												AutomationProperties.Name="Refresh interval in minutes"
+												Value="{res:ConfigBinding PowerPointUpdateInterval}"/>
+
+                            <ContentControl Grid.Column="3" Style="{DynamicResource NumberUnitStyle}"
+											IsEnabled="{Binding IsChecked, ElementName=RefreshSlideCheckBox}"
+											ToolTip="How often the shown slide is refreshed" ToolTipService.ShowOnDisabled="True"
+											Content="min"/>
+                        </Grid>
 
                         <res:EnvironmentSelector Style="{DynamicResource EnvironmentSelectorStyle}" Padding="2,4">
                             <StackPanel>
-								<CheckBox Style="{DynamicResource CheckBoxStyle}"
+								<CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
 										Content="Allow click on progress bar in playlist"
 										IsChecked="{res:ConfigBinding IsPositionChangeEnabled}"/>
 
-								<CheckBox Style="{DynamicResource CheckBoxStyle}"
+								<CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
 										Content="Allow drag-and-drop on playlist"
 										IsChecked="{res:ConfigBinding IsEditEnabled}"/>
-
-								<CheckBox Style="{DynamicResource CheckBoxStyle}"
-										Content="Use NAudio (Media Player if unchecked)"
-										IsChecked="{res:ConfigBinding UseNAudio}"
-										ToolTip="Uncheck if you experience problems with regulating audio output, e.g. volume. When unchecked, a few features become unavailble."/>
                             </StackPanel>
                         </res:EnvironmentSelector>
                     </StackPanel>
@@ -102,8 +120,54 @@
 
             <TabItem Style="{DynamicResource TabItemStyle}" Header="Audio output">
                 <ScrollViewer Style="{DynamicResource ScrollViewerAutoStyle}">
-                    <local:AudioOutputEditorControl Style="{DynamicResource AudioOutputEditorStyle}"
+                    <StackPanel>
+                        <Grid Style="{DynamicResource SettingRowStyle}"
+							  ToolTip="A start and a manual change of volume, panning or mute come in gradually over this time; 0: at once. Effects glide from one update to the next">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"
+										Text="Blend of a start or a manual change"/>
+
+                            <xctk:IntegerUpDown Grid.Column="1" Style="{DynamicResource IntegerUpDownStyle}" VerticalAlignment="Center"
+												Minimum="0" Maximum="2000" Increment="10"
+												AutomationProperties.Name="Blend of a start or a manual change in milliseconds"
+												Value="{res:ConfigBinding VolumeBlendMilliseconds}"/>
+
+                            <ContentControl Grid.Column="2" Style="{DynamicResource NumberUnitStyle}" Content="ms"/>
+                        </Grid>
+
+                        <Grid Style="{DynamicResource SettingRowStyle}"
+							  ToolTip="Pause, resume and stop fade out or in over this time, so a sound is not cut off; 0: at once (may click)">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"
+										Text="Fade of pause and stop"/>
+
+                            <xctk:IntegerUpDown Grid.Column="1" Style="{DynamicResource IntegerUpDownStyle}" VerticalAlignment="Center"
+												Minimum="0" Maximum="2000" Increment="10"
+												AutomationProperties.Name="Fade of pause and stop in milliseconds"
+												Value="{res:ConfigBinding StopFadeMilliseconds}"/>
+
+                            <ContentControl Grid.Column="2" Style="{DynamicResource NumberUnitStyle}" Content="ms"/>
+                        </Grid>
+
+                        <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
+								Content="Keep the outputs awake between sounds"
+								ToolTip="Hold a silent stream on the used outputs, so a wireless or USB device does not cut the beginning of a sound. Shared outputs only (not ASIO)"
+								ToolTipService.ShowOnDisabled="True"
+								IsChecked="{res:ConfigBinding KeepOutputsAwake}"/>
+
+                        <local:AudioOutputEditorControl Style="{DynamicResource AudioOutputEditorStyle}"
 													ShowLinkEditorCommand="{StaticResource ShowLinkEditorCommand}"/>
+                    </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
@@ -123,13 +187,7 @@
             <TabItem Style="{DynamicResource TabItemStyle}" Header="Appearance">
                 <ScrollViewer Style="{DynamicResource ScrollViewerAutoStyle}">
                     <StackPanel>
-                        <CheckBox Style="{DynamicResource CheckBoxStyle}"
-								Content="Use visual settings for manually started items"
-								IsChecked="{res:PlaylistBinding UseSettingsForManual}"/>
-
-						<res:SkinEditorControl Name="SkinEditor" Style="{DynamicResource SkinEditorStyle}"/>
-
-                        <DockPanel LastChildFill="False">
+                        <DockPanel Style="{DynamicResource SettingRowStyle}" LastChildFill="False">
                             <Button DockPanel.Dock="Left"
 									Style="{DynamicResource SquareImageButtonStyle}"
 									Content="{StaticResource DeleteWindowImage}"
@@ -148,6 +206,17 @@
 									Command="{Binding SaveSkinCommand, ElementName=SkinEditor}"
 									ToolTip="Save skin to file"/>
                         </DockPanel>
+
+                        <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
+								Content="Use visual settings for manually started items"
+								IsChecked="{res:PlaylistBinding UseSettingsForManual}"/>
+
+                        <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
+								Content="Show the delay reference icons in the playlist"
+								ToolTip="Icon beside a triggered parallel item: what its start delay refers to"
+								IsChecked="{res:ConfigBinding ShowDelayReferenceIcons}"/>
+
+						<res:SkinEditorControl Name="SkinEditor" Style="{DynamicResource SkinEditorStyle}"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

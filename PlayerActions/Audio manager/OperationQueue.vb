@@ -57,6 +57,7 @@ Public NotInheritable Class OperationQueue
 
 #Region " IOperationQueue implementation "
 
+    ''' <inheritdoc/>
     Public Sub Post(operation As Action) Implements IOperationQueue.Post
         SyncLock mOperations
             If mIsClosed Then Return
@@ -100,10 +101,12 @@ Public NotInheritable Class OperationQueue
                 operation = mOperations.Dequeue()
             End SyncLock
 
+            ' A backstop: the manager reports the failures of its operations itself; what must end the process does
             Try
                 operation()
-            Catch ex As Exception
+            Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
                 InterfaceMapper.GetImplementation(Of ILogger)(True)?.Error(ex, "Queued operation failed")
+                InterfaceMapper.GetImplementation(Of IUnexpectedErrorReport)(True)?.Report(ex, NameOf(OperationQueue))
             End Try
         Loop
     End Sub

@@ -10,6 +10,16 @@
 
         Public Property LastMainAction As IPlayerAction
 
+        ''' <summary>
+        ''' The main action that owns the parallels below it: the last one that is not an effect row.
+        ''' </summary>
+        Public Property ParallelOwner As IPlayerAction
+
+        ''' <summary>
+        ''' The parallels between <see cref="LastMainAction"/> and the action being arranged.
+        ''' </summary>
+        Public Property ParallelsBelowLastMain As New List(Of IPlayerAction)
+
         Public Property LastMainProducer As ISoundProducer
 
         Public Property LastParallelProducer As ISoundProducer
@@ -17,6 +27,27 @@
         Public Property MainProducerLine As New List(Of ISoundProducer)
 
         Public Property LastParallelAction As IPlayerAction
+
+        Public Property EffectsOf As New Dictionary(Of ISoundProducer, List(Of ISoundAutomation))()
+
+        Public Property TargetsOf As New Dictionary(Of ISoundAutomation, List(Of ISoundProducer))()
+
+
+        ''' <summary>
+        ''' The effect acts on the producer.
+        ''' </summary>
+        Public Sub Link(effect As ISoundAutomation, producer As ISoundProducer)
+            If Not EffectsOf.ContainsKey(producer) Then
+                EffectsOf(producer) = New List(Of ISoundAutomation)()
+            End If
+
+            If Not TargetsOf.ContainsKey(effect) Then
+                TargetsOf(effect) = New List(Of ISoundProducer)()
+            End If
+
+            EffectsOf(producer).Add(effect)
+            TargetsOf(effect).Add(producer)
+        End Sub
 
     End Class
 
@@ -41,29 +72,42 @@
 
 
     ''' <summary>
-    ''' Collect global parallel actions from the playlist.
+    ''' Collect global parallel actions from the playlist: the playable parallels before the first main action.
     ''' </summary>
+    ''' <remarks>Changes no item.</remarks>
     Public Shared Function GetGlobalParallels(list As IEnumerable(Of IPlayerAction)) As List(Of IPlayerAction)
-        Dim globalParallelCount = 0
-        Dim res As New List(Of IPlayerAction)()
+        If list Is Nothing Then Return New List(Of IPlayerAction)()
 
-        If list Is Nothing Then Return res
+        Return list.
+               TakeWhile(Function(a) a.ExecutionType = ExecutionTypes.Parallel OrElse Not a.CanExecute OrElse Not a.IsEnabled).
+               Where(Function(a) a.CanExecute AndAlso a.IsEnabled).
+               ToList()
+    End Function
 
-        For Each act In list.TakeWhile(Function(a) a.ExecutionType = ExecutionTypes.Parallel OrElse Not a.CanExecute OrElse Not a.IsEnabled)
-            act.HasParallelIndex = False
-            If Not act.CanExecute Then Continue For
-            If Not act.IsEnabled Then Continue For
 
-            act.IsGlobalParallel = True
-            res.Add(act)
-            If act.DelayType <> DelayTypes.Manual Then Continue For
+    ''' <summary>
+    ''' The global parallels by the same rule, from values taken before (<see cref="PlaylistSnapshot"/>).
+    ''' </summary>
+    Public Shared Function GetGlobalParallels(list As IEnumerable(Of ActionValues)) As List(Of IPlayerAction)
+        Return list.
+               TakeWhile(Function(v) v.ExecutionType = ExecutionTypes.Parallel OrElse Not v.CanExecute OrElse Not v.IsEnabled).
+               Where(Function(v) v.CanExecute AndAlso v.IsEnabled).
+               Select(Function(v) v.Action).
+               ToList()
+    End Function
 
-            globalParallelCount += 1
-            act.ParallelIndex = globalParallelCount
-            act.HasParallelIndex = True
-        Next
 
-        Return res
+    ''' <summary>
+    ''' The first playable main producer by the rule of <see cref="GetFirstAction(IEnumerable(Of IPlayerAction))"/>,
+    ''' from values taken before.
+    ''' </summary>
+    Public Shared Function GetFirstAction(list As IEnumerable(Of ActionValues)) As IPlayerAction
+        Return list.
+               FirstOrDefault(Function(v) v.ExecutionType <> ExecutionTypes.Parallel AndAlso
+                                          v.CanExecute AndAlso
+                                          v.IsEnabled AndAlso
+                                          TypeOf v.Action Is ISoundProducer)?.
+               Action
     End Function
 
 
@@ -74,14 +118,18 @@
         ' Clear the items
         ClearStructureInfo(list)
 
-        ' Process the global parallels
+        ' Process the global parallels; they are numbered first, the parallels of each main action after them
         Dim parallels = GetGlobalParallels(list)
+
+        For Each act In parallels
+            act.IsGlobalParallel = True
+        Next
 
         ' Now, go through all items.
         ' Set parallels tree and parent, effects tree, reference, NextAction, ParallelIndex.
         Dim globalIndex As Integer = 1
         Dim cache = New StructureDataDuringCalc With {
-            .GlobalParallelCount = parallels.Where(Function(a) a.HasParallelIndex).Count()
+            .GlobalParallelCount = parallels.Where(Function(a) a.DelayType = DelayTypes.Manual).Count()
         }
 
         For Each act In list
@@ -110,6 +158,8 @@
             cache.LastMainAction.NextAction = Nothing
         End If
 
+        ApplyEffectLinks(list, cache)
+
         Dim data As New PlaylistStructureData With {
             .MaxActions = list.Count,
             .GlobalParallelList = parallels,
@@ -128,20 +178,49 @@
     ''' <summary>
     ''' Clear up items, in <see cref="ArrangeStructure"/> they are only added to.
     ''' </summary>
+    ''' <remarks>
+    ''' The effects of a producer and the targets of an effect are not cleared: <see cref="ApplyEffectLinks"/> replaces
+    ''' them when they change. The generated effects of a producer (cross-fade) belong to the playback, which drops them
+    ''' when the producer is at rest: a running or pending fade keeps acting on its producer through an edit.
+    ''' </remarks>
     Private Shared Sub ClearStructureInfo(list As IEnumerable(Of IPlayerAction))
+        For Each act In list
+            act.IsGlobalParallel = False
+            act.ParallelParent = Nothing
+            act.Parallels.Clear()
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' Give every producer its effects and every effect its targets as arranged: a list that stays the same keeps its
+    ''' instance, one that differs is replaced as a whole.
+    ''' </summary>
+    ''' <remarks>
+    ''' The playback worker reads these lists in a tick (the position update): it never sees one cleared and half
+    ''' refilled, and an edit that does not change them does not touch them.
+    ''' </remarks>
+    Private Shared Sub ApplyEffectLinks(list As IEnumerable(Of IPlayerAction), cache As StructureDataDuringCalc)
         For Each act In list
             Dim asProducer = TryCast(act, ISoundProducer)
             Dim asEffect = TryCast(act, ISoundAutomation)
 
-            act.IsGlobalParallel = False
-            act.ParallelParent = Nothing
-            act.Parallels.Clear()
-
             If asProducer IsNot Nothing Then
-                asProducer.Effects.Clear()
-                asProducer.GeneratedEffects.Clear()
+                Dim effects = If(cache.EffectsOf.ContainsKey(asProducer),
+                                 cache.EffectsOf(asProducer),
+                                 New List(Of ISoundAutomation)())
+
+                If Not asProducer.Effects.SequenceEqual(effects) Then
+                    asProducer.Effects = effects
+                End If
             ElseIf asEffect IsNot Nothing Then
-                asEffect.TargetList.Clear()
+                Dim targets = If(cache.TargetsOf.ContainsKey(asEffect),
+                                 cache.TargetsOf(asEffect),
+                                 New List(Of ISoundProducer)())
+
+                If Not asEffect.TargetList.SequenceEqual(targets) Then
+                    asEffect.TargetList = targets
+                End If
             End If
         Next
     End Sub
@@ -150,6 +229,9 @@
     ''' <summary>
     ''' Adjust main action, add it to the structure cache.
     ''' </summary>
+    ''' <remarks>
+    ''' An effect row runs on the action above it: the parallels below it belong to that action and are numbered on.
+    ''' </remarks>
     Private Shared Sub ArrangeMainAction(act As IPlayerAction, cache As StructureDataDuringCalc)
         ' Set Next for the previous main action to this main action
         If cache.LastMainAction IsNot Nothing Then
@@ -157,7 +239,10 @@
         End If
 
         ' Initialize parallel-line-related properties
-        cache.ParIndex = cache.GlobalParallelCount
+        If TypeOf act IsNot ISoundAutomation OrElse cache.ParallelOwner Is Nothing Then
+            cache.ParallelOwner = act
+            cache.ParIndex = cache.GlobalParallelCount
+        End If
 
         ' Find a reference
         Select Case act.DelayReference
@@ -187,6 +272,7 @@
         cache.LastParallelAction = Nothing
         cache.LastParallelProducer = Nothing
         cache.LastMainAction = act
+        cache.ParallelsBelowLastMain.Clear()
     End Sub
 
 
@@ -194,13 +280,14 @@
     ''' Put a parallel action into the structure.
     ''' </summary>
     Private Shared Sub ArrangeParallelAction(act As IPlayerAction, cache As StructureDataDuringCalc)
-        ' The last action on the main line is it's parent
-        act.ParallelParent = cache.LastMainAction
+        ' The last main action that is not an effect row is its parent, it's a child of that parent
+        act.ParallelParent = cache.ParallelOwner
 
-        ' It's a child of that parent
-        If cache.LastMainAction IsNot Nothing Then
-            cache.LastMainAction.Parallels.Add(act)
+        If cache.ParallelOwner IsNot Nothing Then
+            cache.ParallelOwner.Parallels.Add(act)
         End If
+
+        cache.ParallelsBelowLastMain.Add(act)
 
         ' If the action cannot be executed, this is where processing end
         act.HasParallelIndex = False
@@ -263,25 +350,21 @@
 
         ' Set up effect targets for main line
         If act.EffectTargetMain = EffectTargets.Last AndAlso cache.LastMainProducer IsNot Nothing Then
-            cache.LastMainProducer.Effects.Add(act)
-            act.TargetList.Add(cache.LastMainProducer)
+            cache.Link(act, cache.LastMainProducer)
 
         ElseIf act.EffectTargetMain = EffectTargets.All Then
             For Each main In cache.MainProducerLine
-                main.Effects.Add(act)
-                act.TargetList.Add(main)
+                cache.Link(act, main)
             Next
         End If
 
         ' Set up effect targets for parallel line
         If act.EffectTargetParallel = EffectTargets.Last AndAlso cache.LastParallelProducer IsNot Nothing Then
-            cache.LastParallelProducer.Effects.Add(act)
-            act.TargetList.Add(cache.LastParallelProducer)
+            cache.Link(act, cache.LastParallelProducer)
 
         ElseIf act.EffectTargetParallel = EffectTargets.All Then
-            For Each parProducer In cache.LastMainAction.Parallels.OfType(Of ISoundProducer)()
-                parProducer.Effects.Add(act)
-                act.TargetList.Add(parProducer)
+            For Each parProducer In cache.ParallelsBelowLastMain.OfType(Of ISoundProducer)()
+                cache.Link(act, parProducer)
             Next
         End If
     End Sub

@@ -142,6 +142,57 @@ Public Class PlaylistLibraryShould
         Assert.AreEqual(list(2), list(5).ReferenceAction)
     End Sub
 
+
+    <TestMethod>
+    Public Sub PlaylistStructure_ParallelsAfterEffectRows_BelongToTrack()
+        Dim list = TestPlaylistUtility.CreatePlaylist("pG PA EF-S EH-S pX pY PB")
+
+        PlaylistStructureLibrary.ArrangeStructure(list)
+
+        CollectionAssert.AreEqual({list(4), list(5)}, list(1).Parallels.ToList())
+        Assert.AreSame(list(1), list(4).ParallelParent)
+        Assert.AreSame(list(1), list(5).ParallelParent)
+        Assert.AreEqual(0, list(2).Parallels.Count)
+        Assert.AreEqual(0, list(3).Parallels.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaylistStructure_ParallelsAroundEffectRow_NumberedOn()
+        Dim list = TestPlaylistUtility.CreatePlaylist("pG PA pW EF-S pX PB pZ")
+
+        PlaylistStructureLibrary.ArrangeStructure(list)
+
+        Dim numbers = {list(0), list(2), list(4), list(6)}.Select(Function(a) a.ParallelIndex).ToList()
+
+        CollectionAssert.AreEqual({1, 2, 3, 2}, numbers)
+        CollectionAssert.AreEqual({list(2), list(4)}, list(1).Parallels.ToList())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaylistStructure_EffectRowFirstOnMainLine_OwnsParallels()
+        Dim list = TestPlaylistUtility.CreatePlaylist("EF pX PA pY")
+
+        PlaylistStructureLibrary.ArrangeStructure(list)
+
+        CollectionAssert.AreEqual({list(1)}, list(0).Parallels.ToList())
+        CollectionAssert.AreEqual({list(3)}, list(2).Parallels.ToList())
+        Assert.AreEqual(1, list(1).ParallelIndex)
+        Assert.AreEqual(1, list(3).ParallelIndex)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaylistStructure_EffectRowOnAllParallels_ThoseBetweenItAndTheRowAbove()
+        Dim list = TestPlaylistUtility.CreatePlaylist("PA pW EF pX EH")
+        CType(list(4), TestActionEffect).EffectTargetParallel = EffectTargets.All
+
+        PlaylistStructureLibrary.ArrangeStructure(list)
+
+        CollectionAssert.AreEqual({list(3)}, CType(list(4), ISoundAutomation).TargetList.ToList())
+    End Sub
+
 #End Region
 
 End Class

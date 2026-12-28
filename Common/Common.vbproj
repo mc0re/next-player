@@ -76,6 +76,7 @@
     <Compile Include="Interfaces\IPlaylistAction.vb" />
     <Compile Include="Interfaces\IPlaylistConfigurationItem.vb" />
     <Compile Include="Interfaces\IPowerRequest.vb" />
+    <Compile Include="Interfaces\IUnexpectedErrorReport.vb" />
     <Compile Include="Interfaces\ISkinConfiguration.vb" />
     <Compile Include="Interfaces\ISpeechSynthesizer.vb" />
     <Compile Include="Interfaces\ITimeService.vb" />
@@ -182,6 +183,8 @@
     <Compile Include="NET Utility\SingleItemStorage.vb" />
     <Compile Include="NET Utility\TypeImplementationInfo.vb" />
     <Compile Include="NET Utility\BackgroundWorkerPool.vb" />
+    <Compile Include="NET Utility\BoundedFileCheck.vb" />
+    <Compile Include="NET Utility\RepeatedErrorFilter.vb" />
     <Compile Include="NET Utility\ColorModelHsl.vb" />
     <Compile Include="NET Utility\ColorUtility.vb" />
     <Compile Include="NET Utility\CommonUtility.vb" />

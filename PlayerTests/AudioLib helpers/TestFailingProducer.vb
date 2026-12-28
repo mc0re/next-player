@@ -1,6 +1,6 @@
 ﻿''' <summary>
-''' A producer whose start position throws on demand, so a library operation fails after it has changed the
-''' playback status.
+''' A producer whose code run by the playback worker throws on demand (the start check, the position update), so a
+''' library operation fails after it has changed the playback status; its stop throws on demand too.
 ''' </summary>
 Friend Class TestFailingProducer
     Inherits TestPlayerProducer
@@ -8,22 +8,53 @@ Friend Class TestFailingProducer
 #Region " Properties "
 
     ''' <summary>
-    ''' Whether reading the start position throws.
+    ''' Whether the start check and the position update throw.
     ''' </summary>
     Public Property IsFailing As Boolean
+
+
+    ''' <summary>
+    ''' Whether a stop throws (on the UI thread, while the manager applies a batch).
+    ''' </summary>
+    Public Property IsStopFailing As Boolean
+
+
+    ''' <summary>
+    ''' Whether preparing the start throws (on the UI thread, while the manager applies a batch).
+    ''' </summary>
+    Public Property IsPrepareFailing As Boolean
 
 #End Region
 
 
-#Region " PlayerAction overrides "
+#Region " Overrides "
 
-    Public Overrides ReadOnly Property StartPositionReadOnly As TimeSpan
-        Get
-            If IsFailing Then Throw New InvalidOperationException("Start position not readable.")
+    Public Overrides Function CheckCanStart() As Boolean
+        If IsFailing Then Throw New InvalidOperationException("Start check failed.")
 
-            Return MyBase.StartPositionReadOnly
-        End Get
-    End Property
+        Return MyBase.CheckCanStart()
+    End Function
+
+
+    Public Overrides Sub UpdatePlayPosition()
+        If IsFailing Then Throw New InvalidOperationException("Position not readable.")
+
+        MyBase.UpdatePlayPosition()
+    End Sub
+
+
+    Public Overrides Sub PrepareStart()
+        If IsPrepareFailing Then Throw New InvalidOperationException("Prepare failed.")
+
+        MyBase.PrepareStart()
+    End Sub
+
+
+    Public Overrides Sub [Stop](intendedResume As Boolean)
+        If IsStopFailing Then Throw New InvalidOperationException("Stop failed.")
+
+        MyBase.Stop(intendedResume)
+    End Sub
 
 #End Region
 

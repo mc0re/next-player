@@ -105,6 +105,12 @@ Public Class AppConfiguration
         New PropertyMetadata(CInt(0.1 * MillisecondsInSecond), AddressOf PlaybackTickChanged))
 
 
+    ''' <summary>
+    ''' The value for the player threads, which cannot read the dependency property.
+    ''' </summary>
+    Private mPlaybackTick As Integer = CInt(0.1 * MillisecondsInSecond)
+
+
     ' ReSharper disable once MemberCanBeInternal
     <Category("Common Properties"), Description("Time and playback progress update interval (milliseconds)")>
     Public Property PlaybackTick As Integer
@@ -119,8 +125,17 @@ Public Class AppConfiguration
 
     Private Shared Sub PlaybackTickChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
         Dim this = CType(obj, AppConfiguration)
+        this.mPlaybackTick = CInt(args.NewValue)
         this.SaveIfNeeded(Function() this.PlaybackTick)
     End Sub
+
+
+    ''' <remarks>Read on any thread: the playback tick, from <see cref="PlaybackTick"/>.</remarks>
+    Public ReadOnly Property EffectStepMilliseconds As Integer Implements IVolumeConfiguration.EffectStepMilliseconds
+        Get
+            Return mPlaybackTick
+        End Get
+    End Property
 
 #End Region
 
@@ -169,6 +184,27 @@ Public Class AppConfiguration
         Set(value As FollowActionTypes)
             mDefaultFollowAction = value
             SaveIfNeeded(Function() DefaultFollowAction)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " AddPlace saved property "
+
+    Private mAddPlace As AddPlaces = AddPlaces.After
+
+
+    ''' <summary>
+    ''' Where an add that names no place puts the new actions.
+    ''' </summary>
+    Public Property AddPlace As AddPlaces
+        Get
+            Return mAddPlace
+        End Get
+        Set(value As AddPlaces)
+            mAddPlace = value
+            SaveIfNeeded(Function() AddPlace)
         End Set
     End Property
 
@@ -224,6 +260,61 @@ Public Class AppConfiguration
 #End Region
 
 
+#Region " ShowDelayReferenceIcons dependency property "
+
+    Public Shared ReadOnly ShowDelayReferenceIconsProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(ShowDelayReferenceIcons), GetType(Boolean), GetType(AppConfiguration),
+        New PropertyMetadata(True, AddressOf ShowDelayReferenceIconsChanged))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("Whether the playlist shows the delay reference icon of triggered parallel items")>
+    Public Property ShowDelayReferenceIcons As Boolean
+        Get
+            Return CBool(GetValue(ShowDelayReferenceIconsProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(ShowDelayReferenceIconsProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub ShowDelayReferenceIconsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        this.SaveIfNeeded(Function() this.ShowDelayReferenceIcons)
+    End Sub
+
+#End Region
+
+
+#Region " KeepOutputsAwake dependency property "
+
+    Public Shared ReadOnly KeepOutputsAwakeProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(KeepOutputsAwake), GetType(Boolean), GetType(AppConfiguration),
+        New PropertyMetadata(False, AddressOf KeepOutputsAwakeChanged))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("Whether a silent stream keeps the used shared output devices running while a playlist is open")>
+    Public Property KeepOutputsAwake As Boolean
+        Get
+            Return CBool(GetValue(KeepOutputsAwakeProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(KeepOutputsAwakeProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub KeepOutputsAwakeChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        OutputWarmUp.KeepOutputsAwake = CBool(args.NewValue)
+        this.SaveIfNeeded(Function() this.KeepOutputsAwake)
+    End Sub
+
+#End Region
+
+
 #Region " PowerPointUpdateInterval dependency property "
 
     Public Shared ReadOnly PowerPointUpdateIntervalProperty As DependencyProperty = DependencyProperty.Register(
@@ -238,6 +329,72 @@ Public Class AppConfiguration
         End Get
         Set(value As Integer)
             SetValue(PowerPointUpdateIntervalProperty, value)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " VolumeBlendMilliseconds dependency property "
+
+    Public Shared ReadOnly VolumeBlendMillisecondsProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(VolumeBlendMilliseconds), GetType(Integer), GetType(AppConfiguration),
+        New PropertyMetadata(VolumeProvider.DefaultBlendMilliseconds, AddressOf VolumeBlendMillisecondsChanged))
+
+
+    ''' <summary>
+    ''' The value for the player threads, which cannot read the dependency property.
+    ''' </summary>
+    Private mVolumeBlendMilliseconds As Integer = VolumeProvider.DefaultBlendMilliseconds
+
+
+    Private Shared Sub VolumeBlendMillisecondsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = DirectCast(obj, AppConfiguration)
+        this.mVolumeBlendMilliseconds = CInt(args.NewValue)
+    End Sub
+
+
+    ''' <remarks>Read on any thread; set on the UI thread. A start after the change uses it.</remarks>
+    <Category("Common Properties"), Description("How long a start and a manual change of volume, panning or mute blend in [ms]")>
+    Public Property VolumeBlendMilliseconds As Integer Implements IVolumeConfiguration.VolumeBlendMilliseconds
+        Get
+            Return mVolumeBlendMilliseconds
+        End Get
+        Set(value As Integer)
+            SetValue(VolumeBlendMillisecondsProperty, value)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " StopFadeMilliseconds dependency property "
+
+    Public Shared ReadOnly StopFadeMillisecondsProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(StopFadeMilliseconds), GetType(Integer), GetType(AppConfiguration),
+        New PropertyMetadata(VolumeProvider.DefaultFadeMilliseconds, AddressOf StopFadeMillisecondsChanged))
+
+
+    ''' <summary>
+    ''' The value for the player threads, which cannot read the dependency property.
+    ''' </summary>
+    Private mStopFadeMilliseconds As Integer = VolumeProvider.DefaultFadeMilliseconds
+
+
+    Private Shared Sub StopFadeMillisecondsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = DirectCast(obj, AppConfiguration)
+        this.mStopFadeMilliseconds = CInt(args.NewValue)
+    End Sub
+
+
+    ''' <remarks>Read on any thread; set on the UI thread. A start after the change uses it.</remarks>
+    <Category("Common Properties"), Description("How long a pause, a resume and a stop fade out or in [ms]")>
+    Public Property StopFadeMilliseconds As Integer Implements IVolumeConfiguration.StopFadeMilliseconds
+        Get
+            Return mStopFadeMilliseconds
+        End Get
+        Set(value As Integer)
+            SetValue(StopFadeMillisecondsProperty, value)
         End Set
     End Property
 
@@ -572,14 +729,21 @@ Public Class AppConfiguration
         Dim this = DirectCast(obj, AppConfiguration)
         Dim newList = CType(args.NewValue, IPlaylist)
         this.mCurrentPlaylist = newList
+        OutputWarmUp.Request()
     End Sub
 
 
     Private WithEvents mCurrentPlaylist As IPlaylist
 
 
-    Private Sub CurrentPlaylistPropertyChanged() Handles mCurrentPlaylist.PropertyChanged, mCurrentPlaylist.CollectionChanged
+    Private Sub CurrentPlaylistPropertyChanged(sender As Object, args As PropertyChangedEventArgs) _
+    Handles mCurrentPlaylist.PropertyChanged
         Dispatcher.BeginInvoke(Sub() InvalidateProperty(CurrentActionCollectionProperty))
+
+        ' Another environment of the playlist applied
+        If args.PropertyName = NameOf(IPlaylist.CurrentEnvironment) Then
+            OutputWarmUp.Request()
+        End If
     End Sub
 
 #End Region
@@ -704,8 +868,13 @@ Public Class AppConfiguration
             SaveTick = .SaveTick
             PlaybackTick = .PlaybackTick
             DefaultFollowAction = .DefaultFollowAction
+            AddPlace = .AddPlace
             UseUpdateTimer = .UseUpdateTimer
+            ShowDelayReferenceIcons = .ShowDelayReferenceIcons
             PowerPointUpdateInterval = .PowerPointUpdateInterval
+            VolumeBlendMilliseconds = .VolumeBlendMilliseconds
+            StopFadeMilliseconds = .StopFadeMilliseconds
+            KeepOutputsAwake = .KeepOutputsAwake
 
             VoiceCommands.CopyFrom(.VoiceCommands)
             CheckVoiceCommands(VoiceCommands)
@@ -723,7 +892,6 @@ Public Class AppConfiguration
                 .IsVoiceControlEnabled = envConfig.IsVoiceControlEnabled,
                 .VoiceControlFeedbackChannel = envConfig.VoiceControlFeedbackChannel,
                 .VoiceControlFeedbackVoice = envConfig.VoiceControlFeedbackVoice,
-                .UseNAudio = envConfig.UseNAudio,
                 .PlayerWindowPosition = envConfig.PlayerWindowPosition,
                 .MainWindowSplit = envConfig.MainWindowSplit,
                 .StatusWindowSplit = envConfig.StatusWindowSplit
@@ -758,8 +926,13 @@ Public Class AppConfiguration
             .SaveTick = SaveTick
             .PlaybackTick = PlaybackTick
             .DefaultFollowAction = DefaultFollowAction
+            .AddPlace = AddPlace
             .UseUpdateTimer = UseUpdateTimer
+            .ShowDelayReferenceIcons = ShowDelayReferenceIcons
             .PowerPointUpdateInterval = PowerPointUpdateInterval
+            .VolumeBlendMilliseconds = VolumeBlendMilliseconds
+            .StopFadeMilliseconds = StopFadeMilliseconds
+            .KeepOutputsAwake = KeepOutputsAwake
             .VoiceCommands = VoiceCommands
         End With
 
@@ -776,7 +949,6 @@ Public Class AppConfiguration
                 .IsVoiceControlEnabled = envSett.IsVoiceControlEnabled,
                 .VoiceControlFeedbackChannel = envSett.VoiceControlFeedbackChannel,
                 .VoiceControlFeedbackVoice = envSett.VoiceControlFeedbackVoice,
-                .UseNAudio = envSett.UseNAudio,
                 .PlayerWindowPosition = envSett.PlayerWindowPosition,
                 .MainWindowSplit = envSett.MainWindowSplit,
                 .StatusWindowSplit = envSett.StatusWindowSplit
@@ -867,15 +1039,8 @@ Public Class AppConfiguration
         ' Set default interface
         InterfaceMapper.SetType(Of IAudioOutputInterface, WaveOutAudioInterface)()
 
-        If CType(Instance.CurrentEnvironment, AppEnvironmentConfiguration).UseNAudio Then
-            ' NAudio
-            InterfaceMapper.SetType(Of IAudioPlayer, NAudioPlayer)()
-            InterfaceMapper.SetType(Of IVoicePlayer, NAudioPlayer)()
-        Else
-            ' Standard MediaPlayer
-            InterfaceMapper.SetType(Of IAudioPlayer, MediaPlayerWrapper)()
-            InterfaceMapper.SetType(Of IVoicePlayer, MediaPlayerWrapper)()
-        End If
+        InterfaceMapper.SetType(Of IAudioPlayer, NAudioPlayer)()
+        InterfaceMapper.SetType(Of IVoicePlayer, NAudioPlayer)()
     End Sub
 
 
@@ -918,8 +1083,12 @@ Public Class AppConfiguration
             skinStream = File.OpenRead(path)
         End If
 
-        Skin.Load(skinStream)
+        Dim ignored = Skin.Load(skinStream)
         skinStream.Close()
+
+        For Each name In ignored
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError("Skin: setting ""{0}"" not known or not readable, ignored.", name)
+        Next
     End Sub
 
 #End Region
@@ -930,7 +1099,8 @@ Public Class AppConfiguration
     ''' <summary>
     ''' In case the app has changed, and the settings need to be updated.
     ''' Compare <paramref name="cmdList"/> with the commands in the application (see <see cref="AppCommandList"/>).
-    ''' Add missing commands, remove non-existing ones.
+    ''' Add missing commands, remove non-existing ones; a stored phrase that is a former default takes the new default
+    ''' (<see cref="CommandList.UpgradePhrase"/>).
     ''' Modifies <paramref name="cmdList"/>.
     ''' </summary>
     Private Shared Sub CheckVoiceCommands(cmdList As VoiceCommandConfigItemCollection)
@@ -945,6 +1115,7 @@ Public Class AppConfiguration
                         .IsEnabled = False
                     })
 
+                toAdd.RecognitionText = UpgradePhrase(appCmd.CommandName, toAdd.RecognitionText)
                 toAdd.Definition = appCmd
 
                 newList.Add(toAdd)

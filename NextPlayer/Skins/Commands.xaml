@@ -5,10 +5,14 @@
 	<RoutedUICommand x:Key="SavePlaylistCommand" Text="Save" />
 	<RoutedUICommand x:Key="NewPlaylistCommand" Text="New" />
 	<RoutedUICommand x:Key="AddFilesCommand" Text="Add" />
-	<RoutedUICommand x:Key="AddAutoVolumeCommand" Text="Effect" />
+	<RoutedUICommand x:Key="AddAutoVolumeCommand" Text="Volume effect" />
+	<RoutedUICommand x:Key="AddAutoPanningCommand" Text="Panning effect" />
 	<RoutedUICommand x:Key="AddCommentCommand" Text="Comment" />
 	<RoutedUICommand x:Key="AddPowerPointCommand" Text="Slide" />
 	<RoutedUICommand x:Key="AddTextCommand" Text="Text" />
+	<RoutedUICommand x:Key="AddPlaceBeforeCommand" Text="Before selected action" />
+	<RoutedUICommand x:Key="AddPlaceAfterCommand" Text="After selected action" />
+	<RoutedUICommand x:Key="AddPlaceEndCommand" Text="At end of playlist" />
 	
 	<RoutedUICommand x:Key="DeleteFileCommand" Text="Delete" />
 	<RoutedUICommand x:Key="ListItemUpCommand" Text="Up" />
@@ -21,7 +25,7 @@
 	<RoutedUICommand x:Key="StartPlaylistCommand" Text="Passive" />
 	<RoutedUICommand x:Key="PlayNextCommand" Text="Next" />
 	<RoutedUICommand x:Key="PlayAgainCommand" Text="Again" />
-	<RoutedUICommand x:Key="StopCommand" Text="Stop" />
+	<RoutedUICommand x:Key="StopCommand" Text="Pause" />
 	<RoutedUICommand x:Key="ResumeCommand" Text="Resume" />
 	<RoutedUICommand x:Key="PlayStopParallelCommand" Text="1" />
 	<RoutedUICommand x:Key="SelectActionCommand" Text="Select 1" />

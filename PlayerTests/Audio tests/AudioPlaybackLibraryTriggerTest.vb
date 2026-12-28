@@ -23,6 +23,9 @@ Public Class AudioPlaybackLibraryTriggerTest
 
     Private mLib As AudioPlaybackLibrary
 
+
+    Private mList As List(Of IPlayerAction)
+
 #End Region
 
 
@@ -101,13 +104,13 @@ Public Class AudioPlaybackLibraryTriggerTest
 
 
     <TestMethod>
-    Public Sub ResumeMain_DependantOfResumed_TriggerRestored()
+    Public Sub ResumeAll_DependantOfResumed_TriggerRestored()
         Dim list = SetPlaylist("PA PB-S5")
         Play(list(0))
         Assert.AreEqual("B@5000", mLog.PendingTriggers)
         PauseAll()
 
-        ResumeMain()
+        ResumeAll()
 
         Assert.AreEqual("B@5000", mLog.PendingTriggers)
     End Sub
@@ -155,18 +158,23 @@ Public Class AudioPlaybackLibraryTriggerTest
     ''' Create a playlist (<see cref="TestPlaylistUtility.CreatePlaylist"/>) and give it to the library.
     ''' </summary>
     Private Function SetPlaylist(def As String) As List(Of IPlayerAction)
-        Dim list = TestPlaylistUtility.CreatePlaylist(def)
-        PlaylistStructureLibrary.ArrangeStructure(list)
-        mLib.SetPlaylist(list)
+        mList = TestPlaylistUtility.CreatePlaylist(def)
+        PlaylistStructureLibrary.ArrangeStructure(mList)
+        mLib.SetPlaylist(mList)
 
-        Return list
+        Return mList
     End Function
 
 
     ''' <summary>
-    ''' Start the item by hand, as the audio manager does.
+    ''' Start the item by hand, as the audio manager does: the items as the test has set them up are given to the
+    ''' library before the first start.
     ''' </summary>
     Private Sub Play(act As IPlayerAction)
+        If Not mLib.PlaybackStatus.IsActive Then
+            mLib.PlaylistChanged(PlaylistSnapshot.Take(mList))
+        End If
+
         Dim res = mLib.Play(act, ExecutionTypes.MainContinuePrev)
 
         For Each started In res.GetStartingActions()
@@ -191,8 +199,8 @@ Public Class AudioPlaybackLibraryTriggerTest
     ''' <summary>
     ''' The Resume button, as the audio manager does.
     ''' </summary>
-    Private Sub ResumeMain()
-        Dim res = mLib.ResumeMain()
+    Private Sub ResumeAll()
+        Dim res = mLib.ResumeAll()
 
         For Each resumed In res.Resuming
             resumed.Start()

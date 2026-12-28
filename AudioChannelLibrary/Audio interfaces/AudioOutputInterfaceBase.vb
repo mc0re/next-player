@@ -44,4 +44,32 @@ Public MustInherit Class AudioOutputInterfaceBase
 
 #End Region
 
+
+#Region " Properties "
+
+    ''' <summary>
+    ''' Whether Windows mixes this output with the sound of other programs (shared mode); False for ASIO.
+    ''' </summary>
+    Public Overridable ReadOnly Property IsShared As Boolean
+        Get
+            Return True
+        End Get
+    End Property
+
+#End Region
+
+
+#Region " API "
+
+    ''' <summary>
+    ''' The ID of the Windows audio endpoint this output plays to (<c>MMDevice.ID</c>).
+    ''' </summary>
+    ''' <returns>Nothing when the output plays past the Windows audio engine (ASIO) or its endpoint is not found</returns>
+    ''' <remarks>Asks Windows each time; may throw when the device list cannot be read.</remarks>
+    Public Overridable Function FindEndpointId() As String
+        Return Nothing
+    End Function
+
+#End Region
+
 End Class

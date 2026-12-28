@@ -14,9 +14,12 @@
 		Top="{local:SettingBinding AudioPositionWindowTop}"
 		Width="{local:SettingBinding AudioPositionWindowWidth}"
 		Height="{local:SettingBinding AudioPositionWindowHeight}"
+		MinWidth="480"
+		ShowInTaskbar="False"
 		DataContext="{Binding RelativeSource={RelativeSource Self}}"
 		Background="{DynamicResource BackgroundBrush}"
 		Foreground="{DynamicResource MainTextBrush}"
+		Style="{DynamicResource SkinWindowStyle}"
 		Icon="../Resources/Logo.ico">
 
 	<Window.Resources>
@@ -24,32 +27,56 @@
 		<res:EnumToBooleanConverter x:Key="EnumToBooleanConverter"/>
 		
 		
+		<!-- The wheel over a field it has not been clicked into scrolls the editor, not changes the value -->
 		<Style x:Key="CoordinateUpDownStyle" TargetType="{x:Type xctk:SingleUpDown}" BasedOn="{StaticResource SingleUpDownStyle}">
 			<Setter Property="Minimum" Value="{x:Null}"/>
+			<Setter Property="MouseWheelActiveTrigger" Value="FocusedMouseOver"/>
 		</Style>
 		
 		
+		<!-- Columns shared with the outputs header and the rows above (CoordinateEditorControl): the names, a gap, X, Y and
+		     Z as wide as the fields above, the unit as the rows above show it (not dimmed with a disabled output's name) -->
 		<DataTemplate x:Key="OutputCoordinateTemplate" DataType="{x:Type audio:AudioPhysicalChannel}">
 			<Grid>
 				<Grid.ColumnDefinitions>
 					<ColumnDefinition Width="Auto" SharedSizeGroup="Name"/>
-					<ColumnDefinition Width="*"/>
-					<ColumnDefinition Width="*" MaxWidth="180" SharedSizeGroup="Coordinates"/>
+					<ColumnDefinition Width="*" MinWidth="8"/>
+					<ColumnDefinition Width="Auto" SharedSizeGroup="Field"/>
+					<ColumnDefinition Width="3"/>
+					<ColumnDefinition Width="Auto" SharedSizeGroup="Field"/>
+					<ColumnDefinition Width="3"/>
+					<ColumnDefinition Width="Auto" SharedSizeGroup="Field"/>
+					<ColumnDefinition Width="Auto" SharedSizeGroup="Unit"/>
 				</Grid.ColumnDefinitions>
+
+				<!-- The name is not wider than the label column of the rows above: a long one ends in "...", the tool tip
+				     has it in full -->
+				<Border x:Name="NameCell"/>
 
 				<TextBlock Style="{DynamicResource MainTextStyle}" IsEnabled="{Binding IsEnabled}"
 						   VerticalAlignment="Center"
+						   MaxWidth="{Binding ActualWidth, ElementName=NameCell}"
+						   TextTrimming="CharacterEllipsis"
 						   Text="{Binding Description}"
-						   ToolTip="{Binding Channel, Converter={StaticResource StringFormatConverter}, ConverterParameter='Channel {0}'}"/>
+						   ToolTipService.ShowOnDisabled="True">
 
-				<UniformGrid Grid.Column="2" Rows="1">
-					<xctk:SingleUpDown Style="{DynamicResource CoordinateUpDownStyle}"
-									   Value="{Binding X}"/>
-					<xctk:SingleUpDown Style="{DynamicResource CoordinateUpDownStyle}"
-									   Value="{Binding Y}"/>
-					<xctk:SingleUpDown Style="{DynamicResource CoordinateUpDownStyle}"
-									   Value="{Binding Z}"/>
-				</UniformGrid>
+					<TextBlock.ToolTip>
+						<MultiBinding Converter="{StaticResource StringFormatConverter}" ConverterParameter="Channel {0}: {1}">
+							<Binding Path="Channel"/>
+							<Binding Path="Description"/>
+						</MultiBinding>
+					</TextBlock.ToolTip>
+				</TextBlock>
+
+				<xctk:SingleUpDown Grid.Column="2" Style="{DynamicResource CoordinateUpDownStyle}"
+								   Value="{Binding X}"/>
+				<xctk:SingleUpDown Grid.Column="4" Style="{DynamicResource CoordinateUpDownStyle}"
+								   Value="{Binding Y}"/>
+				<xctk:SingleUpDown Grid.Column="6" Style="{DynamicResource CoordinateUpDownStyle}"
+								   Value="{Binding Z}"/>
+
+				<TextBlock Grid.Column="7" Style="{DynamicResource MainTextStyle}"
+						   VerticalAlignment="Center" Margin="3,0,0,0" Text="m"/>
 			</Grid>
 		</DataTemplate>
 	</Window.Resources>
@@ -67,9 +94,9 @@
 		
 		<Grid>
 			<Grid.ColumnDefinitions>
-				<ColumnDefinition Width="1.05*"/>
-				<ColumnDefinition Width="Auto"/>
 				<ColumnDefinition Width="*"/>
+				<ColumnDefinition Width="Auto"/>
+				<ColumnDefinition Width="Auto"/>
 			</Grid.ColumnDefinitions>
 
 			<Grid>
@@ -131,62 +158,75 @@
 			<!-- Vertical splitter -->
 			<GridSplitter HorizontalAlignment="Center" Grid.Column="1" Style="{DynamicResource PanelSplitterStyle}"/>
 
-			<Grid Grid.Column="2" Grid.IsSharedSizeScope="True">
-				<Grid.RowDefinitions>
-					<RowDefinition Height="Auto"/>
-					<RowDefinition Height="Auto"/>
-					<RowDefinition/>
-				</Grid.RowDefinitions>
+			<!-- The right column is as wide as its fields need, the views take the rest; it scrolls as a whole (the outputs
+			     list has no scroll of its own) -->
+			<ScrollViewer Grid.Column="2" Style="{DynamicResource ScrollViewerAutoStyle}" HorizontalScrollBarVisibility="Auto">
+				<StackPanel Grid.IsSharedSizeScope="True">
+					<Expander Style="{DynamicResource ExpanderStyle}" Header="Room walls around audience">
+						<StackPanel>
+							<local:CoordinateEditorControl Label="Left (-X)" Value="{Binding Room.XLeft}"/>
+							<local:CoordinateEditorControl Label="Right (+X)" Value="{Binding Room.XRight}"/>
+							<local:CoordinateEditorControl Label="In front (+Y)" Value="{Binding Room.YFront}"/>
+							<local:CoordinateEditorControl Label="Behind (-Y)" Value="{Binding Room.YBack}"/>
+							<local:CoordinateEditorControl Label="Above (+Z)" Value="{Binding Room.ZAbove}"/>
+							<local:CoordinateEditorControl Label="Below (-Z)" Value="{Binding Room.ZBelow}"/>
+						</StackPanel>
+					</Expander>
 
-				<Expander Style="{DynamicResource ExpanderStyle}" Header="Room walls around audience">
-					<StackPanel>
-						<local:CoordinateEditorControl Label="Left (-X)" Value="{Binding Room.XLeft}"/>
-						<local:CoordinateEditorControl Label="Right (+X)" Value="{Binding Room.XRight}"/>
-						<local:CoordinateEditorControl Label="In front (+Y)" Value="{Binding Room.YFront}"/>
-						<local:CoordinateEditorControl Label="Behind (-Y)" Value="{Binding Room.YBack}"/>
-						<local:CoordinateEditorControl Label="Above (+Z)" Value="{Binding Room.ZAbove}"/>
-						<local:CoordinateEditorControl Label="Below (-Z)" Value="{Binding Room.ZBelow}"/>
-					</StackPanel>
-				</Expander>
+					<Expander Style="{DynamicResource ExpanderStyle}" Header="Audience">
+						<StackPanel>
+							<local:CoordinateEditorControl Label="Left (-X)" Value="{Binding Room.AudienceLeft}"/>
+							<local:CoordinateEditorControl Label="Right (+X)" Value="{Binding Room.AudienceRight}"/>
+							<local:CoordinateEditorControl Label="In front (+Y)" Value="{Binding Room.AudienceFront}"/>
+							<local:CoordinateEditorControl Label="Behind (-Y)" Value="{Binding Room.AudienceBack}"/>
+						</StackPanel>
+					</Expander>
 
-				<Expander Grid.Row="1" Style="{DynamicResource ExpanderStyle}" Header="Audience">
-					<StackPanel>
-						<local:CoordinateEditorControl Label="Left (-X)" Value="{Binding Room.AudienceLeft}"/>
-						<local:CoordinateEditorControl Label="Right (+X)" Value="{Binding Room.AudienceRight}"/>
-						<local:CoordinateEditorControl Label="In front (+Y)" Value="{Binding Room.AudienceFront}"/>
-						<local:CoordinateEditorControl Label="Behind (-Y)" Value="{Binding Room.AudienceBack}"/>
-					</StackPanel>
-				</Expander>
+					<Expander Style="{DynamicResource ExpanderStyle}" Header="Sound sources">
+						<StackPanel>
+							<local:CoordinateEditorControl Label="Stereo width" Value="{Binding Room.StereoWidth}"
+								Maximum="{x:Static common:Room3D.MaximumStereoWidth}"
+								ToolTip="Distance between the left and right channel of a stereo file placed in 3D"
+								Note="How far apart the two channels of a stereo file play, centred at its position; 0 plays it as mono.&#10;To tune it, place a stereo file in front of the audience and widen it until it sounds as broad as intended; narrow it if the sides fall apart into two sounds."/>
+							<local:CoordinateEditorControl Label="Distance fall-off" Value="{Binding Room.DistanceFalloff}" Unit="dB"
+								Minimum="{x:Static common:Room3D.MinimumDistanceFalloff}"
+								Maximum="{x:Static common:Room3D.MaximumDistanceFalloff}" Increment="1"
+								ToolTip="How much quieter a sound placed in 3D is at an output for each doubling of its distance"
+								Note="How much quieter an output plays a sound for each doubling of its distance from it. Higher: a clearer place, but the sound may jump between outputs and the far seats hear less of it. Lower: smoother moves, but a vaguer place.&#10;To tune it, move a sound slowly across the room: raise the value until its place is clear; lower it if the sound jumps or thins out between outputs."/>
+						</StackPanel>
+					</Expander>
 
-				<Expander Grid.Row="2" Style="{DynamicResource ExpanderStyle}" Header="Outputs">
-					<Grid>
-						<Grid.RowDefinitions>
-							<RowDefinition Height="Auto"/>
-							<RowDefinition/>
-						</Grid.RowDefinitions>
+					<Expander Style="{DynamicResource ExpanderStyle}" Header="Outputs">
+						<StackPanel>
+							<!-- The columns of OutputCoordinateTemplate -->
+							<Grid>
+								<Grid.ColumnDefinitions>
+									<ColumnDefinition Width="Auto" SharedSizeGroup="Name"/>
+									<ColumnDefinition Width="*" MinWidth="8"/>
+									<ColumnDefinition Width="Auto" SharedSizeGroup="Field"/>
+									<ColumnDefinition Width="3"/>
+									<ColumnDefinition Width="Auto" SharedSizeGroup="Field"/>
+									<ColumnDefinition Width="3"/>
+									<ColumnDefinition Width="Auto" SharedSizeGroup="Field"/>
+									<ColumnDefinition Width="Auto" SharedSizeGroup="Unit"/>
+								</Grid.ColumnDefinitions>
 
-						<Grid>
-							<Grid.ColumnDefinitions>
-								<ColumnDefinition Width="*"/>
-								<ColumnDefinition Width="*" MaxWidth="60"/>
-								<ColumnDefinition Width="*" MaxWidth="60"/>
-								<ColumnDefinition Width="*" MaxWidth="60"/>
-							</Grid.ColumnDefinitions>
+								<TextBlock Style="{StaticResource ColumnHeaderStyle}" HorizontalAlignment="Left"
+										   Text="Channel"/>
+								<TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderStyle}" Text="X"
+										   ToolTip="Right (+) or left (-), in metres"/>
+								<TextBlock Grid.Column="4" Style="{StaticResource ColumnHeaderStyle}" Text="Y"
+										   ToolTip="In front (+) or behind (-), in metres"/>
+								<TextBlock Grid.Column="6" Style="{StaticResource ColumnHeaderStyle}" Text="Z"
+										   ToolTip="Above (+) or below (-), in metres"/>
+							</Grid>
 
-							<TextBlock Style="{StaticResource ColumnHeaderStyle}" HorizontalAlignment="Left"
-								   Text="Channel"/>
-							<TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderStyle}" Text="X (m)"/>
-							<TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderStyle}" Text="Y (m)"/>
-							<TextBlock Grid.Column="3" Style="{StaticResource ColumnHeaderStyle}" Text="Z (m)"/>
-						</Grid>
-
-						<ScrollViewer Grid.Row="1" Style="{DynamicResource ScrollViewerStyle}" Margin="0">
 							<ItemsControl ItemsSource="{Binding Channels}"
-									  ItemTemplate="{StaticResource OutputCoordinateTemplate}"/>
-						</ScrollViewer>
-					</Grid>
-				</Expander>
-			</Grid>
+										  ItemTemplate="{StaticResource OutputCoordinateTemplate}"/>
+						</StackPanel>
+					</Expander>
+				</StackPanel>
+			</ScrollViewer>
 		</Grid>
 	</DockPanel>
 </Window>

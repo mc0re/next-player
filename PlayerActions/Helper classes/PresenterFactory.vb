@@ -44,6 +44,17 @@ Public Class PresenterFactory
 		Return res
 	End Function
 
+
+	''' <summary>
+	''' End the slide shows the player has connected to; PowerPoint and the presentations stay open.
+	''' </summary>
+	''' <remarks>A presenter never connected sends nothing to PowerPoint.</remarks>
+	Public Shared Sub EndSlideShows()
+		For Each pres In mPptDict.Values
+			pres.EndSlideShow()
+		Next
+	End Sub
+
 #End Region
 
 End Class

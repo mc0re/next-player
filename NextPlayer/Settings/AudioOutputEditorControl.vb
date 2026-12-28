@@ -39,6 +39,7 @@ Public Class AudioOutputEditorControl
 
         ' A hack of a sort, but only the current configuration can be edited
         Dim wnd As New AudioPositionEditorWindow() With {
+            .Owner = Window.GetWindow(Me),
             .Room = AppConfiguration.Instance.CurrentActionCollectionTyped.CurrentEnvironment.Room,
             .Channels = chList
         }
@@ -119,6 +120,7 @@ Public Class AudioOutputEditorControl
     Private Sub SetupPhysicalCommandExecuted(param As Object)
         Dim physicalChannel = CType(param, AudioPhysicalChannel)
         Dim wnd As New AudioChannelEditorWindow() With {
+            .Owner = Window.GetWindow(Me),
             .Channel = physicalChannel
         }
         wnd.Show()

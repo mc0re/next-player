@@ -1,5 +1,7 @@
 ﻿Imports System.Collections.Specialized
+Imports System.IO
 Imports AudioPlayerLibrary
+Imports Common
 Imports PlayerActions
 
 
@@ -170,6 +172,198 @@ Public Class ActionCollectionTest
 
         Assert.IsTrue(seen.Any())
         Assert.AreSame(inserted, seen.First())
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_PropertyChange_RaisedOnce()
+        Dim coll = TestPlaylistUtility.CreateCollection("PA PB-S1")
+        Dim count = 0
+        AddHandler coll.CollectionChanged, Sub(sender, args) count += 1
+
+        coll.Items(1).Name = "Renamed"
+
+        Assert.AreEqual(1, count)
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_Insert_RaisedOnce()
+        Dim coll = TestPlaylistUtility.CreateCollection("PA PB-S1")
+        Dim count = 0
+        AddHandler coll.CollectionChanged, Sub(sender, args) count += 1
+
+        coll.Items.Insert(1, TestPlaylistUtility.CreatePlayerAction("PN", TimeSpan.FromSeconds(10)))
+
+        Assert.AreEqual(1, count)
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_PlayPositionChange_NotRaised()
+        Dim coll = TestPlaylistUtility.CreateCollection("PA PB-S1")
+        Dim count = 0
+        AddHandler coll.CollectionChanged, Sub(sender, args) count += 1
+
+        coll.Items(1).PlayPosition = TimeSpan.FromSeconds(5)
+        coll.Items(1).IsNext = True
+        coll.Items(1).IsActive = True
+
+        Assert.AreEqual(0, count)
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_DerivedPlaybackStateChange_NotRaised()
+        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig())
+        Dim file As New PlayerActionFile() With {.Name = "Storm", .HasDuration = True, .Duration = TimeSpan.FromSeconds(60)}
+        Dim coll As New PlayerActionCollection()
+        coll.Items.Add(file)
+        Dim count = 0
+        AddHandler coll.CollectionChanged, Sub(sender, args) count += 1
+
+        file.SetEffectiveVolume(Nothing, 0.5)
+        file.SetEffectivePosition(Nothing, Nothing)
+
+        Assert.AreEqual(0, count)
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_PlayPositionChange_SaveNotNeeded()
+        Dim coll As New PlayerActionCollection()
+        coll.Items.Add(New PlayerActionFile() With {.Name = "Storm", .HasDuration = True, .Duration = TimeSpan.FromSeconds(60)})
+        coll.Save(New MemoryStream(), "C:\Temp\next-player\saved.tpl")
+
+        coll.Items(0).PlayPosition = TimeSpan.FromSeconds(5)
+
+        Assert.IsFalse(coll.IsSaveNeeded)
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_SavedPropertyChange_SaveNeeded()
+        Dim coll As New PlayerActionCollection()
+        coll.Items.Add(New PlayerActionFile() With {.Name = "Storm", .HasDuration = True, .Duration = TimeSpan.FromSeconds(60)})
+        coll.Save(New MemoryStream(), "C:\Temp\next-player\saved.tpl")
+
+        coll.Items(0).Name = "Renamed"
+
+        Assert.IsTrue(coll.IsSaveNeeded)
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_OneEditAndSave_OneSaveRequest()
+        Dim coll As New PlayerActionCollection()
+        coll.Items.Add(New PlayerActionFile() With {.Name = "Storm", .HasDuration = True, .Duration = TimeSpan.FromSeconds(60)})
+        coll.Save(New MemoryStream(), "C:\Temp\next-player\saved.tpl")
+        Dim requests = 0
+
+        ' The window's rules: each request posts a save (or marks the list modified)
+        AddHandler coll.PropertyChanged,
+            Sub(sender, args)
+                If PlayerActionCollection.CanAffectXml(CType(args, PlayerNotifyPropertyChangedEventArgs)) Then requests += 1
+            End Sub
+        AddHandler coll.CollectionChanged,
+            Sub(sender, args)
+                If coll.IsSaveNeeded AndAlso PlayerActionCollection.CanAffectXml(CType(args, PlayerNotifyCollectionChangedEventArgs)) Then requests += 1
+            End Sub
+
+        coll.Items(0).Name = "Renamed"
+        coll.Save(New MemoryStream(), "C:\Temp\next-player\saved.tpl")
+
+        Assert.AreEqual(1, requests)
+        Assert.IsFalse(coll.IsSaveNeeded)
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_ListPropertyChange_SavedOnlyWhenWritten()
+        Dim coll As New PlayerActionCollection()
+        coll.Items.Add(New PlayerActionFile() With {.Name = "Storm", .HasDuration = True, .Duration = TimeSpan.FromSeconds(60)})
+        coll.Save(New MemoryStream(), "C:\Temp\next-player\saved.tpl")
+        Dim changes As New Dictionary(Of String, Boolean)()
+
+        AddHandler coll.PropertyChanged,
+            Sub(sender, args)
+                changes(args.PropertyName) = PlayerActionCollection.CanAffectXml(CType(args, PlayerNotifyPropertyChangedEventArgs))
+            End Sub
+
+        coll.UseSettingsForManual = False
+
+        Assert.IsTrue(changes(NameOf(PlayerActionCollection.UseSettingsForManual)))
+        Assert.IsFalse(changes(NameOf(PlayerActionCollection.IsSaveNeeded)))
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_DerivedPropertyChange_PropertyKnown()
+        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig())
+        Dim file As New PlayerActionFile() With {.Name = "Storm"}
+        Dim coll As New PlayerActionCollection()
+        coll.Items.Add(file)
+        Dim changed As PlayerNotifyCollectionChangedEventArgs = Nothing
+        AddHandler coll.CollectionChanged, Sub(sender, args) changed = CType(args, PlayerNotifyCollectionChangedEventArgs)
+
+        file.Volume = 0.5F
+
+        Assert.AreEqual(NameOf(PlayerActionFile.Volume), changed?.ChangedProperty?.Name)
+        Assert.IsTrue(PlayerActionCollection.CanAffectXml(changed))
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_SerializedAsPropertyChange_CanAffectXml()
+        Dim coll = TestPlaylistUtility.CreateCollection("PA PB-S1")
+        Dim changed As PlayerNotifyCollectionChangedEventArgs = Nothing
+        AddHandler coll.CollectionChanged, Sub(sender, args) changed = CType(args, PlayerNotifyCollectionChangedEventArgs)
+
+        coll.Items(1).DelayBefore = TimeSpan.FromSeconds(3)
+
+        Assert.AreEqual(NameOf(PlayerAction.DelayBefore), changed?.ChangedProperty?.Name)
+        Assert.IsTrue(PlayerActionCollection.CanAffectXml(changed))
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_DurationChange_CanAffectTriggers()
+        Dim coll = TestPlaylistUtility.CreateCollection("PA PB-S1")
+        Dim changed As PlayerNotifyCollectionChangedEventArgs = Nothing
+        AddHandler coll.CollectionChanged, Sub(sender, args) changed = CType(args, PlayerNotifyCollectionChangedEventArgs)
+
+        coll.Items(0).Duration = TimeSpan.FromSeconds(42)
+
+        Assert.AreEqual(NameOf(PlayerAction.Duration), changed?.ChangedProperty?.Name)
+        Assert.IsTrue(PlayerActionCollection.CanAffectTriggers(changed))
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_EffectTargetChange_StructureArranged()
+        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig())
+        Dim coll As New PlayerActionCollection()
+        Dim mf1 As New PlayerActionFile With {.ExecutionType = ExecutionTypes.MainStopAll, .Name = "Main file 1"}
+        Dim me1 As New PlayerActionEffect With {.ExecutionType = ExecutionTypes.MainContinuePrev, .EffectTargetMain = EffectTargets.All, .Name = "Main effect"}
+        coll.Items.Add(mf1)
+        coll.Items.Add(me1)
+        Assert.AreEqual(1, me1.TargetList.Count)
+
+        me1.EffectTargetMain = EffectTargets.None
+
+        Assert.AreEqual(0, me1.TargetList.Count)
     End Sub
 
 End Class

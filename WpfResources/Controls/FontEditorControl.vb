@@ -205,4 +205,23 @@ Public Class FontEditorControl
 
 #End Region
 
+
+#Region " Preview dependency property "
+
+	Public Shared ReadOnly PreviewProperty As DependencyProperty = DependencyProperty.Register(
+		NameOf(Preview), GetType(Object), GetType(FontEditorControl))
+
+
+	<Category("Common Properties"), Description("Samples of the colours on the surfaces they are drawn on")>
+	Public Property Preview As Object
+		Get
+			Return GetValue(PreviewProperty)
+		End Get
+		Set(value As Object)
+			SetValue(PreviewProperty, value)
+		End Set
+	End Property
+
+#End Region
+
 End Class

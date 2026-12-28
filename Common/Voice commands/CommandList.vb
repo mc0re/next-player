@@ -1,16 +1,23 @@
 ﻿Public Module CommandList
 
 #Disable Warning CC0108 ' You should use nameof instead of the parameter element name string
+    ''' <summary>
+    ''' The commands of voice control, by group.
+    ''' </summary>
+    ''' <remarks>
+    ''' A command's name is the key of its stored setting and of its routed command, so it stays: "StopCommand" is the
+    ''' operator's pause.
+    ''' </remarks>
     <CodeAnalysis.SuppressMessage("Design", "CC0021:You should use nameof instead of the parameter element name string",
                                   Justification:="These are string constants, not names")>
     Public ReadOnly AppCommandList As New VoiceCommandDescriptionGroup() From {
         {"Playlist control", New VoiceCommandDescriptionCollection() From {
             {"PlayNextCommand", "Play next action", "Next"},
             {"PlayAgainCommand", "Replay the active action", "Replay"},
-            {"ResetPlaylistCommand", "Reset playlist position", "Reset playlist"},
+            {"ResetPlaylistCommand", "Stop all actions and reset the playlist", "Reset playlist"},
             {"StartPlaylistCommand", "Start playlist in passive mode", "Start passive"},
-            {"StopCommand", "Stop all actions", "Stop"},
-            {"ResumeCommand", "Resume stopped main actions", "Resume"},
+            {"StopCommand", "Pause all actions", "Pause; Stop"},
+            {"ResumeCommand", "Resume paused actions", "Resume"},
             {"PlayStopParallelCommand", "Play and stop parallel action; index appended", "", CommandParameterTypes.ParallelIndex}
         }},
         {"Item control", New VoiceCommandDescriptionCollection() From {
@@ -47,10 +54,14 @@
             {"SavePlaylistCommand", "Save playlist in a new file", "Save list"},
             {"NewPlaylistCommand", "Create a new playlist", "New list", CommandFlags.Confirm},
             {"AddFilesCommand", "Add file(s) to playlist", "Add file"},
-            {"AddAutoVolumeCommand", "Add a volume automation to playlist", "Add volume automation"},
-            {"AddCommentCommand", "Add command to playlist", "Add comment"},
+            {"AddAutoVolumeCommand", "Add a volume effect to playlist", "Add volume effect"},
+            {"AddAutoPanningCommand", "Add a panning effect to playlist", "Add panning effect"},
+            {"AddCommentCommand", "Add comment to playlist", "Add comment"},
             {"AddPowerPointCommand", "Add slide control to playlist", "Add slide"},
             {"AddTextCommand", "Add text control to playlist", "Add text"},
+            {"AddPlaceBeforeCommand", "Add new actions before the selected action", "Place before"},
+            {"AddPlaceAfterCommand", "Add new actions after the selected action", "Place after"},
+            {"AddPlaceEndCommand", "Add new actions at the end of the playlist", "Place at end"},
             {"DeleteFileCommand", "Delete selected action", "Delete this"},
             {"ListItemUpCommand", "Move action up the playlist", "Move up", CommandFlags.Confirm},
             {"ListItemDownCommand", "Move action down the playlist", "Move down", CommandFlags.Confirm}
@@ -66,10 +77,32 @@
             {"PrintCommand", "Show print dialog", "Show print"},
             {"ShowAboutCommand", "Show about dialog", "Show about"},
             {"CloseWindowCommand", "Accept changes and close a dialog", "Close dialog"},
-            {"CancelWindowCommand", "Reject changes and close a dialog", "Cancel dialog"}
+            {"CancelWindowCommand", "Close the settings dialog", "Cancel dialog"}
         }}
     }
 #Enable Warning CC0108 ' You should use nameof instead of the parameter element name string
+
+
+    ''' <summary>
+    ''' The former default phrases of the commands whose default has changed.
+    ''' </summary>
+    Private ReadOnly sFormerDefaults As New Dictionary(Of String, String()) From {
+        {"StopCommand", {"Stop"}}
+    }
+
+
+    ''' <summary>
+    ''' The phrase a stored setting keeps: the command's default when the stored phrase is a former default (the user
+    ''' never changed it), otherwise the stored phrase.
+    ''' </summary>
+    ''' <param name="cmdName">System-used command name (e.g. StopCommand)</param>
+    Public Function UpgradePhrase(cmdName As String, storedText As String) As String
+        Dim former As String() = Nothing
+        Dim desc = GetCommandDescription(cmdName)
+        If desc Is Nothing OrElse Not sFormerDefaults.TryGetValue(cmdName, former) Then Return storedText
+
+        Return If(former.Contains(If(storedText, String.Empty).Trim()), desc.DefaultText, storedText)
+    End Function
 
 
     ''' <summary>

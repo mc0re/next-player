@@ -12,11 +12,49 @@
 		MinWidth="200" Width="250"
 		MinHeight="50"
 		SizeToContent="Height"
+		ShowInTaskbar="False"
 		Background="{DynamicResource BackgroundBrush}"
 		Foreground="{DynamicResource MainTextBrush}"
+		Style="{DynamicResource SkinWindowStyle}"
 		Icon="../Resources/Logo.ico">
 
 	<StackPanel>
+		<Expander Style="{DynamicResource ExpanderStyle}" Header="Output level">
+			<StackPanel Style="{DynamicResource OutputLevelPanelStyle}"
+						DataContext="{Binding RelativeSource={RelativeSource AncestorType={x:Type Window}}}">
+
+				<res:LevelBarControl Style="{DynamicResource LevelBarControlStyle}"
+									 AutomationProperties.Name="Output level"
+									 AutomationProperties.ItemStatus="{Binding OutputLevelStatus}"
+									 Level="{Binding OutputLevel.LevelPosition}"
+									 HoldLevel="{Binding OutputLevel.HoldPosition}"
+									 IsFullScale="{Binding OutputLevel.IsFullScale}"
+									 DeviceLevel="{Binding DeviceOutputLevel.LevelPosition}"
+									 IsDeviceFullScale="{Binding DeviceOutputLevel.IsFullScale}"
+									 HasDeviceLevel="{Binding LevelReader.HasDeviceLevel, FallbackValue=False}"/>
+
+				<WrapPanel Style="{DynamicResource OutputLevelLegendStyle}">
+					<StackPanel Style="{DynamicResource PlayerLevelLegendStyle}">
+						<Rectangle Style="{DynamicResource PlayerLevelSampleStyle}"/>
+						<TextBlock Style="{DynamicResource MainTextStyle}" Text="Player"/>
+
+						<TextBlock Style="{DynamicResource OutputLevelReadOutStyle}"
+								   AutomationProperties.AutomationId="OutputLevelText"
+								   Text="{Binding OutputLevel.ReadOut}"/>
+					</StackPanel>
+
+					<StackPanel Style="{DynamicResource DeviceLevelLegendStyle}">
+						<Rectangle Style="{DynamicResource DeviceLevelSampleStyle}"/>
+						<TextBlock Style="{DynamicResource MainTextStyle}" Text="Device"/>
+
+						<TextBlock Style="{DynamicResource OutputLevelReadOutStyle}"
+								   AutomationProperties.AutomationId="DeviceLevelText"
+								   Text="{Binding DeviceOutputLevel.ReadOut}"/>
+					</StackPanel>
+				</WrapPanel>
+			</StackPanel>
+		</Expander>
+
 		<Expander Style="{DynamicResource ExpanderStyle}" Header="General">
 			<StackPanel>
 				<TextBox Style="{DynamicResource TextBoxStyle}" Text="{Binding Description}"/>
@@ -33,16 +71,23 @@
 								   Value="{Binding Volume}"
 								   IsIndicatorMoveable="True"/>
 
-				<StackPanel Orientation="Horizontal">
-					<TextBlock Style="{DynamicResource MainTextStyle}"
-							   VerticalAlignment="Center" Margin="0,0,12,0"
-							   Text="Delay (ms)"/>
+				<Grid Style="{DynamicResource SettingRowStyle}">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="*"/>
+						<ColumnDefinition Width="Auto"/>
+						<ColumnDefinition Width="Auto"/>
+					</Grid.ColumnDefinitions>
 
-					<xctk:SingleUpDown Style="{DynamicResource SingleUpDownStyle}"
+					<TextBlock Style="{DynamicResource LabelForTextBoxStyle}" Text="Delay"/>
+
+					<xctk:SingleUpDown Grid.Column="1" Style="{DynamicResource SingleUpDownStyle}" VerticalAlignment="Center"
 									   Value="{Binding Delay}"
 									   Maximum="{x:Static audioch:VolumeProvider.MaxDelayMilliseconds}"
-									   Increment="0.1"/>
-				</StackPanel>
+									   Increment="0.1"
+									   AutomationProperties.Name="Delay in milliseconds"/>
+
+					<ContentControl Grid.Column="2" Style="{DynamicResource NumberUnitStyle}" Content="ms"/>
+				</Grid>
 
 				<CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
 						  IsChecked="{Binding ReversedPhase}"

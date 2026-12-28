@@ -2,6 +2,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:act="http://schemas.nikitins.dk/actions"
+	xmlns:audio="http://schemas.nikitins.dk/audio"
     xmlns:local="clr-namespace:NextPlayer;assembly="
     xmlns:res="http://nextplayer.nikitins.dk/Resources"
     xmlns:common="http://nextplayer.nikitins.dk/Common">
@@ -13,16 +14,14 @@
 	<res:EnumToVisibilityConverter x:Key="EnumToVisibleCollapsedConverter"/>
 	<res:StringToOneLineConverter x:Key="StringToOneLineConverter"/>
 	<res:BooleanAndConverter x:Key="BooleanAndConverter"/>
-    <res:DelayTypeToStringConverter x:Key="DelayTypeToStringConverter"/>
     <local:SlideIndexToImageConverter x:Key="SlideIndexToImageConverter"/>
 	<local:SlideIndexToTextConverter x:Key="SlideIndexToTextConverter"/>
 	<common:StringFormatConverter x:Key="StringFormatConverter"/>
-	<res:EnumToBooleanConverter x:Key="EnumToFalseTrueConverter" MatchValue="False" NonMatchValue="True"/>
 
 
-	<!-- "Play from here" mark under the duration, in the place of the position while the file has a mark and is not
-		 playing; not in the "Next" panel. Text only: no wider than the duration, so that the time column and the
-		 rows do not move. -->
+	<!-- "Play from here" mark under the duration, in the place of the position while the file has a mark and is neither
+		 playing nor paused; not in the "Next" panel. Text only: no wider than the duration, so that the time column
+		 and the rows do not move. -->
 	<Style x:Key="PlayFromMarkTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MainTextStyle}">
 		<Setter Property="Foreground" Value="{DynamicResource PlayFromMarkBrush}"/>
 		<Setter Property="HorizontalAlignment" Value="Right"/>
@@ -33,8 +32,11 @@
 				Value="{Binding HasPlayFromPosition, Converter={StaticResource BooleanToVisibleCollapsedConverter}, FallbackValue=Collapsed}"/>
 
 		<Style.Triggers>
-			<!-- While playing, the position is shown here instead -->
+			<!-- While playing or paused, the position is shown here instead -->
 			<DataTrigger Binding="{Binding IsPlaying}" Value="True">
+				<Setter Property="Visibility" Value="Collapsed"/>
+			</DataTrigger>
+			<DataTrigger Binding="{Binding IsPaused}" Value="True">
 				<Setter Property="Visibility" Value="Collapsed"/>
 			</DataTrigger>
 			<DataTrigger Binding="{Binding IsPlayFromPositionUsable, FallbackValue=True}" Value="False">
@@ -85,68 +87,9 @@
 			<res:ParallelPlayButton Grid.Column="1" Grid.Row="0" Grid.RowSpan="2"
 									Style="{DynamicResource ParallelPlayFileButtonStyle}"/>
 
-            <Grid Grid.Column="1" Grid.Row="0" Grid.RowSpan="2"
-				  Height="36" Width="{Binding ActualHeight, RelativeSource={RelativeSource Self}}"
-                  Margin="3">
-
-                <!-- Only show the reference icons for parallel non-manual actions -->
-                <Grid.Visibility>
-                    <MultiBinding Converter="{StaticResource BooleanToVisibleCollapsedConverter}">
-                        <Binding Path="ExecutionType" Converter="{StaticResource EnumToTrueFalseConverter}" ConverterParameter="Parallel"/>
-                        <Binding Path="DelayType" Converter="{StaticResource EnumToFalseTrueConverter}" ConverterParameter="Manual"/>
-                    </MultiBinding>
-                </Grid.Visibility>
-
-                <Image Margin="5"
-                       Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=MainClock}"
-					   Source="{DynamicResource DelayReferencePlayClockImage}"
-                       Opacity="{res:ConfigBinding ReferenceIconOpacity, Mode=OneWay}">
-                    <Image.ToolTip>
-                        <TextBlock>
-                            <Run Text="After playing for"/>
-							<Run Text="{Binding DelayBefore}"/>
-                        </TextBlock>
-                    </Image.ToolTip>
-                </Image>
-
-                <Image Margin="5"
-                       Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=WallClock}"
-					   Source="{DynamicResource DelayReferenceWallClockImage}"
-                       Opacity="{res:ConfigBinding ReferenceIconOpacity, Mode=OneWay}">
-                    <Image.ToolTip>
-                        <TextBlock>
-                            <Run Text="At time"/>
-							<Run Text="{Binding DelayBefore}"/>
-                        </TextBlock>
-                    </Image.ToolTip>
-                </Image>
-
-                <Image Margin="5"
-                       Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=LastAction}"
-					   Source="{DynamicResource DelayReferenceActionImage}"
-                       Opacity="{res:ConfigBinding ReferenceIconOpacity, Mode=OneWay}">
-                    <Image.ToolTip>
-                        <TextBlock>
-							<Run Text="{Binding DelayBefore}"/>
-							<Run Text="{Binding DelayType, Converter={StaticResource DelayTypeToStringConverter}}"/>
-							<Run Text="{Binding ReferenceAction.Name}"/>
-                        </TextBlock>
-                    </Image.ToolTip>
-                </Image>
-
-                <Image Margin="5"
-                       Visibility="{Binding DelayReference, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=LastProducer}"
-					   Source="{DynamicResource DelayReferenceProducerImage}"
-                       Opacity="{res:ConfigBinding ReferenceIconOpacity, Mode=OneWay}">
-                    <Image.ToolTip>
-                        <TextBlock>
-							<Run Text="{Binding DelayBefore}"/>
-							<Run Text="{Binding DelayType, Converter={StaticResource DelayTypeToStringConverter}}"/>
-							<Run Text="{Binding ReferenceAction.Name}"/>
-                        </TextBlock>
-                    </Image.ToolTip>
-                </Image>
-            </Grid>
+			<!-- Delay reference icon of a triggered parallel, in the cell of the parallel button -->
+			<ContentPresenter Grid.Column="1" Grid.Row="0" Grid.RowSpan="2"
+							  Content="{Binding}" ContentTemplate="{DynamicResource DelayReferenceIconTemplate}"/>
 
             <TextBlock Name="textName" Grid.Row="0" Grid.Column="2"
                        Style="{DynamicResource PlaylistTextStyle}"
@@ -167,8 +110,26 @@
 					   Style="{DynamicResource PlaylistTextStyle}" HorizontalAlignment="Right" Margin="5,0,0,0"
 					   Text="{Binding Duration, Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='{}{0:mm\\:ss}'}"
                        ToolTip="Duration (minutes:seconds)" ToolTipService.ShowOnDisabled="True"/>
-			
-			<TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Grid.Column="3" Grid.Row="1"
+
+			<!-- A failed file has no duration: the warning triangle takes its place; on the next or the selected row in
+			     that row's text colour -->
+			<Grid Name="imageFailed" Grid.Row="0" Grid.Column="3"
+				  Height="16" Margin="5,1,0,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+				  Visibility="Collapsed"
+				  ToolTip="File could not be loaded" ToolTipService.ShowOnDisabled="True">
+
+				<Grid x:Name="FailedIcon" Background="Transparent">
+					<Image Source="{DynamicResource EffectTargetsWarningImage}"/>
+				</Grid>
+
+				<Rectangle Style="{DynamicResource RowIconInkStyle}">
+					<Rectangle.OpacityMask>
+						<VisualBrush Visual="{Binding ElementName=FailedIcon}"/>
+					</Rectangle.OpacityMask>
+				</Rectangle>
+			</Grid>
+
+			<TextBlock Name="textPosition" HorizontalAlignment="Right" VerticalAlignment="Center" Grid.Column="3" Grid.Row="1"
 					   Style="{DynamicResource MainTextStyle}"
 					   Text="{Binding PlayPosition, Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='{}{0:mm\\:ss}'}"
 					   Visibility="{Binding IsPlaying, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
@@ -182,6 +143,11 @@
 			<DataTrigger Binding="{Binding IsLoadingFailed}" Value="True">
 				<Setter Property="Style" TargetName="textName" Value="{DynamicResource FailedTextStyle}"/>
 				<Setter Property="Visibility" TargetName="textDuration" Value="Collapsed"/>
+				<Setter Property="Visibility" TargetName="imageFailed" Value="Visible"/>
+			</DataTrigger>
+			<!-- Paused: the position where "Resume" continues -->
+			<DataTrigger Binding="{Binding IsPaused}" Value="True">
+				<Setter Property="Visibility" TargetName="textPosition" Value="Visible"/>
 			</DataTrigger>
 		</DataTemplate.Triggers>
     </DataTemplate>
@@ -208,19 +174,25 @@
 			<res:ParallelPlayButton Grid.Column="1" Grid.Row="0" Grid.RowSpan="2"
 									  Style="{DynamicResource ParallelPlayEffectButtonStyle}"/>
 
+			<!-- Delay reference icon of a triggered parallel, in the cell of the parallel button -->
+			<ContentPresenter Grid.Column="1" Grid.Row="0" Grid.RowSpan="2"
+							  Content="{Binding}" ContentTemplate="{DynamicResource DelayReferenceIconTemplate}"/>
+
 			<TextBlock Grid.Row="0" Grid.Column="2"
                        Style="{DynamicResource PlaylistTextStyle}" TextWrapping="Wrap"
 					   Text="{Binding Name}"/>
 
+			<!-- Duration is the graph's whole length: HasDuration tells the style to use it as it is -->
 			<res:PointListProgressVisualizer Style="{DynamicResource PointListVisualizerStyle}"
 											   Grid.Row="1" Grid.Column="2"
 											   Height="14"
 											   DataContext="{Binding}"
 											   Points="{Binding AutomationPointList}"
 											   Position="{Binding PlayPosition}"
+											   HasDuration="True"
 											   ShowEndBar="{Binding HasDuration}"
 											   IsIndicatorMoveable="{Binding IsPlaying}">
-				
+
 				<res:PointListProgressVisualizer.Duration>
 					<MultiBinding Converter="{StaticResource MaxPositionConverter}">
 						<Binding Path="AutomationPointList"/>
@@ -242,6 +214,112 @@
 					   Text="{Binding PlayPosition, Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='{}{0:mm\\:ss}'}"
 					   Visibility="{Binding IsPlaying, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"/>
 		</Grid>
+
+		<DataTemplate.Triggers>
+			<!-- Paused: the position where "Resume" continues; not movable while paused -->
+			<DataTrigger Binding="{Binding IsPaused}" Value="True">
+				<Setter Property="Visibility" TargetName="textPosition" Value="Visible"/>
+			</DataTrigger>
+		</DataTemplate.Triggers>
+    </DataTemplate>
+
+
+	<!-- Panning effect: as a volume effect, the graph around a centre line; in 3D X as the area, Y and Z as lines -->
+	<DataTemplate x:Key="PlaylistItemPanningEffectTemplate" DataType="{x:Type act:PlayerActionPanningAutomation}">
+		<Grid>
+			<Grid.RowDefinitions>
+				<RowDefinition Height="Auto"/>
+				<RowDefinition Height="*"/>
+			</Grid.RowDefinitions>
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="Auto"/>
+				<ColumnDefinition Width="Auto"/>
+				<ColumnDefinition Width="*"/>
+				<ColumnDefinition Width="Auto" SharedSizeGroup="TimeGroup"/>
+			</Grid.ColumnDefinitions>
+
+			<res:ActionStatusIndicator Grid.RowSpan="2" Style="{DynamicResource ActionStatusIndicatorStyle}"
+									   Action="{Binding}"
+									   Foreground="{DynamicResource EffectPlainBrush}"/>
+
+			<res:ParallelPlayButton Grid.Column="1" Grid.Row="0" Grid.RowSpan="2"
+									  Style="{DynamicResource ParallelPlayEffectButtonStyle}"/>
+
+			<!-- Delay reference icon of a triggered parallel, in the cell of the parallel button -->
+			<ContentPresenter Grid.Column="1" Grid.Row="0" Grid.RowSpan="2"
+							  Content="{Binding}" ContentTemplate="{DynamicResource DelayReferenceIconTemplate}"/>
+
+			<TextBlock Grid.Row="0" Grid.Column="2"
+                       Style="{DynamicResource PlaylistTextStyle}" TextWrapping="Wrap"
+					   Text="{Binding Name}"/>
+
+			<!-- Duration is the graph's whole length: HasDuration tells the style to use it as it is -->
+			<res:PointListProgressVisualizer x:Name="PanGraph" Style="{DynamicResource PanPointListVisualizerStyle}"
+											   Grid.Row="1" Grid.Column="2"
+											   Height="14"
+											   DataContext="{Binding}"
+											   Points="{Binding AutomationPointList}"
+											   Position="{Binding PlayPosition}"
+											   HasDuration="True"
+											   ShowEndBar="{Binding HasDuration}"
+											   IsIndicatorMoveable="{Binding IsPlaying}">
+
+				<res:PointListProgressVisualizer.Duration>
+					<MultiBinding Converter="{StaticResource MaxPositionConverter}">
+						<Binding Path="AutomationPointList"/>
+						<Binding Path="HasDuration"/>
+						<Binding Path="Duration"/>
+						<Binding Source="1"/>
+						<Binding Path="PointsVersion" RelativeSource="{RelativeSource Self}"/>
+					</MultiBinding>
+				</res:PointListProgressVisualizer.Duration>
+			</res:PointListProgressVisualizer>
+
+			<res:PointListReferenceCurves x:Name="PanReferenceCurves" Style="{DynamicResource RowReferenceCurvesStyle}"
+										  Grid.Row="1" Grid.Column="2"
+										  Height="14"
+										  Margin="{Binding Margin, ElementName=PanGraph}"
+										  MinimumY="-1"
+										  Duration="{Binding Duration.TotalMilliseconds, ElementName=PanGraph}"
+										  Visibility="Collapsed"/>
+
+			<TextBlock Name="textDuration" Grid.Row="0" Grid.Column="3"
+					   Style="{DynamicResource PlaylistTextStyle}" HorizontalAlignment="Right"
+					   Text="{Binding Duration, Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='{}{0:mm\\:ss}'}"
+					   Visibility="{Binding HasDuration, Converter={StaticResource BooleanToVisibleHiddenConverter}}"/>
+
+			<TextBlock Name="textPosition" Grid.Column="3" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+					   Style="{DynamicResource MainTextStyle}"
+					   Text="{Binding PlayPosition, Converter={StaticResource TimeSpanFormatConverter}, ConverterParameter='{}{0:mm\\:ss}'}"
+					   Visibility="{Binding IsPlaying, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"/>
+		</Grid>
+
+		<DataTemplate.Triggers>
+			<!-- Paused: the position where "Resume" continues; not movable while paused -->
+			<DataTrigger Binding="{Binding IsPaused}" Value="True">
+				<Setter Property="Visibility" TargetName="textPosition" Value="Visible"/>
+			</DataTrigger>
+
+			<!-- 3D: the time axis covers all three curves -->
+			<DataTrigger Binding="{Binding PositionMode}" Value="{x:Static audio:PositionAutomationModes.Coordinates}">
+				<Setter Property="Visibility" TargetName="PanReferenceCurves" Value="Visible"/>
+				<Setter Property="Points" TargetName="PanReferenceCurves" Value="{Binding YPointList}"/>
+				<Setter Property="SecondPoints" TargetName="PanReferenceCurves" Value="{Binding ZPointList}"/>
+				<Setter Property="Duration" TargetName="PanGraph">
+					<Setter.Value>
+						<MultiBinding Converter="{StaticResource MaxPositionConverter}">
+							<Binding Path="AutomationPointList"/>
+							<Binding Path="HasDuration"/>
+							<Binding Path="Duration"/>
+							<Binding Source="1"/>
+							<Binding Path="PointsVersion" ElementName="PanGraph"/>
+							<Binding Path="YPointList"/>
+							<Binding Path="ZPointList"/>
+						</MultiBinding>
+					</Setter.Value>
+				</Setter>
+			</DataTrigger>
+		</DataTemplate.Triggers>
     </DataTemplate>
 
 
@@ -371,6 +449,7 @@
 	<res:TypedTemplateSelector x:Key="PlaylistTemplateSelector" DefaultTemplate="{StaticResource PlaylistItemUnsupportedTemplate}">
 		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionFile}" Template="{StaticResource PlaylistItemFileTemplate}" />
 		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionEffect}" Template="{StaticResource PlaylistItemEffectTemplate}" />
+		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionPanningAutomation}" Template="{StaticResource PlaylistItemPanningEffectTemplate}" />
 		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionPowerPoint}" Template="{StaticResource PlaylistItemPptCommandTemplate}" />
 		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionComment}" Template="{StaticResource PlaylistItemCommentTemplate}" />
 		<res:TypedTemplateDefinition DataType="{x:Type act:PlayerActionText}" Template="{StaticResource PlaylistItemTextTemplate}" />
@@ -435,7 +514,8 @@
 		<Setter Property="Template" Value="{DynamicResource PlaylistItemContainerTemplate}"/>
 		<Setter Property="BorderBrush" Value="{x:Null}"/>
 		<Setter Property="IsSelectedItem" Value="{Binding IsSelected, RelativeSource={RelativeSource Self}}"/>
-		<Setter Property="DragPositionBrush" Value="{DynamicResource ActionButtonPlainBrush}"/>
+		<Setter Property="IsNextItem" Value="{Binding IsNext}"/>
+		<Setter Property="DragPositionBrush" Value="{DynamicResource SwitchBrush}"/>
 		<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
 		
 		<Style.Triggers>
@@ -461,7 +541,6 @@
 				<RowDefinition Height="Auto"/>
 				<RowDefinition Height="*"/>
 				<RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
 			<TextBlock Style="{DynamicResource ItemHeaderStyle}"
@@ -472,12 +551,16 @@
 			
 			<ScrollViewer Grid.Row="2" Style="{DynamicResource ScrollViewerStyle}"
 						  CanContentScroll="False">
+				<Grid x:Name="PART_AddMarkHost">
 				<StackPanel>
 					<ItemsPresenter Grid.IsSharedSizeScope="True">
 						<ItemsPresenter.InputBindings>
 							<KeyBinding Key="Delete" Command="{StaticResource DeleteFileCommand}" />
 							<KeyBinding Key="Up" Modifiers="Ctrl" Command="{StaticResource ListItemUpCommand}" />
 							<KeyBinding Key="Down" Modifiers="Ctrl" Command="{StaticResource ListItemDownCommand}" />
+							<KeyBinding Key="Up" Modifiers="Ctrl+Shift" Command="{StaticResource AddPlaceBeforeCommand}" />
+							<KeyBinding Key="Down" Modifiers="Ctrl+Shift" Command="{StaticResource AddPlaceAfterCommand}" />
+							<KeyBinding Key="End" Modifiers="Ctrl+Shift" Command="{StaticResource AddPlaceEndCommand}" />
 							<KeyBinding Key="Enter" Command="{StaticResource SetActiveCommand}" />
 							<KeyBinding Key="Space" Command="{StaticResource PlayNextCommand}" />
 							<KeyBinding Key="X" Command="{StaticResource PlayNextCommand}" />
@@ -486,10 +569,8 @@
 							<KeyBinding Key="D" Command="{StaticResource ResumeCommand}" />
 							<KeyBinding Key="R" Command="{StaticResource ResetPlaylistCommand}" />
 							<KeyBinding Key="OemPeriod" Command="{StaticResource AddAutoVolumeCommand}" />
+							<KeyBinding Key="OemComma" Command="{StaticResource AddAutoPanningCommand}" />
 							<KeyBinding Key="OemSemicolon" Command="{StaticResource AddCommentCommand}" />
-							<KeyBinding Key="M" Modifiers="Ctrl" Command="{StaticResource SetPlayFromMarkCommand}" />
-							<KeyBinding Key="M" Modifiers="Shift" Command="{StaticResource RemovePlayFromMarkCommand}" />
-							<KeyBinding Key="M" Modifiers="Ctrl+Shift" Command="{StaticResource RemoveAllPlayFromMarksCommand}" />
 
 							<KeyBinding Key="D1" Command="{StaticResource PlayStopParallelCommand}" CommandParameter="1" />
 							<KeyBinding Key="D2" Command="{StaticResource PlayStopParallelCommand}" CommandParameter="2" />
@@ -516,43 +597,29 @@
 
 					<Border Visibility="{Binding IsDraggingToEnd, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
 							Height="2"
-							Background="{DynamicResource ActionButtonPlainBrush}"/>
+							Background="{DynamicResource SwitchBrush}"/>
 				</StackPanel>
+
+				<!-- The gap where the next add lands: drawn over the rows, moves none of them -->
+				<Canvas x:Name="AddMarkLayer" IsHitTestVisible="False">
+					<Grid Canvas.Top="{Binding AddMarkOffset, RelativeSource={RelativeSource TemplatedParent}}"
+						  Width="{Binding ActualWidth, ElementName=AddMarkLayer}"
+						  Height="10" Margin="0,-5,0,0"
+						  SnapsToDevicePixels="True"
+						  Visibility="{Binding IsAddMarkShown, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibleCollapsedConverter}}">
+
+						<Rectangle Height="2" VerticalAlignment="Center" Fill="{DynamicResource SwitchBrush}"/>
+						<Path HorizontalAlignment="Left" Data="M 0,0 L 7,5 L 0,10 Z"
+							  Fill="{DynamicResource SwitchBrush}" Stroke="{DynamicResource BackgroundBrush}" StrokeThickness="1"/>
+						<Path HorizontalAlignment="Right" Data="M 7,0 L 0,5 L 7,10 Z"
+							  Fill="{DynamicResource SwitchBrush}" Stroke="{DynamicResource BackgroundBrush}" StrokeThickness="1"/>
+					</Grid>
+				</Canvas>
+				</Grid>
 			</ScrollViewer>
 
 			<Rectangle Grid.Row="3" Stroke="{TemplateBinding BorderBrush}"
 					   Height="{Binding BorderThickness.Bottom, RelativeSource={RelativeSource TemplatedParent}}"/>
-
-			<DockPanel Grid.Row="4" LastChildFill="False">
-				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource AddFileButtonImage}"
-						Command="{StaticResource AddFilesCommand}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Add files"/>
-				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource AddEffectButtonImage}"
-						Command="{StaticResource AddAutoVolumeCommand}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Add automation"/>
-				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource AddPptButtonImage}"
-						Command="{StaticResource AddPowerPointCommand}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Add slide control"/>
-				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource AddTextButtonImage}"
-						Command="{StaticResource AddTextCommand}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Add shown text"/>
-				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource AddCommentButtonImage}"
-						Command="{StaticResource AddCommentCommand}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Add comment"/>
-
-                <Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource DeleteButtonImage}"
-						Command="{StaticResource DeleteFileCommand}"
-                        DockPanel.Dock="Right"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Remove selected action"/>
-				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource MoveDownButtonImage}"
-                        DockPanel.Dock="Right"
-						Command="{StaticResource ListItemDownCommand}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Move selected action down"/>
-				<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource MoveUpButtonImage}"
-                        DockPanel.Dock="Right"
-						Command="{StaticResource ListItemUpCommand}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Move selected action up"/>
-            </DockPanel>
         </Grid>
     </ControlTemplate>
 

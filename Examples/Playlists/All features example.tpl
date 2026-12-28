@@ -26,7 +26,7 @@ To start any parallel action, one could:
 - Use the corresponding voice command.</Description>
     </PlayerAction>
     <PlayerAction xsi:type="PlayerActionFile">
-      <IsEnabled>true</IsEnabled>
+      <IsEnabled>false</IsEnabled>
       <Name>Big Ben chime, 5 sec after start</Name>
       <ExecutionType>Parallel</ExecutionType>
       <DelayType>TimedFromStart</DelayType>
@@ -140,7 +140,7 @@ The circle next to the clock indicates available and active effects.</Descriptio
       <DelayReference>LastProducer</DelayReference>
       <DelayBefore>0</DelayBefore>
       <HasDuration>false</HasDuration>
-      <Duration>1000</Duration>
+      <Duration>2000</Duration>
       <OperationType>ChainMultiply</OperationType>
       <EffectTargetMain>All</EffectTargetMain>
       <EffectTargetParallel>All</EffectTargetParallel>
@@ -150,22 +150,65 @@ The circle next to the clock indicates available and active effects.</Descriptio
           <Y>0</Y>
         </AutomationPoint>
         <AutomationPoint>
-          <X>1030</X>
-          <Y>0.09</Y>
+          <X>2000</X>
+          <Y>1</Y>
         </AutomationPoint>
+      </AutomationPointList>
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionComment">
+      <IsEnabled>false</IsEnabled>
+      <Name>Panning effect moves the sound...</Name>
+      <ExecutionType>MainStopPrev</ExecutionType>
+      <DelayType>Manual</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>0</DelayBefore>
+      <HasDuration>false</HasDuration>
+      <Duration>0</Duration>
+      <Description>The panning effect is attached to the same main action and starts with it as well. It moves the sound from the centre to the left, sweeps it to the right and brings it back to the centre in 12 seconds.
+
+A 2D panning effect only moves files that use panning; files fixed to channels or placed by coordinates keep their position.</Description>
+    </PlayerAction>
+    <PlayerAction xsi:type="PlayerActionPanningAutomation">
+      <IsEnabled>true</IsEnabled>
+      <Name>Pan effect</Name>
+      <ExecutionType>MainContinuePrev</ExecutionType>
+      <DelayType>TimedFromStart</DelayType>
+      <DelayReference>LastProducer</DelayReference>
+      <DelayBefore>0</DelayBefore>
+      <HasDuration>false</HasDuration>
+      <Duration>12000</Duration>
+      <OperationType>Assign</OperationType>
+      <EffectTargetMain>All</EffectTargetMain>
+      <EffectTargetParallel>All</EffectTargetParallel>
+      <PositionMode>Balance</PositionMode>
+      <AutomationPointList>
         <AutomationPoint>
-          <X>2390</X>
-          <Y>0.62</Y>
-        </AutomationPoint>
-        <AutomationPoint>
-          <X>3430</X>
+          <X>0</X>
           <Y>0</Y>
         </AutomationPoint>
         <AutomationPoint>
-          <X>4350</X>
-          <Y>0.97</Y>
+          <X>2000</X>
+          <Y>-1</Y>
+        </AutomationPoint>
+        <AutomationPoint>
+          <X>4000</X>
+          <Y>-1</Y>
+        </AutomationPoint>
+        <AutomationPoint>
+          <X>8000</X>
+          <Y>1</Y>
+        </AutomationPoint>
+        <AutomationPoint>
+          <X>10000</X>
+          <Y>1</Y>
+        </AutomationPoint>
+        <AutomationPoint>
+          <X>12000</X>
+          <Y>0</Y>
         </AutomationPoint>
       </AutomationPointList>
+      <YPointList />
+      <ZPointList />
     </PlayerAction>
     <PlayerAction xsi:type="PlayerActionComment">
       <IsEnabled>true</IsEnabled>
@@ -253,9 +296,9 @@ To start any parallel action, one could:
       <IsEnabled>true</IsEnabled>
       <Name>Undiscovered creature</Name>
       <ExecutionType>MainCrossFade</ExecutionType>
-      <DelayType>TimedFromStart</DelayType>
+      <DelayType>TimedBeforeEnd</DelayType>
       <DelayReference>LastProducer</DelayReference>
-      <DelayBefore>7000</DelayBefore>
+      <DelayBefore>15000</DelayBefore>
       <HasDuration>true</HasDuration>
       <Duration>182126</Duration>
       <FileToPlay>../Source files/danosongs.com-undiscovered-creature-instr.mp3</FileToPlay>

@@ -49,7 +49,7 @@ Public Class AudioPlaybackInfo
             Return mVolume
         End Get
         Set(value As Single)
-            SetField(mVolume, value, NameOf(Volume))
+            SetField(mVolume, value, Function() Volume)
         End Set
     End Property
 
@@ -89,7 +89,7 @@ Public Class AudioPlaybackInfo
             Return mPanning
         End Get
         Set(value As Single)
-            SetField(mPanning, value, NameOf(Panning))
+            SetField(mPanning, value, Function() Panning)
         End Set
     End Property
 
@@ -147,9 +147,38 @@ Public Class AudioPlaybackInfo
 #End Region
 
 
+#Region " GlideMilliseconds property "
+
+    ''' <summary>
+    ''' How long the changes made now glide [ms]: an update of a running effect glides until the next one comes;
+    ''' 0: the configured blend of a start or a manual change.
+    ''' </summary>
+    ''' <remarks>Set before the change it belongs to; a change of it alone is not announced.</remarks>
+    Public Property GlideMilliseconds As Integer
+
+#End Region
+
+
 #Region " CoefficientGenerator property "
 
+    Private mCoefficientGenerator As ICoefficientGenerator
+
+
+    ''' <summary>
+    ''' The generator of the coefficients for the current settings.
+    ''' </summary>
+    ''' <remarks>
+    ''' A new generator (for any change of the playback information, the links or the outputs) is announced,
+    ''' so every output of the file takes the new coefficients.
+    ''' </remarks>
     Public Property CoefficientGenerator As ICoefficientGenerator
+        Get
+            Return mCoefficientGenerator
+        End Get
+        Set(value As ICoefficientGenerator)
+            SetField(mCoefficientGenerator, value, Function() CoefficientGenerator)
+        End Set
+    End Property
 
 #End Region
 

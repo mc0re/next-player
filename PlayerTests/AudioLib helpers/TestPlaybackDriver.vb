@@ -30,6 +30,20 @@ Friend Class TestPlaybackDriver
     ''' </summary>
     Private mIsChangePending As Boolean
 
+
+    ''' <summary>
+    ''' Producers whose start failed during <see cref="Process"/>; the library hears of them after its tick, as
+    ''' <see cref="AudioManager"/> posts them.
+    ''' </summary>
+    Private ReadOnly mFailedStarts As New List(Of ISoundProducer)()
+
+
+    ''' <summary>
+    ''' Producers that ended during a library call or a <see cref="Process"/>; the library hears of them afterwards, as
+    ''' <see cref="AudioManager"/> gives an end to the library as an operation of its own.
+    ''' </summary>
+    Private ReadOnly mEnded As New List(Of ISoundProducer)()
+
 #End Region
 
 
@@ -73,6 +87,14 @@ Friend Class TestPlaybackDriver
     ''' </summary>
     Public ReadOnly Property StatusReports As New List(Of String)()
 
+
+    ''' <summary>
+    ''' Whether the tick that follows a call runs before its actions are applied: the order the real worker often
+    ''' takes, since <see cref="AudioManager"/> queues that tick at once while the UI thread applies the batch later.
+    ''' False (the default): the actions are applied first.
+    ''' </summary>
+    Public Property IsTickFirst As Boolean
+
 #End Region
 
 
@@ -95,8 +117,10 @@ Friend Class TestPlaybackDriver
     ''' <summary>
     ''' A start by the operator's command, "Next" unless given.
     ''' </summary>
+    ''' <remarks>As <see cref="AudioManager.Play"/>: an edit not yet given to the library is given first.</remarks>
     Public Sub Play(act As IPlayerAction, interrupt As ExecutionTypes, Optional command As ManualStarts = ManualStarts.PlayNext)
-        Process(Library.Play(act, interrupt, command))
+        EditsDone()
+        Process(Library.Play(act, interrupt, command, GetMark(act)))
     End Sub
 
 
@@ -104,8 +128,9 @@ Friend Class TestPlaybackDriver
     ''' As <see cref="AudioManager.Restart"/> ("Again"): stop the item, then start it by hand.
     ''' </summary>
     Public Sub Restart(act As IPlayerAction, interrupt As ExecutionTypes)
+        EditsDone()
         Process(Library.StopSingle(act))
-        Process(Library.Play(act, interrupt, ManualStarts.PlayAgain))
+        Process(Library.Play(act, interrupt, ManualStarts.PlayAgain, GetMark(act)))
     End Sub
 
 
@@ -114,13 +139,21 @@ Friend Class TestPlaybackDriver
     End Sub
 
 
+    ''' <summary>
+    ''' As <see cref="AudioManager.Reset"/>: stop everything, without a tick.
+    ''' </summary>
+    Public Sub Reset()
+        Process(Library.Reset(), False)
+    End Sub
+
+
     Public Sub PauseAll()
         Process(Library.PauseAll())
     End Sub
 
 
-    Public Sub ResumeMain()
-        Process(Library.ResumeMain())
+    Public Sub ResumeAll()
+        Process(Library.ResumeAll())
     End Sub
 
 
@@ -145,6 +178,7 @@ Friend Class TestPlaybackDriver
     ''' </summary>
     Public Sub ReachEnd(prod As TestPlayerProducer)
         prod.ReachEnd()
+        ProcessEnds()
     End Sub
 
 
@@ -166,6 +200,7 @@ Friend Class TestPlaybackDriver
     ''' <summary>
     ''' A tick of the playback timer.
     ''' </summary>
+    ''' <remarks>An end raised meanwhile (an effect that stops its targets) is passed to the library after the tick.</remarks>
     Public Sub Tick(stepMs As Double)
         Dim res = Library.AdvancePlaylistTime(stepMs)
 
@@ -173,9 +208,11 @@ Friend Class TestPlaybackDriver
             StatusReports.Add(DescribeStatus())
         End If
 
-        If Not res.HasActions Then Return
+        If res.HasActions Then
+            Process(res.Actions)
+        End If
 
-        Process(res.Actions)
+        ProcessEnds()
     End Sub
 
 #End Region
@@ -196,6 +233,16 @@ Friend Class TestPlaybackDriver
 
         mIsChangePending = False
         Process(Library.PlaylistChanged(Snapshot()), False)
+    End Sub
+
+
+    ''' <summary>
+    ''' The test has set the targets of an effect by hand: give the library a snapshot, as the edit that arranges the
+    ''' structure would (a change of the targets raises no list event).
+    ''' </summary>
+    Public Sub TargetsChanged()
+        mIsChangePending = True
+        EditsDone()
     End Sub
 
 #End Region
@@ -225,7 +272,12 @@ Friend Class TestPlaybackDriver
 
 
     Private Sub EndReachedHandler(sender As ISoundProducer)
-        Process(Library.NotifyEndReached(sender))
+        mEnded.Add(sender)
+    End Sub
+
+
+    Private Sub StartFailedHandler(sender As ISoundProducer)
+        mFailedStarts.Add(sender)
     End Sub
 
 #End Region
@@ -234,9 +286,16 @@ Friend Class TestPlaybackDriver
 #Region " Utility "
 
     ''' <summary>
-    ''' What <see cref="AudioManager"/>.ProcessActions does, followed by its immediate tick.
+    ''' What <see cref="AudioManager"/>.ProcessActions does, in one of the two orders the real worker takes: apply,
+    ''' tick, report the starts; or, when <see cref="IsTickFirst"/>, tick, apply, report. The manager queues its
+    ''' immediate tick before the report of the starts, so the report never comes before that tick. A failed start and
+    ''' an end raised meanwhile are passed to the library after that.
     ''' </summary>
     Private Sub Process(actions As AudioActions, Optional withTick As Boolean = True)
+        If withTick AndAlso IsTickFirst Then
+            Tick(0)
+        End If
+
         For Each act In actions.Pausing
             act.Stop(True)
         Next
@@ -280,17 +339,51 @@ Friend Class TestPlaybackDriver
             act.Start()
         Next
 
-        If withTick Then
+        If withTick AndAlso Not IsTickFirst Then
             Tick(0)
         End If
+
+        If actions.StartNumbers.Any() Then
+            Library.ActionsStarted(actions.StartNumbers)
+        End If
+
+        Dim failed = mFailedStarts.ToList()
+        mFailedStarts.Clear()
+
+        For Each prod In failed
+            Process(Library.NotifyStartFailed(prod))
+        Next
+
+        ProcessEnds()
     End Sub
 
 
     ''' <summary>
-    ''' The list as <see cref="AudioManager"/> passes it: a copy taken after the edit.
+    ''' Give the ends noted meanwhile to the library, one after the other.
     ''' </summary>
-    Private Function Snapshot() As IReadOnlyList(Of IPlayerAction)
-        Return mList.Items.Cast(Of IPlayerAction)().ToList()
+    Private Sub ProcessEnds()
+        Dim ended = mEnded.ToList()
+        mEnded.Clear()
+
+        For Each prod In ended
+            Process(Library.NotifyEndReached(prod))
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' The list as <see cref="AudioManager"/> passes it: a copy with the values of the items, taken after the edit.
+    ''' </summary>
+    Private Function Snapshot() As PlaylistSnapshot
+        Return PlaylistSnapshot.Take(mList.Items.Cast(Of IPlayerAction)())
+    End Function
+
+
+    ''' <summary>
+    ''' The "play from here" mark of an item as <see cref="AudioManager.Play"/> reads it with the command.
+    ''' </summary>
+    Private Shared Function GetMark(act As IPlayerAction) As TimeSpan?
+        Return TryCast(act, ISoundProducer)?.UsablePlayFromPosition
     End Function
 
 
@@ -305,7 +398,7 @@ Friend Class TestPlaybackDriver
 
 
     ''' <summary>
-    ''' Listen to a producer's seeks and end, once.
+    ''' Listen to a producer's seeks, end and failed start, once.
     ''' </summary>
     Private Sub Watch(act As ISoundProducer)
         Dim prod = TryCast(act, TestPlayerProducer)
@@ -314,6 +407,7 @@ Friend Class TestPlaybackDriver
         mProducers.Add(prod)
         AddHandler prod.PositionChanged, AddressOf PositionChangedHandler
         AddHandler prod.EndReached, AddressOf EndReachedHandler
+        AddHandler prod.StartFailed, AddressOf StartFailedHandler
     End Sub
 
 #End Region

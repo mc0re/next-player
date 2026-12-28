@@ -5,7 +5,7 @@ Imports System.IO
 Imports System.Reflection
 Imports System.Threading
 Imports System.Windows.Controls.Primitives
-Imports System.Xml.Serialization
+Imports System.Windows.Threading
 Imports AudioChannelLibrary
 Imports AudioPlayerLibrary
 Imports Common
@@ -37,6 +37,12 @@ Class PlayerWindow
 
     Private Shared ReadOnly mVoiceRecognitionCulture As New CultureInfo("en-GB")
 
+
+    ''' <summary>
+    ''' How long the playlist marks the default place after a key or a voice command changed it.
+    ''' </summary>
+    Private Shared ReadOnly AddMarkAfterChange As TimeSpan = TimeSpan.FromSeconds(2)
+
 #End Region
 
 
@@ -67,6 +73,12 @@ Class PlayerWindow
     ''' Keeps the computer and the display awake while the playlist clock runs.
     ''' </summary>
     Private ReadOnly mKeepAwake As New PlaybackKeepAwake(New PowerRequest())
+
+
+    ''' <summary>
+    ''' Runs while the playlist marks the default place after a change by key or voice.
+    ''' </summary>
+    Private WithEvents mAddMarkTimer As New DispatcherTimer() With {.Interval = AddMarkAfterChange}
 
 
     ''' <summary>
@@ -122,6 +134,7 @@ Class PlayerWindow
         this.mActionList = value
         this.mAudioMgr.SetPlaylist(value)
         this.mVoiceControl?.Restart(value.MaxParallels, value.Items.Count)
+        this.Dispatcher.BeginInvoke(New Action(AddressOf this.UpdateAddPlacement))
     End Sub
 
 
@@ -393,6 +406,35 @@ Class PlayerWindow
 #End Region
 
 
+#Region " AddPlacement read-only property "
+
+    Private WithEvents mAddPlacement As New AddPlacement()
+
+
+    ''' <summary>
+    ''' Where added actions land: the default place and the insert index of each place for the selection.
+    ''' </summary>
+    Public ReadOnly Property AddPlacement As AddPlacement
+        Get
+            Return mAddPlacement
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' Store a new default place in the settings; move the mark of the next add.
+    ''' </summary>
+    Private Sub AddPlacementChangedHandler(sender As Object, args As PropertyChangedEventArgs) Handles mAddPlacement.PropertyChanged
+        If args.PropertyName = NameOf(AddPlacement.DefaultPlace) Then
+            AppConfiguration.Instance.AddPlace = mAddPlacement.DefaultPlace
+        End If
+
+        UpdateAddMark()
+    End Sub
+
+#End Region
+
+
 #Region " MessageLog property "
 
     Private mMessageLog As IMessageLog
@@ -433,6 +475,9 @@ Class PlayerWindow
         InterfaceMapper.SetInstance(Of ITimeService)(New TimeService())
         InterfaceMapper.SetInstance(Of IEffectGenerator)(New EffectGenerator())
 
+        ' The place of new actions is stored per computer
+        mAddPlacement.DefaultPlace = AppConfiguration.Instance.AddPlace
+
         ' Initialize audio library
         mAudioMgr = New AudioManager(AppConfiguration.Instance.PlaybackTick, ActionList)
 
@@ -462,13 +507,25 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Start speech recognition engine.
-    ''' Load last file.
+    ''' Set the culture of the speech recognition; load the last playlist after the first frame.
     ''' </summary>
+    ''' <remarks>
+    ''' <c>Loaded</c> is raised before the first frame is rendered. At Background priority the loading follows the
+    ''' rendering and <c>ContentRendered</c> (<c>WindowFrame</c> shows the window there), and it also runs when the
+    ''' window starts minimized and renders nothing.
+    ''' </remarks>
     Private Sub LoadedHandler() Handles Me.Loaded
         Thread.CurrentThread.CurrentCulture = mVoiceRecognitionCulture
         Thread.CurrentThread.CurrentUICulture = mVoiceRecognitionCulture
 
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, New Action(AddressOf LoadStartPlaylist))
+    End Sub
+
+
+    ''' <summary>
+    ''' Load the last file or the one on the command line, and start the speech recognition engine.
+    ''' </summary>
+    Private Sub LoadStartPlaylist()
         Dim fileToOpen = AppConfiguration.Instance.LastPlaylistFile
 
         Dim cmdArgs = Environment.GetCommandLineArgs().Skip(1).ToList()
@@ -498,19 +555,54 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Clean-up.
+    ''' Clean-up: each step runs even when one before it failed.
     ''' </summary>
-    Private Sub OnWindowClosing() Handles Me.Closing
-        SaveSilentlyOrAsk(True)
+    ''' <remarks>
+    ''' The note about unexpected errors comes last, so that it counts the errors of the clean-up; the sound has
+    ''' stopped by then. The save is only queued here: for a playlist without a file its "Save As" dialog opens
+    ''' inside the note's message loop. An open settings window with unsaved skin edits asks first; its "Cancel" keeps
+    ''' the player open.
+    ''' </remarks>
+    Private Sub OnWindowClosing(sender As Object, args As CancelEventArgs) Handles Me.Closing
+        If Not mDialogWindows.OfType(Of SettingsWindow)().ToList().All(Function(w) w.ResolveSkinChanges()) Then
+            args.Cancel = True
+            Return
+        End If
 
-        AppConfiguration.Instance.SaveSettings()
-        mVoiceControl.StopListening()
-        mVoiceControl.Dispose()
-        mAudioMgr.Reset()
-        mKeepAwake.Dispose()
-        InterfaceMapper.GetImplementation(Of IDurationPlayer)().Dispose()
-        DurationLibrary.Shutdown()
-        WaveformStorage.Cleanup()
+        RunClosingStep(NameOf(SaveSilentlyOrAsk), Sub() SaveSilentlyOrAsk(True))
+        RunClosingStep(NameOf(AppConfiguration.SaveSettings), Sub() AppConfiguration.Instance.SaveSettings())
+        RunClosingStep(NameOf(mVoiceControl.StopListening), Sub() mVoiceControl.StopListening())
+        RunClosingStep(NameOf(mVoiceControl), Sub() mVoiceControl.Dispose())
+        RunClosingStep(NameOf(mAudioMgr.Reset), Sub() mAudioMgr.Reset())
+        RunClosingStep(NameOf(mKeepAwake), Sub() mKeepAwake.Dispose())
+        RunClosingStep(NameOf(IDurationPlayer), Sub() InterfaceMapper.GetImplementation(Of IDurationPlayer)().Dispose())
+        RunClosingStep(NameOf(DurationLibrary.Shutdown), Sub() DurationLibrary.Shutdown())
+        RunClosingStep(NameOf(WaveformStorage.Cleanup), Sub() WaveformStorage.Cleanup())
+        RunClosingStep(NameOf(ShowUnexpectedErrors), AddressOf ShowUnexpectedErrors)
+    End Sub
+
+
+    ''' <summary>
+    ''' Run one step of the clean-up; an error is reported as unexpected and does not stop the close.
+    ''' </summary>
+    Private Shared Sub RunClosingStep(stepName As String, closingStep As Action)
+        Try
+            closingStep()
+        Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
+            TryCast(Application.Current, Application)?.ReportUnexpectedError(ex, $"Closing, {stepName}")
+        End Try
+    End Sub
+
+
+    ''' <summary>
+    ''' Tell the user about the unexpected errors of this session, if there were any.
+    ''' </summary>
+    Private Sub ShowUnexpectedErrors()
+        Dim app = TryCast(Application.Current, Application)
+        If app Is Nothing OrElse Not app.UnexpectedErrors.HasErrors Then Return
+
+        MessageBox.Show(Me, app.UnexpectedErrors.GetClosingText(app.GetLogFile()), AppConfiguration.AppName,
+                        MessageBoxButton.OK, MessageBoxImage.Warning)
     End Sub
 
 #End Region
@@ -661,11 +753,8 @@ Class PlayerWindow
 
             Using writer = File.Open(fileName, FileMode.Create, FileAccess.Write)
                 ActionList.Save(writer, fileName)
-
-                If IsListModified Then
-                    IsListModified = False
-                    mLogger.Information($"Saved playlist '{fileName}'.")
-                End If
+                IsListModified = False
+                mLogger.Information($"Saved playlist '{fileName}', {ActionList.Items.Count} items.")
 
                 Return True
             End Using
@@ -739,7 +828,7 @@ Class PlayerWindow
     ''' </remarks>
     Private Sub ActionListPropertyChangedHandler(sender As Object, args As PropertyChangedEventArgs) Handles mActionList.PropertyChanged
         Dim pargs = CType(args, PlayerNotifyPropertyChangedEventArgs)
-        If pargs.PropInfo.CustomAttributes.OfType(Of XmlIgnoreAttribute)().Any() Then Return
+        If Not PlayerActionCollection.CanAffectXml(pargs) Then Return
 
         Dispatcher.BeginInvoke(Sub()
                                    If My.Settings.SavePlaylistOnChange Then
@@ -778,6 +867,8 @@ Class PlayerWindow
                 If pargs.ChangedProperty?.Name = NameOf(PlayerAction.HasPlayFromPosition) Then
                     CommandManager.InvalidateRequerySuggested()
                 End If
+
+                UpdateAddPlacement()
             End Sub)
     End Sub
 
@@ -799,40 +890,133 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Returns Trus if the list was modified.
+    ''' Ask for audio files and add them as one block, in the dialog's order.
     ''' </summary>
-    Private Function AddFilesToPlaylist() As Boolean
+    ''' <param name="parameter">The add command's parameter: an <see cref="AddPlaces"/> or Nothing</param>
+    Private Sub AddFilesToPlaylist(parameter As Object)
+        CloseAddFlyouts()
+
         Dim dlg As New Microsoft.Win32.OpenFileDialog() With {
             .DefaultExt = AudiofileDefaultExtension,
             .Filter = AudiofileExtensionFilter,
             .Multiselect = True
         }
 
-        ' Show open file dialog box 
+        ' Show open file dialog box
         Dim result? As Boolean = dlg.ShowDialog()
 
-        ' Process open file dialog box results 
-        If result <> True Then Return False
+        ' Process open file dialog box results
+        If result <> True Then
+            SetPlaylistInFocus()
+            Return
+        End If
 
-        Dim curIdx = Playlist.SelectedIndex
+        Dim actions = (From fileName In dlg.FileNames Select New PlayerActionFile(fileName)).ToArray()
 
-        For Each act In From fileName In dlg.FileNames Select New PlayerActionFile(fileName)
+        For Each act In actions
             act.AfterLoad(String.Empty)
-            AddItemToList(curIdx, act)
-            mLogger.Information($"Added file item '{act.FileToPlay} at index {curIdx}'.")
-            curIdx += 1
         Next
 
-        Return True
+        AddActionsToPlaylist(parameter, actions)
+    End Sub
+
+
+    ''' <summary>
+    ''' Add the actions as one block at the place named by the parameter or at the default place; the last one is
+    ''' selected, focused and brought into view.
+    ''' </summary>
+    ''' <param name="parameter">The add command's parameter: an <see cref="AddPlaces"/> or Nothing</param>
+    Private Sub AddActionsToPlaylist(parameter As Object, ParamArray actions() As PlayerAction)
+        CloseAddFlyouts()
+
+        Dim lastIdx = mAddPlacement.Insert(ActionList.Items, actions, parameter, Playlist.SelectedIndex)
+        If lastIdx < 0 Then Return
+
+        Dim firstIdx = lastIdx - actions.Length + 1
+
+        For i = 0 To actions.Length - 1
+            mLogger.Information($"Added item '{actions(i).Name}' at index {firstIdx + i}.")
+        Next
+
+        Dim lastAction = actions.Last()
+        Playlist.SelectedItem = lastAction
+
+        ' The new row has no container before the next layout
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded,
+                               New Action(Sub()
+                                              Playlist.BringItemToView(lastAction)
+                                              SetPlaylistInFocus()
+                                          End Sub))
+
+        If Not My.Settings.SavePlaylistOnChange Then
+            IsListModified = True
+        End If
+    End Sub
+
+
+    ''' <summary>
+    ''' Close the flyouts of the add bar: an add by key or voice closes an open one.
+    ''' </summary>
+    Private Sub CloseAddFlyouts()
+        For Each btn In GetAddFlyoutButtons()
+            btn.CloseFlyout()
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' The group buttons of the add bar; empty before the window's content is created.
+    ''' </summary>
+    Private Function GetAddFlyoutButtons() As IEnumerable(Of AddFlyoutButton)
+        If AddCommentButton Is Nothing Then Return Enumerable.Empty(Of AddFlyoutButton)()
+
+        Return {AddMediaButton, AddEffectButton, AddCommentButton}
     End Function
 
 
     ''' <summary>
-    ''' Add a simple action to the playlist.
+    ''' Mark in the playlist where the next add lands: while a flyout is open (the place under the pointer or the
+    ''' keyboard cursor, else the default place), while a group button shows its tool tip or has the keyboard focus,
+    ''' and for a moment after a key or a voice command changed the default place.
     ''' </summary>
-    Private Sub AddActionToPlaylist(action As PlayerAction)
-        AddItemToList(Playlist.SelectedIndex, action)
-        mLogger.Information($"Added item '{action.Name} at index {Playlist.SelectedIndex}'.")
+    Private Sub UpdateAddMark()
+        If Playlist Is Nothing Then Return
+
+        Dim buttons = GetAddFlyoutButtons().ToList()
+        Dim openButton = buttons.FirstOrDefault(Function(b) b.IsFlyoutOpen)
+        Dim markIndex = -1
+
+        If openButton IsNot Nothing Then
+            markIndex = mAddPlacement.GetIndex(openButton.PreviewParameter)
+        ElseIf mAddMarkTimer.IsEnabled OrElse buttons.Any(Function(b) b.IsHinting) Then
+            markIndex = mAddPlacement.DefaultIndex
+        End If
+
+        Playlist.AddMarkIndex = markIndex
+    End Sub
+
+
+    ''' <summary>
+    ''' An add command can execute unless it names "before" or "after" while nothing is selected.
+    ''' </summary>
+    Private Sub AddCommandCanExecute(args As CanExecuteRoutedEventArgs)
+        args.CanExecute = AddPlacement.CanAdd(args.Parameter, Playlist.SelectedIndex, ActionList.Items.Count)
+    End Sub
+
+
+    ''' <summary>
+    ''' Give the placement the selected index and the length of the list.
+    ''' </summary>
+    Private Sub UpdateAddPlacement()
+        If Playlist Is Nothing Then Return
+
+        Dim hadSelection = mAddPlacement.HasSelection
+        mAddPlacement.Update(Playlist.SelectedIndex, ActionList.Items.Count)
+
+        ' A selection changed by voice or UI Automation comes without input: "before" and "after" follow it at once
+        If mAddPlacement.HasSelection <> hadSelection Then
+            CommandManager.InvalidateRequerySuggested()
+        End If
     End Sub
 
 #End Region
@@ -855,9 +1039,10 @@ Class PlayerWindow
         Dim delNames = String.Join(vbCrLf, From di In delList Select di.Name)
         Dim str = String.Format("Delete this action?{0}{0}{1}", vbCrLf, delNames)
 
-        If MessageBox.Show(str, AppConfiguration.AppName, MessageBoxButton.YesNo) <> MessageBoxResult.Yes Then
-            Return
-        End If
+        ' "No" is the default: Space (the "Next" key) and Enter must not delete during a show
+        Dim result = MessageBox.Show(str, AppConfiguration.AppName, MessageBoxButton.YesNo, MessageBoxImage.None,
+                                     MessageBoxResult.No)
+        If result <> MessageBoxResult.Yes Then Return
 
         For Each delElem In delList
             ActionList.Items.Remove(delElem)
@@ -877,24 +1062,36 @@ Class PlayerWindow
     Private Sub ListItemUpCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim curIdx = Playlist.SelectedIndex
         If curIdx > 0 Then
-            Dim elem = ActionList.Items(curIdx)
-            ActionList.Items.RemoveAt(curIdx)
-            ActionList.Items.Insert(curIdx - 1, elem)
-            Playlist.SelectedIndex = curIdx - 1
-            mLogger.Information($"Moved item '{elem.Name}' from index {curIdx} to {curIdx - 1}.")
+            MoveListItem(curIdx, curIdx - 1)
         End If
     End Sub
 
 
     Private Sub ListItemDownCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim curIdx = Playlist.SelectedIndex
-        If curIdx < ActionList.Items.Count - 1 Then
-            Dim elem = ActionList.Items(curIdx)
-            ActionList.Items.RemoveAt(curIdx)
-            ActionList.Items.Insert(curIdx + 1, elem)
-            Playlist.SelectedIndex = curIdx + 1
-            mLogger.Information($"Moved item '{elem.Name}' from index {curIdx} to {curIdx + 1}.")
+        If curIdx >= 0 AndAlso curIdx < ActionList.Items.Count - 1 Then
+            MoveListItem(curIdx, curIdx + 1)
         End If
+    End Sub
+
+
+    ''' <summary>
+    ''' Move an action of the playlist and select it. The action is put back even when a listener of the removal fails,
+    ''' so that the automatic save cannot write the list without it.
+    ''' </summary>
+    Private Sub MoveListItem(fromIdx As Integer, toIdx As Integer)
+        Dim elem = ActionList.Items(fromIdx)
+
+        Try
+            ActionList.Items.RemoveAt(fromIdx)
+        Finally
+            If Not ActionList.Items.Contains(elem) Then
+                ActionList.Items.Insert(toIdx, elem)
+            End If
+        End Try
+
+        Playlist.SelectedIndex = toIdx
+        mLogger.Information($"Moved item '{elem.Name}' from index {fromIdx} to {toIdx}.")
     End Sub
 
 
@@ -942,70 +1139,107 @@ Class PlayerWindow
 #Region " Playlist modification commands: add elements "
 
     Private Sub AddFilesCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = True
+        AddCommandCanExecute(args)
     End Sub
 
 
     Private Sub AddFilesCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        If AddFilesToPlaylist() AndAlso Not My.Settings.SavePlaylistOnChange Then
-            IsListModified = True
-        End If
+        AddFilesToPlaylist(args.Parameter)
     End Sub
 
 
     Private Sub AddAutoVolumeCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = True
+        AddCommandCanExecute(args)
     End Sub
 
 
     Private Sub AddAutoVolumeCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        AddActionToPlaylist(New PlayerActionEffect(GeneratedVolumeAutomationTypes.FadeOut))
+        AddActionsToPlaylist(args.Parameter, New PlayerActionEffect(GeneratedVolumeAutomationTypes.FadeOut))
+    End Sub
 
-        If Not My.Settings.SavePlaylistOnChange Then
-            IsListModified = True
-        End If
+
+    Private Sub AddAutoPanningCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
+        AddCommandCanExecute(args)
+    End Sub
+
+
+    Private Sub AddAutoPanningCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        AddActionsToPlaylist(args.Parameter, PlayerActionPanningAutomation.CreateDefault())
     End Sub
 
 
     Private Sub AddPowerPointCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = True
+        AddCommandCanExecute(args)
     End Sub
 
 
     Private Sub AddPowerPointCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        AddActionToPlaylist(New PlayerActionPowerPoint())
-
-        If Not My.Settings.SavePlaylistOnChange Then
-            IsListModified = True
-        End If
+        AddActionsToPlaylist(args.Parameter, New PlayerActionPowerPoint())
     End Sub
 
 
     Private Sub AddTextCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = True
+        AddCommandCanExecute(args)
     End Sub
 
 
     Private Sub AddTextCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        AddActionToPlaylist(New PlayerActionText())
-
-        If Not My.Settings.SavePlaylistOnChange Then
-            IsListModified = True
-        End If
+        AddActionsToPlaylist(args.Parameter, New PlayerActionText())
     End Sub
 
 
     Private Sub AddCommentCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = True
+        AddCommandCanExecute(args)
     End Sub
 
 
     Private Sub AddCommentCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        AddActionToPlaylist(New PlayerActionComment())
+        AddActionsToPlaylist(args.Parameter, New PlayerActionComment())
+    End Sub
 
-        If Not My.Settings.SavePlaylistOnChange Then
-            IsListModified = True
-        End If
+
+    Private Sub AddPlaceBeforeCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        SetDefaultAddPlace(AddPlaces.Before, CommandMessages.AddPlaceBefore)
+    End Sub
+
+
+    Private Sub AddPlaceAfterCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        SetDefaultAddPlace(AddPlaces.After, CommandMessages.AddPlaceAfter)
+    End Sub
+
+
+    Private Sub AddPlaceEndCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        SetDefaultAddPlace(AddPlaces.End, CommandMessages.AddPlaceEnd)
+    End Sub
+
+
+    ''' <summary>
+    ''' Set the default place of new actions (key or voice), answer by speech and return to the playlist.
+    ''' </summary>
+    Private Sub SetDefaultAddPlace(place As AddPlaces, message As CommandMessages)
+        mAddPlacement.DefaultPlace = place
+        mLogger.Information($"New actions go to place {place}.")
+        MessageLog.LogCommandExecuted(message)
+        SetPlaylistInFocus()
+
+        ' The visible answer: the mark at the new place for a moment
+        mAddMarkTimer.Stop()
+        mAddMarkTimer.Start()
+        UpdateAddMark()
+    End Sub
+
+
+    ''' <summary>
+    ''' A flyout of the add bar opened, closed, previews another place, or a group button shows its tool tip.
+    ''' </summary>
+    Private Sub AddFlyoutStateChangedHandler(sender As Object, args As RoutedEventArgs)
+        UpdateAddMark()
+    End Sub
+
+
+    Private Sub AddMarkTimerTickHandler(sender As Object, args As EventArgs) Handles mAddMarkTimer.Tick
+        mAddMarkTimer.Stop()
+        UpdateAddMark()
     End Sub
 
 #End Region
@@ -1038,28 +1272,28 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Sink all volumes but selected, effectively making the current action relatively louder.
+    ''' Make the selected action louder against all the others by one step (raise it, or lower the others).
     ''' </summary>
     Private Sub RelativeVolumeUpCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        Dim curAct = GetSelectedItem(Of IPlayerAction)(Playlist.SelectedItem)
+        Dim curAct = GetSelectedItem(Of PlayerAction)(Playlist.SelectedItem)
         If curAct Is Nothing Then Return
 
-        For Each act In Playlist.Items.OfType(Of IPlayerAction)().Where(Function(a) a IsNot curAct)
-            act.ModifyVolume(-AppConfiguration.Instance.VolumeStep)
-        Next
+        Dim relVol As New RelativeVolume(curAct, Playlist.Items.OfType(Of PlayerAction)())
+        relVol.StepUp(AppConfiguration.Instance.VolumeStep)
+        MessageLog.LogCommandExecuted(CommandMessages.RelativeVolumeSet, relVol.SelectedFactor, relVol.OthersFactor)
     End Sub
 
 
     ''' <summary>
-    ''' Raise all volumes but selected, effectively making the current action relatively softer.
+    ''' Make the selected action softer against all the others by one step (raise the others, or lower it).
     ''' </summary>
     Private Sub RelativeVolumeDownCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        Dim curAct = GetSelectedItem(Of IPlayerAction)(Playlist.SelectedItem)
+        Dim curAct = GetSelectedItem(Of PlayerAction)(Playlist.SelectedItem)
         If curAct Is Nothing Then Return
 
-        For Each act In Playlist.Items.OfType(Of IPlayerAction)().Where(Function(a) a IsNot curAct)
-            act.ModifyVolume(AppConfiguration.Instance.VolumeStep)
-        Next
+        Dim relVol As New RelativeVolume(curAct, Playlist.Items.OfType(Of PlayerAction)())
+        relVol.StepDown(AppConfiguration.Instance.VolumeStep)
+        MessageLog.LogCommandExecuted(CommandMessages.RelativeVolumeSet, relVol.SelectedFactor, relVol.OthersFactor)
     End Sub
 
 
@@ -1124,9 +1358,7 @@ Class PlayerWindow
         Dim item = GetSelectedItem(Of PlayerActionFile)(Playlist.SelectedItem)
         If item Is Nothing Then Return
 
-        item.SoundPositionMode = SoundPositionModes.Panning
-        item.Balance -= AppConfiguration.Instance.PanningStep
-        MessageLog.LogCommandExecuted(CommandMessages.PanningSet, item.Balance)
+        StepBalance(item, -AppConfiguration.Instance.PanningStep)
     End Sub
 
 
@@ -1137,8 +1369,17 @@ Class PlayerWindow
         Dim item = GetSelectedItem(Of PlayerActionFile)(Playlist.SelectedItem)
         If item Is Nothing Then Return
 
+        StepBalance(item, AppConfiguration.Instance.PanningStep)
+    End Sub
+
+
+    ''' <summary>
+    ''' Switch the file to panning and move its balance by the step, stopping at full left and full right (a saved
+    ''' balance outside them is brought in).
+    ''' </summary>
+    Private Sub StepBalance(item As PlayerActionFile, delta As Double)
         item.SoundPositionMode = SoundPositionModes.Panning
-        item.Balance += AppConfiguration.Instance.PanningStep
+        item.Balance = RangeLimitConverter.Limit(item.Balance + delta, -1, 1)
         MessageLog.LogCommandExecuted(CommandMessages.PanningSet, item.Balance)
     End Sub
 
@@ -1255,7 +1496,7 @@ Class PlayerWindow
 
 
     Private Sub HasNextActionCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = NextAction IsNot Nothing OrElse ActionList.GlobalParallelList.Any()
+        args.CanExecute = NextAction IsNot Nothing
     End Sub
 
 
@@ -1295,6 +1536,7 @@ Class PlayerWindow
     Private Sub SetNextCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim item = CType(Playlist.SelectedItem, PlayerAction)
         NextAction = item
+        mAudioMgr.SetNextAction(item)
     End Sub
 
 
@@ -1322,23 +1564,29 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Handle inserts from drag-and-drop.
+    ''' Handle inserts from drag-and-drop. A moved action is put back even when a listener of its removal fails, so that
+    ''' the automatic save cannot write the list without it.
     ''' </summary>
     Private Sub InsertItemHandler(sender As Object, args As InsertItemsEventArgs) Handles Playlist.InsertItems
         Dim idx = args.InsertIndex
 
         For Each item In args.ItemList
-            If ActionList.Items.Contains(item) Then
-                ' Move - delete it first
-                Dim fromIdx = ActionList.Items.IndexOf(item)
-                ActionList.Items.RemoveAt(fromIdx)
-
-                If fromIdx < idx Then
-                    idx -= 1
-                End If
+            Dim fromIdx = ActionList.Items.IndexOf(item)
+            If fromIdx >= 0 AndAlso fromIdx < idx Then
+                idx -= 1
             End If
 
-            AddItemToList(idx, item)
+            Try
+                If fromIdx >= 0 Then
+                    ' Move - delete it first
+                    ActionList.Items.RemoveAt(fromIdx)
+                End If
+            Finally
+                If Not ActionList.Items.Contains(item) Then
+                    AddItemToList(idx, item)
+                End If
+            End Try
+
             ' Index -1 shall stay -1
             If idx >= 0 Then idx += 1
         Next
@@ -1356,6 +1604,8 @@ Class PlayerWindow
         Else
             ActionControl.Action = args.AddedItems.OfType(Of PlayerAction)().LastOrDefault()
         End If
+
+        UpdateAddPlacement()
     End Sub
 
 
@@ -1363,12 +1613,14 @@ Class PlayerWindow
         Dim commands = mVoiceControl.VoiceOperationList.
             Where(Function(v) v.Setting.IsEnabled AndAlso Not v.Definition.Flags.HasFlag(CommandFlags.HideFromList)).
             Select(Function(v)
+                       Dim phrases = String.Join(" or ", v.Setting.GetPhrases())
+
                        If (v.Definition.ParameterType = CommandParameterTypes.ItemIndex) Then
-                           Return IIf(ActionList.Items.Count > 0, $"{v.Setting.RecognitionText} 1 to {ActionList.Items.Count}", "")
+                           Return IIf(ActionList.Items.Count > 0, $"{phrases} 1 to {ActionList.Items.Count}", "")
                        ElseIf (v.Definition.ParameterType = CommandParameterTypes.ParallelIndex) Then
-                           Return IIf(ActionList.MaxParallels > 0, $"{v.Setting.RecognitionText} 1 to {ActionList.MaxParallels}", "")
+                           Return IIf(ActionList.MaxParallels > 0, $"{phrases} 1 to {ActionList.MaxParallels}", "")
                        Else
-                           Return v.Setting.RecognitionText
+                           Return phrases
                        End If
                    End Function)
 
@@ -1464,7 +1716,7 @@ Class PlayerWindow
 #Region " Playlist operation commands "
 
     ''' <summary>
-    ''' Reset the player's actions.
+    ''' Reset the player's actions: everything stops, the text windows close, the slide show ends.
     ''' </summary>
     Private Sub ResetPlayer()
         mAudioMgr.Reset()
@@ -1472,6 +1724,7 @@ Class PlayerWindow
         ActionList.ArrangeStructure()
         FollowActionType = AppConfiguration.Instance.DefaultFollowAction
         PlayerActionText.Reset()
+        PlayerActionPowerPoint.Reset()
     End Sub
 
 
@@ -1512,18 +1765,15 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Play next main action.
+    ''' Play next main action; nothing when there is none.
     ''' Parallel actions are left untouched.
     ''' </summary>
     Private Sub PlayNextCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        If NextAction IsNot Nothing Then
-            SetItemActiveAndPlay(NextAction, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
-            LogStarted(NextAction, ManualStarts.PlayNext)
-            SetPlaylistInFocus()
-        ElseIf ActionList.GlobalParallelList.Any() Then
-            mAudioMgr.StartWaiting()
-            MessageLog.LogCommandExecuted(CommandMessages.StartPassive)
-        End If
+        If NextAction Is Nothing Then Return
+
+        SetItemActiveAndPlay(NextAction, ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext)
+        LogStarted(NextAction, ManualStarts.PlayNext)
+        SetPlaylistInFocus()
     End Sub
 
 
@@ -1541,21 +1791,33 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Pause main and stop all parallel sounds.
+    ''' Pause the main line, the parallels and the running texts; "Resume" continues them.
     ''' </summary>
-    Private Sub StopCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+    Private Sub PauseCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         mAudioMgr.PauseAll()
-        MessageLog.LogCommandExecuted(CommandMessages.StoppedAll)
+        MessageLog.LogCommandExecuted(CommandMessages.Paused)
         SetPlaylistInFocus()
     End Sub
 
 
     ''' <summary>
-    ''' Resume main sounds.
+    ''' Resume what the pause has paused.
     ''' </summary>
     Private Sub ResumeCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        mAudioMgr.ResumeMain()
+        mAudioMgr.ResumeAll()
         SetPlaylistInFocus()
+    End Sub
+
+
+    ''' <summary>
+    ''' The media key Play/Pause: resume when paused, otherwise pause what plays.
+    ''' </summary>
+    Private Sub TogglePauseCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        If mAudioMgr.IsActive AndAlso mAudioMgr.IsManuallyPaused Then
+            ResumeCommandExecuted(sender, args)
+        ElseIf mAudioMgr.IsPlaying Then
+            PauseCommandExecuted(sender, args)
+        End If
     End Sub
 
 
@@ -1608,22 +1870,23 @@ Class PlayerWindow
 #Region " Play from here mark commands "
 
     ''' <summary>
-    ''' Whether the mark can be set at the playback position of the file action.
+    ''' Whether the "set mark" command can execute: the editor button only where it sets the mark, keys and voice for
+    ''' any file action, so that a refusal is told.
     ''' </summary>
     Private Sub SetPlayFromMarkCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        Dim item = GetMarkCommandItem(args.Parameter)
-        args.CanExecute = item IsNot Nothing AndAlso CanSetMarkAtPlayPosition(item)
+        args.CanExecute = PlayFromMarkRules.CanExecuteSet(GetMarkCommandItem(args.Parameter), args.Parameter)
     End Sub
 
 
     ''' <summary>
-    ''' Set the "play from here" mark of the file action at its playback position.
+    ''' Set the "play from here" mark of the file action at its playback position, or tell the operator why it cannot
+    ''' be set.
     ''' </summary>
     Private Sub SetPlayFromMarkCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim item = GetMarkCommandItem(args.Parameter)
-        If item Is Nothing OrElse Not CanSetMarkAtPlayPosition(item) Then Return
+        If item Is Nothing Then Return
+        If Not PlayFromMarkRules.SetAtPlayPosition(item, MessageLog) Then Return
 
-        SetMark(item, item.PlayPosition)
         CommandManager.InvalidateRequerySuggested()
         SetPlaylistInFocus()
     End Sub
@@ -1691,31 +1954,11 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Whether the playback position lies inside the played part and after its start,
-    ''' that is, the file plays or is paused there.
-    ''' </summary>
-    Private Shared Function CanSetMarkAtPlayPosition(item As PlayerActionFile) As Boolean
-        If Not item.CanSetPlayFromPosition Then Return False
-
-        Return item.PlayPosition > item.StartPosition AndAlso item.PlayPosition < item.Duration - item.StopPosition
-    End Function
-
-
-    ''' <summary>
     ''' Whether the file action has a "play from here" mark.
     ''' </summary>
     Private Shared Function HasMark(item As PlayerActionFile) As Boolean
         Return item.HasPlayFromPosition
     End Function
-
-
-    ''' <summary>
-    ''' Set the mark and confirm it by voice.
-    ''' </summary>
-    Private Sub SetMark(item As PlayerActionFile, position As TimeSpan)
-        MessageLog.LogCommandExecuted(CommandMessages.MarkSet, position)
-        item.PlayFromPosition = position
-    End Sub
 
 
     ''' <summary>
@@ -1760,6 +2003,7 @@ Class PlayerWindow
     ''' </summary>
     Private Sub ShowSettingsCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim wnd As New SettingsWindow() With {
+            .Owner = Me,
             .VoiceCommands = mVoiceControl.VoiceOperationList,
             .OnAccept = AddressOf RestartVoiceControl
         }
@@ -1783,6 +2027,7 @@ Class PlayerWindow
     ''' </summary>
     Private Sub PrintCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim wnd As New PrintListWindow() With {
+            .Owner = Me,
             .Playlist = ActionList
         }
         AddHandler wnd.Closed, AddressOf DialogClosedHandler
@@ -1797,6 +2042,7 @@ Class PlayerWindow
     ''' </summary>
     Private Sub ExportCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim wnd As New ExportListWindow() With {
+            .Owner = Me,
             .Playlist = ActionList
         }
         AddHandler wnd.Closed, AddressOf DialogClosedHandler
@@ -1810,7 +2056,9 @@ Class PlayerWindow
     ''' Show About dialog
     ''' </summary>
     Private Sub ShowAboutCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        Dim wnd As New AboutWindow()
+        Dim wnd As New AboutWindow() With {
+            .Owner = Me
+        }
         AddHandler wnd.Closed, AddressOf DialogClosedHandler
 
         mDialogWindows.Add(wnd)
@@ -1839,7 +2087,7 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Close an opened dialog.
+    ''' Pass "Accept and close dialog" or "Cancel and close dialog" (voice) on to the dialog opened last.
     ''' </summary>
     Private Sub CloseWindowCommandExecuted(sender As Object, e As ExecutedRoutedEventArgs)
         If mDialogWindows.IsEmpty() Then Return
@@ -1904,17 +2152,23 @@ Class PlayerWindow
     ''' The playback state is changed: the transport buttons may change their enabled state, the keep-awake request
     ''' is taken or released.
     ''' </summary>
-    ''' <remarks>To be called on UI thread</remarks>
+    ''' <remarks>
+    ''' To be called on UI thread. The action of "Next" is taken first, and the commands and the keep-awake request are
+    ''' updated even when a listener of the other properties fails.
+    ''' </remarks>
     Private Sub StateChangedHandler(sender As IAudioManager, state As PlaylistState) Handles mAudioMgr.StateChanged
-        ManualParallels = state.ManualParallels
-        ActiveMainAction = state.ActiveMainAction
-        ActiveMainProducer = state.ActiveMainProducer
-        ReplayAction = If(state.ActiveMainProducer, state.LastMainProducer)
         NextAction = state.NextAction
 
-        AssignFollowedAction()
-        CommandManager.InvalidateRequerySuggested()
-        mKeepAwake.Update(sender)
+        Try
+            ManualParallels = state.ManualParallels
+            ActiveMainAction = state.ActiveMainAction
+            ActiveMainProducer = state.ActiveMainProducer
+            ReplayAction = If(state.ActiveMainProducer, state.LastMainProducer)
+            AssignFollowedAction()
+        Finally
+            CommandManager.InvalidateRequerySuggested()
+            mKeepAwake.Update(sender)
+        End Try
     End Sub
 
 

@@ -124,7 +124,7 @@
 
 
 	<Style x:Key="CheckBoxWithTextStyle" TargetType="{x:Type CheckBox}" BasedOn="{StaticResource CheckBoxStyle}">
-		<Setter Property="Margin" Value="0,3"/>
+		<Setter Property="Margin" Value="{StaticResource SettingRowMargin}"/>
 		<Setter Property="Padding" Value="5,0"/>
 	</Style>
 

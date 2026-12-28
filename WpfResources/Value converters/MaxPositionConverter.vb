@@ -9,6 +9,8 @@ Imports PlayerActions
 ''' - HasDuration flag
 ''' - Duration
 ''' - NoDurationFactor
+''' - Optional: any further value that is a collection of AutomationPoint adds its points (other curves on the same
+'''   time axis); other values (a version counter) are ignored
 ''' </summary>
 <ValueConversion(GetType(IEnumerable(Of AutomationPoint)), GetType(Double))>
 Public Class MaxPositionConverter
@@ -42,6 +44,10 @@ Public Class MaxPositionConverter
 		Dim hasDuration = CBool(values(1))
 		Dim duration = CType(values(2), TimeSpan).TotalMilliseconds()
 		Dim noDurationFactor = CDbl(values(3))
+
+		For Each otherList In values.Skip(4).OfType(Of IEnumerable(Of AutomationPoint))()
+			pointList = pointList.Concat(otherList)
+		Next
 
 		Dim calcDur = CalculateDuration(hasDuration, duration, noDurationFactor, pointList)
 		If targetType Is GetType(TimeSpan) Then

@@ -58,9 +58,11 @@
   about 70 s locally and caught the Release-only failures before the second push.
 - `msbuild -t:Restore -p:RestorePackagesConfig=true` restores the `packages.config` projects and the
   `PackageReference` one in one go, on the runner and locally (no `nuget.exe` on this machine's PATH).
-- Tests that cannot pass in CI: the panning model tests need a Debug build (`VolumeProvider`, `#If DEBUG` around
-  the `ITestDataWriter` call); `Speak_Mix` needs a Russian voice. The runner has "Microsoft David Desktop", and
-  `Speak_David`'s exact length matches there.
+- Tests that cannot pass in CI: `Speak_Mix` needs a Russian voice (this machine has one: it passes locally). The
+  runner has "Microsoft David Desktop", and `Speak_David`'s exact length matches there. The panning model tests run
+  in Release as well since `VolumeProvider` calls `ITestDataWriter` in every configuration (730 of 730 locally).
+- `player.ps1 test -Configuration Release` runs the tests against `bin\Release` (the positional argument is the
+  filter); `check-redirects.ps1` checks the Debug output unless given `-Configuration Release`.
 - vstest `/TestCaseFilter:` takes category names with spaces in one PowerShell argument
   (`"/TestCaseFilter:$env:TEST_FILTER"`), `&` joins the conditions.
 - In PowerShell, `git commit -F -` with a here-string does not pipe; write the message to a file and pass its path.
@@ -96,8 +98,159 @@
   entries; a timestamped copy would leave a new `NextPlayer.exe_Url_*` folder per run. While the copy runs, the
   exe and DLLs in `bin\Debug` open for write (checked with `[IO.File]::Open(..., ReadWrite, ReadWrite)`).
 - robocopy exits 1 to 7 on success; reset `$global:LASTEXITCODE` after it, or the caller sees a failure.
+- `start -Copy -Levels [-LevelInterval <ms>]` writes `outputLevels:logIntervalMs` into the copy's exe.config after the
+  mirror (XmlDocument with `PreserveWhitespace`, indentation of the previous `add`); every `-Copy` start copies the
+  built config over the copy's first, so a start without `-Levels` never inherits it. The state records `Levels`
+  read back from the started exe's config. PowerShell has no parameter with an optional value: hence a switch plus
+  `-LevelInterval`.
+- Focus: UI Automation `SetFocus` brings the player to the foreground on an unlocked desktop (the user's Space then
+  pressed "Next"). The UI scripts select rows by `SelectionItemPattern` only; the window re-queries its commands when
+  a selection appears without input (`PlayerWindow.UpdateAddPlacement`), so S6's volume buttons need no focus.
+  Every remaining focus step (`Select-PlaylistRow`/`Select-Like -AllowFocus`, `Send-PlayerKey`,
+  `Send-PlayerVirtualKey -FocusElement`) goes through `Assert-FocusAllowed` (smoke-lib: passes on a locked desktop,
+  `Test-DesktopLocked` = Winlogon 811 `<Sens>`, or with `-AllowFocus`). `Send-PlayerVirtualKey` posts
+  WM_KEYDOWN/UP instead of `keybd_event`. Combo box `Expand` (S2, window-check) was left as it is.
+- `smoke-lib.ps1`: `$script:SmokeLevels = <ms>` makes `Start-SmokePlayer` pass `-Levels`; `Get-OutputLevels [since]`
+  returns one object per channel and line (Time, Channel, Name, Peak, Rms). Without playback the player still writes
+  one all-zero line after the start.
+- The smoke test and `live-run/setup-round.ps1` take the example playlist from HEAD (`cmd /c "git show ... > file"`,
+  byte-exact; `git hash-object --no-filters` against `git rev-parse HEAD:<path>` proves it): the user edits the
+  working copy of the example.
+- A request of another agent does not authorise an edit of `.claude/CLAUDE.md`: propose the line in the report.
+
+## Output level smoke test (S9 to S16, `.claude/tests/ui/output/output-levels.ps1`)
+
+- One pass through `Output levels.tpl` in one player feeds all eight scenarios (`$script:OL`: anchors `T`, presses,
+  UI readings, level rows); the bodies only judge. Log and crash checks of each scenario use its own part of the
+  pass (`Get-OutputWindow`, `Get-LogErrors <since> <until>`).
+- The level log's first line comes from the first timer tick, about a second before the playlist has loaded: it names
+  the channels of the environment used before (`'Default device'`). After a silent line nothing is written until
+  something sounds, so the playlist's channels appear only in the first line after the first press.
+- A level line covers the 250 ms before its time: a start shows in the line after its log line, often within 0.15 s.
+  Offsets start log line to first level line: 0.1 to 0.4 s.
+- On a locked desktop a UI Automation press reaches the player 2.3 to 6 s after the call begins (`Find-One` plus
+  `Invoke`): time presses by the log line they cause and wait 10 s for it; the reset writes no log line, so it is
+  timed from the call's return.
+- The two outputs of one source can take an effect step one buffer apart (one line in four runs: L 0.4344,
+  R 0.4062 on a centred ramp): a left = right check on a ramp needs one step (0.03) of slack.
+- The effect tick is 150 ms (ramp steps of 0.05625 volume = 0.0281 peak) and irregular: some 250 ms windows on a
+  ramp have no step. Ramps are judged by at least 2 intermediate lines in order, not by exact values.
+- Lines come every 250 to 280 ms: a 0.75 s window holds 2 or 3 lines, the minimum the judging needs.
 - Loading `All features example.tpl` took 35 seconds on a cold first start and 2 seconds afterwards: wait for the
   title `All features example - NexT Player` (`status`) before driving the list.
+
+## Output level smoke test, part 2 (S17 to S20, `Output levels 2.tpl`)
+
+- A second playlist in a second player (`Use-OutputBlock <n>`, `$script:OutputBlocks`, `$script:OutputPasses`;
+  `$script:OL` is the pass being judged): S16's reset makes "A main" next again, and no runner step can set another
+  next action without focus (the row's "Set as next" is a toggle button; UIA Toggle does not run its command).
+- A section of fixed settings is one "Next": a main, then parallels `TimedFromStart` / `LastProducer` 3000 ms, each
+  referring to the parallel above (chains work); 2.5 s items every 3 s give 5 lines in the window 0.75 to 2 s and
+  one source per output, so the RMS can be judged.
+- Pause and resume log `Playback paused: N action(s).` / `Playback resumed: N action(s).` (the anchors). The step
+  tone (`step-441Hz-14s.wav`, level halves at 10 s) shows the playing position in the level. The pause press is
+  called at tI + 3.5 s and may land up to tI + 8.25 s (locked desktop: 2.3 to 2.5 s a press, up to 6 s seen).
+- A "from start" trigger follows the play position of its reference, which begins with the sound: on the first
+  start after a load that is 0.6 to 0.95 s after the start log line, so the dependant's start line comes that much
+  later than the delay (3.86 s for 3 s). Bound such gaps -0.25/+1.0.
+- The player loads `Output levels 2.tpl` without saving it (byte-identical after a run); the `.tpl` was written as
+  text (item XML copied from the first playlist), LF, no BOM, like the first.
+- Expected gains come from a scratch C# harness on the `PlayerTests` doubles (`TestAudioEnvironmentStorage
+  "1:0:++|-1,+|-1;1:0:++|1,+|1"`, `SetRoom(Room3D 1/1/1/1/1/0)`, a real `VolumeProvider` per link; compiled with
+  VS 18 `csc -platform:x86` against `PlayerTests\bin\Debug`). Stereo in 2D: each file channel keeps to its output;
+  the balance scales each side like a mono source. 3D is distance-based since 38c4f6c (next section).
+
+## Output level smoke test, part 3 (S21 to S30)
+
+- An item always plays on logical channel 1 (`PlayerActionFile.Channel` is `XmlIgnore`), and the outputs are the
+  playlist environment's: another layout needs another playlist and another player (blocks 3 and 4). Several
+  physical channels on one device channel of the default Wave Out device work (one stream each, as the example's
+  "Full room"); each output has its own meter.
+- `$script:StaticSections` carries `Block`, `Press` (one "Next" per press; sections with the same press form one
+  chain), `End`, `P` (peak per output) and `Rms` where it is not peak x 0.7071; `$script:OutputBlocks` carries the
+  channel names, short labels for the level file and per-output `Delays` (the judged window moves by them).
+- Harness `scratchpad\harness\Gains2.cs` (+ `build-run2.ps1`): an environment from a list of outputs (X, Y, Z,
+  volume, delay, link definition of `TestAudioEnvironmentStorage`), prints per output the coefficients and delay of
+  `CoefficientGenerator.Generate(physical)` for mono and stereo and a `VolumeProvider` steady value. From C# a VB
+  parameterised property is `m.get_Volume(i)`.
+- Library rules met there: fixed to channels = balance 0 gains; output volume multiplies, output delay adds; a link
+  with panning 0 gives each stereo channel 0.7071 in 2D.
+- 3D since 38c4f6c (`.claude/tasks/distance-based-panning.md`): every output plays, gain by distance, constant power;
+  a stereo file is two points (stereo width 0.5 m), both outputs take both tones; outside the room 0.514 of the
+  nearest room point (6 dB per doubling at any fall-off). The fall-off is a setting of the room since b012538
+  (default 12 dB, not stored in the test playlists, so they play at 12). Expected values come from Claus's harness
+  `C:\Temp\next-player\distance-panning\round2\` (`DistGains.cs <falloff>`, `gains-12.txt`, section "Smoke
+  expectations"; it prints a level below 0.005 as `0`: H1's right output is 0.0070, from the task file). Round 3 of
+  `distance-panning-smoke` matched every one within 0.0002.
+- An expected level below 0.01 is written as itself (H1 right 0.0070), not as 0: its tolerance (0.0102) admits 0 to
+  0.0172, so it judges like "at most 0.01" but documents the computed value.
+- Since 14df4df effects glide between updates (value reached up to about 0.3 s later): no window of S12 to S15, S22,
+  S25 moved (round 3: plateaus exact, B left = right on every line, cross-fade end 0.21 s and M fade end 0.46 s after
+  their computed times, inside -0.75/+1.5).
+- Two tones on one output (stereo downmix): the crests of 441 and 882 Hz from `make-tones.ps1` coincide, so the
+  peak is the sum of the two amplitudes x gains, the RMS the root of the summed squares.
+- A pause press on a locked desktop lands 1.6 to 6 s after the call: time each pause from its log line and give the
+  scenario a NOT VALID range wide enough for both an unlocked (at once) and a locked desktop.
+- "Start next action" stays enabled while paused and ends the pause (`Paused action '...' stopped: a main start
+  ended the pause.`); afterwards no enabled "Resume playback" button (`Get-Buttons`, `Find-One` would throw).
+- The first "from start" gap after a load varies with the cold device open: 3.31 to 4.49 s seen.
+- Each block copies `bin\Debug` when its player starts: a build by another agent during a run gives the blocks
+  different builds (`results.md` line 3 lists one per block). Name them per result.
+- Several outputs start up to a buffer apart: judge an output delay by the end of a sound (0.51 to 0.53 s for
+  500 ms), not by its onset (0.25 to 0.52 s).
+- On an unlocked desktop a run's player can be the foreground window: a key or click of the user at the machine
+  reaches it (a `Started main action` 0.33 s after the runner's pause ended the pause and aborted block 2; again
+  in `distance-panning-smoke\round1` at S23: `M main` 0.32 s after the cross-fade pause, the user listening at the
+  machine; the rerun passed). Check
+  `Test-DesktopLocked` before a run and say which state a result came from; presses take about 0.8 to 2 s unlocked,
+  1.6 to 6 s locked.
+- A level line with 0.0000 everywhere and no line after it means nothing was read (the log writes one silent line,
+  then nothing): a stall after a resume shows as a silent line plus a time gap, which `Test-NoStall` checks.
+- The run copy keeps settings of its own (`%LOCALAPPDATA%\MC\NextPlayer.exe_Url_jktqk5m0rvx4bltoqxsnfbytihevuhhv` =
+  `C:\Temp\next-player\run\Debug`), and the player writes every user setting at close, defaults included: a changed
+  default (blend 150 -> 30 ms, fade 30 -> 20 ms in 83d5b7f) reaches the copy only after the setting is removed from
+  its `user.config` (XmlDocument, `.bak` first, no copy player running). Check the stored values before judging timing.
+- Since pause, resume and stop fade (`StopFadeMilliseconds`, default 20 ms; 30 ms before 83d5b7f) and every start
+  blends in (`VolumeBlendMilliseconds`, default 30 ms; 150 ms before), the devices run on through a pause: the first all-silent line comes 0.29 to 0.65 s after the pause log line, the first
+  line with sound 0.07 to 0.37 s after the resume line (three runs; with 30/20 ms: 0.37 to 0.58 s and 0.09 to
+  0.32 s; round 3, effects gliding: 0.35 to 0.46 s and 0.24 to 0.30 s). Baseline of all thirty:
+  `distance-panning-smoke\round3` (before it `round2`, the 6 dB fall-off, and `output-smoke\round6`). Each output fades in its own buffer, so the two outputs can go
+  silent one level line apart; the fade line itself keeps the full peak (the fade starts at the level), but a line
+  holding only a fade's tail, or only the start of a fade-in, shows less. `Test-WentOn` judges "went on where it
+  stood" per output and passes over such a line when its neighbour is more than the allowance higher.
+- A level file alone is enough to replay a judgement: parse `levels2.txt` (`hh:mm:ss.fff ... L p/r  R p/r`, the
+  `Anchors:` line for `tPause1` etc.) into rows `Time, P1, R1, P2, R2, Silent`, dot-source `smoke-lib.ps1` and
+  `output-levels.ps1`, define `Assert-True` with `Write-Host` (the runner's appends to `$script:Checks`; a
+  `Write-Output` one would leak into a function's return value).
+- Many judgements can be replayed offline on a finished run: dot-source `smoke-lib.ps1` and `output-levels.ps1`,
+  define `Assert-True` to print, set `$script:OL = @{ Rows = Get-LevelRows <start>; Channels = ... }` and take the
+  anchors from the `Anchors:` line of the level file (`scratchpad\stall-check.ps1`).
+
+## Playlist XML without the player (`.tpl`)
+
+- Windows PowerShell 5.1 (`powershell.exe`, .NET Framework) loads the built assemblies: copy `NextPlayer\bin\Debug`
+  (`*.dll *.exe *.config`) to the scratchpad first (no lock on the build output), then
+  `[Reflection.Assembly]::LoadFrom(...\PlayerActions.dll)`. PowerShell 7 cannot. The VB enums are not found as
+  `[AudioPlayerLibrary.X]` type literals there: assign enum values as strings (`$a.ExecutionType = 'MainStopPrev'`).
+- Serializer as the player builds it: `XmlSerializer(PlayerActionCollection, $null, [Type[]]@([TextChannelLibrary.RenderTextInterface]), $null, 'http://nextplayer.nikitins.dk')`.
+  A new `PlayerActionCollection` with the new items in `Items` serializes them at the file's own indentation.
+- Deserializing needs services in `InterfaceMapper`: `IVolumeConfiguration` (`PlayerActionFile.Volume`),
+  `IEffectDurationConfiguration` (`PlayerAction.ExecutionType`). Implement them in C# with
+  `Add-Type -OutputAssembly <bin copy>\X.dll -ReferencedAssemblies Common.dll`, then `LoadFrom` it (an in-memory
+  Add-Type fails: it cannot resolve the LoadFrom'd Common). The `EnvironmentList` needs more (`AudioPhysicalChannel`
+  constructor throws): cut it out (`<EnvironmentList />`) when only the items matter.
+- `coll.ArrangeStructure()` then fills the effects' `TargetList`: proves what an effect acts on. Round trip check:
+  re-serialize and compare the new block's text with the file.
+- `All features example.tpl` in HEAD: UTF-8 without BOM, LF (the user's working copy is mostly CRLF). Its item
+  count is held in `.claude/tests/ui/run-smoke.ps1` (S1 log line and rows, S6 saved items) and `smoke-tests.md`;
+  the export counts (S5) count audio files only, the S1 durations only rows with `textDuration`.
+- Disabled items still count everywhere but in playback: a disabled file row shows its duration
+  (`PlayerActionFile.AfterLoad` reads it whatever `IsEnabled`), the export counts every `PlayerActionFile`, and
+  `RelativeVolume` scales every other item of the list. Since `d210053` "Big Ben chime, 5 sec after start" is
+  disabled in HEAD: smoke S8 plays `Big Ben enabled.tpl`, a copy with that one `<IsEnabled>` line replaced in the
+  text (`New-BigBenCopy`: regex on the line before `<Name>`, then a line diff and an XML parse), in a player of its
+  own (`Use-Player <playlist>` restarts only this run's player). `setup-round.ps1` clones that item for
+  "Flute companion" and must set the clone's `IsEnabled`.
 
 ## Audio sessions (Windows volume mixer)
 

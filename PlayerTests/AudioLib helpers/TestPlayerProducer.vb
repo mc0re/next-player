@@ -23,6 +23,9 @@ Friend Class TestPlayerProducer
 
     Public Event EndReached(sender As ISoundProducer) Implements ISoundProducer.EndReached
 
+
+    Public Event StartFailed(sender As ISoundProducer) Implements ISoundProducer.StartFailed
+
 #End Region
 
 
@@ -98,6 +101,18 @@ Friend Class TestPlayerProducer
 #Region " Properties "
 
     ''' <summary>
+    ''' Whether its source is missing: the library passes it over (<see cref="CheckCanStart"/>).
+    ''' </summary>
+    Public Property IsSourceMissing As Boolean
+
+
+    ''' <summary>
+    ''' Whether its start fails after the library has started it, as a file that cannot be opened.
+    ''' </summary>
+    Public Property IsOpenFailing As Boolean
+
+
+    ''' <summary>
     ''' The "play from here" mark, as <see cref="PlayerActionFile.PlayFromPosition"/>.
     ''' </summary>
     Public Property PlayFromPosition As TimeSpan?
@@ -108,6 +123,37 @@ Friend Class TestPlayerProducer
             Dim mark = PlayFromPosition
             Dim isInPlayedPart = mark.HasValue AndAlso mark.Value >= StartPosition AndAlso mark.Value <= Duration - StopPosition
             Return If(isInPlayedPart, mark, Nothing)
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' The volume the last effect set, Nothing before any.
+    ''' </summary>
+    Public Property LastEffectiveVolume As Double?
+
+
+    ''' <summary>
+    ''' The position the last panning effect set; Nothing before any and after an effect returned it to its own.
+    ''' </summary>
+    Public Property LastEffectivePosition As SoundPosition?
+
+
+    ''' <summary>
+    ''' How many times a panning effect set the position.
+    ''' </summary>
+    Public Property EffectivePositionCount As Integer
+
+
+    Public Property PositionMode As PositionAutomationModes? = PositionAutomationModes.Balance Implements ISoundProducer.PositionMode
+
+
+    Public Property OwnPosition As SoundPosition Implements ISoundProducer.OwnPosition
+
+
+    Public ReadOnly Property EffectivePosition As SoundPosition Implements ISoundProducer.EffectivePosition
+        Get
+            Return LastEffectivePosition.GetValueOrDefault(OwnPosition)
         End Get
     End Property
 
@@ -131,7 +177,7 @@ Friend Class TestPlayerProducer
     Public Property Effects As IList(Of ISoundAutomation) = New List(Of ISoundAutomation)() Implements ISoundProducer.Effects
 
 
-    Public ReadOnly Property GeneratedEffects As IList(Of ISoundAutomation) = New List(Of ISoundAutomation)() Implements ISoundProducer.GeneratedEffects
+    Public Property GeneratedEffects As IReadOnlyList(Of ISoundAutomation) = New List(Of ISoundAutomation)() Implements ISoundProducer.GeneratedEffects
 
 #End Region
 
@@ -140,6 +186,18 @@ Friend Class TestPlayerProducer
 
     Public Overrides Sub PrepareStart()
         PrepareStartAt(StartPosition)
+    End Sub
+
+
+    ''' <summary>
+    ''' As <see cref="PlayerActionFile"/>: a start that fails still plays here and raises <see cref="StartFailed"/>.
+    ''' </summary>
+    Public Overrides Sub Start()
+        MyBase.Start()
+        If Not IsOpenFailing Then Return
+
+        mHasPlayer = False
+        RaiseEvent StartFailed(Me)
     End Sub
 
 
@@ -165,13 +223,32 @@ Friend Class TestPlayerProducer
 
 #Region " ISoundProducer implementation "
 
+    Public Overridable Function CheckCanStart() As Boolean Implements ISoundProducer.CheckCanStart
+        Return Not IsSourceMissing
+    End Function
+
+
     Public Function GetEffectiveVolume() As Double Implements ISoundProducer.GetEffectiveVolume
         Return Volume
     End Function
 
 
     Public Sub SetEffectiveVolume(sender As ISoundAutomation, newVolume As Double) Implements ISoundProducer.SetEffectiveVolume
-        ' Nothing to play
+        LastEffectiveVolume = newVolume
+    End Sub
+
+
+    ''' <summary>
+    ''' The own position: no chain of panning effects here.
+    ''' </summary>
+    Public Function GetEffectivePosition() As SoundPosition Implements ISoundProducer.GetEffectivePosition
+        Return OwnPosition
+    End Function
+
+
+    Public Sub SetEffectivePosition(sender As ISoundAutomation, position As SoundPosition?) Implements ISoundProducer.SetEffectivePosition
+        LastEffectivePosition = position
+        EffectivePositionCount += 1
     End Sub
 
 

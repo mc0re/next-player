@@ -23,8 +23,17 @@
     <Setting Name="DefaultFollowAction" Type="NextPlayer.FollowActionTypes" Scope="User">
       <Value Profile="(Default)">ActiveProducer</Value>
     </Setting>
+    <Setting Name="AddPlace" Type="NextPlayer.AddPlaces" Scope="User">
+      <Value Profile="(Default)">After</Value>
+    </Setting>
     <Setting Name="PowerPointUpdateInterval" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">4</Value>
+    </Setting>
+    <Setting Name="VolumeBlendMilliseconds" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">30</Value>
+    </Setting>
+    <Setting Name="StopFadeMilliseconds" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">20</Value>
     </Setting>
     <Setting Name="UseUpdateTimer" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">True</Value>
@@ -42,7 +51,7 @@
       <Value Profile="(Default)">0</Value>
     </Setting>
     <Setting Name="SettingsWindowWidth" Type="System.Double" Scope="User">
-      <Value Profile="(Default)">450</Value>
+      <Value Profile="(Default)">480</Value>
     </Setting>
     <Setting Name="SettingsWindowHeight" Type="System.Double" Scope="User">
       <Value Profile="(Default)">600</Value>
@@ -69,10 +78,10 @@
       <Value Profile="(Default)">0</Value>
     </Setting>
     <Setting Name="AudioPositionWindowWidth" Type="System.Double" Scope="User">
-      <Value Profile="(Default)">400</Value>
+      <Value Profile="(Default)">600</Value>
     </Setting>
     <Setting Name="AudioPositionWindowHeight" Type="System.Double" Scope="User">
-      <Value Profile="(Default)">550</Value>
+      <Value Profile="(Default)">650</Value>
     </Setting>
     <Setting Name="AboutWindowLeft" Type="System.Double" Scope="User">
       <Value Profile="(Default)">0</Value>
@@ -85,6 +94,12 @@
     </Setting>
     <Setting Name="AboutWindowHeight" Type="System.Double" Scope="User">
       <Value Profile="(Default)">420</Value>
+    </Setting>
+    <Setting Name="ShowDelayReferenceIcons" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">True</Value>
+    </Setting>
+    <Setting Name="KeepOutputsAwake" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
     </Setting>
   </Settings>
 </SettingsFile>

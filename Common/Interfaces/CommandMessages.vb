@@ -48,9 +48,9 @@
     StartPassive
 
     ''' <summary>
-    ''' Playback has stopped for all items.
+    ''' The operator has paused the playback of all items.
     ''' </summary>
-    StoppedAll
+    Paused
 
     ''' <summary>
     ''' A list item is selected.
@@ -78,6 +78,16 @@
     MarkSet
 
     ''' <summary>
+    ''' The "play from here" mark was not set: the file neither plays nor is paused, so it has no playback position.
+    ''' </summary>
+    MarkNotSetNoPosition
+
+    ''' <summary>
+    ''' The "play from here" mark was not set: the file is not loaded.
+    ''' </summary>
+    MarkNotSetNotLoaded
+
+    ''' <summary>
     ''' The "play from here" mark of an item was removed.
     ''' </summary>
     MarkRemoved
@@ -87,5 +97,26 @@
     ''' Parameter: number of marks.
     ''' </summary>
     MarksRemoved
+
+    ''' <summary>
+    ''' New actions go before the selected action; spoken.
+    ''' </summary>
+    AddPlaceBefore
+
+    ''' <summary>
+    ''' New actions go after the selected action; spoken.
+    ''' </summary>
+    AddPlaceAfter
+
+    ''' <summary>
+    ''' New actions go at the end of the playlist; spoken.
+    ''' </summary>
+    AddPlaceEnd
+
+    ''' <summary>
+    ''' A relative volume step was made; shown in the message list and spoken.
+    ''' Parameters: factor of the selected action, factor of all the others (Double, 1 = unchanged).
+    ''' </summary>
+    RelativeVolumeSet
 
 End Enum

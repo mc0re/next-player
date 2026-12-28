@@ -82,11 +82,16 @@
       <Link>CommonAssemblyInfo.vb</Link>
     </Compile>
     <Compile Include="Controls\ActionHeaderControl.vb" />
+    <Compile Include="Controls\AddFlyoutButton.vb" />
+    <Compile Include="Controls\AddFlyoutRow.vb" />
+    <Compile Include="Controls\AddPlaceButton.vb" />
     <Compile Include="Controls\ActionStatusIndicator.vb" />
     <Compile Include="Controls\BalanceControl.vb" />
     <Compile Include="Controls\BooleanStatusIndicator.vb" />
     <Compile Include="Controls\ChannelEditorControlBase.vb" />
     <Compile Include="Controls\ChannelLinkCell.vb" />
+    <Compile Include="Controls\CoordinateAxes.vb" />
+    <Compile Include="Controls\CoordinateAxisSelector.vb" />
     <Compile Include="Controls\CoordinatesEditorControl.vb" />
     <Compile Include="Controls\CustomizableGrid.vb" />
     <Compile Include="Controls\ColorEditorControl.vb" />
@@ -97,6 +102,8 @@
     <Compile Include="Controls\EnvironmentSelector.vb" />
     <Compile Include="Controls\FontEditorControl.vb" />
     <Compile Include="Controls\InsertItemsEventArgs.vb" />
+    <Compile Include="Controls\LevelBarBallistics.vb" />
+    <Compile Include="Controls\LevelBarControl.vb" />
     <Compile Include="Controls\MessageLogControl.vb" />
     <Compile Include="Controls\ParallelPlayButton.vb" />
     <Compile Include="Controls\PlayerActionControl.vb" />
@@ -109,6 +116,8 @@
     <Compile Include="Controls\PointListEditor.vb" />
     <Compile Include="Controls\PointListEditorPoint.vb" />
     <Compile Include="Controls\PointListProgressVisualizer.vb" />
+    <Compile Include="Controls\PointListReferenceCurves.vb" />
+    <Compile Include="Controls\PopupNoteButton.vb" />
     <Compile Include="Controls\PositionedRangeBase.vb" />
     <Compile Include="Controls\RelativePositionContainer.vb" />
     <Compile Include="Controls\SetParallelControl.vb" />
@@ -164,8 +173,11 @@
     <Compile Include="Value converters\BooleanToVisibilityConverter.vb" />
     <Compile Include="Value converters\BooleanToWrapConverter.vb" />
     <Compile Include="Value converters\BrushToStringConverter.vb" />
+    <Compile Include="Value converters\CapsCentringConverter.vb" />
     <Compile Include="Value converters\ClipRectConverter.vb" />
+    <Compile Include="Value converters\ColorsAlikeConverter.vb" />
     <Compile Include="Value converters\ColorChangerConverter.vb" />
+    <Compile Include="Value converters\ContrastingInkConverter.vb" />
     <Compile Include="Value converters\EnumToBooleanConverter.vb" />
     <Compile Include="Value converters\EnumToVisibilityConverter.vb" />
     <Compile Include="Value converters\FontStyleToBooleanConverter.vb" />
@@ -179,6 +191,7 @@
     <Compile Include="Value converters\PlayerActionPlaceholderConverter.vb" />
     <Compile Include="Value converters\PointsToPathConverter.vb" />
     <Compile Include="Value converters\RadioButtonCheckedConverter.vb" />
+    <Compile Include="Value converters\RangeLimitConverter.vb" />
     <Compile Include="Value converters\RemainingLengthConverter.vb" />
     <Compile Include="Value converters\ScaleCoordinateConverter.vb" />
     <Compile Include="Value converters\StringToOneLineConverter.vb" />
@@ -190,9 +203,13 @@
     <Compile Include="WPF Utility\BindingDecoratorBase.vb" />
     <Compile Include="WPF Utility\ComboBoxItemTemplateSelector.vb" />
     <Compile Include="WPF Utility\NamedCommand.vb" />
+    <Compile Include="WPF Utility\OutsideTextKeyBinding.vb" />
+    <Compile Include="WPF Utility\OutsideTextKeyGesture.vb" />
     <Compile Include="WPF Utility\ParseException.vb" />
+    <Compile Include="WPF Utility\ToggleLook.vb" />
     <Compile Include="WPF Utility\TypedTemplateSelector.vb" />
     <Compile Include="WPF Utility\WaitCursor.vb" />
+    <Compile Include="WPF Utility\WindowFrame.vb" />
     <Compile Include="WPF Utility\WpfUtility.vb" />
   </ItemGroup>
   <ItemGroup>

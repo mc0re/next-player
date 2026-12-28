@@ -348,7 +348,10 @@
     <Compile Include="Common tests\EnvironmentConfigurationTest.vb" />
     <Compile Include="Common tests\WorkerErrorTest.vb" />
     <Compile Include="Common tests\TestStorageItem.vb" />
+    <Compile Include="Common tests\TextChannelTest.vb" />
     <Compile Include="Utility\TestPlaylistUtility.vb" />
+    <Compile Include="Utility\TestTextRenderer.vb" />
+    <Compile Include="Utility\TestTextRendererFactory.vb" />
     <Compile Include="Utility\TestPowerRequest.vb" />
     <Compile Include="Utility\TestTimeService.vb" />
     <Compile Include="Utility\TestUnexpectedErrorReport.vb" />

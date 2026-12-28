@@ -1,0 +1,8 @@
+# Lars - notes
+
+- New test files: Write tool, then convert in PowerShell (BOM + CRLF); list in `PlayerTests/PlayerTests.vbproj`.
+- VB is case-insensitive: a local named `file` hides `File` (BC30456 on `File.Exists`); name locals `filePath`, `deepPath`.
+- Test files that use `NextPlayer` types need `Imports NextPlayer`; `IAudioChannelStorage` needs `Imports AudioChannelLibrary`.
+- `System.Configuration.ConfigurationManager` must be written in full (clash with `NextPlayer.ConfigurationManager`).
+- Recent playlists tests: `TestRecentPlaylistStore` (Utility) is the in-memory store; `TestSynchronizationContext` (AudioLib helpers) queues posts until `RunAll()`.
+- `player.ps1 build` then `test "<filter>"` with `|` between `FullyQualifiedName~X` terms works; ~10 s each when only tests changed.

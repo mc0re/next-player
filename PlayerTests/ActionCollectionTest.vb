@@ -1,5 +1,6 @@
 ﻿Imports System.Collections.Specialized
 Imports System.IO
+Imports AudioChannelLibrary
 Imports AudioPlayerLibrary
 Imports Common
 Imports PlayerActions
@@ -421,6 +422,29 @@ Public Class ActionCollectionTest
 
             Assert.IsNull(loaded)
             Assert.AreEqual(1, log.FileErrors.Count)
+        Finally
+            File.Delete(fileName)
+        End Try
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_LoadBrokenFile_KeptListRegistersAgain()
+        SetupLoad()
+        Dim kept As New PlayerActionCollection()
+        Dim fileName = Path.Combine(Path.GetTempPath(), $"broken-{Guid.NewGuid():N}.tpl")
+
+        Try
+            File.WriteAllText(fileName, "<PlayerActionCollection><Items>")
+
+            Assert.IsNull(PlayerActionCollection.LoadFromFile(fileName))
+
+            kept.RegisterAsCurrent()
+
+            Assert.AreSame(kept, InterfaceMapper.GetImplementation(Of IPlaylist)())
+            Assert.AreSame(Of Object)(kept, InterfaceMapper.GetImplementation(Of IAudioChannelStorage)())
+            Assert.AreSame(Of Object)(kept, InterfaceMapper.GetImplementation(Of ITextChannelStorage)())
         Finally
             File.Delete(fileName)
         End Try

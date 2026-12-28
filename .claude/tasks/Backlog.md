@@ -285,9 +285,6 @@ built.
   `WpfResources/Controls/MessageLogControl.vb:511`): "Storm: playing from the mark at 01:45." shows once for a
   scene repeated from the same mark, until another line comes in. Reading, Claus; confirmed in a run (Space, then
   Enter on "Flute music" from 00:50: one line), Vibeke.
-- "Create a new playlist" opens "Save As" for the new, empty playlist at once (`SaveSilentlyOrAsk` runs in a
-  `BeginInvoke` after `ActionList` was replaced, `PlayerWindow.xaml.vb:520-525, 1261-1262`); with "Cancel" the empty
-  list stays. Run, Vibeke.
 - The message list always shows its horizontal scroll bar (`ScrollViewer.HorizontalScrollBarVisibility="Visible"`,
   `NextPlayer/Skins/MessageLogControl.xaml:154`): at its smallest height (80 DIP, when it gives way to the editor of
   a file in a low window) only about two lines are left. Run 2026-12-23 (`play-from-here-mark\round5\07-*`), Wendy.
@@ -509,9 +506,6 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - `CoordinateEditorControl.CanBeNegative` is set by no row since `Minimum` exists (a negative `Minimum` does the
   same), and its description reads "Coordinate value". `NextPlayer/Settings/CoordinateEditorControl.vb:46-62` and the
   trigger in `CoordinateEditorControl.xaml`. Reading, Wendy.
-- "Save As" sets `LastPlaylistFile` before the save, so a failed save moves the target of the automatic save to a file
-  that was not written. `NextPlayer/Windows/PlayerWindow.xaml.vb:797`. Reading, not run; Claus. Planned with
-  `recent-playlists.md`.
 - After "Load skin from file" with a file that cannot be read the default skin is shown, but `CurrentSkinPath` keeps
   pointing at the bad file. `NextPlayer/Configuration/AppConfiguration.vb:1074`. Reading, Wendy.
 - Conventions in the audio configuration path (old code; Karen, read-only pass of 2026-12-28):
@@ -547,3 +541,13 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   `.claude/tasks/audio-configuration-review.md`.
 - Manual gaps: the skin editor (drag a colour to another box, "Set default skin" restores the built-in skin, the
   save question on load and restore), the Light skin. Wendy, Anna.
+- A voice command whose routed command cannot execute answers "No item is selected in the playlist, command
+  ignored." (`SpeechRecognitionControl.OnSpeechRecognized`, `VoiceMessages.NoItemSelected`): "Load list" or "New list"
+  during playback (locked since the recent playlists) gets that wrong reason. Reading, Claus.
+- "Create a new playlist" makes `New PlayerActionCollection()` without `AfterLoad` (no name "Unsaved playlist", no
+  default channels, environments not applied), while start-up uses `PlayerActionCollection.CreateEmpty()`.
+  `NextPlayer/Windows/PlayerWindow.xaml.vb` (`NewPlaylistCommandExecuted`). Reading, Claus.
+- `SavePlaylist` renames the file to `.bak` before writing: a write that fails leaves no file under the playlist's
+  name, only the `.bak`. `NextPlayer/Windows/PlayerWindow.xaml.vb` (`SavePlaylist`). Reading, Claus.
+- The printed voice command list (`Reports/Templates/Action list for voice.rdlc:1831`) appends the range only for
+  parallel and item numbers: "Load a recent playlist by its number" shows no "1-N". Reading, Claus.

@@ -11,6 +11,33 @@ Public Class VoiceCommandListTest
 #Region " Tests "
 
     <TestMethod>
+    <DataRow(CommandParameterTypes.ParallelIndex, 3, 5, 0, 3)>
+    <DataRow(CommandParameterTypes.ParallelIndex, 3, 5, 4, 0)>
+    <DataRow(CommandParameterTypes.ItemIndex, 3, 5, 4, 5)>
+    <DataRow(CommandParameterTypes.RecentIndex, 3, 5, 0, 0)>
+    <DataRow(CommandParameterTypes.RecentIndex, 3, 5, 4, 4)>
+    <DataRow(CommandParameterTypes.None, 3, 5, 4, 0)>
+    Public Sub GetIndexCount_ParameterType_Ok(type As CommandParameterTypes, maxPars As Integer, maxItems As Integer,
+                                              maxRecent As Integer, expected As Integer)
+        Dim cmd As New VoiceCommandDescription() With {.ParameterType = type}
+
+        Assert.AreEqual(expected, cmd.GetIndexCount(maxPars, maxItems, maxRecent))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CommandList_RecentPlaylists_Defined()
+        Dim show = CommandList.GetCommandDescription("ShowRecentPlaylistsCommand")
+        Dim load = CommandList.GetCommandDescription("LoadRecentPlaylistCommand")
+
+        Assert.AreEqual("Recent playlists; Recent lists", show.DefaultText)
+        Assert.AreEqual(CommandParameterTypes.None, show.ParameterType)
+        Assert.AreEqual("", load.DefaultText)
+        Assert.AreEqual(CommandParameterTypes.RecentIndex, load.ParameterType)
+    End Sub
+
+
+    <TestMethod>
     <DataRow("AddAutoVolumeCommand", "Add volume effect", "Add a volume effect to playlist")>
     <DataRow("AddAutoPanningCommand", "Add panning effect", "Add a panning effect to playlist")>
     Public Sub CommandList_AddEffect_EffectWording(cmdName As String, phrase As String, description As String)

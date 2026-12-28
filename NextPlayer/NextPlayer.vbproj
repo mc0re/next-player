@@ -281,6 +281,10 @@
     <Compile Include="Configuration\AddPlaces.vb" />
     <Compile Include="Configuration\AddPlacement.vb" />
     <Compile Include="Configuration\PlayFromMarkRules.vb" />
+    <Compile Include="Configuration\IRecentPlaylistStore.vb" />
+    <Compile Include="Configuration\RecentPlaylist.vb" />
+    <Compile Include="Configuration\RecentPlaylistFileStore.vb" />
+    <Compile Include="Configuration\RecentPlaylists.vb" />
     <Compile Include="Configuration\FollowActionTypes.vb" />
     <Compile Include="Configuration\SaveOnChangeAttribute.vb" />
     <Compile Include="Diagnostics\UnexpectedErrorLog.vb" />

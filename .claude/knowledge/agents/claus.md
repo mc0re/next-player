@@ -405,13 +405,37 @@
   the add handlers in `PlayerWindow.xaml.vb` only pass `args.Parameter` and `Playlist.SelectedIndex`. A property
   named like its type (`AddPlacement As AddPlacement`) still reaches the type's Shared members without a warning.
 - `AppConfiguration.LastPlaylistFile` is two things: the file opened at start-up and the target of the auto-save
-  (`SaveSilentlyOrAsk`). Set in `PlayerWindow.LoadPlaylist` on success (also for an empty list), in `SavePlaylistInteractive` before the save
-  (also when it fails), cleared by "New" and by a failed start-up load. `<SaveOnChange>`: every change writes the
-  whole `user.config` (`SaveSettings` assigns all mirrored settings, so each instance writes its own values).
-- Opening: `LoadFromFile` returns Nothing for a missing or broken file (message "Error loading playlist: ..."), and
-  `ActionListNotNull` coerces that to a new empty list (`DoesNameExist` False): the current playlist is replaced
-  anyway. `LoadPlaylist` returns False only for that Nothing; a valid empty `.tpl` is loaded and becomes
-  `LastPlaylistFile` (at start-up too). Only `LoadStartPlaylist` reads the result (clears the setting on False).
+  (`SaveSilentlyOrAsk`). Set in `PlayerWindow.LoadPlaylist` on success (also for an empty list), in
+  `SavePlaylistInteractive` after a successful save, cleared by "New" and by a failed start-up load. `<SaveOnChange>`:
+  every change writes the whole `user.config` (`SaveSettings` assigns all mirrored settings, so each instance writes
+  its own values). Its change callback sets `RecentPlaylists.CurrentPath`.
+- Opening: `LoadFromFile` returns Nothing for a missing or broken file (message "Error loading playlist: ..."); the
+  open playlist is then kept (`LoadPlaylist` replaces only on success). Every `New PlayerActionCollection()` maps
+  itself as `IPlaylist` / `IAudioChannelStorage` / `ITextChannelStorage` (also the one a failed deserialisation
+  built): the kept list calls `RegisterAsCurrent()`. Only `LoadStartPlaylist` reads the result (clears the setting).
+- `CanProceedWithReplacement` (load, new, recent): with auto-save (`SavePlaylistOnChange`, default True) it first
+  writes pending changes to the file (`SavePendingChanges`, stops `mSaveTimer`); the question only for a list
+  without a file or a failed save. In auto-save mode `IsListModified` is never set; `ActionList.IsSaveNeeded` is the
+  flag. A posted `SaveSilentlyOrAsk` that runs after the list was replaced acts on the NEW list (old "New" bug).
+- Playlist lock ("is the show running"): `IAudioManager.IsActive` (playing, paused, passive start, pending triggers,
+  and also after the last sound until a reset). The window mirrors it in `IsShowRunning` (set last in
+  `StateChangedHandler`), `PlaybackLockNote` (tool tip suffix), `PlaylistReplacementCommandCanExecute`.
+- Recent playlists (`NextPlayer/Configuration/RecentPlaylist(s).vb`, `IRecentPlaylistStore`,
+  `RecentPlaylistFileStore`): owned by `AppConfiguration.RecentPlaylists` (limit = `RecentPlaylistCount`, coerced
+  1..30). File `RecentPlaylists.xml` in the parent of the version folder of `user.config` (per exe path, shared by
+  versions; the `-Copy` run has its own). Each change = exclusive open (FileShare.None, 10 x 20 ms retries), read,
+  apply, write; failures log once and the change is shown from memory. `Show` keeps the item objects per path
+  (availability survives a refresh). Window: `IsRecentPlaylistsOpen` (TwoWay, coerced False while running; opening
+  refreshes from disk and runs `CheckAvailability(BoundedFileCheck.Default.Exists)`), `RecentPlaylistsShowRequested`
+  event, routed commands Show/Load/Remove/PinRecentPlaylistCommand (Load takes the item or a number).
+- Voice numbers: `VoiceCommandDescription.GetIndexCount(maxPars, maxItems, maxRecent)`; the parallels' bare numbers
+  are left out of the grammar while the recent list is open (`maxRecent > 0`). `RestartVoiceControl` passes
+  `GetRecentVoiceCount()`; restart the grammar only when voice is on (an off grammar logs "Voice recognition
+  stopped." each time).
+- Jump list: `System.Windows.Shell.JumpList.AddToRecentCategory` (write the namespace: `Shell` alone is VB's
+  `Interaction.Shell`); shown only for a registered file type (the installer's `.tpl` verb `"%1"`).
+- VB: a parameter cannot share its function's name (`Change(change ...)` is BC30530); `ObservableCollection.Count(pred)`
+  does not bind (property `Count` wins): use `.Where(...).Count()`.
 - `LoadFromFile` in a test (`ActionCollectionTest.SetupLoad`): `IMessageLog`, `IConfiguration` (`TestConfiguration`),
   `ISpeechSynthesizer` (`TestSpeechSynthesizer`: `PlaylistEnvironmentConfiguration.AfterLoad` calls `Setup`),
   `IVolumeConfiguration`, `SetType(Of ITextOutputInterface, RenderTextInterface)` (harmless without a window) and

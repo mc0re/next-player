@@ -350,6 +350,7 @@
     <Compile Include="Common tests\TestStorageItem.vb" />
     <Compile Include="Utility\TestPlaylistUtility.vb" />
     <Compile Include="Utility\TestPowerRequest.vb" />
+    <Compile Include="Utility\TestRecentPlaylistStore.vb" />
     <Compile Include="Utility\TestTimeService.vb" />
     <Compile Include="Utility\TestUnexpectedErrorReport.vb" />
     <Compile Include="AudioLib helpers\TestAudioEnvironmentStorage.vb" />
@@ -397,6 +398,8 @@
     <Compile Include="Common tests\SkinEditorControlTest.vb" />
     <Compile Include="Common tests\AddPlacementTest.vb" />
     <Compile Include="Common tests\VoiceCommandListTest.vb" />
+    <Compile Include="Common tests\RecentPlaylistsTest.vb" />
+    <Compile Include="Common tests\RecentPlaylistFileStoreTest.vb" />
     <Compile Include="Common tests\WindowFrameTest.vb" />
     <Compile Include="Common tests\UnexpectedErrorLogTest.vb" />
     <None Include="Audio tests\AudioLibraryTest.vb" />

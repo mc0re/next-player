@@ -171,8 +171,9 @@ Public Class SpeechRecognitionControl
     ''' <summary>
     ''' Re-populate the grammar.
     ''' </summary>
-    Public Sub Restart(maxPars As Integer, maxItems As Integer)
-        StartListening(maxPars, maxItems)
+    ''' <param name="maxRecent">The numbered rows of the recent playlists while that list is shown, otherwise 0</param>
+    Public Sub Restart(maxPars As Integer, maxItems As Integer, Optional maxRecent As Integer = 0)
+        StartListening(maxPars, maxItems, maxRecent)
     End Sub
 
 #End Region
@@ -183,7 +184,11 @@ Public Class SpeechRecognitionControl
     ''' <summary>
     ''' Create grammar for recognition.
     ''' </summary>
-    Private Function PrepareGrammar(maxPars As Integer, maxItems As Integer) As Grammar
+    ''' <remarks>
+    ''' The numbers alone (the parallels' phrase) belong to the recent playlists while that list is shown: the grammar is
+    ''' built again when the list opens and closes.
+    ''' </remarks>
+    Private Function PrepareGrammar(maxPars As Integer, maxItems As Integer, maxRecent As Integer) As Grammar
         ' Voice control disabled
         Dim voice = InterfaceMapper.GetImplementation(Of IVoiceConfiguration)()
         If Not voice.IsVoiceControlEnabled Then Return Nothing
@@ -211,12 +216,7 @@ Public Class SpeechRecognitionControl
 
                     mVoiceControls.Add(cmd.RecognizedText, cmd)
                 Else
-                    Dim maxIndex As Integer
-                    If cmdDef.Definition.ParameterType = CommandParameterTypes.ParallelIndex Then
-                        maxIndex = maxPars
-                    Else
-                        maxIndex = maxItems
-                    End If
+                    Dim maxIndex = cmdDef.Definition.GetIndexCount(maxPars, maxItems, maxRecent)
 
                     For Each idx In Enumerable.Range(1, maxIndex)
                         Dim cmd As New VoiceOperation() With {
@@ -253,11 +253,11 @@ Public Class SpeechRecognitionControl
     ''' Collect command list for voice recognition from mVoiceSettingList to mVoiceControls.
     ''' </summary>
     ''' <returns>False if no commands, True if commands are set up, and the engine can be started</returns>
-    Public Function StartListening(maxPars As Integer, maxItems As Integer) As Boolean
+    Public Function StartListening(maxPars As Integer, maxItems As Integer, Optional maxRecent As Integer = 0) As Boolean
         Try
             If mSpeechRecognizer Is Nothing Then Return False
 
-            Dim gr = PrepareGrammar(maxPars, maxItems)
+            Dim gr = PrepareGrammar(maxPars, maxItems, maxRecent)
             RemoveHandler mSpeechRecognizer.RecognizerUpdateReached, AddressOf SpeechRecognitionOffHandler
             RemoveHandler mSpeechRecognizer.RecognizerUpdateReached, AddressOf SpeechRecognitionOnHandler
 

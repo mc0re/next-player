@@ -6,4 +6,7 @@ Public Enum CommandParameterTypes
 	None
 	ParallelIndex
 	ItemIndex
+
+	''' <summary>The number of a row of the recent playlists, while that list is shown.</summary>
+	RecentIndex
 End Enum

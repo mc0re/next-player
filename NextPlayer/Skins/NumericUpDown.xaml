@@ -182,4 +182,23 @@
 		<Setter Property="MouseWheelActiveTrigger" Value="MouseOver"/>
 	</Style>
 
+
+	<!-- The unit after a number field: plain text in a cell as wide as the widest unit of the settings ("min"), so the
+	     fields of every row and tab end at the same place -->
+	<ControlTemplate x:Key="NumberUnitTemplate" TargetType="{x:Type ContentControl}">
+		<Grid>
+			<TextBlock Style="{DynamicResource MainTextStyle}" Visibility="Hidden" Text="min"/>
+			<TextBlock Style="{DynamicResource MainTextStyle}" Text="{TemplateBinding Content}"/>
+		</Grid>
+	</ControlTemplate>
+
+
+	<Style x:Key="NumberUnitStyle" TargetType="{x:Type ContentControl}">
+		<Setter Property="Template" Value="{DynamicResource NumberUnitTemplate}"/>
+		<Setter Property="Focusable" Value="False"/>
+		<Setter Property="IsTabStop" Value="False"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+		<Setter Property="Margin" Value="3,0,0,0"/>
+	</Style>
+
 </ResourceDictionary>

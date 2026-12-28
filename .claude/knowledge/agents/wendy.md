@@ -485,11 +485,25 @@
   window XAML, binds `ConfigBinding`s to a fake `CurrentEnvironment` (a path the fake `IConfiguration` lacks goes to
   `CurrentEnvironment.<path>`; a get-only fake property under a TwoWay binding throws, so literal values replace
   those), renders three skins with the box unchecked and checked and lists texts, tool tips, limits, enabled states.
-- PowerPoint refresh (`UseUpdateTimer`, `PowerPointUpdateInterval`, `AppConfiguration` DPs): check box "Refresh the shown
-  slide", row "Refresh interval [minutes]" (1 to 60, disabled while unchecked). An interval of 0 would make the
-  `System.Timers.Timer` throw in `PlayerActionPowerPoint.Start`. Settings check boxes use the tight `CheckBoxStyle`
-  (Backlog).
-- Title left, box right without a new template: the whole-row `CheckBox` (`CheckBoxStyle`) with
+- PowerPoint refresh (`UseUpdateTimer`, `PowerPointUpdateInterval`, `AppConfiguration` DPs): one row, check box
+  "Refresh the shown slide" left (`*` column, title wraps when narrow), "Interval", field (1 to 60), unit "min"; text,
+  field and unit disabled while unchecked. An interval of 0 would make the `System.Timers.Timer` throw in
+  `PlayerActionPowerPoint.Start`. A one-word text in a squeezed `*` column with `TextWrapping="Wrap"` breaks inside the
+  word ("Interva / l"): give the `*` column to the long text.
+- Settings rows (user's choice, 6 DIP between rows): `SettingRowMargin` (`Thickness` 0,3, `Skins/Texts.xaml`) is the one
+  value; `SettingRowStyle` (TargetType `FrameworkElement`, for Grid / DockPanel rows) and `CheckBoxWithTextStyle` use it
+  (StaticResource works: Texts.xaml is merged before CheckBox.xaml); the voice combos take it as a DynamicResource. All
+  settings check boxes are `CheckBoxWithTextStyle`; one inside a row Grid gets `Margin="0"`.
+- Number row of a settings tab or editor: Grid `*` / Auto / Auto, label `LabelForTextBoxStyle` + `TextWrapping="Wrap"`,
+  field `VerticalAlignment="Center"` with `AutomationProperties.Name` "... in milliseconds", unit
+  `<ContentControl Style="{DynamicResource NumberUnitStyle}" Content="ms"/>` (`Skins/NumericUpDown.xaml`: a hidden "min"
+  sizes the cell, so every field ends at content width - 25.3 DIP on every tab; a shared size group cannot span tabs:
+  the TabControl keeps only the selected tab's content in the tree). Off-screen `IsVisible` is always False: filter by
+  `Visibility`. Render of every tab (TabControl cut from the window XAML, channel tables as placeholders, fake voice
+  configuration, skin editor by template), plus the channel / link editor's Delay rows, with rows, gaps, fields, units
+  and scroll extents: `C:\Temp\next-player\position-editor-fields\round8\scripts\render-tabs.ps1` (`-Override` a loose
+  dictionary for styles not built yet, `-RowMargin` replaces `ROWMARGIN` in it).
+- Former trick (not used any more), title left, box right without a new template: the whole-row `CheckBox` (`CheckBoxStyle`) with
   `FlowDirection="RightToLeft"` and `HorizontalContentAlignment="Right"` (= physical left); the title stays the content
   (click toggles, UIA name from it) and the X glyph is symmetric, so the mirror does not show. `Margin` stays in the
   parent's (LTR) terms: right margin 20 = the spin buttons of a number field (16.8 + borders - 1 overlap = 19.8 DIP at
@@ -500,7 +514,8 @@
   `C:\Temp\next-player\position-editor-fields\round6\scripts\render-alternatives.ps1` (alignments, hit test of the
   title, UIA name) and `render-consistency.ps1` (all settings check boxes in the value column). Rect-Of with a
   transformed (0,0) point gives the wrong side for mirrored elements: use `TransformBounds`.
-- Settings tab content width: window 480 DIP (default, no `MinWidth`) - frame 10 - tab border and padding 6 = 464 DIP.
+- Settings tab content width: window 480 x 600 DIP (default, no `MinWidth`) - frame 10 - tab border and padding 6 = 464 DIP;
+  client 470 x 565. Playlist, audio (without channels), voice tabs fit with room; the appearance tab scrolls.
   Check box and number field on one row (`Grid` Auto / * / Auto: title, interval text wrapping right-aligned, field
   `VerticalAlignment="Center"`, else it stretches with a wrapped neighbour): one line from 292 DIP of content; the
   audio tab's "Blend of a start or a manual change [ms]" already touches its field at 280. Sheet of variants in three

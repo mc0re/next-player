@@ -83,6 +83,7 @@
 
                         <ComboBox Name="SelectedChannel" Grid.Column="1"
                                   Style="{DynamicResource ComboBoxStyle}"
+								  Margin="{DynamicResource SettingRowMargin}"
 								  ItemTemplate="{DynamicResource ChannelSelectorTemplate}"
 								  SelectedValuePath="Channel"
 								  SelectedValue="{res:VoiceConfigBinding VoiceControlFeedbackChannel}"
@@ -99,6 +100,7 @@
 
                         <ComboBox Grid.Column="1" Grid.Row="1"
                                   Style="{DynamicResource ComboBoxStyle}"
+								  Margin="{DynamicResource SettingRowMargin}"
 								  ItemTemplate="{DynamicResource VoiceSelectorTemplate}"
 								  SelectedValue="{res:VoiceConfigBinding VoiceControlFeedbackVoice}"
 								  ItemsSource="{res:VoiceConfigBinding SynthesizedVoices, Mode=OneWay}"/>

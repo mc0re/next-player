@@ -178,6 +178,15 @@
 	</Style>
 
 
+	<!-- Air between the rows of a settings tab or editor window: check boxes, number rows, the file row -->
+	<Thickness x:Key="SettingRowMargin">0,3</Thickness>
+
+
+	<Style x:Key="SettingRowStyle" TargetType="{x:Type FrameworkElement}">
+		<Setter Property="Margin" Value="{StaticResource SettingRowMargin}"/>
+	</Style>
+
+
 	<Style x:Key="ActionLabelForTextBoxStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource ItemHeaderStyle}">
 		<Setter Property="VerticalAlignment" Value="Center"/>
 		<Setter Property="Margin" Value="0,0,4,0"/>

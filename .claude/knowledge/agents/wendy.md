@@ -500,6 +500,12 @@
   `C:\Temp\next-player\position-editor-fields\round6\scripts\render-alternatives.ps1` (alignments, hit test of the
   title, UIA name) and `render-consistency.ps1` (all settings check boxes in the value column). Rect-Of with a
   transformed (0,0) point gives the wrong side for mirrored elements: use `TransformBounds`.
+- Settings tab content width: window 480 DIP (default, no `MinWidth`) - frame 10 - tab border and padding 6 = 464 DIP.
+  Check box and number field on one row (`Grid` Auto / * / Auto: title, interval text wrapping right-aligned, field
+  `VerticalAlignment="Center"`, else it stretches with a wrapped neighbour): one line from 292 DIP of content; the
+  audio tab's "Blend of a start or a manual change [ms]" already touches its field at 280. Sheet of variants in three
+  skins: `C:\Temp\next-player\position-editor-fields\round7\scripts\render-oneline.ps1` (fragments per panel with
+  unique `x:Name`s, so `ElementName` works in one parse; literal `IsChecked`, no fake environment needed).
 
 ## Position editor (AudioPositionEditorWindow)
 

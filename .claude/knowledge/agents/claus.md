@@ -405,13 +405,18 @@
   the add handlers in `PlayerWindow.xaml.vb` only pass `args.Parameter` and `Playlist.SelectedIndex`. A property
   named like its type (`AddPlacement As AddPlacement`) still reaches the type's Shared members without a warning.
 - `AppConfiguration.LastPlaylistFile` is two things: the file opened at start-up and the target of the auto-save
-  (`SaveSilentlyOrAsk`). Set in `PlayerWindow.LoadPlaylist` on success, in `SavePlaylistInteractive` before the save
+  (`SaveSilentlyOrAsk`). Set in `PlayerWindow.LoadPlaylist` on success (also for an empty list), in `SavePlaylistInteractive` before the save
   (also when it fails), cleared by "New" and by a failed start-up load. `<SaveOnChange>`: every change writes the
   whole `user.config` (`SaveSettings` assigns all mirrored settings, so each instance writes its own values).
 - Opening: `LoadFromFile` returns Nothing for a missing or broken file (message "Error loading playlist: ..."), and
-  `ActionListNotNull` coerces that to a new empty list: the current playlist is replaced anyway. A valid but empty
-  `.tpl` loads (`DoesNameExist` True) but `LoadPlaylist` returns False and leaves `LastPlaylistFile` at the previous
-  file, so the next auto-save writes the new list into the previous file.
+  `ActionListNotNull` coerces that to a new empty list (`DoesNameExist` False): the current playlist is replaced
+  anyway. `LoadPlaylist` returns False only for that Nothing; a valid empty `.tpl` is loaded and becomes
+  `LastPlaylistFile` (at start-up too). Only `LoadStartPlaylist` reads the result (clears the setting on False).
+- `LoadFromFile` in a test (`ActionCollectionTest.SetupLoad`): `IMessageLog`, `IConfiguration` (`TestConfiguration`),
+  `ISpeechSynthesizer` (`TestSpeechSynthesizer`: `PlaylistEnvironmentConfiguration.AfterLoad` calls `Setup`),
+  `IVolumeConfiguration`, `SetType(Of ITextOutputInterface, RenderTextInterface)` (harmless without a window) and
+  `SetupTestIo()`: the load creates the default physical channels of a new environment. PlayerTests references
+  TextChannelLibrary for it.
 - The player is not single-instance (no mutex): a double-click on a `.tpl` (installer's file type, `"%1"`) starts a
   second process. A `.tpl` dropped on the playlist becomes a file action, it is not opened. The command line's
   first argument replaces the last playlist at start-up (`LoadStartPlaylist`), unnormalized.

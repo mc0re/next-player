@@ -416,6 +416,8 @@
     <Compile Include="Audio tests\PositionModelTests.vb" />
     <Compile Include="Geometry tests\Geometry3DTests.vb" />
     <Compile Include="Utility\TestAssert.vb" />
+    <Compile Include="Utility\TestConfiguration.vb" />
+    <Compile Include="Utility\TestSpeechSynthesizer.vb" />
     <Compile Include="Audio tests\AudioPlaybackLibraryTriggerTest.vb" />
     <Compile Include="Audio tests\PlaybackSnapshotThreadTest.vb" />
     <Compile Include="Audio tests\PlaylistEditTriggerTest.vb" />
@@ -490,6 +492,10 @@
     <ProjectReference Include="..\RoomDivisionLibrary\RoomDivisionLibrary.vbproj">
       <Project>{CFA433B8-85E2-4AB8-9AC1-5F65056D0748}</Project>
       <Name>RoomDivisionLibrary</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\TextChannelLibrary\TextChannelLibrary.vbproj">
+      <Project>{d015254d-cdaa-4c4e-acc2-76f59c787080}</Project>
+      <Name>TextChannelLibrary</Name>
     </ProjectReference>
     <ProjectReference Include="..\WpfResources\WpfResources.vbproj">
       <Project>{f6d89bb3-718f-4805-9032-c94d293bf986}</Project>

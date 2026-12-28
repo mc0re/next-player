@@ -696,25 +696,27 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Load the given playlist.
+    ''' Load the given playlist; an empty one counts as loaded.
     ''' </summary>
     ''' <param name="fileName">
-    ''' File name to load. If succeeded, the name is written into the configuration file.
+    ''' File name to load. If loaded, the name is written into the configuration file.
     ''' </param>
+    ''' <returns>False if the file is missing or cannot be read; the list is then a new one without a file.</returns>
     Private Function LoadPlaylist(fileName As String) As Boolean
         FileCache.Instance.Clear()
         MessageLog.ClearLog("Loading " & fileName, "Loading playlist")
 
-        ActionList = PlayerActionCollection.LoadFromFile(fileName)
+        Dim loaded = PlayerActionCollection.LoadFromFile(fileName)
+        ActionList = loaded
         ResetPlayer()
         IsListModified = False
 
-        If ActionList Is Nothing OrElse ActionList.Items.Count = 0 Then
-            mLogger.Information($"Loaded playlist '{fileName}', empty.")
+        If loaded Is Nothing Then
+            mLogger.Warning($"Loading playlist '{fileName}' failed.")
             Return False
         End If
 
-        mLogger.Information($"Loaded playlist '{fileName}', {ActionList.Items.Count} items.")
+        mLogger.Information($"Loaded playlist '{fileName}', {loaded.Items.Count} items.")
         AppConfiguration.Instance.LastPlaylistFile = fileName
 
         Return True

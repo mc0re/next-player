@@ -3,6 +3,7 @@ Imports System.IO
 Imports AudioPlayerLibrary
 Imports Common
 Imports PlayerActions
+Imports TextChannelLibrary
 
 
 <TestClass>
@@ -365,5 +366,81 @@ Public Class ActionCollectionTest
 
         Assert.AreEqual(0, me1.TargetList.Count)
     End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_LoadEmptyFile_LoadedWithName()
+        Dim log = SetupLoad()
+        Dim fileName = Path.Combine(Path.GetTempPath(), $"empty-{Guid.NewGuid():N}.tpl")
+        Dim empty As New PlayerActionCollection()
+
+        Try
+            Using strm = File.Create(fileName)
+                empty.Save(strm, fileName)
+            End Using
+
+            Dim loaded = PlayerActionCollection.LoadFromFile(fileName)
+
+            Assert.IsNotNull(loaded, String.Join("; ", log.FileErrors))
+            Assert.AreEqual(0, loaded.Items.Count)
+            Assert.IsTrue(loaded.DoesNameExist)
+            Assert.AreEqual(Path.GetFileNameWithoutExtension(fileName), loaded.Name)
+            Assert.IsFalse(loaded.IsSaveNeeded)
+            Assert.AreEqual(0, log.FileErrors.Count)
+        Finally
+            File.Delete(fileName)
+        End Try
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_LoadMissingFile_Nothing()
+        Dim log = SetupLoad()
+        Dim fileName = Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}.tpl")
+
+        Dim loaded = PlayerActionCollection.LoadFromFile(fileName)
+
+        Assert.IsNull(loaded)
+        Assert.AreEqual(1, log.FileErrors.Count)
+        StringAssert.StartsWith(log.FileErrors(0), "Error loading playlist: ")
+    End Sub
+
+
+    <TestMethod()>
+    <TestCategory("Playlist handling")>
+    Public Sub ActionCollection_LoadBrokenFile_Nothing()
+        Dim log = SetupLoad()
+        Dim fileName = Path.Combine(Path.GetTempPath(), $"broken-{Guid.NewGuid():N}.tpl")
+
+        Try
+            File.WriteAllText(fileName, "<PlayerActionCollection><Items>")
+
+            Dim loaded = PlayerActionCollection.LoadFromFile(fileName)
+
+            Assert.IsNull(loaded)
+            Assert.AreEqual(1, log.FileErrors.Count)
+        Finally
+            File.Delete(fileName)
+        End Try
+    End Sub
+
+
+    ''' <summary>
+    ''' What a load needs: the configuration, the message list, a silent synthesizer and output interfaces without a
+    ''' device or a window.
+    ''' </summary>
+    Private Shared Function SetupLoad() As TestMessageLog
+        Dim log As New TestMessageLog()
+        InterfaceMapper.SetInstance(Of IMessageLog)(log)
+        InterfaceMapper.SetInstance(Of IConfiguration)(New TestConfiguration())
+        InterfaceMapper.SetInstance(Of ISpeechSynthesizer)(New TestSpeechSynthesizer())
+        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig())
+        InterfaceMapper.SetType(Of ITextOutputInterface, RenderTextInterface)()
+        SetupTestIo()
+
+        Return log
+    End Function
 
 End Class

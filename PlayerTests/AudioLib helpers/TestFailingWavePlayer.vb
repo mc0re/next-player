@@ -99,6 +99,15 @@ Friend Class TestFailingWavePlayer
     End Sub
 
 
+    ''' <summary>
+    ''' Stop with an error, as a device does when it is unplugged.
+    ''' </summary>
+    Public Sub Fail(ex As Exception)
+        IsPlaying = False
+        RaiseEvent PlaybackStopped(Me, New StoppedEventArgs(ex))
+    End Sub
+
+
     Public Sub Dispose() Implements IDisposable.Dispose
         IsDisposed = True
     End Sub

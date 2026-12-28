@@ -45,6 +45,20 @@ Public MustInherit Class AudioOutputInterfaceBase
 #End Region
 
 
+#Region " Properties "
+
+    ''' <summary>
+    ''' Whether Windows mixes this output with the sound of other programs (shared mode); False for ASIO.
+    ''' </summary>
+    Public Overridable ReadOnly Property IsShared As Boolean
+        Get
+            Return True
+        End Get
+    End Property
+
+#End Region
+
+
 #Region " API "
 
     ''' <summary>

@@ -85,6 +85,20 @@ Public Class AsioAudioInterface
 #End Region
 
 
+#Region " Properties "
+
+    ''' <summary>
+    ''' ASIO plays past the Windows audio engine: a driver serves one program at a time.
+    ''' </summary>
+    Public Overrides ReadOnly Property IsShared As Boolean
+        Get
+            Return False
+        End Get
+    End Property
+
+#End Region
+
+
 #Region " Init and clean-up "
 
     ''' <summary>

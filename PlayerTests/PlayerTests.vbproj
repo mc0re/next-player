@@ -449,6 +449,7 @@
     <Compile Include="Audio tests\RelativeVolumeTest.vb" />
     <Compile Include="Audio tests\AudioOutputTest.vb" />
     <Compile Include="Audio tests\NAudioPlayerOutputTest.vb" />
+    <Compile Include="Audio tests\OutputKeepAwakeTest.vb" />
     <Compile Include="Audio tests\OutputWarmUpTest.vb" />
     <Compile Include="Audio tests\OutputLevelMeterTest.vb" />
     <Compile Include="Audio tests\OutputLevelReaderTest.vb" />

@@ -159,6 +159,12 @@
                             <ContentControl Grid.Column="2" Style="{DynamicResource NumberUnitStyle}" Content="ms"/>
                         </Grid>
 
+                        <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
+								Content="Keep the outputs awake between sounds"
+								ToolTip="Hold a silent stream on the used outputs, so a wireless or USB device does not cut the beginning of a sound. Shared outputs only (not ASIO)"
+								ToolTipService.ShowOnDisabled="True"
+								IsChecked="{res:ConfigBinding KeepOutputsAwake}"/>
+
                         <local:AudioOutputEditorControl Style="{DynamicResource AudioOutputEditorStyle}"
 													ShowLinkEditorCommand="{StaticResource ShowLinkEditorCommand}"/>
                     </StackPanel>

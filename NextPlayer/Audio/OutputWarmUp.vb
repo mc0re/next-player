@@ -14,8 +14,10 @@ Imports Serilog
 ''' first open of a device in a process is the slow one, and it should not delay the first start.
 ''' </summary>
 ''' <remarks>
-''' Requested when a playlist or an environment is applied, when the environment's channels change and when the
-''' devices change; a burst of requests runs once. ASIO is left out; a device that fails to open is only logged.
+''' Requested when a playlist or an environment is applied, when the environment's channels change, when the devices
+''' change and when <see cref="KeepOutputsAwake"/> changes; a burst of requests runs once. ASIO is left out; a device
+''' that fails to open is only logged. The same run holds the silent streams of <see cref="OutputKeepAwake"/> while the
+''' setting is on: a held device needs no warm-up.
 ''' </remarks>
 Public NotInheritable Class OutputWarmUp
 
@@ -64,6 +66,52 @@ Public NotInheritable Class OutputWarmUp
     ''' <remarks>Guarded by <see cref="mRunLock"/>.</remarks>
     Private ReadOnly mWarmDevices As New HashSet(Of Object)()
 
+
+    ''' <summary>
+    ''' The silent streams held while <see cref="KeepOutputsAwake"/> is on.
+    ''' </summary>
+    ''' <remarks>Used under <see cref="mRunLock"/>.</remarks>
+    Private ReadOnly mKeepAwake As OutputKeepAwake
+
+
+    ''' <summary>
+    ''' Whether the devices changed since the last run: the held streams are opened again.
+    ''' </summary>
+    ''' <remarks>Guarded by <see cref="mRunLock"/>.</remarks>
+    Private mIsRenewNeeded As Boolean
+
+
+    ''' <summary>
+    ''' Whether the application is closing: nothing is opened any more.
+    ''' </summary>
+    ''' <remarks>Guarded by <see cref="mRunLock"/>.</remarks>
+    Private mIsShutDown As Boolean
+
+#End Region
+
+
+#Region " KeepOutputsAwake property "
+
+    ''' <summary>
+    ''' 1 while the setting is on.
+    ''' </summary>
+    Private Shared sKeepOutputsAwake As Integer
+
+
+    ''' <summary>
+    ''' Whether a silent stream is held on each shared output device of the current environment.
+    ''' </summary>
+    ''' <remarks>Set on any thread (the settings, on the UI thread); a change is applied by the next run.</remarks>
+    Public Shared Property KeepOutputsAwake As Boolean
+        Get
+            Return Volatile.Read(sKeepOutputsAwake) = 1
+        End Get
+        Set(value As Boolean)
+            Dim old = Interlocked.Exchange(sKeepOutputsAwake, If(value, 1, 0))
+            If old <> If(value, 1, 0) Then Request()
+        End Set
+    End Property
+
 #End Region
 
 
@@ -71,6 +119,7 @@ Public NotInheritable Class OutputWarmUp
 
     Private Sub New(logger As ILogger)
         mLogger = logger
+        mKeepAwake = New OutputKeepAwake(logger, AddressOf Request)
         WeakEventManager(Of AudioChangedListener, EventArgs).AddHandler(
             AudioChangedListener.Instance, NameOf(AudioChangedListener.DevicesUpdated), AddressOf DevicesUpdatedHandler)
     End Sub
@@ -84,6 +133,21 @@ Public NotInheritable Class OutputWarmUp
         Request()
     End Sub
 
+
+    ''' <summary>
+    ''' Close the held streams; nothing is opened afterwards.
+    ''' </summary>
+    ''' <remarks>Called on the UI thread when the application exits; waits for a run in progress.</remarks>
+    Public Shared Sub Shutdown()
+        Dim inst = sInstance
+        If inst Is Nothing Then Return
+
+        SyncLock inst.mRunLock
+            inst.mIsShutDown = True
+            inst.mKeepAwake.Close()
+        End SyncLock
+    End Sub
+
 #End Region
 
 
@@ -95,6 +159,7 @@ Public NotInheritable Class OutputWarmUp
     Private Sub DevicesUpdatedHandler(sender As Object, args As EventArgs)
         SyncLock mRunLock
             mWarmDevices.Clear()
+            mIsRenewNeeded = True
         End SyncLock
 
         Request()
@@ -134,7 +199,7 @@ Public NotInheritable Class OutputWarmUp
         Dim channels = storage.Physical.Where(Function(ph) ph.IsEnabled AndAlso ph.AudioInterface IsNot Nothing).ToList()
         Dim opened = 0
 
-        For Each device In channels.Where(Function(ph) TypeOf ph.AudioInterface IsNot AsioAudioInterface).
+        For Each device In channels.Where(Function(ph) ph.AudioInterface.IsShared).
                                     GroupBy(Function(ph) GetDeviceKey(ph.AudioInterface))
             If warmDevices IsNot Nothing AndAlso warmDevices.Contains(device.Key) Then Continue For
 
@@ -168,13 +233,16 @@ Public NotInheritable Class OutputWarmUp
 #Region " Utility "
 
     ''' <summary>
-    ''' Warm up the current environment and listen to its changes.
+    ''' Hold or close the silent streams, warm up the other devices of the current environment and listen to its
+    ''' changes.
     ''' </summary>
-    ''' <remarks>Runs on a pool thread.</remarks>
+    ''' <remarks>Runs on a pool thread: the streams are opened and closed there, never on the UI or audio thread.</remarks>
     Private Sub Run()
         Interlocked.Exchange(mIsQueued, 0)
 
         SyncLock mRunLock
+            If mIsShutDown Then Return
+
             Try
                 Dim storage = InterfaceMapper.GetImplementation(Of IAudioEnvironmentStorage)(True)
 
@@ -182,6 +250,11 @@ Public NotInheritable Class OutputWarmUp
                     mStorage = storage
                 End If
 
+                ' A held device is warm; a failed one was just tried
+                mKeepAwake.Update(storage, KeepOutputsAwake, mIsRenewNeeded)
+                mIsRenewNeeded = False
+                mWarmDevices.UnionWith(mKeepAwake.Devices)
+                mWarmDevices.UnionWith(mKeepAwake.FailedDevices)
                 If storage Is Nothing Then Return
 
                 Dim watch = Stopwatch.StartNew()
@@ -202,7 +275,7 @@ Public NotInheritable Class OutputWarmUp
     ''' <summary>
     ''' What tells the devices apart; an output of a kind not known here counts as a device of its own.
     ''' </summary>
-    Private Shared Function GetDeviceKey(output As IAudioOutputInterface) As Object
+    Friend Shared Function GetDeviceKey(output As IAudioOutputInterface) As Object
         Dim waveOut = TryCast(output, WaveOutAudioInterface)
         If waveOut IsNot Nothing Then Return $"WaveOut {waveOut.DeviceNumber}"
 

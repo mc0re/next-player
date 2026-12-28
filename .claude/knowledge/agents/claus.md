@@ -624,6 +624,24 @@
   `C:\Temp\next-player\end-click\round1\harness\MeterProbe.exe <s> <out> <pid> [keepalive]` polls endpoint and session
   meters (~16 ms) and can hold a silent stream; `Env.exe <wav> <time> <s> <ms>` prints a peak envelope;
   `run-cap.ps1` / `run-meter.ps1 -Press '<s>:<tip>[|<name>]'` press items while recording.
+- Keep outputs awake (user setting `KeepOutputsAwake`, default off, user's decision 2026-12-28 after the A/B: with a
+  silent stream the first sound on the Jabra played fully): `NextPlayer/Audio/OutputKeepAwake.vb` holds one silent
+  `SilenceProvider` stream (float 44.1 kHz) per shared device (`OutputWarmUp.GetDeviceKey`) of the enabled physical
+  channels of `IAudioEnvironmentStorage`. Driven by `OutputWarmUp.Run` (pool thread, run lock, 500 ms debounce):
+  `Update(storage, OutputWarmUp.KeepOutputsAwake, isRenewed)` before the warm-up; held and failed devices go into the
+  warm set (no double open / log). `AppConfiguration.KeepOutputsAwakeChanged` sets the Shared flag (it requests a
+  run); `DevicesUpdated` sets `mIsRenewNeeded` (new streams opened before the old ones close, failures forgotten);
+  `Application.OnExit` calls `OutputWarmUp.Shutdown` (UI thread, waits for a run in progress). A failed open or a
+  stream that stops by itself (`PlaybackStopped`; only marks and requests a run) is logged once and left alone until
+  `DevicesUpdated` or the setting is switched on again. `AudioOutputInterfaceBase.IsShared` (False only for ASIO)
+  decides; WASAPI here is always shared mode (`WasapiAudioInterface.CreatePlayer`), there is no exclusive mode.
+- Endpoint running or idle, without a stream of one's own: `C:\Temp\next-player\keep-outputs-awake\round1\harness\
+  EndpointState.exe watch <s> <out> <pid>` (WASAPI loopback frames per 250 ms: ~12000 at 48 kHz = running, 0 = idle;
+  plus the session state of the pid) and `EndpointState.exe play <ms>` (another program's silent shared stream).
+  `run-check.ps1 -Pass off|on` there writes the run copy's `user.config` (`NextPlayer.exe_Url_jktqk5m0...` = the
+  `run\Debug` copy) and plays "F stereo centre" of the end-click copy of "Output levels 2.tpl". Measured: off = 0
+  frames between and after sounds; on = continuous from the open (5 s after start) through the sounds, another
+  program plays meanwhile. Only the next action can be started by `invoke 'Start next action "<name>"'`.
 - `Room3D` has no `Imports`: an attribute needs its namespace (`<ComponentModel.DefaultValue(...)>`).
 - Gains harness without a build of the app: `C:\Temp\next-player\distance-panning\round2\build-run.ps1` (runs
   `DistGains.exe <falloff>` for 3, 6, 12, 18 into `gains-<F>.txt`; round1 is the 6 dB original) copies

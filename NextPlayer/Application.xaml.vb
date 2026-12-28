@@ -76,6 +76,7 @@ Class Application
 
     Protected Overrides Sub OnExit(e As ExitEventArgs)
         mLevelLog?.Dispose()
+        OutputWarmUp.Shutdown()
 
         If UnexpectedErrors.HasErrors Then
             mLogger.Warning("Unexpected errors this session: {Distinct} different, {Total} in all: {Summary:l}",

@@ -287,6 +287,34 @@ Public Class AppConfiguration
 #End Region
 
 
+#Region " KeepOutputsAwake dependency property "
+
+    Public Shared ReadOnly KeepOutputsAwakeProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(KeepOutputsAwake), GetType(Boolean), GetType(AppConfiguration),
+        New PropertyMetadata(False, AddressOf KeepOutputsAwakeChanged))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("Whether a silent stream keeps the used shared output devices running while a playlist is open")>
+    Public Property KeepOutputsAwake As Boolean
+        Get
+            Return CBool(GetValue(KeepOutputsAwakeProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(KeepOutputsAwakeProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub KeepOutputsAwakeChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        OutputWarmUp.KeepOutputsAwake = CBool(args.NewValue)
+        this.SaveIfNeeded(Function() this.KeepOutputsAwake)
+    End Sub
+
+#End Region
+
+
 #Region " PowerPointUpdateInterval dependency property "
 
     Public Shared ReadOnly PowerPointUpdateIntervalProperty As DependencyProperty = DependencyProperty.Register(
@@ -846,6 +874,7 @@ Public Class AppConfiguration
             PowerPointUpdateInterval = .PowerPointUpdateInterval
             VolumeBlendMilliseconds = .VolumeBlendMilliseconds
             StopFadeMilliseconds = .StopFadeMilliseconds
+            KeepOutputsAwake = .KeepOutputsAwake
 
             VoiceCommands.CopyFrom(.VoiceCommands)
             CheckVoiceCommands(VoiceCommands)
@@ -903,6 +932,7 @@ Public Class AppConfiguration
             .PowerPointUpdateInterval = PowerPointUpdateInterval
             .VolumeBlendMilliseconds = VolumeBlendMilliseconds
             .StopFadeMilliseconds = StopFadeMilliseconds
+            .KeepOutputsAwake = KeepOutputsAwake
             .VoiceCommands = VoiceCommands
         End With
 

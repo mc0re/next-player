@@ -27,6 +27,12 @@ Public Class TestFailingOutputInterface
 
 
     ''' <summary>
+    ''' Like ASIO: Windows does not mix it with other programs.
+    ''' </summary>
+    Public Property IsExclusive As Boolean
+
+
+    ''' <summary>
     ''' The players created so far.
     ''' </summary>
     Friend ReadOnly Property Players As New List(Of TestFailingWavePlayer)()
@@ -56,6 +62,13 @@ Public Class TestFailingOutputInterface
 
         Return pl
     End Function
+
+
+    Public Overrides ReadOnly Property IsShared As Boolean
+        Get
+            Return Not IsExclusive
+        End Get
+    End Property
 
 #End Region
 

@@ -8,7 +8,8 @@
 ''' </summary>
 ''' <remarks>
 ''' The channels of a file are points of their own, spread over <see cref="Room3D.StereoWidth"/> along X and centred
-''' at the source; a mono file is one point. Each point is a modifier of its own on every output, with its own delay.
+''' at the source; a mono file is one point. Each point has gains of its own; the delays are the file's, from the
+''' source itself, so every output has one modifier with a coefficient per channel.
 ''' </remarks>
 Public Class PositionCoefficientGenerator
     Implements ICoefficientGenerator
@@ -33,10 +34,10 @@ Public Class PositionCoefficientGenerator
     ''' <param name="blur">See <see cref="DistancePanning.GetBlur"/></param>
     ''' <param name="outline">The outline of the outputs (<see cref="DistancePanning.GetFloorOutline"/>)</param>
     ''' <remarks>
-    ''' The delays are aligned at the middle of the audience for a point in the audience area and spread from the
-    ''' point on or outside the outline, a mix in between (<see cref="DistancePanning.GetDelays"/>). A source outside
+    ''' The delays are aligned at the middle of the audience for a source in the audience area and spread from the
+    ''' source on or outside the outline, a mix in between (<see cref="DistancePanning.GetDelays"/>). A source outside
     ''' the room (a coordinate beyond -1..1) plays as at the nearest point of the room, quieter by its longer way to the
-    ''' middle of the audience (<see cref="DistancePanning.GetOutsideFactor"/>), its delays from the real point.
+    ''' middle of the audience (<see cref="DistancePanning.GetOutsideFactor"/>), its delays from the real source.
     ''' </remarks>
     Public Sub New(
         positionControl As IPositionRelative,
@@ -54,30 +55,29 @@ Public Class PositionCoefficientGenerator
         Dim listener = room.GetAudienceCentre()
         Dim falloff = room.DistanceFalloff
         Dim volume = volumeControl.Volume * GetOutsideFactor(source, room.LimitToRoom(source), listener, blur)
-        Dim modifiers = outputs.Select(Function(o) New ChannelModifierCollection(nofSourceChannels)).ToList()
+        Dim delays = GetDelays(source, speakers, listener, GetSourceShare(source, room, outline))
+        Dim coefs = outputs.Select(Function(o) New Single(o.SourceToMono.Length - 1) {}).ToList()
 
-        ' Each channel is a point: the gains from the nearest point of the room, the delays from the point itself
+        ' Each channel is a point with its gains from the nearest point of the room
         For srcIdx = 0 To nofSourceChannels - 1
             Dim offset = If(nofSourceChannels = 1, 0, room.StereoWidth * (srcIdx / (nofSourceChannels - 1.0) - 0.5))
             Dim point = Point3DHelper.Create(source.X + offset, source.Y, source.Z)
             Dim gains = GetGains(room.LimitToRoom(point), speakers, blur, falloff)
-            Dim delays = GetDelays(point, speakers, listener, GetSourceShare(point, room, outline))
 
             For outIdx = 0 To outputs.Count - 1
-                Dim out = outputs(outIdx)
-                Dim coefList = New Single(out.SourceToMono.Length - 1) {}
-
-                If srcIdx < coefList.Length Then
-                    coefList(srcIdx) = CSng(volume * gains(outIdx) * out.SourceToMono(srcIdx))
+                If srcIdx < coefs(outIdx).Length Then
+                    coefs(outIdx)(srcIdx) = CSng(volume * gains(outIdx) * outputs(outIdx).SourceToMono(srcIdx))
                 End If
-
-                modifiers(outIdx).Add(New ChannelModifier(delays(outIdx) + out.Delay, coefList))
             Next
         Next
 
-        ' The reflections should be added as modifiers of their own
+        ' The channels share the delays of the file's centre: a sound alike on all of them adds up without a comb.
+        ' The reflections should be added as modifiers of their own.
         For outIdx = 0 To outputs.Count - 1
-            mModifiers.Add(outputs(outIdx).PhysicalNr, modifiers(outIdx))
+            Dim out = outputs(outIdx)
+
+            mModifiers.Add(out.PhysicalNr,
+                New ChannelModifierCollection From {New ChannelModifier(delays(outIdx) + out.Delay, coefs(outIdx))})
         Next
     End Sub
 

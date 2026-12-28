@@ -256,8 +256,8 @@ Public Class Room3D
 
 
     ''' <summary>
-    ''' The largest <see cref="StereoWidth"/> [m]: a channel placed half of it beyond a wall arrives up to about 30 ms
-    ''' later, still heard as one sound with the other channel, not as an echo.
+    ''' The largest <see cref="StereoWidth"/> [m]: wider than most halls, where the channels beyond the walls play as at
+    ''' the walls.
     ''' </summary>
     Public Const MaximumStereoWidth As Double = 20
 

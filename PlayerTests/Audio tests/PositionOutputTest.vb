@@ -227,6 +227,30 @@ Public Class PositionOutputTest
 
 
     <TestMethod>
+    Public Sub VolumeProvider_StereoAlikeOnBothChannels_OneTapOfSummedGains()
+        Dim env = CreateOffCentreEnvironment()
+        Dim info = CreateInfo(-0.5F, 0.75F, 0.5F)
+        Dim generator = New PositionCoefficientGeneratorFactory(env.LastLogicalChannel, env, 2).Create(info)
+        info.CoefficientGenerator = generator
+        Dim lnk = env.GetLinks(env.LastLogicalChannel).ElementAt(1)
+        Dim modif = generator.Generate(lnk.Physical.Channel).Single()
+
+        ' The same impulse on both channels, after the start blend of the first read
+        Dim provider As New VolumeProvider(
+            New TestInputStream(2, "0,0 x 4500; 1,1; 0,0 x 4500").ToSampleProvider(), info, lnk.Physical, lnk.Link)
+        Dim buf = New Single(4409) {}
+        provider.Read(buf, 0, buf.Length)
+        provider.Read(buf, 0, buf.Length)
+
+        Dim taps = Enumerable.Range(0, buf.Length).Where(Function(idx) buf(idx) <> 0).ToList()
+
+        Assert.AreEqual(1, taps.Count)
+        Assert.AreEqual(4500 + CInt(Math.Round(modif.Delay * 44.1)) - 4410, taps(0))
+        Assert.AreEqual(modif.Volume(0) + modif.Volume(1), buf(taps(0)), 0.0001)
+    End Sub
+
+
+    <TestMethod>
     <DataRow(4.0, 0.0)>
     <DataRow(-4.0, 3.0)>
     <DataRow(0.0, -3.0)>

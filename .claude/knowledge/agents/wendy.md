@@ -489,6 +489,17 @@
   slide", row "Refresh interval [minutes]" (1 to 60, disabled while unchecked). An interval of 0 would make the
   `System.Timers.Timer` throw in `PlayerActionPowerPoint.Start`. Settings check boxes use the tight `CheckBoxStyle`
   (Backlog).
+- Title left, box right without a new template: the whole-row `CheckBox` (`CheckBoxStyle`) with
+  `FlowDirection="RightToLeft"` and `HorizontalContentAlignment="Right"` (= physical left); the title stays the content
+  (click toggles, UIA name from it) and the X glyph is symmetric, so the mirror does not show. `Margin` stays in the
+  parent's (LTR) terms: right margin 20 = the spin buttons of a number field (16.8 + borders - 1 overlap = 19.8 DIP at
+  125 %), so the box stands over the number, right edges flush, for one and two digits (field 37 / 41.2 DIP, number
+  box 17.2 / 21.4, check box 17.7 at the default font). Cost of the trick: a wrapped title is right-aligned (ragged
+  left) and trailing punctuation would jump to the left; for more than one row use a real style in `Skins/CheckBox.xaml`.
+  Inside an `EnvironmentSelector` (`Padding="2,4"`) the same column needs margin 18. Renders: scripts
+  `C:\Temp\next-player\position-editor-fields\round6\scripts\render-alternatives.ps1` (alignments, hit test of the
+  title, UIA name) and `render-consistency.ps1` (all settings check boxes in the value column). Rect-Of with a
+  transformed (0,0) point gives the wrong side for mirrored elements: use `TransformBounds`.
 
 ## Position editor (AudioPositionEditorWindow)
 

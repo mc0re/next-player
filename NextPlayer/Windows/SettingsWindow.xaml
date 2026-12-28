@@ -69,8 +69,12 @@
 									Text="{res:PlaylistBinding PresentationFile.ShortFileName}"/>
                         </DockPanel>
 
-                        <CheckBox x:Name="RefreshSlideCheckBox" Style="{DynamicResource CheckBoxStyle}" HorizontalAlignment="Left"
+                        <!-- Mirrored, so the title is on the left and the box on the right, over the number of the field
+                             beneath (the right margin is the width of its spin buttons); a click on the title toggles it -->
+                        <CheckBox x:Name="RefreshSlideCheckBox" Style="{DynamicResource CheckBoxStyle}"
+								FlowDirection="RightToLeft" HorizontalContentAlignment="Right" Margin="0,0,20,0"
 								Content="Refresh the shown slide"
+								AutomationProperties.Name="Refresh the shown slide"
 								ToolTip="Refresh the shown slide regularly, so a kiosk presentation does not go back to the first slide"
 								IsChecked="{res:ConfigBinding UseUpdateTimer}"/>
 

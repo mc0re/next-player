@@ -596,9 +596,10 @@
 - `Room2DLayouter` publishes a finished `LayoutState` (one reference) so player threads never see a half-built
   layout; `Polygon2D.Contains` counts a point on a side as outside (walls are handled in the layouter).
 - 3D since 2026-12-27 is distance-based (`DistancePanning` module: law and constants; task
-  `distance-based-panning.md` has the formulas and an old/new table). `PositionCoefficientGenerator` makes one
-  modifier per source channel per output (stereo = 2 points `Room3D.StereoWidth` m apart along X, each with its own
-  delay); `VolumeProvider.ProcessAndWriteSamples` adds modifiers. Delays (2026-12-28) follow the source: aligned at
+  `distance-based-panning.md` has the formulas and an old/new table). `PositionCoefficientGenerator` makes ONE
+  modifier per output with a coefficient per source channel (stereo = 2 points `Room3D.StereoWidth` m apart along X,
+  each with its own gains; the delays are the file's, from the source itself, user 2026-12-28: no comb);
+  `VolumeProvider.ProcessAndWriteSamples` still adds modifiers (for reflections). Delays follow the source: aligned at
   `Room3D.GetAudienceCentre` in the audience area, from the source on or outside the floor-plan outline of the outputs
   (`DistancePanning.GetFloorOutline`, computed once in the factory), mixed by `GetSourceShare` between (at least 1 m);
   formulas and old/new table in the task file. `ProjectToAudience` and the layouters' triangles are no longer used by playback (only `GetLayouter(..).Room` and
@@ -640,5 +641,10 @@
   samples (residual 0.14 of the amplitude at 1 kHz, 0.70 at 5 kHz); measure with
   `AudioOutputTest.VolumeProvider_MovingDelay_NoSampleSteps` (NAudio `SampleProviders.SignalGenerator` as source,
   residual of y(n+1) - 2 cos(w) y(n) + y(n-1)).
-- Stereo points with different delays on one output change the smoke's stereo PEAKS (the 441 / 882 Hz crests no
-  longer meet), never the RMS; compute peaks from the waveform, not as 0.7071 gL + 0.3536 gR.
+- Different delays per channel on one output would change the smoke's stereo PEAKS (the 441 / 882 Hz crests no
+  longer meet), never the RMS; with one delay per output peak = 0.7071 gL + 0.3536 gR again. The harness computes
+  them from the waveform either way (`C:\Temp\next-player\stereo-centre-delays\round1\build-run.ps1` is the current
+  copy of the delay harness).
+- A test that a stereo 3D output has no comb: an impulse on both channels (`TestInputStream(2, "0,0 x 4500; 1,1;
+  0,0 x 4500")`), read twice 4410 frames (the first read is the start blend of `TestConfig`), exactly one non-zero
+  sample = sum of the channel coefficients (`PositionOutputTest.VolumeProvider_StereoAlikeOnBothChannels_...`).

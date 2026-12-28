@@ -111,10 +111,8 @@ Public Class DistancePanningTest
     End Function
 
 
-    Private Shared Function GetDelay(
-        g As ICoefficientGenerator, env As TestAudioEnvironmentStorage, output As Integer, Optional modifier As Integer = 0
-    ) As Single
-        Return g.Generate(env.Physical(output).Channel)(modifier).Delay
+    Private Shared Function GetDelay(g As ICoefficientGenerator, env As TestAudioEnvironmentStorage, output As Integer) As Single
+        Return g.Generate(env.Physical(output).Channel)(0).Delay
     End Function
 
 
@@ -291,13 +289,13 @@ Public Class DistancePanningTest
 
 
     <TestMethod>
-    Public Sub DistancePanning_Stereo_TwoPointsPerOutput()
+    Public Sub DistancePanning_Stereo_OneModifierPerOutput()
         Dim env = CreateEnvironment(
             {Point3DHelper.Create(-1, 1, 0), Point3DHelper.Create(1, 1, 0)}, linkDef:="1:0:++|-1,+|-1;1:0:++|1,+|1")
         Dim g = CreateGenerator(env, 0, 1, 0, 2)
 
-        Assert.AreEqual(2, g.Generate(env.Physical(0).Channel).Count)
-        Assert.AreEqual(2, g.Generate(env.Physical(1).Channel).Count)
+        Assert.AreEqual(1, g.Generate(env.Physical(0).Channel).Count)
+        Assert.AreEqual(1, g.Generate(env.Physical(1).Channel).Count)
 
         Assert.AreEqual(0.662, GetCoef(g, env, 0, 0), Tolerance)
         Assert.AreEqual(0.249, GetCoef(g, env, 0, 1), Tolerance)
@@ -320,10 +318,9 @@ Public Class DistancePanningTest
         Assert.AreEqual(0.007, GetCoef(g, env, 1, 0), Tolerance)
         Assert.AreEqual(0.023, GetCoef(g, env, 1, 1), Tolerance)
 
-        Assert.AreEqual((Math.Sqrt(1.25 * 1.25 + 1) - Math.Sqrt(2)) / 343 * 1000, GetDelay(g, env, 0, 0), 0.01)
-        Assert.AreEqual(0, GetDelay(g, env, 0, 1), 0.01)
-        Assert.AreEqual((Math.Sqrt(1.25 * 1.25 + 1) + 2 - Math.Sqrt(2)) / 343 * 1000, GetDelay(g, env, 1, 0), 0.01)
-        Assert.AreEqual(1.5 / 343 * 1000, GetDelay(g, env, 1, 1), 0.01)
+        Assert.AreEqual(1, g.Generate(env.Physical(0).Channel).Count)
+        Assert.AreEqual(0, GetDelay(g, env, 0), 0.01)
+        Assert.AreEqual(2 / 343 * 1000, GetDelay(g, env, 1), 0.01)
     End Sub
 
 
@@ -343,6 +340,7 @@ Public Class DistancePanningTest
 
             Assert.AreEqual(expected, GetCoef(stereo, env, idx, 0), 0.0001)
             Assert.AreEqual(expected, GetCoef(stereo, env, idx, 1), 0.0001)
+            Assert.AreEqual(GetDelay(mono, env, idx), GetDelay(stereo, env, idx), 0.0001)
         Next
     End Sub
 
@@ -566,25 +564,69 @@ Public Class DistancePanningTest
 
 
     <TestMethod>
-    Public Sub DistancePanning_StereoPointsInTwoZones_OwnDelays()
+    <DataRow(2, 0.4375, 0.0, 0.0, 0.0, 0.0, 0.0)>
+    <DataRow(2, 0.0, 0.75, 0.0, 0.0, 5.742, 5.742)>
+    <DataRow(2, 0.0, 1.0, 0.0, 0.0, 14.415, 14.415)>
+    <DataRow(2, 0.0, 1.5, 1.0, 1.0, 19.363, 19.363)>
+    <DataRow(4, 0.4375, 0.0, 0.0, 0.0, 0.0, 0.0)>
+    <DataRow(4, -0.75, 0.75, 0.0, 9.661, 9.661, 14.491)>
+    <DataRow(4, 0.0, 1.5, 1.0, 1.0, 19.363, 19.363)>
+    Public Sub DistancePanning_MultiChannelDelayZones_DelaysOfCentre(
+        channels As Integer, x As Double, y As Double, fl As Double, fr As Double, bl As Double, br As Double)
+
         Dim room = BigRoom(2)
         room.StereoWidth = 2
         Dim env = CreateEnvironment(BigCorners(), room)
-        Dim g = CreateGenerator(env, 0.625, 0, 0, 2)
+
+        Dim g = CreateGenerator(env, x, y, 0, channels)
+        Dim mono = CreateGenerator(env, x, y, 0)
 
         For idx = 0 To 3
-            Assert.AreEqual(0, GetDelay(g, env, idx, 0), 0.01)
+            Assert.AreEqual(1, g.Generate(env.Physical(idx).Channel).Count)
+            Assert.AreEqual(GetDelay(mono, env, idx), GetDelay(g, env, idx), 0.0001)
         Next
 
-        Assert.AreEqual(9.772, GetDelay(g, env, 0, 1), 0.01)
-        Assert.AreEqual(0, GetDelay(g, env, 1, 1), 0.01)
-        Assert.AreEqual(9.772, GetDelay(g, env, 2, 1), 0.01)
-        Assert.AreEqual(0, GetDelay(g, env, 3, 1), 0.01)
+        Assert.AreEqual(fl, GetDelay(g, env, 0), 0.01)
+        Assert.AreEqual(fr, GetDelay(g, env, 1), 0.01)
+        Assert.AreEqual(bl, GetDelay(g, env, 2), 0.01)
+        Assert.AreEqual(br, GetDelay(g, env, 3), 0.01)
+    End Sub
 
-        Dim outline = DistancePanning.GetFloorOutline(BigCorners())
 
-        Assert.AreEqual(0, DistancePanning.GetSourceShare(Point3DHelper.Create(1.5, 0, 0), room, outline), 0.0001)
-        Assert.AreEqual(0.75, DistancePanning.GetSourceShare(Point3DHelper.Create(3.5, 0, 0), room, outline), 0.0001)
+    <TestMethod>
+    <DataRow(2)>
+    <DataRow(4)>
+    Public Sub DistancePanning_MultiChannel_LevelsOfEachPoint(channels As Integer)
+        Dim env = CreateEnvironment(FourCorners())
+        Dim g = CreateGenerator(env, 0.2, 0.3, 0, channels)
+
+        For ch = 0 To channels - 1
+            ' The default room reaches 1 m each way: relative coordinates are metres
+            Dim offset = Room3D.DefaultStereoWidth * (ch / (channels - 1.0) - 0.5)
+            Dim mono = CreateGenerator(env, 0.2 + offset, 0.3, 0)
+
+            For idx = 0 To 3
+                Assert.AreEqual(GetCoef(mono, env, idx) / Math.Sqrt(channels), GetCoef(g, env, idx, ch), 0.0001,
+                                $"Channel {ch}, output {idx}")
+            Next
+        Next
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DistancePanning_StereoMoved_BlendPairsTheOneModifier()
+        Dim env = CreateEnvironment(BigCorners(), BigRoom(2))
+        Dim inAudience = CreateGenerator(env, 0.25, 0.375, 0, 2).Generate(env.Physical(2).Channel)
+        Dim onWall = CreateGenerator(env, 0, 1, 0, 2).Generate(env.Physical(2).Channel)
+
+        Dim halfway = onWall.Transition(inAudience, 0.5F)
+
+        Assert.AreEqual(1, halfway.Count)
+        Assert.AreEqual((inAudience(0).Delay + onWall(0).Delay) / 2, halfway(0).Delay, 0.0001)
+
+        For ch = 0 To 1
+            Assert.AreEqual((inAudience(0).Volume(ch) + onWall(0).Volume(ch)) / 2, halfway(0).Volume(ch), 0.0001)
+        Next
     End Sub
 
 #End Region

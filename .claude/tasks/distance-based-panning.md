@@ -1,11 +1,11 @@
 Status: 2026-12-28 - built: distance-based gains, stereo as two points with the width in the environment, summing
 mixer, the distance fall-off as a setting of the environment's room (default 12 dB, 3 to 18 dB, info notes in the
 position editor), the automatic delay mode (aligned at the audience centre inside the audience area, from the source
-on or outside the outline of the outputs, a mix between) and delays that glide between frames while they move; tests
-(full run 1606 pass, 0 warnings). Not heard on real outputs; the position editor not looked at in a run. The smoke
-expectations of the stereo 3D items changed (table below): P4 (S29) fails its peak tolerance at the back outputs
-until `output-levels.ps1` takes the new values; the smoke files are not changed yet. Next: update the smoke
-expectations (P4, K3, K4); the user decides the open questions (stereo points' delays, transition width).
+on or outside the outline of the outputs, a mix between), one set of delays per file from its centre (the channel
+points keep their own levels; one modifier per output) and delays that glide between frames while they move; tests
+(full run 1616 pass, 0 warnings). Not heard on real outputs; the position editor not looked at in a run. The smoke
+expectations are those of the smoke files again (K3, K4, P4 back at their values before the delay mode). Next: a
+smoke run; by ear on real outputs.
 
 # Distance-based panning in 3D
 
@@ -31,8 +31,8 @@ from the audience), it is not a choice per environment.
   ("Sound sources", "Distance fall-off", dB, spinner 3..18 in steps of 1) with an info mark that explains what to
   listen for. The left wall of the four corners plays the right pair 6.7 / 13.4 / 20.2 dB below the left pair at
   6 / 12 / 18 dB (F / 6 x 6.72 dB).
-- Delays (`DistancePanning.GetDelays`), per point P (each channel point of a file), M the middle of the audience area
-  (`Room3D.GetAudienceCentre`), c = 343 m/s, A = max(max_j |O_j - M|, |P - M|) (when the first sound reaches M):
+- Delays (`DistancePanning.GetDelays`), per source P (the file's centre: all its channels share them), M the middle
+  of the audience area (`Room3D.GetAudienceCentre`), c = 343 m/s, A = max(max_j |O_j - M|, |P - M|) (when the first sound reaches M):
   - aligned: a_i = A - |O_i - M| (all outputs arrive at M together);
   - from the source: s_i = A + |P - O_i| - min_j (|P - O_j| + |O_j - M|) (each output plays when a wave from P passes
     it; the output with the shortest way P - O - M keeps its aligned delay, the others come later by their longer
@@ -60,12 +60,18 @@ from the audience), it is not a choice per environment.
   is read from one frame as before.
 - File channels are points of their own, `Room3D.StereoWidth` apart along X (metres), centred at the source, N
   channels evenly over the width; a mono file is one point. Each channel takes the constant-power share 1/sqrt(N)
-  (0.7071 of a stereo file, the mono mix a link at panning 0 makes), so width 0 is that mono mix. Gains come from the
-  point limited to the room, delays from the point itself (a point beyond a wall is a little later, not quieter).
-  The link's mapping panning does not apply in 3D (the points do its work); its channel selection does.
-- `PositionCoefficientGenerator`: per output one `ChannelModifier` per channel point, each with its own delay;
-  `VolumeProvider.ProcessAndWriteSamples` adds the modifiers of an output (it used to keep the last one only). Blends
-  and fades are unchanged: a blend pairs modifiers by index, a fade scales the mixed output.
+  (0.7071 of a stereo file, the mono mix a link at panning 0 makes), so width 0 is that mono mix. Gains come from
+  each point limited to the room (a point beyond a wall plays as at the wall); the delays are the file's, from its
+  centre (the source position: the source share and the lateness outside the room too), the same for all its
+  channels, for stereo and for more channels. So material alike on the channels adds up on an output without a comb
+  (no notches), at the price of the sides' own timing in a wide file. The link's mapping panning does not apply in 3D
+  (the points do its work); its channel selection does.
+- `PositionCoefficientGenerator`: per output ONE `ChannelModifier` with a coefficient per source channel (each from
+  its own point) at the file's delay: one delay line per output, as in 2D. `VolumeProvider.ProcessAndWriteSamples`
+  still adds the modifiers of an output (kept for reflections later). A blend pairs modifiers by index: the file's
+  one modifier of the old position with the one of the new, coefficients per channel and the delay moving together
+  (a moving delay read between two frames once per output, no longer once per channel point); a blend from or to
+  2D pairs the same way. A fade scales the mixed output.
 - Unchanged: "fixed to channels", the 2D balance, the panning effect in 3D (moves the position, each change a new
   generator, blended over `VolumeBlendMilliseconds`).
 - `Room3D.StereoWidth` (the environment's room, saved in the `.tpl` under `<Room>`): default
@@ -160,33 +166,33 @@ Relations: S19 the centre is 0.707 of the left output's level at the left output
 (6 dB: 0.852); S29 the front left outside is 0.514 of its value at the nearest point of the room (unchanged: the
 outside level follows the inverse distance law at any fall-off). The playlists need no change.
 
-With the automatic delays (12 dB; the smoke rooms have an audience of 0 x 0): every RMS above stays, and so does every
-mono item's peak (one point per output: a delay only shifts it in time). The stereo items' peaks change, because the
-two channel points of an output now play at different delays (up to the stereo width / c, 1.46 ms), so the crests of
-the 441 Hz and 882 Hz tones no longer meet. Computed on the sample grid with the delays rounded to frames as the
-provider does (`delays.txt`; old values in brackets):
+With the automatic delays (12 dB; the smoke rooms have an audience of 0 x 0) every value of the table above stands,
+peaks and RMS: a mono item's delay only shifts it in time, and a stereo file's channels share one delay per output
+(the file's centre), so the crests of its 441 Hz and 882 Hz tones still meet. Computed on the sample grid with the
+delays rounded to frames as the provider does (`C:\Temp\next-player\stereo-centre-delays\round1\delays.txt`, the
+harness of `auto-delay\round1` run against this build; the delay of each output in ms):
 
-| Item | Peak per output (delays of the two points, ms) | Within the smoke's tolerance 0.01 + 3 %? |
-|---|---|---|
-| K stereo 3D left front | Left 0.7244 (0 / 0), Right 0.1460 (3.31 / 0.73) [0.1568] | yes (0.0108 of 0.0147) |
-| K stereo 3D front | Left 0.5452 (0.09 / 1.11) [0.5569], Right 0.4652 (1.11 / 0.09) [0.4751] | yes |
-| P stereo 3D back | FL 0.0884 [0.0897], FR 0.0829 [0.0841], BL 0.2511 (0 / 1.46) [0.2746], BR 0.3742 (501.46 / 500) [0.4093] | no at BL (0.0235 of 0.0182) and BR (0.0351 of 0.0223) |
-| Q stereo 3D outside front | Mono 0.3750 (2.96 / 2.96) | unchanged (one output: both delay sets are the same) |
+| Item | Peak/RMS per output (delay) |
+|---|---|
+| K stereo 3D left front | Left 0.7244/0.3866 (0), Right 0.1568/0.0826 (1.80) |
+| K stereo 3D front | Left 0.5569/0.3150 (0), Right 0.4751/0.2388 (0) |
+| P stereo 3D back | FL 0.0897/0.0486 (3.60), FR 0.0841/0.0433 (3.60), BL 0.2746/0.1655 (0), BR 0.4093/0.2062 (500) |
+| Q stereo 3D outside front | Mono 0.3750/0.1976 (2.92) |
 
-At 6 dB (`delays-6.txt`): K left front Right 0.2662 [0.2946], K front 0.5359 / 0.4941 [0.5477 / 0.5054], P stereo back
-0.2078 / 0.2013 / 0.2307 / 0.3951 [0.2109 / 0.2042 / 0.2560 / 0.4390].
+At 6 dB (`delays-6.txt`) the stereo items are the bracketed values of the table above (K left front 0.6825 / 0.2946,
+K front 0.5477 / 0.5054, P stereo back 0.2109 / 0.2042 / 0.2560 / 0.4390). The smoke files hold these values already
+(K3, K4, P4 need no change).
 
-The mono items' delays now differ between outputs where the point is outside the outline (H at the left output: the
-right output 5.83 ms later; P front: the back outputs 3.60 ms; P outside front: the back outputs 6.80 ms instead of
-1.71), nothing the level lines can see. The back right output's own 500 ms are unchanged. `output-levels.ps1` needs
-the new P4 peaks (BL 0.2511, BR 0.3742; the others to the values above) before S29 can pass again.
+The delays differ between outputs where the source is outside the outline (H at the left output: the right output
+5.83 ms later; P front: the back outputs 3.60 ms; P outside front: the back outputs 6.80 ms instead of 1.71), nothing
+the level lines can see. The back right output's own 500 ms are unchanged.
 
 ## Decisions
 
 - User, 2026-12-27: distance-based panning replaces the old model; constant loudness (power over all outputs the
   same wherever the source is); the stereo file in 3D is part of this task; the stereo ("between the ears") width
   belongs to the environment, saved with a default so existing environments load unchanged; the delays are
-  calculated too, to the middle of the audience area, each point of a stereo file with its own delays.
+  calculated too, to the middle of the audience area.
 - User, 2026-12-27 (later): the fall-off ("how far a sound spreads") is a saved setting of the environment's room,
   default 12 dB per doubling, with limits and an explanation of what to listen for; the default stereo width stays
   0.5 m (editable); the 2D balance stays as it is (balance is not position: a stereo file at -1 / 1 plays one
@@ -196,8 +202,8 @@ the new P4 peaks (BL 0.2511, BR 0.3742; the others to the values above) before S
   (a quarter of the way between two outputs the far one is only 4.8 dB lower), above 18 dB it snaps to the nearest
   output (at a quarter of the way the far one is already 28.6 dB lower; 24 dB would give 38 dB, nothing left to
   tune). F dB means amplitude ~ 1 / distance ^ (F / 6), so 6 and 12 dB are the inverse distance law and its square
-  (0.3 % off the exact dB, inaudible). Stereo width at most 20 m: a channel half of it beyond a wall arrives up to
-  about 30 ms later, still fused with the other channel rather than an echo. Outside the room the level falls by the
+  (0.3 % off the exact dB, inaudible). Stereo width at most 20 m: wider than most halls, the channels beyond the
+  walls play as at the walls (the delays are the centre's). Outside the room the level falls by the
   inverse distance law from the audience centre whatever the fall-off: the fall-off shapes how a sound spreads over
   the outputs, a source outside is a real source farther away.
 
@@ -208,6 +214,12 @@ the new P4 peaks (BL 0.2511, BR 0.3742; the others to the values above) before S
   effect crosses without a jump. Built (model above).
 - User, 2026-12-28: outside the room the level falls by 6 dB per doubling of the distance (the physical law),
   whatever the room's fall-off; no setting. Walls and reflections are the task `sound-outside-room.md`.
+- User, 2026-12-28: one set of delays per file, from its centre, for stereo and for files with more channels; the
+  channel points keep their own levels. (With a set per point, the two points of a stereo file reached one output up
+  to the stereo width / c apart, 1.46 ms at 0.5 m, and centred stereo material combed there: first notch near 340 Hz.)
+- Claus, 2026-12-28: with one delay per output the channels of a file are one modifier per output (a coefficient
+  per channel), not one per point: a blend pairs the file's old and new modifier whatever the channel count, the
+  audio thread reads one delay line per output, and the mixer's sum over modifiers stays for reflections.
 
 - Claus, 2026-12-28 (automatic delays): the outline and the audience area are compared in the floor plan, because
   the audience area is a rectangle on the floor and outputs are mostly at one or two heights (a 3D hull of them has no
@@ -231,8 +243,3 @@ the new P4 peaks (BL 0.2511, BR 0.3742; the others to the values above) before S
 
 - By ear: the 12 dB default, the 0.2 blur, the 1 m transition and the delays from the source have not been heard on
   real outputs.
-- Stereo points' own delays (user's decision): with the delays from the source, the two points of a stereo file reach
-  one output up to the stereo width / c apart (0.5 m: 1.46 ms), so correlated (centred) stereo content combs on that
-  output (first notch near 340 Hz, depth set by the two points' gains; 12 dB at 1 m to the side of a centred source:
-  about -6.5 dB notches, +2.7 dB peaks). It shows in the smoke peaks above. Alternative: the delays of a file from its
-  centre position, the same for all its points (no comb, but a wide file loses the timing of its sides). Ask the user.

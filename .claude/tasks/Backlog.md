@@ -509,13 +509,8 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - `CoordinateEditorControl.CanBeNegative` is set by no row since `Minimum` exists (a negative `Minimum` does the
   same), and its description reads "Coordinate value". `NextPlayer/Settings/CoordinateEditorControl.vb:46-62` and the
   trigger in `CoordinateEditorControl.xaml`. Reading, Wendy.
-- The `offscreen-style-check` skill's `app-load.ps1` fake `IConfiguration` lacks
-  `IVolumeConfiguration.EffectStepMilliseconds`: `Add-Type` fails and every script of the skill stops at once. A
-  patched copy: `C:\Temp\next-player\position-editor-fields\round1\scripts\app-load.ps1`. Wendy.
 - "Save As" sets `LastPlaylistFile` before the save, so a failed save moves the target of the automatic save to a file
   that was not written. `NextPlayer/Windows/PlayerWindow.xaml.vb:797`. Reading, not run; Claus. Planned with
   `recent-playlists.md`.
-- "Set default skin" is disabled while the default skin is loaded, so edits of the default skin cannot be thrown
-  away by a button (`SetDefaultCommandCanExecute` checks only `CurrentSkinPath`).
-  `WpfResources/Controls/SkinEditorControl.vb:114`. Reading, Wendy.
-- `LoadSkinFromAppConfig` uses `Or` on Booleans. `NextPlayer/Configuration/AppConfiguration.vb:1080`. Reading, Wendy.
+- After "Load skin from file" with a file that cannot be read the default skin is shown, but `CurrentSkinPath` keeps
+  pointing at the bad file. `NextPlayer/Configuration/AppConfiguration.vb:1074`. Reading, Wendy.

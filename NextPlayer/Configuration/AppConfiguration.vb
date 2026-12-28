@@ -33,9 +33,6 @@ Public Class AppConfiguration
 
 #Region " Constants "
 
-    Private Const DefaultSkinUri = "pack://application:,,,/Resources/Skins/DarkSkin.tps"
-
-
     Public Const AppName = "NexT Player"
 
 #End Region
@@ -1071,20 +1068,29 @@ Public Class AppConfiguration
 #Region " Skin utilities "
 
     ''' <summary>
-    ''' Copy all skin settings from app.config.
+    ''' Load the skin file named in the settings; without one, or when the file cannot be opened, the built-in default
+    ''' skin.
     ''' </summary>
     Public Sub LoadSkinFromAppConfig()
         Dim path = My.Settings.CurrentSkin
-        Dim skinStream As Stream
 
-        If String.IsNullOrWhiteSpace(path) Or Not File.Exists(path) Then
-            skinStream = Application.GetResourceStream(New Uri(DefaultSkinUri)).Stream
-        Else
-            skinStream = File.OpenRead(path)
+        If String.IsNullOrWhiteSpace(path) OrElse Not File.Exists(path) Then
+            Skin.LoadDefault()
+            Return
         End If
 
-        Dim ignored = Skin.Load(skinStream)
-        skinStream.Close()
+        Dim ignored As IList(Of String)
+
+        Try
+            Using skinStream = File.OpenRead(path)
+                ignored = Skin.Load(skinStream)
+            End Using
+
+        Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
+            Skin.LoadDefault()
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError("Skin: ""{0}"" cannot be read, the default skin is used. {1}", path, ex.Message)
+            Return
+        End Try
 
         For Each name In ignored
             InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError("Skin: setting ""{0}"" not known or not readable, ignored.", name)

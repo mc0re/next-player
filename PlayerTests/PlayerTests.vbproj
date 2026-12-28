@@ -382,6 +382,7 @@
     <Compile Include="Geometry tests\AudienceProjectionTests.vb" />
     <Compile Include="Layout tests\Room3DLayoutStepsTests.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />
+    <Compile Include="Common tests\ColorDragRulesTest.vb" />
     <Compile Include="Common tests\ConverterTest.vb" />
     <Compile Include="Common tests\EffectGraphTest.vb" />
     <Compile Include="Common tests\ActionStatusIndicatorTest.vb" />

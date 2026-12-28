@@ -252,6 +252,52 @@ Public Class SkinConfigurationTest
 
 
     <TestMethod>
+    <DataRow("Rainbow")>
+    <DataRow("Black and white")>
+    Public Sub LoadDefault_AfterOtherSkin_EverySettingEqualsDarkSkin(skinName As String)
+        Dim ignored As IList(Of String) = Nothing
+        Dim dark = LoadSkin(File.ReadAllText(SkinFilePath("DarkSkin")), ignored)
+        Dim skin = LoadSkin(File.ReadAllText(SkinFilePath(skinName)), ignored)
+        skin.MainFontSize = 20
+        skin.GraphicsFrameColor = Color.FromRgb(1, 2, 3)
+
+        skin.LoadDefault()
+
+        Dim properties = GetType(SkinConfiguration).GetProperties().Where(Function(p) p.CanWrite AndAlso p.GetIndexParameters().Length = 0).ToList()
+        Assert.AreEqual(63, properties.Count)
+
+        For Each pi In properties
+            Assert.AreEqual(pi.GetValue(dark), pi.GetValue(skin), pi.Name)
+        Next
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LoadDefault_AfterChange_NoUnsavedChanges()
+        Dim skin As New SkinConfiguration()
+        skin.PlayFromMarkColor = Color.FromRgb(1, 2, 3)
+
+        skin.LoadDefault()
+
+        Assert.IsFalse(skin.HasUnsavedChanges)
+        Assert.AreEqual(DefaultMarkColor, skin.PlayFromMarkColor)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LoadDefault_ChangedSetting_Raised()
+        Dim skin As New SkinConfiguration()
+        skin.FrameColor = Color.FromRgb(1, 2, 3)
+        Dim raised As New List(Of String)()
+        AddHandler skin.PropertyChanged, Sub(sender, args) raised.Add(args.PropertyName)
+
+        skin.LoadDefault()
+
+        CollectionAssert.AreEquivalent(New String() {NameOf(SkinConfiguration.FrameColor), NameOf(SkinConfiguration.HasUnsavedChanges)}, raised)
+    End Sub
+
+
+    <TestMethod>
     Public Sub SkinLoad_OldFile_SplitColoursFromLinked()
         Dim text = File.ReadAllText(SkinFilePath("Rainbow"))
 
@@ -385,6 +431,28 @@ Public Class SkinConfigurationTest
         Dim xml = Encoding.UTF8.GetString(bytes)
 
         Assert.IsFalse(xml.Contains("HasUnsavedChanges"))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub HasUnsavedChanges_Changes_RaisedOnceTrueOnceFalse()
+        Dim skin As New SkinConfiguration()
+        Dim states As New List(Of Boolean)()
+        AddHandler skin.PropertyChanged,
+            Sub(sender, args)
+                If args.PropertyName = NameOf(SkinConfiguration.HasUnsavedChanges) Then
+                    states.Add(skin.HasUnsavedChanges)
+                End If
+            End Sub
+
+        skin.FrameColor = Color.FromRgb(1, 2, 3)
+        skin.MainTextColor = Color.FromRgb(4, 5, 6)
+
+        Using strm As New MemoryStream()
+            skin.Save(strm)
+        End Using
+
+        CollectionAssert.AreEqual(New Boolean() {True, False}, states)
     End Sub
 
 #End Region

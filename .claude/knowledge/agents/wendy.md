@@ -45,7 +45,8 @@
 - Screens of all skins in one run: `C:\Temp\next-player\play-from-here-mark\round10\scripts\run-skins.ps1` (loads
   a skin through "Load skin from file" with the common dialog filled by `WM_SETTEXT`, sets marks, shoots rows,
   editor, transport bar, skin editor, a mark made unused by moving "Start at"). The copy keeps the last skin in
-  its own settings: end a run on the default skin. "Set default skin" is disabled while the default is loaded.
+  its own settings: end a run on the default skin. "Set default skin" is disabled while the default is loaded
+  without edits (enabled by a skin path or `HasUnsavedChanges`).
 - An edit of a saved field in a run (start, delay) is saved into the opened `.tpl` at once (automatic save, no log
   line), with new file time stamps and LF line ends: the repository's example changes. Run such steps on a copy of
   the playlist outside the repository, or restore the file after the run (`git checkout -- <file>` if it was
@@ -60,7 +61,8 @@
 - A new skin colour: give the `SkinConfiguration` field an initializer (old `.tps` files keep it, the others stay
   transparent), and test with `XamlReader.Parse` rather than `SkinConfiguration.Load`, whose failure path shows a
   message box (would hang a test run). The tests find the shipped `.tps` by walking up to `NextPlayer.sln`
-  (`PlayerTests/Common tests/SkinConfigurationTest.vb`); DarkSkin is a resource, not copied to the output.
+  (`PlayerTests/Common tests/SkinConfigurationTest.vb`); `DarkSkin.tps` is `None` in the project (neither embedded
+  nor copied): only the tests' reference of the built-in default.
 - Start and stop lines of the waveform: `GridSplitter`s 1 DIP wide in `Auto` columns of the overlay grid
   (`WaveSplitterStyle` / `WaveSplitterTemplate`, `Skins/GridSplitter.xaml`). The grab area is a transparent border
   inside the splitter template with `Margin="{TemplateBinding Padding}"`; the overlay sets a negative `Padding`
@@ -392,7 +394,7 @@
   (registers a writable `IConfiguration.Skin` fake in `$PreLoad`: the editor's style binds `DataContext` two-way).
 - Skin file dialogs (`SkinEditorControl`): the save dialog suggests the file loaded or saved last in the session,
   else `CurrentSkinPath`; a file under the application folder (`AppDomain.CurrentDomain.BaseDirectory`: the shipped
-  `Black and white.tps`, `Rainbow.tps`; DarkSkin is a resource without a file) is suggested under its name in the
+  `Black and white.tps`, `Rainbow.tps`; the default skin has no file) is suggested under its name in the
   user's Documents (`GetSuggestedSkinFile`, `SuggestFile`, tested in `SkinEditorControlTest`). `SaveToFile` (shared,
   also used by the settings window) writes the file and sets `CurrentSkinPath`, which saves the settings and reloads
   the skin from the file. Unsaved edits: `SkinConfiguration.HasUnsavedChanges` (any `PropertyChanged` outside
@@ -409,13 +411,27 @@
   so a cancelled open dialog keeps the edits (Notepad's way). The close path reloads on "Discard" (`HasUnsavedChanges`
   still True after the question = discarded). Tests without an `IConfiguration`: a replacement that goes on throws
   `ArgumentException` from `InterfaceMapper`, which proves it went on (`SkinEditorControlTest`).
-- The default skin: "Set default skin" clears `CurrentSkinPath`, and `LoadSkinFromAppConfig` reads the resource
-  `DarkSkin.tps` (`DefaultSkinUri`); before any load the player shows `New SkinConfiguration()` (the field
-  initializers; `Colors.xaml` has no literal colours, only `SkinColorBinding`s). `Load` reads into a new
-  `SkinConfiguration`, so a missing key falls back to the initializer. Tests keep initializers = DarkSkin and every
-  saved setting present in the three shipped files (`SkinConfigurationTest`). Value-by-value table without a test
-  run: `C:\Temp\next-player\skin-default\round1\compare.txt` (scratch script loads a copy of `WpfResources.dll` in
-  `powershell.exe`, .NET Framework).
+- The default skin is the built-in values: "Set default skin" clears `CurrentSkinPath`, and `LoadSkinFromAppConfig`
+  calls `SkinConfiguration.LoadDefault()` (copies a `New SkinConfiguration()` through the same `CopyFrom` as `Load`:
+  no unsaved changes after it) when the path is empty, the file is missing or cannot be opened (IO / access error:
+  default plus a message). A file that is not a skin still shows `Load`'s message box and keeps the current skin.
+  `Colors.xaml` has no literal colours, only `SkinColorBinding`s. `Load` reads into a new `SkinConfiguration`, so a
+  missing key falls back to the initializer. Tests keep initializers = DarkSkin (63 writable settings, also through
+  `LoadDefault`) and every saved setting present in the three shipped files (`SkinConfigurationTest`).
+- `SkinConfiguration.HasUnsavedChanges` raises `PropertyChanged` (set by a private method, not a setter: `Load` and
+  `CopyFrom` copy every property with a setter, private ones too, since `PropertyInfo.CanWrite` ignores visibility).
+  `SkinEditorControl` follows it with `PropertyChangedEventManager` (weak; subscribed in the constructor for the DP's
+  default value, which raises no change callback) to re-query "Set default skin".
+- Drag and drop of a colour between skin editor boxes: `ColorEditorControl` (drag source and drop target, `AllowDrop`
+  set in its constructor, read-only DP `IsDropTarget` for the template's `DropRing`, a 3 DIP ring in `SwitchBrush`,
+  the colour of the playlist's drop marks) with the rules in `ColorDragRules` (private data format
+  `NexTPlayer.SkinColor`, "#AARRGGBB" text; no text format on purpose: a text box would take it). The toolkit's swatch
+  toggle has `ClickMode` Release and captures the mouse on the press; `Mouse.Capture(Nothing)` before
+  `DoDragDrop` keeps it from opening the picker. Presses inside the picker's pop-up bubble to the box too: a drag starts
+  only from presses whose `OriginalSource` the box `IsAncestorOf`. `DropColor` uses `SetCurrentValue(EditedColor)`,
+  which keeps both bindings (picker, skin). Render of a row with the ring in three skins:
+  `C:\Users\mniki\AppData\Local\Temp\claude\s\490695772643\scratchpad\render-drop.ps1` (scratch; copy kept as
+  `C:\Temp\next-player\skin-drag-drop\render-drop.ps1`; sets the private `IsDropTarget` by `PropertyInfo.SetValue`).
 - Showing the skin editor writes nothing back to the skin (no `PropertyChanged` after a load in any of the three
   skins), so opening the Appearance tab does not count as an edit: checked off-screen with
   `C:\Temp\next-player\skin-save-question\round1\scripts\probe-dirty.ps1 -Bin <copy of bin\Debug>` (app-load, real

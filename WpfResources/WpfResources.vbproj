@@ -94,6 +94,7 @@
     <Compile Include="Controls\CoordinateAxisSelector.vb" />
     <Compile Include="Controls\CoordinatesEditorControl.vb" />
     <Compile Include="Controls\CustomizableGrid.vb" />
+    <Compile Include="Controls\ColorDragRules.vb" />
     <Compile Include="Controls\ColorEditorControl.vb" />
     <Compile Include="Controls\DelayReferenceControl.vb" />
     <Compile Include="Controls\EffectListControl.vb" />

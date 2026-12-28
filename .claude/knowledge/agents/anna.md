@@ -8,9 +8,11 @@
 - Width at the window minimum with the own frame (`Skins/Window.xaml`: 1 px outline + 4 px inset per side):
   700 = 10 frame + 288 + 5 splitter + 375 + 22 spare; the default split of 310 for the left pane fits it exactly,
   which is why the right pane cannot grow. Design a bar under the playlist for 288 px.
-- The add bar is not in `PlayerWindow.xaml`: it is a `DockPanel` at the end of `PlaylistControlTemplate`
-  (`Skins/PlaylistControl.xaml`), i.e. inside the template of a `ListBox`. Consequences: its buttons are not in the
-  UI Automation tree (`Backlog.md`), and probably not reachable with Tab (read, not run).
+- The add bar is a `DockPanel` (`AddBar`) in `PlayerWindow.xaml`, under the playlist: three `res:AddFlyoutButton`
+  pills (54 x 36) with `res:AddFlyoutRow`s, then move up / down / remove. Controls in `WpfResources/Controls`
+  (`AddFlyoutButton.vb` documents the flyout's pointer and keyboard rules), looks in `Skins/AddFlyoutButton.xaml`,
+  `AddFlyoutRow.xaml`, `AddPlaceButton.xaml`. The playlist's title (`ItemHeaderStyle`) is in
+  `PlaylistControlTemplate`.
 - Transport bar: 6 round buttons at the left (36 px, "Next" 56 px) and 2 volume buttons at the right = 308 px;
   one more 36 px button still fits the right pane's minimum (375), two do not.
 - Playlist row: `PlaylistItemFileTemplate` in `NextPlayer/Skins/PlaylistControl.xaml`. The "Now" and "Next" panels
@@ -183,7 +185,8 @@
 
 ## Pop-ups and lists
 
-- The only pop-up of the player is the drop-down of the combo boxes (`Skins/ComboBox.xaml`): 1 px `FrameBrush` on
+- The pop-ups of the player are the add flyouts (which copy this look) and the drop-down of the combo boxes
+  (`Skins/ComboBox.xaml`): 1 px `FrameBrush` on
   `BackgroundBrush`, `SystemDropShadowChrome`; the highlighted item (`ComboBoxItemContainerStyle`) takes
   `SelectedBackgroundBrush`, a border of `SelectedFrameBrush` in the skin's `NextBorder` thickness (2 in all three
   skins) and `SelectedForegroundBrush` - the look of the selected playlist row. There is no `ContextMenu` or
@@ -210,9 +213,10 @@
 - "Black and white" sets every colour to white on black: a design must work by shape, thickness and outline alone
   (an outline in `ButtonTextBrush`, black there, cuts a mark out of the white waveform). In "Rainbow" the played
   part of a waveform is black and `ButtonTextBrush` is light.
-- DarkSkin values for mock-ups: background #282828, frame and graphics #8B8681, text #D3D3D3, selected #4D4B48,
-  next #665437 with frame #EAFC56, producer and buttons #EF8316, play indicator #EAFC56, marks #FAF9F9,
-  attention #FF0000, disabled text #808080.
+- DarkSkin values for mock-ups: background #282828, frame and graphics #8B8681, text #D3D3D3, selected #4D4B48
+  with text #7CB0B8 and frame #D4D4D4, next #665437 with frame #EAFC56, producer and buttons #EF8316, play
+  indicator #EAFC56, marks #FAF9F9, attention #FF0000, disabled text #808080 (Rainbow: #A3A3A3, lighter than a text
+  at 0.6 opacity). Read the `.tps` files instead of trusting this line: the skins change.
 - A `.tps` file is the XAML of `SkinConfiguration` (`WpfResources/Skins`), one attribute per colour.
   `SkinConfiguration.Load` reads it into a new object and copies every property: an attribute missing in an old
   file keeps the field initializer of its property (the colours have none, so transparent - a new colour needs
@@ -435,3 +439,36 @@
   [-Outputs 8] [-LongNames]` (Windows PowerShell, `-STA`); it prints the rectangles of every label, field, unit and
   header to `metrics.txt`. A comparison sheet is an HTML page that crops those PNGs (`overflow: hidden` boxes),
   rendered with Chrome at scale 1.
+
+
+## Tool bar, loading and saving a playlist
+
+- Tool bar (`PlayerWindow.xaml`, the first row of the left pane): seven `SquareImageButtonStyle` buttons of 27
+  (pitch 29) in three groups with star columns between - New, Load, Save / Print, Export / Settings, About: 203 of
+  the pane's minimum of 288. The UI's word is "Load" ("Load a playlist", voice "Load list", Ctrl+O), not "Open".
+- A playlist's name is its file name without the extension (`PlayerActionCollection.AfterLoad`); the folder is
+  shown nowhere in the window. The manual: the playlist "is saved automatically upon any modification".
+- Load asks first (`CanProceedWithReplacement`: `ContentModifiedWindow` "Playlist was modified." - "Save...",
+  "Don't save", "Cancel"), then opens the file dialog. New never asks. Neither has a `CanExecute`: both work during
+  playback. A failed load leaves an empty playlist (`LoadFromFile` returns `Nothing`, the property makes a new
+  collection of it).
+- `IAudioManager.IsActive` = playing or paused; `IsPlaying`, `IsManuallyPaused`, `IsSounding` beside it.
+- A checked check box is drawn as a cross; there is no check mark image. The cross is also `ClearImage` ("Clear
+  message log", a square button); "remove a row" in the add bar is a minus on a round button. A clock image exists
+  and means "wall clock" (`DelayReferenceWallClockImage`). The warning triangle is `EffectTargetsWarningImage`
+  (`AttentionBrush`, a cut-out, fills even-odd).
+- The player does not style tool tips: they are the system's (light box, dark text).
+- A voice command's `Confirm` flag is an echo of the phrase, not a question: nothing destructive can lean on it.
+- Design: `C:\Temp\next-player\recent-playlists\round1\design.md` (recent playlists: a drop-down part of 14 beside
+  "Load a playlist" with a flyout under the tool bar, rows of name and folder, the open playlist with a check mark,
+  a missing file marked and kept, "remove" per row, locked during playback; alternatives: Load opens the flyout, a
+  list on the empty playlist).
+- Learned there: text at 0.6 opacity is fine on the window (4.6 in Dark) but not on the selected row (2.3): a
+  highlighted row draws everything at full opacity, and a disabled row must not take the selected background
+  (2.2). A tool tip in a mock-up covers the row below it: put the pointer on the last row.
+- Generator of that design (the older ones under `add-bar` and `panning-effect` are gone): `...\round1\src\` -
+  `extract.js` (images of `Graphics.xaml` to `images.json`), `lib.js` (`skin(key)` reads a `.tps`; square button,
+  drop-down part, pill, round button, simplified playlist rows, system tool tip, pointer, numbered callouts; the
+  page script fits the images and trims texts with the real width - `max` and `mode: 'path'` drop folders from
+  the middle), `build.js` (tool bar variants, the left pane in a window, flyouts), `render.sh <name> <w> <h>`.
+  Three renders in one Bash call take about a minute.

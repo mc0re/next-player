@@ -600,3 +600,18 @@
   as the block instead.
 - Link window, decided by the user: labels "Logical" / "Physical" (label column about 60, about 27 characters of
   value at 250), standard text, 6 DIP more before "Enabled".
+- Round 3 (`...\round3\`, `links-4/links-12.png`, `devices.png`, `both.png`, `switch.png`; `src\editor3.js` views
+  `links` / `devices` / `both`, `viewSwitch()`): the user wants one line per physical channel in every state and
+  proposed views instead of a second line: "Links" (cells and lines; interface, device, out ch and "Setup channel"
+  hidden, the device as text "Headset 2"; 378 + text at six logical channels), "Devices" (today's table, 434, no
+  lanes, both tables back at the left edge), "Both" (round 1's C, 434 + 27 per logical channel, 596 at six).
+  He also wants the add buttons aligned with the header row: drawn directly above "Ch #" of their table in every
+  view (they move with the table when the lanes indent it).
+- A choice among views: three `RadioButton`s in `ToggleTextButtonStyle` (flat switch: 1 px frame and word in
+  `SwitchBrush`, on = filled, word in `SwitchInkBrush`; 26 high). The style and `ToggleSettingButtonTemplate` make
+  the button square (`Width` bound to the height, also on the template's `ContentBox`) and scale the text in a
+  `Viewbox`: a word needs a variant with automatic width. `SwitchColor` is orange in Dark and Rainbow, white in
+  "Black and white", grey in Light; the ink is the window's back colour except in Light.
+- A switch that changes the layout sits where nothing moves it: right-aligned, not in the part the lanes shift.
+  A view that needs more width than the window has is shown faded with a tool tip that says what to do; the window
+  is never resized by the program (the switch would leave the pointer, the window could leave the screen).

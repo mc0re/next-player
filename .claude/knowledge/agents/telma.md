@@ -34,6 +34,22 @@
 - `TestAction` / `TestActionProducer` lists (`TestPlaylistUtility.CreatePlaylist`) suit `NotificationCollection` and
   library tests without a collection; they have no `PositionChanged`/`EndReached` behaviour.
 
+## Output mixer tests (device hosts)
+
+- Fixture: register `New OutputDeviceHosts()` as `IOutputDeviceHosts`, outputs = `TestFailingOutputInterface`
+  (`DeviceKey` shared = one device, `IsExclusive` = like ASIO, `HostSampleRate`, `OpenDelayMilliseconds` = slow open on
+  the host's thread, `ThrowOnInit`); `CloseAll` in cleanup. Patterns: `OutputDeviceHostsTest.vb` (registry rules,
+  show-start wait timed with `Stopwatch`, resampling messages, level line), `OutputDeviceHostTest.vb` (one host).
+- Opens are asynchronous: `SpinWait.SpinUntil(..., 5000)` on `Players` (copy under `SyncLock output.Players`);
+  `IsDeviceInUse` is set before `Acquire` of a waiting sound returns. A device player never reads by itself: an
+  input stays attached until the test reads `Players(..).Provider`. `CloseAll` waits up to 3 s per host still in a
+  slow open: keep `OpenDelayMilliseconds` short.
+- `TestInputStream` / `TestInputStreamProvider` give 44.1 kHz PCM32: a 48 kHz `HostSampleRate` resamples it.
+- `Acquire` returns a claim: `Release` it (cleanup's `CloseAll` covers a failed assertion).
+- NAudio 2.4 IL: `WaveFormatExtensible(rate, bits, channels, Optional mask = 0)`; mask 0 = first n speakers, bits 32
+  = IEEE float sub-format, else PCM. `XmlSerializer` writes base-class members first, then declaration order.
+- `Shared` is a keyword: no local of that name (`sharedOutput`).
+
 ## Traps
 
 - `PlayerTests/Audio tests/AudioLibraryTest.vb` and `AudioManagerTest.vb` are `<None Include>` in the project: not

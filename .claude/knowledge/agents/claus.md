@@ -671,17 +671,11 @@
   `C:\Temp\next-player\end-click\round1\harness\MeterProbe.exe <s> <out> <pid> [keepalive]` polls endpoint and session
   meters (~16 ms) and can hold a silent stream; `Env.exe <wav> <time> <s> <ms>` prints a peak envelope;
   `run-cap.ps1` / `run-meter.ps1 -Press '<s>:<tip>[|<name>]'` press items while recording.
-- Keep outputs awake (user setting `KeepOutputsAwake`, default off, user's decision 2026-12-28 after the A/B: with a
-  silent stream the first sound on the Jabra played fully): `NextPlayer/Audio/OutputKeepAwake.vb` holds one silent
-  `SilenceProvider` stream (float 44.1 kHz) per shared device (`OutputWarmUp.GetDeviceKey`) of the enabled physical
-  channels of `IAudioEnvironmentStorage`. Driven by `OutputWarmUp.Run` (pool thread, run lock, 500 ms debounce):
-  `Update(storage, OutputWarmUp.KeepOutputsAwake, isRenewed)` before the warm-up; held and failed devices go into the
-  warm set (no double open / log). `AppConfiguration.KeepOutputsAwakeChanged` sets the Shared flag (it requests a
-  run); `DevicesUpdated` sets `mIsRenewNeeded` (new streams opened before the old ones close, failures forgotten);
-  `Application.OnExit` calls `OutputWarmUp.Shutdown` (UI thread, waits for a run in progress). A failed open or a
-  stream that stops by itself (`PlaybackStopped`; only marks and requests a run) is logged once and left alone until
-  `DevicesUpdated` or the setting is switched on again. `AudioOutputInterfaceBase.IsShared` (False only for ASIO)
-  decides; WASAPI here is always shared mode (`WasapiAudioInterface.CreatePlayer`), there is no exclusive mode.
+- Keep shared devices open between shows (user setting still named `KeepOutputsAwake`, default off; user 2026-12-28
+  after the A/B with the Jabra, reworded 2026-12-29): `OutputKeepAwake` is gone; `OutputWarmUp.Run` (pool thread, run
+  lock, 500 ms debounce, requested by the setting, playlist / environment / storage changes and `DevicesUpdated`) sets
+  `IOutputDeviceHosts.KeepsSharedDevicesOpen` and calls `Refresh(isDevicesChanged)`; the kept hosts are the silent
+  streams. `AudioOutputInterfaceBase.IsShared` (False only for ASIO) decides; WASAPI here is always shared mode.
 - Endpoint running or idle, without a stream of one's own: `C:\Temp\next-player\keep-outputs-awake\round1\harness\
   EndpointState.exe watch <s> <out> <pid>` (WASAPI loopback frames per 250 ms: ~12000 at 48 kHz = running, 0 = idle;
   plus the session state of the pid) and `EndpointState.exe play <ms>` (another program's silent shared stream).
@@ -711,11 +705,34 @@
   engine: WASAPI loopback cannot record it; prove ASIO timing from `ITestDataWriter` recordings instead.
 - Resampler figures (`resampler\result.txt`): WDL sinc 64 flat to 20 kHz, 4.4 % of a core per stereo file;
   NAudio's default provider -8.8 dB at 15 kHz.
-- Stage 1 (task file "Stage 1 as built"): hosted outputs (`IsHostable`, ASIO) play through `OutputDeviceHost` /
-  `DeviceMixer` / `DeviceInput`; tests register `New OutputDeviceHosts()` as `IOutputDeviceHosts` (without it every
-  output uses the old per-link path) and use `TestFailingOutputInterface With {.Hosted, .DeviceKey, .Channels = 2}`;
-  the host opens the device with the FIRST output's interface, the test pulls `Players.Single().Provider` (the
-  mixer). `OutputDeviceHost.RequestReset()` (Friend) simulates an ASIO reset request.
+- Since stage 2 EVERY output plays through `OutputDeviceHost` / `DeviceMixer` / `DeviceInput` (task file "Stage 2 as
+  built"); there is no per-link device path and no fallback. Any test that plays (NAudioPlayer, `PlayTestSound`) must
+  register `New OutputDeviceHosts()` as `IOutputDeviceHosts` and `CloseAll` + unregister in cleanup; without it the
+  open fails ("No output device host is registered."). `TestFailingOutputInterface With {.DeviceKey, .Channels = 2,
+  .HostSampleRate, .OpenDelayMilliseconds, .IsExclusive}`: outputs without a key are a device each; the host opens the
+  device with the FIRST output's interface; `Players` = the host's device players (one per opening), `Provider` = the
+  mixer, which the test pulls (`TestFailingWavePlayer` never reads; `TestWavePlayer` spins on it until stopped).
+  `OutputDeviceHost.RequestReset()` (Friend) simulates an ASIO reset request.
+- A file (show sound) acquired while `IsShowRunning` is False opens ALL devices of the environment and keeps them
+  (`mIsShowStarting`) until `IsShowRunning` is set (the window does it after the start is applied, so the first sound
+  usually comes first). A test that expects a device to close after its file must set `mHosts.IsShowRunning = False`
+  (the window's report). Test tones and the voice feedback do not do this; their host closes on release.
+- The mixer's `ITestDataWriter` records only the frames the playing inputs wrote (`DeviceInput.Read` reports produced
+  frames): the exact-stream suites (`PlaybackTestUtility.TestPlayback`, FixedModel / ConstantPower / ConstantVolume)
+  run through hosts unchanged. A silent real-device harness must zero `requestedCount`, not `producedCount`.
+- NAudio facts (IL 2.4): `AsioSampleConvertor.SelectSampleConvertor` uses the float converters only for
+  `Encoding = IeeeFloat`: never give ASIO a `WaveFormatExtensible` (it would be converted as integers = noise).
+  `WaveFormatExtensible(rate, bits, ch, Optional mask = 0)` (mask 0 = first n speakers) has no mask getter: read it
+  from the native layout (`Marshal.StructureToPtr`, Int32 at offset 20; `EndpointLookup.GetChannelMask`). Wave Out
+  (`waveOutOpen` with the class), DirectSound (pinned object) and WASAPI shared all open plain and extensible float
+  (probed). DirectSoundOut reads half its buffer per notification: `Latency` 50 = reads of 50 ms, up to 100 ms queued.
+  `MMDevice.AudioClient.MixFormat` is a `WaveFormatExtensible` (48 kHz, 2 ch, mask 3 on all endpoints here).
+- Silent shared-device harness: `C:\Temp\next-player\output-mixer\round4\harness\SharedHost.cs` (`run <dir> <waveout|
+  directsound|wasapi> <device>`, `showstart <dir> <idA> <idB>`, `keep <dir> <id>`), built like round2's AsioHost (copy
+  `PlayerTests\bin\Debug`, csc x86, reference also WindowsBase; config copied from round2). WASAPI endpoint id =
+  `{0.0.0.00000000}.{<DirectSound GUID>}`: Realtek `30d47451-...`, Jabra `b7b69658-...`. `round4\probe\FormatProbe.cs`
+  lists mix formats and opens each API with silence in both float formats.
+- `sed -i` on a tracked file strips CRLF (it happened once: restore with `git checkout --` and redo with Edit).
 - VB: a loop variable named `input` binds to `Microsoft.VisualBasic.FileSystem.Input` (BC30516 "no accessible
   'Input'"): name it `mixInput` / `hostedInput`.
 - ASIO4ALL in practice: sends `DriverResetRequest` sometimes ~0.2 s after a start (handle by reopening, never as a

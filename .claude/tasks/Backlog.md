@@ -144,12 +144,22 @@ three entries below are design notes that stay, by design, not changed:
 
 - Links are not sample-aligned: each link is its own device stream and reader, so after a start or a seek the
   outputs of one logical channel may be up to one buffer period apart. By design, not changed. `NAudioPlayer.vb`.
-  Reasoning, not measured; Rene. Since the output mixer's stage 1 aligned for ASIO (one input per device); the other
-  output types follow in stage 2 (`output-mixer.md`).
+  Reasoning, not measured; Rene. Since the output mixer's stage 2 every output type is aligned inside one device (one
+  input per device, measured to the frame on Wave Out, DirectSound and WASAPI); devices still drift apart.
+- Output mixer stage 2, left open (Claus, 2026-12-29): outputs on Wave Out device -1 (the default) and on the device
+  number of the same endpoint get two hosts, two streams that Windows mixes, not sample-aligned
+  (`WaveOutAudioInterface.GetDeviceKey`; the same for DirectSound's empty GUID); a default device changed during a show
+  keeps the open hosts on the old endpoint until the show ends (`OutputDeviceHosts.Refresh` renews kept hosts only
+  between shows); `OutputWarmUp` requests a `Refresh` on every storage change, which during playback means every
+  500 ms (cheap: a lock and a list copy). Reading. A host already opening when the show starts (a test tone's) is not
+  among the show-start opens, so the first show sound does not wait for it (`OutputDeviceHosts.GetOrCreateHost`,
+  Telma). WASAPI and DirectSound outputs take the endpoint's channel count at load: an output whose `DeviceChannel` is
+  above it (a playlist from a machine with more channels) plays nothing and no message says why
+  (`DeviceInput.AddToMix`); `CheckDevice` could report it (Telma, reading).
 - Output mixer stage 1, left open (Claus, 2026-12-29): the level bar does not show `OutputLevelReader.IsClipped` yet
   (Wendy; `AudioChannelEditorWindow.xaml:26`); a hosted file cannot be played again after `NAudioPlayer.Stop` (the
-  input ends after the fade; the old path restarted its devices; no caller does it, `PlayerActionFile` disposes
-  after `Stop`); a seek of a hosted file jumps without a fade, as on the old path (`DeviceInput.ApplySeek`);
+  input ends after the fade; no caller does it, `PlayerActionFile` disposes after `Stop`); a seek of a hosted file
+  jumps without a fade, as on the old path (`DeviceInput.ApplySeek`);
   `IsDeviceInUse` is set only on the outputs of the environment current when the host opens or closes
   (`OutputDeviceHosts.SetDeviceInUse`); the audio path still allocates in `VolumeProvider` / `DelayedBuffer`
   (stage 3).

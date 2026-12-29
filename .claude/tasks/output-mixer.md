@@ -1,7 +1,7 @@
-Status: 2026-12-29 OPEN, stage 1 built on `feature/output-mixer` (ASIO through one device host per driver; Wave Out,
-DirectSound and WASAPI as before), unit-tested, checked silently on ASIO4ALL; not heard. Next: the user answers the open
-questions (defaults below are provisional), the audible smoke test on ASIO4ALL, Wendy shows `IsClipped` on the level
-bar; then stage 2.
+Status: 2026-12-29 OPEN, stages 1 and 2 built on `feature/output-mixer`: every output type plays through one device
+host per device; the fallback and the per-link device path are gone. Unit-tested, checked silently on ASIO4ALL (stage 1)
+and on the Wave Out, DirectSound and WASAPI devices of the development machine (stage 2); not heard. Next: the user's
+listening checks (below), Wendy shows `IsClipped` on the level bar (and may restyle the resampling row), then stage 3.
 
 # One stream per output device, with a mixer in front
 
@@ -166,19 +166,65 @@ DirectSound, WASAPI, ASIO). Then:
   host held it. The driver's first buffer comes 0.5-0.8 s after the open returned (1.2 s on the first open of a
   process): a show's first sound on ASIO starts that much later (held, not cut) unless the show start opened it.
 
-### Provisional defaults (open questions) and where they live
+Stage 1's fallback setting "One stream per sound" was removed in stage 2 (decision 8).
 
-| Question | Default built | Where |
-|---|---|---|
-| 1 when a host opens | at the show start all hosted devices of the environment in the background; a sound waits only for its own | `OutputDeviceHosts.IsShowRunning` setter |
-| 2 "show runs" (decided: released when stopped) | `IAudioManager.IsActive`, plus any input holding a host (sound, tone, voice) | `PlayerWindow.StateChangedHandler`; `OutputDeviceHosts.CloseIfIdle` |
-| 4 ASIO rate | the driver's current rate | `AsioAudioInterface.GetHostFormat` / `GetDriverSampleRate` |
-| 5 resampler | WDL sinc, 64 taps | `SincResampler.SincTaps` |
-| 8 fallback | setting "One stream per sound", off | `OutputDeviceHosts.IsOneStreamPerSound`, `IsHosted` |
-| 9 control panel | disabled while a host holds the driver | `AsioAudioInterface.OpenAsioControlCommandCanExecute`, `AudioOutputEditorControl.xaml` |
-| 10 clipping (decided: warning) | count per device channel before the clamp, one line per output per show, `IsClipped` until the show starts or ends | `DeviceMixer.WriteMix`, `OutputDeviceHosts.CheckClipping` |
+## Stage 2 as built
 
-Questions 3, 6, 7 belong to stage 2 and are untouched.
+- Every output type is hosted (`IsHostable`, `IsHosted` gone). `NAudioPlayer` groups all links by device key, one
+  `DeviceInput` per host; without a registered `IOutputDeviceHosts` the open fails. The per-link device players, the
+  test tone's own player and `OutputKeepAwake` are removed. `VolumeProvider`'s stand-alone mode (`isMixed` False: clamp,
+  level, test data) is used by no production path now, only by the `AudioOutputTest` suite; it goes with stage 3's split.
+- Formats: `AudioOutputInterfaceBase.GetHostFormat` = the mix format of the output's Windows endpoint
+  (`FindEndpointId`, `EndpointLookup.GetMixFormat`), fallback 44.1 kHz and `Channels`; `CreateHostFormat`: plain IEEE
+  float up to two channels, `WaveFormatExtensible` (float, the endpoint's speaker mask, read from the native layout by
+  `EndpointLookup.GetChannelMask`) above. ASIO stays plain float at any channel count: NAudio's `AsioOut` picks its float
+  converters by `Encoding = IeeeFloat` and would treat an extensible format as integers (IL of `SelectSampleConvertor`).
+  `DeviceMixer` accepts plain and extensible float. WASAPI `DeviceId` and DirectSound `DeviceGuid` set `Channels` from
+  the endpoint's mix format (also at load: the setter runs after the saved `Channels`); unknown endpoint: kept.
+- Latency: `WaveOutAudioInterface.Latency` (saved, default 100, in `NumberOfBuffers` = 3 buffers of 34 ms); WASAPI and
+  DirectSound default 50 for new outputs, saved values kept. NAudio's DirectSoundOut reads half buffers of the latency
+  each: at 50 it queues up to 100 ms (measured reads of 50 ms).
+- Show start (decision 1): `IsShowRunning = True` opens a host per device of the enabled outputs; a sound of the show
+  (`Acquire(physical, isShowSound:=True)`, files only) waits for its own device (10 s) and then for the other hosts the
+  show start is still opening, until `ShowStartWaitMilliseconds` (3000) after its call; a failed open does not hold it.
+  A show sound acquired before the show start (the window sets `IsShowRunning` after the start was applied, so the
+  first sound usually comes first) opens the environment's devices itself, and they stay open until the window sets
+  `IsShowRunning` either way (otherwise the failure of the sound's first device would close the others it just opened);
+  `Release` closes all idle hosts when no show runs or starts. A device that failed at the show start is tried again by
+  the sound that needs it.
+- Keep shared devices open (decision 3): setting `KeepOutputsAwake` (name kept), label "Keep shared devices open between
+  shows" -> `OutputWarmUp.Run` -> `IOutputDeviceHosts.KeepsSharedDevicesOpen` + `Refresh(isDevicesChanged)`. Kept: the
+  hosts of the enabled shared outputs (never ASIO), opened at once, not closed by `CloseIfIdle`. `Refresh` (environment,
+  playlist, channel or device change, debounced 500 ms on a pool thread) closes idle hosts no enabled output uses, opens
+  what is needed now, renews the kept hosts after a device change (not during a show), skips devices that failed until
+  the devices change or a show starts / ends. `OutputWarmUp` keeps only the first-open warm-up of shared devices that no
+  host holds (`IsDeviceInUse`), and none while the setting keeps them open.
+- Resampling (decision 5): user setting `ResamplingQuality` (`ResamplingQualities` High = 64 taps, Fast = 16), row
+  "Resampling quality" on the Audio output tab with "in use now" beside it (`AppConfiguration.OutputHosts.IsResampling`,
+  notifying: an input with a resampler is attached); one message-list line per device and show the first time a sound
+  is resampled ("Sounds at 44100 Hz are resampled to 48000 Hz for the output device of 'X'."), not for the voice
+  feedback. The message list has no information level: it goes through `LogAudioError` like the clipping warning.
+- The test tone stops (button inactive) when its device fails to open or fails while it plays.
+- The mixer's `ITestDataWriter` records only the frames the playing inputs wrote (a provider's own recording had that
+  shape), so the exact-stream playback suites run unchanged through the hosts.
+- `OutputLevelLog.ReadLevels` (public, the smoke tests' line format unchanged) reads the mixer-fed meters.
+- Measured silently (`C:\Temp\next-player\output-mixer\round4`, every buffer zeroed before the device): all Wave Out,
+  DirectSound and WASAPI endpoints mix at 48 kHz stereo float; plain and extensible float open on all three APIs
+  (`probe.txt`). Through the hosts (`real\run-*.txt`): a 44.1 kHz file on two channels with a 10 ms link delay on the
+  second starts exactly 480 frames later on every type; reads Wave Out 34 ms, DirectSound 10-50 ms, WASAPI 10 ms; the
+  device is released after the files end. Show start with two WASAPI devices: the first show sound waits 650 ms in a
+  fresh process, 120 ms later (`real\showstart.txt`); keep-open opens, keeps after a sound, renews and releases
+  (`real\keep.txt`).
+
+### Listening checks left for the user
+
+- A show on each output type (Wave Out, DirectSound, WASAPI, ASIO4ALL): sounds start, pause, resume, stop without
+  clicks; two outputs of one device in time; a 44.1 kHz file on a 48 kHz device sounds unchanged at High, and the
+  highest notes slightly duller at Fast.
+- The first sound of a show: how long after "Next" it starts (opens all devices; up to 3 s for a slow other device).
+- A wireless or USB device with "Keep shared devices open between shows" on and off: the beginning of the first sound.
+- Unplugging a device during a show: its sounds end with one message, the others go on.
+- The test tone and the voice feedback on each type.
 
 ## Plan
 
@@ -203,7 +249,8 @@ Questions 3, 6, 7 belong to stage 2 and are untouched.
    seek) and a writer per link; allocation-free audio path (ring buffer for `DelayedBuffer`, blends into
    preallocated modifiers). Tests: the `VolumeProvider` suites moved over, an allocation check
    (`AppDomain.MonitoringTotalAllocatedMemorySize`) over a long read with blends and delays.
-4. Once proven: remove the fallback switch and the per-link path.
+4. Remove the fallback switch and the per-link path: done in stage 2 (decision 8), except `VolumeProvider`'s stand-alone
+   mode, which stage 3 splits anyway.
 
 Risks for a live show: all files of a device are read on one device thread (ASIO: about 10 ms per buffer, with
 decoding and resampling inside); a garbage collection suspends that thread (stage 3, and the GC latency mode during
@@ -219,20 +266,25 @@ runs (decided).
 - Clipping: a warning, no limiter.
 - No note in the output editor about outputs of one card that Windows presents as separate devices (synchronous
   only inside one device).
+- The user, 2026-12-29, on the open questions of stage 1:
+  1. Hosts open at the show start, all devices of the environment in the background; a sound started while those
+     opens are pending waits for all of them, at most 3 s for the devices other than its own (its own keeps 10 s); a
+     device that failed does not hold it.
+  2. "Show runs" = from the first start until the reset (as built).
+  3. "Keep the outputs awake" becomes "keep shared devices open between shows": never ASIO, off by default, the saved
+     setting's name kept; an idle host is the silent stream (`OutputKeepAwake` removed).
+  4. ASIO rate: the driver's current rate.
+  5. Both resampler qualities, 64 and 16 taps, by a user setting (default 64), and an indication when resampling runs:
+     a message-list line per device and show, and "in use now" beside the setting.
+  6. Shared-host latency: Wave Out 100 ms in 3 buffers with a new saved `Latency` (format addition approved), WASAPI
+     and DirectSound 50 ms for new outputs, saved values kept.
+  7. The channel count of WASAPI and DirectSound devices from Windows, devices above two channels opened with a
+     speaker mask; speaker names in the editor later.
+  8. No fallback switch: "One stream per sound" removed, and the per-link device path with it.
 
 ## Open questions (recommendation in brackets)
 
-1. When a host opens: at the first start of the show, every device of the environment at once in the background,
-   the first sound waiting only for its own device [yes]; or only when a sound needs it.
-2. "Show runs" = from the first start to the reset (paused and pending triggers included), or while any sound, test
-   tone or voice feedback plays [yes].
-3. "Keep the outputs awake": becomes "keep shared devices open between shows" (never ASIO) [yes, off by default].
-4. ASIO rate: the driver's current rate as set in its control panel [yes], or a rate chosen per ASIO output (saved).
-5. Resampler for files of another rate: WDL sinc 64 taps [yes] or 16 taps (cheaper, -2.5 dB at 20 kHz).
-6. Latency of the shared hosts (a new sound waits behind queued silence): Wave Out 100 ms in 3 buffers (a new saved
-   `Latency` like WASAPI's), WASAPI and DirectSound default 50 ms for new outputs, saved values kept [yes].
-7. More than two channels: read the channel count of WASAPI and DirectSound devices from Windows (today fixed at 2)
-   and open such devices with a speaker mask [yes]; speaker names beside the channel numbers in the editor [later].
-8. A fallback switch (application setting, "one stream per sound", off) while stages 1-3 settle [yes].
-9. ASIO control panel button while the show runs: disabled [yes], or opened on the running driver.
-10. Clipping warning: the level bar's peak turns red until the reset, and one message per output per show [yes].
+9. ASIO control panel button while the show runs: disabled [yes, as built], or opened on the running driver.
+10. Clipping warning: the level bar's peak turns red until the reset, and one message per output per show [yes; the
+    message is built, the red peak is Wendy's].
+11. Speaker names beside the channel numbers in the output editor [later, decided as not now].

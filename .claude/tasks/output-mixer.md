@@ -34,12 +34,15 @@ DirectSound, WASAPI, ASIO). Then:
 ## Decisions
 
 - All output types, not ASIO only (the user, 2026-12-29).
+- While the playlist is stopped (reset, nothing playing, paused or pending) the devices are released, ASIO included,
+  so other programs can use them. The stream is open while the show runs.
+- Clipping: a warning, no limiter.
 
 ## Open questions
 
-- When is the shared stream open: for as long as the environment is loaded (no start latency, the device never
-  idles, but the device is held: other programs still play on shared outputs, not on ASIO or exclusive WASAPI), or
-  from the first sound until some time after the last? The "keep the outputs awake" setting may decide it.
+- When exactly the stream opens: at the first start (then the first sound waits for the device, as today, unless the
+  warm-up opens it) or when the playlist is loaded and armed; and how the "keep the outputs awake" setting fits (it
+  holds shared outputs between sounds; it must not hold ASIO while stopped).
 - The stream's format: the device's own rate and channel count; files of another rate are resampled into the mix
   (today each file's stream is converted by the device layer). Which resampler, and is its quality good enough?
 - Devices with more channels than Wave Out or DirectSound expose: is WASAPI (or ASIO) then required, and how is that

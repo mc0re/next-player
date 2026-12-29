@@ -35,9 +35,9 @@
 	</DataTemplate>
 
 
-	<!-- "Load a playlist": the square button widened by an arrow pointing down. Its flyout opens below the tool bar, as
-	     wide as the pane (placed by the control), with the frame and shadow of the add flyouts: "From file...", then
-	     the recent playlists or the line "No recent playlists". -->
+	<!-- "Load a playlist": a square button like its neighbours. Its flyout opens below the tool bar, as wide as the pane
+	     (placed by the control), with the frame and shadow of the add flyout: "Browse...", then the recent playlists or
+	     the line "No recent playlists". -->
 	<ControlTemplate x:Key="RecentPlaylistsButtonTemplate" TargetType="{x:Type res:RecentPlaylistsButton}">
 		<Grid>
 			<Border BorderThickness="{TemplateBinding BorderThickness}"
@@ -47,14 +47,8 @@
 
 			<Grid x:Name="ContentArea" Margin="{TemplateBinding Padding}">
 				<!-- The image as large as on the square buttons: the padding of the content template again -->
-				<Image Margin="{TemplateBinding Padding}" HorizontalAlignment="Left"
-					   Width="{Binding ActualHeight, ElementName=ContentArea}"
+				<Image Margin="{TemplateBinding Padding}"
 					   Source="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"/>
-
-				<Path Width="9" Height="6" Margin="0,0,2,0" Stretch="Fill"
-					  HorizontalAlignment="Right" VerticalAlignment="Center"
-					  Data="{DynamicResource UpDownDecreaseGeometry}"
-					  Fill="{TemplateBinding Foreground}"/>
 			</Grid>
 
 			<Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" StaysOpen="True"
@@ -69,7 +63,7 @@
 
 						<DockPanel>
 							<res:RecentPlaylistRow DockPanel.Dock="Top" Style="{DynamicResource RecentPlaylistRowStyle}"
-												   ItemId="LoadFromFileItem" Text="From file..." KeyText="[Ctrl+O]"
+												   ItemId="LoadFromFileItem" Text="Browse..." KeyText="[Ctrl+O]"
 												   Image="{DynamicResource OpenFileImage}"
 												   Command="{StaticResource LoadPlaylistCommand}"
 												   ToolTip="Load a playlist with the file dialog"/>
@@ -114,7 +108,6 @@
 
 	<Style x:Key="RecentPlaylistsButtonStyle" TargetType="{x:Type res:RecentPlaylistsButton}" BasedOn="{StaticResource SquareImageButtonStyle}">
 		<Setter Property="Template" Value="{DynamicResource RecentPlaylistsButtonTemplate}"/>
-		<Setter Property="Width" Value="40"/>
 		<Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
 
 		<Style.Triggers>

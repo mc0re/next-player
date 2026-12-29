@@ -159,7 +159,7 @@
 						ToolTipService.ShowOnDisabled="True" ToolTip="{Binding PlaybackLockNote, Converter={StaticResource StringFormatConverter}, ConverterParameter='Create a new playlist{0}'}"
 						Command="{StaticResource NewPlaylistCommand}"/>
 				
-				<!-- Opens "From file..." and the recent playlists below the tool bar, as wide as the pane; locked while the
+				<!-- Opens "Browse..." and the recent playlists below the tool bar, as wide as the pane; locked while the
 					 show runs -->
 				<res:RecentPlaylistsButton x:Name="LoadPlaylistButton" Grid.Column="1"
 										   Style="{DynamicResource RecentPlaylistsButtonStyle}"

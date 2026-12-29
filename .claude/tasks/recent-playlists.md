@@ -10,8 +10,9 @@ The operator loads one of the playlists used lately without going through the fi
 
 ## Decisions
 
-- **Where:** "Load a playlist" itself opens a flyout, like the add buttons (touch friendly). First row "From
-  file..." (the file dialog, `Ctrl+O`), then the recent playlists.
+- **Where:** "Load a playlist" itself opens a flyout, like the add button (touch friendly); the button is a square
+  one like its neighbours, without an arrow. First row "Browse..." (the file dialog, `Ctrl+O`), then the recent
+  playlists.
 - **Row:** two lines: the name, and the folder dimmed (long folders shortened in the middle, the whole path in the
   tool tip). A "Remove from recent playlists" button and a pin switch on every row; the file is never touched.
 - **Open playlist:** listed first with a check mark, not pressable.

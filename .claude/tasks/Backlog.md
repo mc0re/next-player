@@ -201,6 +201,23 @@ three entries below are design notes that stay, by design, not changed:
   panning effect outside the audience area moves delays, and a moving delay reads two frames (once per output: a
   multi-channel file in 3D is one modifier per output since its channels share the delays). No dropout seen (nothing
   measured); a loop over the buffers and a reused transition would remove it. Reading, Claus.
+- An environment saved without outputs loads with the default outputs again: the file cannot tell it from a new
+  environment (no marker, by the "no other format change" rule). `AudioEnvironmentStorage.vb` `AfterLoad`. Reading,
+  Claus, 2026-12-29.
+- A Wave Out output whose named device is missing plays on whatever device has its number now (reported once in the
+  message list); silence instead is a user decision. `WaveOutAudioInterface.vb` `CheckDevice`. Claus.
+- ASIO: every output on one driver, and every file playing at once, opens the driver again (`NAudioPlayer.vb`
+  `CreateOutput`); probably only the first plays. Question to the user in `audio-configuration-review.md` (8).
+- No warning for a text channel without outputs or links (audio only, by decision 1's wording). Claus.
+- `ChannelCollection.Channel` uses `SingleOrDefault`: two outputs with one number (an imported layout file, a hand
+  edit) throw, also on the player thread. `ChannelCollection.vb` `Channel`. Reading, Claus.
+- `PlayerActionCollection.Clone` (export, printing) sets `EnvironmentName` on the clone, whose `CurrentEnvironment`
+  setter maps the clone's storages in `InterfaceMapper` (and stops the test tones): after an export the player may
+  use the clone's outputs. `PlayerActionCollection.vb` `Clone`, `CurrentEnvironment`. Reading, Claus.
+- Renaming an environment to an existing name in "Manage environments" is refused without a word (the box shows the
+  old name). `NamedEnvironmentInfo.vb`. Wendy / Donald: a message or a validation mark.
+- The text characterisation tests and the audio configuration tests set `InterfaceMapper` globals per test class;
+  `PlayerActionCollection.CreateEmpty` in a test maps itself as `IPlaylist`. Harmless today (tests run one at a time).
 
 
 ## Threading
@@ -285,9 +302,6 @@ built.
   `WpfResources/Controls/MessageLogControl.vb:511`): "Storm: playing from the mark at 01:45." shows once for a
   scene repeated from the same mark, until another line comes in. Reading, Claus; confirmed in a run (Space, then
   Enter on "Flute music" from 00:50: one line), Vibeke.
-- "Create a new playlist" opens "Save As" for the new, empty playlist at once (`SaveSilentlyOrAsk` runs in a
-  `BeginInvoke` after `ActionList` was replaced, `PlayerWindow.xaml.vb:520-525, 1261-1262`); with "Cancel" the empty
-  list stays. Run, Vibeke.
 - The message list always shows its horizontal scroll bar (`ScrollViewer.HorizontalScrollBarVisibility="Visible"`,
   `NextPlayer/Skins/MessageLogControl.xaml:154`): at its smallest height (80 DIP, when it gives way to the editor of
   a file in a low window) only about two lines are left. Run 2026-12-23 (`play-from-here-mark\round5\07-*`), Wendy.
@@ -509,6 +523,50 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - `CoordinateEditorControl.CanBeNegative` is set by no row since `Minimum` exists (a negative `Minimum` does the
   same), and its description reads "Coordinate value". `NextPlayer/Settings/CoordinateEditorControl.vb:46-62` and the
   trigger in `CoordinateEditorControl.xaml`. Reading, Wendy.
-- The `offscreen-style-check` skill's `app-load.ps1` fake `IConfiguration` lacks
-  `IVolumeConfiguration.EffectStepMilliseconds`: `Add-Type` fails and every script of the skill stops at once. A
-  patched copy: `C:\Temp\next-player\position-editor-fields\round1\scripts\app-load.ps1`. Wendy.
+- After "Load skin from file" with a file that cannot be read the default skin is shown, but `CurrentSkinPath` keeps
+  pointing at the bad file. `NextPlayer/Configuration/AppConfiguration.vb:1074`. Reading, Wendy.
+- Conventions in the audio configuration path (old code; Karen, read-only pass of 2026-12-28):
+  - `WpfResources/Controls/ChannelLinkCell.vb`: two types in one file (`ShowLinkEditorCommandArgs`, `:8`); `And` on
+    Booleans (`:83`); a leftover `Debug.Assert` (`:203`); the doc of `DeleteLinkCommandExecuted` says "Add a new
+    logical channel" (`:198`).
+  - `NextPlayer/Settings/AudioOutputEditorControl.xaml:216,225,231,333` and `ChannelEditorControlBase.xaml:160,167`:
+    skin images and `MainTextStyle` by `StaticResource`; the editor templates live in `Settings/*.xaml` and
+    `ManageEnvironmentsWindow.xaml:31-130`, not under `Skins/`.
+  - `AudioOutputEditorControl.vb:40,69,108`: three "a hack of a sort" comments.
+  - `DuplicateChannelNumberException` is promised by `IChannelCollection.vb:68-70` and never thrown; its protected
+    constructor throws `NotImplementedException`.
+  - `AudioPhysicalChannel.vb:312-315` fields in the `API` region; `:300-302` and `AudioEnvironmentStorage.vb:124-126`
+    guard clauses as blocks.
+  - The four output interfaces use the string "DevicesUpdated" instead of `NameOf` (`WaveOutAudioInterface.vb:74`,
+    `AsioAudioInterface.vb:108`, `DirectSoundAudioInterface.vb:69`, `WasapiAudioInterface.vb:69`); the docs of
+    `DeviceList` in the DirectSound and WASAPI ones read "Maximum device number"; " Latency property " regions hold
+    auto-properties; `AsioAudioInterface.vb:12` region " Commands ".
+  - Region names and docs: `ChannelEnvironmentStorage.vb:13` ("read-only" on a read-write property), empty
+    `<returns>` (`:20`, `:60`, `IChannelEnvironmentStorage.vb:20`), " General API " / " Room API " in
+    `AudioEnvironmentStorage.vb`, auto-properties in own regions in `PlaylistEnvironmentConfiguration.vb:40-51`,
+    "propery" in `ManageEnvironmentsWindow.xaml.vb:49,68,97`, `MouseMoveHander` in
+    `AudioPositionEditorControl.vb:311`; missing summaries on `IAudioEnvironmentStorage`, `LogicalChannelBase`,
+    `ChannelLinkCollection`, the four `*AudioInterface` classes, `AudioLogicalChannel.PlayTestSound`.
+  - `NextPlayer/Environment editor/DataGridTemplateBoundColumn.vb:56-89`: about 30 lines of commented-out code.
+  - No UTF-8 BOM: `AudioChannelLinkMapping.vb`, `NamedEnvironmentInfo.vb`, `PlaylistEnvironmentDescription.vb`,
+    `Settings/ModelReference.vb`.
+  - `NextPlayer/My Project/DesignTimeResources.xaml` is not listed in its project.
+- `PlayerActionCollection.LoadFromFile`: `newList.IsLoadingFailed = False` after the `Return` is unreachable.
+  `PlayerActions/Collections/PlayerActionCollection.vb:947`. Reading, Claus.
+- The correctness findings of the audio configuration path (Rene, 2026-12-28) are fixed on
+  `feature/audio-configuration-fixes`; what is left is in `.claude/tasks/audio-configuration-review.md`.
+- Manual gaps: the skin editor (drag a colour to another box, "Set default skin" restores the built-in skin, the
+  save question on load and restore), the Light skin. Wendy, Anna.
+- A voice command whose routed command cannot execute answers "No item is selected in the playlist, command
+  ignored." (`SpeechRecognitionControl.OnSpeechRecognized`, `VoiceMessages.NoItemSelected`): "Load list" or "New list"
+  during playback (locked since the recent playlists) gets that wrong reason. Reading, Claus.
+- "Create a new playlist" makes `New PlayerActionCollection()` without `AfterLoad` (no name "Unsaved playlist", no
+  default channels, environments not applied), while start-up uses `PlayerActionCollection.CreateEmpty()`.
+  `NextPlayer/Windows/PlayerWindow.xaml.vb` (`NewPlaylistCommandExecuted`). Reading, Claus.
+- `SavePlaylist` renames the file to `.bak` before writing: a write that fails leaves no file under the playlist's
+  name, only the `.bak`. `NextPlayer/Windows/PlayerWindow.xaml.vb` (`SavePlaylist`). Reading, Claus.
+- The printed voice command list (`Reports/Templates/Action list for voice.rdlc:1831`) appends the range only for
+  parallel and item numbers: "Load a recent playlist by its number" shows no "1-N". Reading, Claus.
+- Flaky test: `Matches_ButtonFocused_True` failed once in a full run and passed three times alone; it depends on the
+  keyboard focus, which another test run or the user at the machine can take. Probably the unidentified single
+  failure of 2026-12-28. `PlayerTests/Common tests/OutsideTextKeyGestureTest.vb:43`. Full run of the merged tree.

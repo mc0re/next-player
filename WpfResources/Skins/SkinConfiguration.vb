@@ -846,7 +846,7 @@ Public Class SkinConfiguration
 
 #Region " CommentFontStyle notifying property "
 
-	Private mCommentFontStyle As FontStyle = FontStyles.Italic
+	Private mCommentFontStyle As FontStyle = FontStyles.Normal
 
 
 	<Category("Common Properties"), Description("Comment action font style (Normal, Italic)")>
@@ -1174,7 +1174,7 @@ Public Class SkinConfiguration
 #End Region
 
 
-#Region " HasUnsavedChanges read-only property "
+#Region " HasUnsavedChanges notifying read-only property "
 
 	Private mHasUnsavedChanges As Boolean
 
@@ -1195,6 +1195,15 @@ Public Class SkinConfiguration
 		End Get
 	End Property
 
+
+	''' <summary>
+	''' Set <see cref="HasUnsavedChanges"/> and tell the listeners; not a setter, since <see cref="Load"/> copies every
+	''' writable property.
+	''' </summary>
+	Private Sub SetHasUnsavedChanges(value As Boolean)
+		SetField(mHasUnsavedChanges, value, Function() HasUnsavedChanges)
+	End Sub
+
 #End Region
 
 
@@ -1204,9 +1213,9 @@ Public Class SkinConfiguration
 	''' A setting changed outside a load: the skin has unsaved changes.
 	''' </summary>
 	Private Sub SettingChangedHandler(sender As Object, args As PropertyChangedEventArgs) Handles Me.PropertyChanged
-		If mIsLoading Then Return
+		If mIsLoading OrElse args.PropertyName = NameOf(HasUnsavedChanges) Then Return
 
-		mHasUnsavedChanges = True
+		SetHasUnsavedChanges(True)
 	End Sub
 
 #End Region
@@ -1224,7 +1233,7 @@ Public Class SkinConfiguration
 			strw.Write(xmlStr)
 		End Using
 
-		mHasUnsavedChanges = False
+		SetHasUnsavedChanges(False)
 	End Sub
 
 
@@ -1264,21 +1273,18 @@ Public Class SkinConfiguration
 		Next
 
 		SetLaterColors(loaded, readNames)
-
-		mIsLoading = True
-
-		Try
-			For Each pi In WritableProperties()
-				pi.SetValue(Me, pi.GetValue(loaded))
-			Next
-		Finally
-			mIsLoading = False
-		End Try
-
-		mHasUnsavedChanges = False
+		CopyFrom(loaded)
 
 		Return ignored
 	End Function
+
+
+	''' <summary>
+	''' Set every setting to its built-in value, the Dark skin, as a load does; the skin then has no unsaved changes.
+	''' </summary>
+	Public Sub LoadDefault()
+		CopyFrom(New SkinConfiguration())
+	End Sub
 
 #End Region
 
@@ -1291,6 +1297,24 @@ Public Class SkinConfiguration
 	Private Shared Function WritableProperties() As IEnumerable(Of Reflection.PropertyInfo)
 		Return GetType(SkinConfiguration).GetProperties().Where(Function(pi) pi.CanWrite AndAlso pi.GetIndexParameters().Length = 0)
 	End Function
+
+
+	''' <summary>
+	''' Take every setting of <paramref name="source"/>; the changes are not unsaved ones, and the skin then has none.
+	''' </summary>
+	Private Sub CopyFrom(source As SkinConfiguration)
+		mIsLoading = True
+
+		Try
+			For Each pi In WritableProperties()
+				pi.SetValue(Me, pi.GetValue(source))
+			Next
+		Finally
+			mIsLoading = False
+		End Try
+
+		SetHasUnsavedChanges(False)
+	End Sub
 
 
 	''' <summary>

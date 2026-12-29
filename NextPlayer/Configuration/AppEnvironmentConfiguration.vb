@@ -175,6 +175,41 @@ Public Class AppEnvironmentConfiguration
 #End Region
 
 
+#Region " ICloneable implementation "
+
+	''' <summary>
+	''' A copy with a window position of its own.
+	''' </summary>
+	Public Overrides Function Clone() As Object
+		Dim copy = CType(MyBase.Clone(), AppEnvironmentConfiguration)
+		copy.PlayerWindowPosition = CType(PlayerWindowPosition.Clone(), WindowPosition)
+
+		Return copy
+	End Function
+
+#End Region
+
+
+#Region " API "
+
+	''' <summary>
+	''' Add to the list the environments of the given names it does not have, as copies of <paramref name="template"/>;
+	''' the existing ones keep their settings, none is removed.
+	''' </summary>
+	Public Shared Sub AddMissing(list As IList(Of AppEnvironmentConfiguration), names As IEnumerable(Of String),
+								 template As AppEnvironmentConfiguration)
+		For Each envName In names.Distinct()
+			If list.Any(Function(e) e.Name = envName) Then Continue For
+
+			Dim envSett = CType(template.Clone(), AppEnvironmentConfiguration)
+			envSett.Name = envName
+			list.Add(envSett)
+		Next
+	End Sub
+
+#End Region
+
+
 #Region " ToString "
 
 	''' <summary>

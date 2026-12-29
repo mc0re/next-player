@@ -3,6 +3,7 @@ Imports System.Text
 Imports System.Text.RegularExpressions
 Imports System.Windows.Markup
 Imports System.Windows.Media
+Imports NextPlayer
 Imports WpfResources
 
 
@@ -29,6 +30,7 @@ Public Class SkinConfigurationTest
     <DataRow("DarkSkin", "#FFFF7AE0")>
     <DataRow("Rainbow", "#FFFF2BD0")>
     <DataRow("Black and white", "#FFFFFFFF")>
+    <DataRow("Light", "#FFB5318A")>
     Public Sub PlayFromMarkColor_SkinFile_Ok(skinName As String, expected As String)
         Dim skin = ParseSkin(File.ReadAllText(SkinFilePath(skinName)))
 
@@ -69,6 +71,7 @@ Public Class SkinConfigurationTest
     <DataRow("DarkSkin")>
     <DataRow("Rainbow")>
     <DataRow("Black and white")>
+    <DataRow("Light")>
     Public Sub DisabledTextColor_SkinFile_DiffersFromMainText(skinName As String)
         Dim skin = ParseSkin(File.ReadAllText(SkinFilePath(skinName)))
 
@@ -80,6 +83,7 @@ Public Class SkinConfigurationTest
     <DataRow("DarkSkin")>
     <DataRow("Rainbow")>
     <DataRow("Black and white")>
+    <DataRow("Light")>
     Public Sub SkinLoad_ShippedSkin_NothingIgnored(skinName As String)
         Dim ignored As IList(Of String) = Nothing
 
@@ -225,6 +229,119 @@ Public Class SkinConfigurationTest
 
 
     <TestMethod>
+    <DataRow("DarkSkin")>
+    <DataRow("Rainbow")>
+    <DataRow("Black and white")>
+    <DataRow("Light")>
+    Public Sub SkinFile_ShippedSkin_EverySavedSettingPresent(skinName As String)
+        Dim fileNames = AttributeNames(File.ReadAllText(SkinFilePath(skinName)))
+
+        For Each name In AttributeNames(SaveToText(New SkinConfiguration()))
+            CollectionAssert.Contains(fileNames, name, name)
+        Next
+    End Sub
+
+
+    <TestMethod>
+    Public Sub NewSkin_EverySetting_EqualsDarkSkin()
+        Dim ignored As IList(Of String) = Nothing
+        Dim dark = LoadSkin(File.ReadAllText(SkinFilePath("DarkSkin")), ignored)
+        Dim fresh As New SkinConfiguration()
+
+        Assert.AreEqual(0, ignored.Count)
+
+        For Each pi In GetType(SkinConfiguration).GetProperties().Where(Function(p) p.CanWrite AndAlso p.GetIndexParameters().Length = 0)
+            Assert.AreEqual(pi.GetValue(dark), pi.GetValue(fresh), pi.Name)
+        Next
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DefaultSkin_Embedded_EqualsDarkSkinFile()
+        Using strm = DefaultSkin.Open()
+            Assert.IsNotNull(strm)
+
+            Using reader As New StreamReader(strm)
+                Dim text = reader.ReadToEnd()
+
+                Assert.AreEqual(File.ReadAllText(SkinFilePath("DarkSkin")), text)
+            End Using
+        End Using
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DefaultSkin_Loaded_EverySettingEqualsNewSkin()
+        Dim skin As New SkinConfiguration()
+        skin.MainFontSize = 20
+        skin.GraphicsFrameColor = Color.FromRgb(1, 2, 3)
+        Dim expected As New SkinConfiguration()
+        Dim ignored As IList(Of String)
+
+        Using strm = DefaultSkin.Open()
+            ignored = skin.Load(strm)
+        End Using
+
+        Assert.AreEqual(0, ignored.Count)
+        Assert.IsFalse(skin.HasUnsavedChanges)
+
+        Dim properties = GetType(SkinConfiguration).GetProperties().Where(Function(p) p.CanWrite AndAlso p.GetIndexParameters().Length = 0).ToList()
+        Assert.AreEqual(63, properties.Count)
+
+        For Each pi In properties
+            Assert.AreEqual(pi.GetValue(expected), pi.GetValue(skin), pi.Name)
+        Next
+    End Sub
+
+
+    <TestMethod>
+    <DataRow("Rainbow")>
+    <DataRow("Black and white")>
+    <DataRow("Light")>
+    Public Sub LoadDefault_AfterOtherSkin_EverySettingEqualsDarkSkin(skinName As String)
+        Dim ignored As IList(Of String) = Nothing
+        Dim dark = LoadSkin(File.ReadAllText(SkinFilePath("DarkSkin")), ignored)
+        Dim skin = LoadSkin(File.ReadAllText(SkinFilePath(skinName)), ignored)
+        skin.MainFontSize = 20
+        skin.GraphicsFrameColor = Color.FromRgb(1, 2, 3)
+
+        skin.LoadDefault()
+
+        Dim properties = GetType(SkinConfiguration).GetProperties().Where(Function(p) p.CanWrite AndAlso p.GetIndexParameters().Length = 0).ToList()
+        Assert.AreEqual(63, properties.Count)
+
+        For Each pi In properties
+            Assert.AreEqual(pi.GetValue(dark), pi.GetValue(skin), pi.Name)
+        Next
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LoadDefault_AfterChange_NoUnsavedChanges()
+        Dim skin As New SkinConfiguration()
+        skin.PlayFromMarkColor = Color.FromRgb(1, 2, 3)
+
+        skin.LoadDefault()
+
+        Assert.IsFalse(skin.HasUnsavedChanges)
+        Assert.AreEqual(DefaultMarkColor, skin.PlayFromMarkColor)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LoadDefault_ChangedSetting_Raised()
+        Dim skin As New SkinConfiguration()
+        skin.FrameColor = Color.FromRgb(1, 2, 3)
+        Dim raised As New List(Of String)()
+        AddHandler skin.PropertyChanged, Sub(sender, args) raised.Add(args.PropertyName)
+
+        skin.LoadDefault()
+
+        CollectionAssert.AreEquivalent(New String() {NameOf(SkinConfiguration.FrameColor), NameOf(SkinConfiguration.HasUnsavedChanges)}, raised)
+    End Sub
+
+
+    <TestMethod>
     Public Sub SkinLoad_OldFile_SplitColoursFromLinked()
         Dim text = File.ReadAllText(SkinFilePath("Rainbow"))
 
@@ -360,6 +477,28 @@ Public Class SkinConfigurationTest
         Assert.IsFalse(xml.Contains("HasUnsavedChanges"))
     End Sub
 
+
+    <TestMethod>
+    Public Sub HasUnsavedChanges_Changes_RaisedOnceTrueOnceFalse()
+        Dim skin As New SkinConfiguration()
+        Dim states As New List(Of Boolean)()
+        AddHandler skin.PropertyChanged,
+            Sub(sender, args)
+                If args.PropertyName = NameOf(SkinConfiguration.HasUnsavedChanges) Then
+                    states.Add(skin.HasUnsavedChanges)
+                End If
+            End Sub
+
+        skin.FrameColor = Color.FromRgb(1, 2, 3)
+        skin.MainTextColor = Color.FromRgb(4, 5, 6)
+
+        Using strm As New MemoryStream()
+            skin.Save(strm)
+        End Using
+
+        CollectionAssert.AreEqual(New Boolean() {True, False}, states)
+    End Sub
+
 #End Region
 
 
@@ -380,6 +519,24 @@ Public Class SkinConfigurationTest
         End Using
 
         Return skin
+    End Function
+
+
+    ' A skin as Save writes it.
+    Private Shared Function SaveToText(skin As SkinConfiguration) As String
+        Using strm As New MemoryStream()
+            skin.Save(strm)
+            Return Encoding.UTF8.GetString(strm.ToArray())
+        End Using
+    End Function
+
+
+    ' The settings of a skin file: the attributes of its root, without the namespace declarations.
+    Private Shared Function AttributeNames(text As String) As List(Of String)
+        Return XDocument.Parse(text).Root.Attributes().
+            Where(Function(a) Not a.IsNamespaceDeclaration).
+            Select(Function(a) a.Name.LocalName).
+            ToList()
     End Function
 
 

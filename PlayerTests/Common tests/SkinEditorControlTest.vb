@@ -1,4 +1,7 @@
 ﻿Imports System.IO
+Imports System.Runtime.ExceptionServices
+Imports System.Threading
+Imports System.Windows.Media
 Imports WpfResources
 
 
@@ -89,5 +92,113 @@ Public Class SkinEditorControlTest
         Assert.IsTrue(String.IsNullOrEmpty(dlg.FileName))
         Assert.IsTrue(String.IsNullOrEmpty(dlg.InitialDirectory))
     End Sub
+
+
+    <TestMethod>
+    Public Sub SetDefaultSkinCommand_ReplacingCancelled_NothingDone()
+        RunOnSta(
+            Sub()
+                Dim editor As New SkinEditorControl()
+                Dim raised = 0
+                AddHandler editor.SkinReplacing,
+                    Sub(sender, args)
+                        raised += 1
+                        args.Cancel = True
+                    End Sub
+
+                ' Going on would need an IConfiguration, which the tests do not register
+                editor.SetDefaultSkinCommand.Execute(Nothing)
+
+                Assert.AreEqual(1, raised)
+            End Sub)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SetDefaultSkinCommand_ReplacingAllowed_GoesOn()
+        RunOnSta(
+            Sub()
+                Dim editor As New SkinEditorControl()
+                Dim raised = 0
+                AddHandler editor.SkinReplacing, Sub(sender, args) raised += 1
+
+                ' Going on asks InterfaceMapper for the IConfiguration, which the tests do not register
+                Assert.ThrowsExactly(Of ArgumentException)(Sub() editor.SetDefaultSkinCommand.Execute(Nothing))
+                Assert.AreEqual(1, raised)
+            End Sub)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(Nothing, False, False)>
+    <DataRow("", False, False)>
+    <DataRow("C:\Skins\Mine.tps", False, True)>
+    <DataRow("C:\Skins\Mine.tps", True, True)>
+    <DataRow("", True, True)>
+    <DataRow(Nothing, True, True)>
+    Public Sub CanSetDefaultSkin_Cases_Ok(currentSkinPath As String, hasUnsavedChanges As Boolean, expected As Boolean)
+        Assert.AreEqual(expected, SkinEditorControl.CanSetDefaultSkin(currentSkinPath, hasUnsavedChanges))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SetDefaultSkinCommand_SkinEditedAndLoaded_CanExecuteChangedRaised()
+        RunOnSta(
+            Sub()
+                Dim skin As New SkinConfiguration()
+                Dim editor As New SkinEditorControl() With {.Skin = skin}
+                Dim raised = 0
+                AddHandler editor.SetDefaultSkinCommand.CanExecuteChanged, Sub(sender, args) raised += 1
+
+                skin.FrameColor = Color.FromRgb(1, 2, 3)
+                skin.MainTextColor = Color.FromRgb(4, 5, 6)
+                Assert.AreEqual(1, raised)
+
+                skin.LoadDefault()
+                Assert.AreEqual(2, raised)
+            End Sub)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SetDefaultSkinCommand_SkinReplaced_OldSkinIgnored()
+        RunOnSta(
+            Sub()
+                Dim oldSkin As New SkinConfiguration()
+                Dim editor As New SkinEditorControl() With {.Skin = oldSkin}
+                editor.Skin = New SkinConfiguration()
+                Dim raised = 0
+                AddHandler editor.SetDefaultSkinCommand.CanExecuteChanged, Sub(sender, args) raised += 1
+
+                oldSkin.FrameColor = Color.FromRgb(1, 2, 3)
+                editor.Skin.FrameColor = Color.FromRgb(1, 2, 3)
+
+                Assert.AreEqual(1, raised)
+            End Sub)
+    End Sub
+
+
+#Region " Utility "
+
+    ' WPF elements need an STA thread and the MSTest threads are MTA.
+    Private Shared Sub RunOnSta(action As Action)
+        Dim failure As Exception = Nothing
+        Dim worker As New Thread(
+            Sub()
+                Try
+                    action()
+                Catch ex As Exception
+                    failure = ex
+                End Try
+            End Sub)
+
+        worker.SetApartmentState(ApartmentState.STA)
+        worker.Start()
+        worker.Join()
+
+        If failure IsNot Nothing Then ExceptionDispatchInfo.Capture(failure).Throw()
+    End Sub
+
+#End Region
 
 End Class

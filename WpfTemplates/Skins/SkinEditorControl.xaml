@@ -17,19 +17,20 @@
 	<common:StringFormatConverter x:Key="StringFormatConverter"/>
 
 
-	<!-- Change EditedColor -->
+	<!-- Change EditedColor; a colour dragged from another box is dropped here -->
 	<ControlTemplate x:Key="ColorEditorTemplate" TargetType="{x:Type res:ColorEditorControl}">
 		<Grid Background="Transparent"
 			  Visibility="{TemplateBinding EditMode,
 						   Converter={StaticResource EnumToCollapsedVisibleConverter}, ConverterParameter=Hide}">
 
 			<Grid.ToolTip>
-				<MultiBinding Converter="{StaticResource StringFormatConverter}" ConverterParameter="{}{0}: {1}">
+				<MultiBinding Converter="{StaticResource StringFormatConverter}"
+							  ConverterParameter="{}{0}: {1}; drag to another box to copy the colour">
 					<Binding Path="Description" RelativeSource="{RelativeSource TemplatedParent}"/>
 					<Binding Path="EditedColor" RelativeSource="{RelativeSource TemplatedParent}"/>
 				</MultiBinding>
 			</Grid.ToolTip>
-			
+
 			<Border Width="{Binding ActualHeight, RelativeSource={RelativeSource Self}}"
 					Visibility="{TemplateBinding EditMode,
 								 Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=ReadOnly}"
@@ -41,7 +42,17 @@
 			<xctk:ColorPicker x:Name="PART_ColorPicker" Style="{DynamicResource ColorPickerStyle}"
 							  Visibility="{TemplateBinding EditMode, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=Edit}"
 							  SelectedColor="{Binding EditedColor, RelativeSource={RelativeSource TemplatedParent}}"/>
+
+			<!-- Drop target: a ring over the edge of the box in the colour of the playlist's drop marks -->
+			<Border x:Name="DropRing" Visibility="Collapsed" IsHitTestVisible="False"
+					BorderThickness="3" BorderBrush="{DynamicResource SwitchBrush}"/>
 		</Grid>
+
+		<ControlTemplate.Triggers>
+			<Trigger Property="IsDropTarget" Value="True">
+				<Setter TargetName="DropRing" Property="Visibility" Value="Visible"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
 	</ControlTemplate>
 
 	

@@ -1231,6 +1231,38 @@
 		</DrawingImage.Drawing>
 	</DrawingImage>
 
+
+	<!-- The open playlist in the recent playlists: a check mark in the text colour -->
+	<DrawingImage x:Key="CheckMarkImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<GeometryDrawing>
+					<GeometryDrawing.Pen>
+						<Pen Brush="{DynamicResource MainTextBrush}" Thickness="16" LineJoin="Round"
+							 StartLineCap="Round" EndLineCap="Round"/>
+					</GeometryDrawing.Pen>
+					<GeometryDrawing.Geometry>
+						<PathGeometry Figures="M -50,0 L -15,35 L 50,-40"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
+
+	<!-- Pin switch of a recent playlist: a push pin in the colour of the switches -->
+	<DrawingImage x:Key="PinImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<GeometryDrawing Brush="{DynamicResource SwitchBrush}">
+					<GeometryDrawing.Geometry>
+						<PathGeometry Figures="M -26,-50 H 26 V -38 H 16 V -6 L 34,10 V 18 H 6 L 0,50 L -6,18 H -34 V 10 L -16,-6 V -38 H -26 Z"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
     <!--#endregion-->
 
 

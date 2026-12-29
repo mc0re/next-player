@@ -447,6 +447,18 @@ Partial Friend NotInheritable Class MySettings
             Me("KeepOutputsAwake") = value
         End Set
     End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("10")>  _
+    Public Property RecentPlaylistCount() As Integer
+        Get
+            Return CType(Me("RecentPlaylistCount"),Integer)
+        End Get
+        Set
+            Me("RecentPlaylistCount") = value
+        End Set
+    End Property
 End Class
 
 Namespace My

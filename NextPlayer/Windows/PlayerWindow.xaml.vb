@@ -4,6 +4,7 @@ Imports System.Globalization
 Imports System.IO
 Imports System.Reflection
 Imports System.Threading
+Imports System.Threading.Tasks
 Imports System.Windows.Controls.Primitives
 Imports System.Windows.Threading
 Imports AudioChannelLibrary
@@ -18,6 +19,17 @@ Imports WpfResources
 
 Class PlayerWindow
     Inherits Window
+
+#Region " RecentPlaylistsShowRequested event "
+
+    ''' <summary>
+    ''' The recent playlists are to be shown for the keyboard (key, voice); <see cref="IsRecentPlaylistsOpen"/> is set
+    ''' right after.
+    ''' </summary>
+    Public Event RecentPlaylistsShowRequested As EventHandler
+
+#End Region
+
 
 #Region " Constants "
 
@@ -82,6 +94,18 @@ Class PlayerWindow
 
 
     ''' <summary>
+    ''' Whether a recent playlist is being looked for and loaded.
+    ''' </summary>
+    Private mIsRecentLoading As Boolean
+
+
+    ''' <summary>
+    ''' The numbers of recent playlists the speech recognition was last given.
+    ''' </summary>
+    Private mRecentVoiceCount As Integer
+
+
+    ''' <summary>
     ''' Logger.
     ''' </summary>
     Private ReadOnly mLogger As ILogger
@@ -133,7 +157,7 @@ Class PlayerWindow
 
         this.mActionList = value
         this.mAudioMgr.SetPlaylist(value)
-        this.mVoiceControl?.Restart(value.MaxParallels, value.Items.Count)
+        this.RestartVoiceControl()
         this.Dispatcher.BeginInvoke(New Action(AddressOf this.UpdateAddPlacement))
     End Sub
 
@@ -435,6 +459,126 @@ Class PlayerWindow
 #End Region
 
 
+#Region " IsShowRunning read-only dependency property "
+
+    Private Shared ReadOnly IsShowRunningPropertyKey As DependencyPropertyKey = DependencyProperty.RegisterReadOnly(
+        NameOf(IsShowRunning), GetType(Boolean), GetType(PlayerWindow),
+        New PropertyMetadata(False, New PropertyChangedCallback(AddressOf IsShowRunningChanged)))
+
+
+    Public Shared ReadOnly IsShowRunningProperty As DependencyProperty = IsShowRunningPropertyKey.DependencyProperty
+
+
+    ''' <summary>
+    ''' Whether the show runs: something plays, is paused or waits to start (the audio manager is active, until a
+    ''' reset). Loading, a new playlist and the recent playlists are locked meanwhile.
+    ''' </summary>
+    <Category("Common Properties"), Description("Whether the show runs; the playlist cannot be replaced meanwhile")>
+    Public Property IsShowRunning As Boolean
+        Get
+            Return CBool(GetValue(IsShowRunningProperty))
+        End Get
+        Private Set(value As Boolean)
+            SetValue(IsShowRunningPropertyKey, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub IsShowRunningChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, PlayerWindow)
+        this.PlaybackLockNote = If(CBool(args.NewValue), " (not during playback)", String.Empty)
+        this.CoerceValue(IsRecentPlaylistsOpenProperty)
+    End Sub
+
+#End Region
+
+
+#Region " PlaybackLockNote read-only dependency property "
+
+    Private Shared ReadOnly PlaybackLockNotePropertyKey As DependencyPropertyKey = DependencyProperty.RegisterReadOnly(
+        NameOf(PlaybackLockNote), GetType(String), GetType(PlayerWindow),
+        New PropertyMetadata(String.Empty))
+
+
+    Public Shared ReadOnly PlaybackLockNoteProperty As DependencyProperty = PlaybackLockNotePropertyKey.DependencyProperty
+
+
+    ''' <summary>
+    ''' The end of the tool tips of the locked commands: " (not during playback)" while the show runs, else empty.
+    ''' </summary>
+    <Category("Common Properties"), Description("Appended to the tool tips of the commands locked during playback")>
+    Public Property PlaybackLockNote As String
+        Get
+            Return CStr(GetValue(PlaybackLockNoteProperty))
+        End Get
+        Private Set(value As String)
+            SetValue(PlaybackLockNotePropertyKey, value)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " IsRecentPlaylistsOpen dependency property "
+
+    Public Shared ReadOnly IsRecentPlaylistsOpenProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(IsRecentPlaylistsOpen), GetType(Boolean), GetType(PlayerWindow),
+        New FrameworkPropertyMetadata(False, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
+                                      New PropertyChangedCallback(AddressOf IsRecentPlaylistsOpenChanged),
+                                      New CoerceValueCallback(AddressOf CoerceIsRecentPlaylistsOpen)))
+
+
+    ''' <summary>
+    ''' Whether the recent playlists are shown. Opening reads the list again and looks for the files; while open, a
+    ''' spoken number loads the playlist of that number.
+    ''' </summary>
+    ''' <remarks>Always False while the show runs: a list that is open closes when it starts.</remarks>
+    <Category("Common Properties"), Description("Whether the recent playlists are shown")>
+    Public Property IsRecentPlaylistsOpen As Boolean
+        Get
+            Return CBool(GetValue(IsRecentPlaylistsOpenProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(IsRecentPlaylistsOpenProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub IsRecentPlaylistsOpenChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, PlayerWindow)
+
+        If CBool(args.NewValue) Then
+            this.RecentPlaylists.Refresh()
+            this.RecentPlaylists.CheckAvailability(AddressOf BoundedFileCheck.Default.Exists)
+        End If
+
+        this.UpdateRecentVoiceNumbers()
+    End Sub
+
+
+    Private Shared Function CoerceIsRecentPlaylistsOpen(obj As DependencyObject, baseValue As Object) As Object
+        Dim this = CType(obj, PlayerWindow)
+
+        Return CBool(baseValue) AndAlso Not this.IsShowRunning
+    End Function
+
+#End Region
+
+
+#Region " RecentPlaylists read-only property "
+
+    ''' <summary>
+    ''' The playlists loaded or saved lately.
+    ''' </summary>
+    Public ReadOnly Property RecentPlaylists As RecentPlaylists
+        Get
+            Return AppConfiguration.Instance.RecentPlaylists
+        End Get
+    End Property
+
+#End Region
+
+
 #Region " MessageLog property "
 
     Private mMessageLog As IMessageLog
@@ -523,10 +667,15 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Load the last file or the one on the command line, and start the speech recognition engine.
+    ''' Read the recent playlists, load the last file or the one on the command line, and start the speech recognition
+    ''' engine.
     ''' </summary>
+    ''' <remarks>
+    ''' A start playlist that cannot be loaded is forgotten as the last playlist, but stays in the recent playlists.
+    ''' </remarks>
     Private Sub LoadStartPlaylist()
         Dim fileToOpen = AppConfiguration.Instance.LastPlaylistFile
+        RecentPlaylists.Load(fileToOpen)
 
         Dim cmdArgs = Environment.GetCommandLineArgs().Skip(1).ToList()
         If cmdArgs.Any() Then
@@ -675,8 +824,15 @@ Class PlayerWindow
     ''' <returns>
     ''' True if the content replacement modification can be performed.
     ''' </returns>
+    ''' <remarks>
+    ''' With automatic saving the changes not saved yet are written to the playlist's file now (the save timer would
+    ''' otherwise write them later, into the next playlist's place); the question comes only for a playlist without a
+    ''' file, or when that save failed.
+    ''' </remarks>
     Private Function CanProceedWithReplacement() As Boolean
-        If Not IsListModified Then Return True
+        Dim isAutoSaved = My.Settings.SavePlaylistOnChange
+        If isAutoSaved AndAlso SavePendingChanges() Then Return True
+        If Not IsListModified AndAlso Not (isAutoSaved AndAlso ActionList.IsSaveNeeded) Then Return True
 
         Dim dlg As New ContentModifiedWindow(Me) With {
             .ContentName = Title
@@ -696,29 +852,70 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Load the given playlist.
+    ''' Automatic saving: write the changes the save timer has not written yet to the playlist's file.
+    ''' </summary>
+    ''' <returns>True when nothing is left unsaved; False for a playlist without a file or a failed save</returns>
+    Private Function SavePendingChanges() As Boolean
+        mSaveTimer.Stop()
+        If Not ActionList.IsSaveNeeded Then Return True
+
+        Dim fileName = AppConfiguration.Instance.LastPlaylistFile
+        If Not ActionList.DoesNameExist OrElse String.IsNullOrWhiteSpace(fileName) Then Return False
+
+        Return SavePlaylist(fileName)
+    End Function
+
+
+    ''' <summary>
+    ''' Load the given playlist; an empty one counts as loaded. The open playlist is replaced only when the file was
+    ''' read.
     ''' </summary>
     ''' <param name="fileName">
-    ''' File name to load. If succeeded, the name is written into the configuration file.
+    ''' File name to load. If loaded, the name is written into the configuration file and the recent playlists.
     ''' </param>
+    ''' <returns>False if the file is missing or cannot be read; the open playlist then stays.</returns>
     Private Function LoadPlaylist(fileName As String) As Boolean
         FileCache.Instance.Clear()
         MessageLog.ClearLog("Loading " & fileName, "Loading playlist")
 
-        ActionList = PlayerActionCollection.LoadFromFile(fileName)
-        ResetPlayer()
-        IsListModified = False
+        Dim loaded = PlayerActionCollection.LoadFromFile(fileName)
 
-        If ActionList Is Nothing OrElse ActionList.Items.Count = 0 Then
-            mLogger.Information($"Loaded playlist '{fileName}', empty.")
+        If loaded Is Nothing Then
+            ' The list that failed has mapped itself as the playlist
+            ActionList.RegisterAsCurrent()
+            mLogger.Warning($"Loading playlist '{fileName}' failed.")
             Return False
         End If
 
-        mLogger.Information($"Loaded playlist '{fileName}', {ActionList.Items.Count} items.")
+        ActionList = loaded
+        ResetPlayer()
+        IsListModified = False
+
+        mLogger.Information($"Loaded playlist '{fileName}', {loaded.Items.Count} items.")
         AppConfiguration.Instance.LastPlaylistFile = fileName
+        AddToRecentPlaylists(fileName)
 
         Return True
     End Function
+
+
+    ''' <summary>
+    ''' Put the playlist on top of the recent playlists and into the recent list of the task bar's jump list.
+    ''' </summary>
+    ''' <remarks>A failure is logged and never stops the load or save that called.</remarks>
+    Private Sub AddToRecentPlaylists(fileName As String)
+        Try
+            RecentPlaylists.Add(fileName, Date.UtcNow)
+        Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
+            mLogger.Warning(ex, "Adding '{File}' to the recent playlists failed.", fileName)
+        End Try
+
+        Try
+            System.Windows.Shell.JumpList.AddToRecentCategory(fileName)
+        Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
+            mLogger.Warning(ex, "Adding '{File}' to the jump list failed.", fileName)
+        End Try
+    End Sub
 
 
     ''' <summary>
@@ -733,8 +930,8 @@ Class PlayerWindow
         ' Show open file dialog box 
         Dim result? As Boolean = dlg.ShowDialog()
 
-        ' Process open file dialog box results 
-        If result <> True Then Return
+        ' Process open file dialog box results; the show may have been started (by voice) meanwhile
+        If result <> True OrElse IsShowRunning Then Return
 
         LoadPlaylist(dlg.FileName)
     End Sub
@@ -789,16 +986,29 @@ Class PlayerWindow
         Dim result? As Boolean = dlg.ShowDialog()
         isSaving = False
 
-        ' Process save file dialog box results 
+        ' Process save file dialog box results
         If result <> True Then Return False
 
+        ' The file becomes the target of the automatic save only once it holds the playlist
+        If Not SavePlaylist(dlg.FileName) Then Return False
+
         AppConfiguration.Instance.LastPlaylistFile = dlg.FileName
-        Return SavePlaylist(dlg.FileName)
+        AddToRecentPlaylists(dlg.FileName)
+
+        Return True
     End Function
 
 
+    ''' <summary>
+    ''' Whether the playlist may be replaced (load, new, recent playlists): not while the show runs.
+    ''' </summary>
+    Private Sub PlaylistReplacementCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
+        args.CanExecute = Not IsShowRunning
+    End Sub
+
+
     Private Sub LoadPlaylistCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        If Not CanProceedWithReplacement() Then Return
+        If IsShowRunning OrElse Not CanProceedWithReplacement() Then Return
 
         LoadPlaylistInteractive()
         SetPlaylistInFocus()
@@ -814,6 +1024,138 @@ Class PlayerWindow
         SavePlaylistInteractive()
         SetPlaylistInFocus()
     End Sub
+
+#End Region
+
+
+#Region " Recent playlists commands "
+
+    ''' <summary>
+    ''' Show the recent playlists for the keyboard (Ctrl+Shift+O, voice "Recent playlists").
+    ''' </summary>
+    Private Sub ShowRecentPlaylistsCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        RaiseEvent RecentPlaylistsShowRequested(Me, EventArgs.Empty)
+        IsRecentPlaylistsOpen = True
+    End Sub
+
+
+    ''' <summary>
+    ''' Whether the recent playlist of the parameter can be loaded: not the open one, not while the show runs; a number
+    ''' (voice) only while the list is shown.
+    ''' </summary>
+    Private Sub LoadRecentPlaylistCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
+        Dim item = GetRecentPlaylist(args.Parameter)
+        args.CanExecute = Not IsShowRunning AndAlso item IsNot Nothing AndAlso Not item.IsCurrent
+    End Sub
+
+
+    ''' <summary>
+    ''' Load a recent playlist: the file is looked for (away from the UI thread, for a limited time), then the save
+    ''' question, then the load. A file not found is told in the message list and marked; nothing is replaced.
+    ''' </summary>
+    ''' <remarks>The parameter is the <see cref="RecentPlaylist"/> or its number.</remarks>
+    Private Async Sub LoadRecentPlaylistCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        Dim item = GetRecentPlaylist(args.Parameter)
+        If item Is Nothing OrElse item.IsCurrent OrElse IsShowRunning OrElse mIsRecentLoading Then Return
+
+        IsRecentPlaylistsOpen = False
+        mIsRecentLoading = True
+
+        Try
+            Dim fileName = item.Path
+            Dim exists = Await Task.Run(Function() BoundedFileCheck.Default.Exists(fileName))
+
+            ' The show may have been started meanwhile
+            If IsShowRunning Then Return
+
+            If Not exists.GetValueOrDefault() Then
+                item.IsAvailable = False
+                MessageLog.LogFileError("Playlist not found: {0}", fileName)
+                Return
+            End If
+
+            item.IsAvailable = True
+            If Not CanProceedWithReplacement() OrElse IsShowRunning Then Return
+
+            LoadPlaylist(fileName)
+            SetPlaylistInFocus()
+        Finally
+            mIsRecentLoading = False
+        End Try
+    End Sub
+
+
+    Private Sub RemoveRecentPlaylistCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
+        Dim item = GetRecentPlaylist(args.Parameter)
+        args.CanExecute = item IsNot Nothing AndAlso Not item.IsCurrent
+    End Sub
+
+
+    ''' <summary>
+    ''' Take the playlist out of the recent playlists; the file is not touched.
+    ''' </summary>
+    Private Sub RemoveRecentPlaylistCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        Dim item = GetRecentPlaylist(args.Parameter)
+        If item Is Nothing OrElse item.IsCurrent Then Return
+
+        RecentPlaylists.Remove(item.Path)
+        UpdateRecentVoiceNumbers()
+    End Sub
+
+
+    Private Sub PinRecentPlaylistCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
+        args.CanExecute = GetRecentPlaylist(args.Parameter) IsNot Nothing
+    End Sub
+
+
+    ''' <summary>
+    ''' Pin the recent playlist, or unpin a pinned one.
+    ''' </summary>
+    Private Sub PinRecentPlaylistCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        Dim item = GetRecentPlaylist(args.Parameter)
+        If item Is Nothing Then Return
+
+        RecentPlaylists.Pin(item.Path, Not item.IsPinned, Date.UtcNow)
+    End Sub
+
+
+    ''' <summary>
+    ''' The recent playlist a command acts on: the parameter itself (the view), or the playlist of the number in the
+    ''' parameter while the list is shown (voice).
+    ''' </summary>
+    Private Function GetRecentPlaylist(parameter As Object) As RecentPlaylist
+        Dim item = TryCast(parameter, RecentPlaylist)
+        If item IsNot Nothing Then Return item
+
+        Dim number As Integer
+        If parameter Is Nothing OrElse Not IsRecentPlaylistsOpen Then Return Nothing
+        If Not Integer.TryParse(CStr(parameter), number) Then Return Nothing
+
+        Return RecentPlaylists.FindByNumber(number)
+    End Function
+
+
+    ''' <summary>
+    ''' Give the speech recognition the numbers of the recent playlists while they are shown, none otherwise.
+    ''' </summary>
+    ''' <remarks>Only when voice control is on and the count changed: a new grammar is not free.</remarks>
+    Private Sub UpdateRecentVoiceNumbers()
+        Dim count = GetRecentVoiceCount()
+        If count = mRecentVoiceCount Then Return
+
+        mRecentVoiceCount = count
+        If Not InterfaceMapper.GetImplementation(Of IVoiceConfiguration)().IsVoiceControlEnabled Then Return
+
+        RestartVoiceControl()
+    End Sub
+
+
+    ''' <summary>
+    ''' The numbers of recent playlists a spoken number can load: those shown while the list is open, else none.
+    ''' </summary>
+    Private Function GetRecentVoiceCount() As Integer
+        Return If(IsRecentPlaylistsOpen, RecentPlaylists.NumberedCount, 0)
+    End Function
 
 #End Region
 
@@ -860,7 +1202,7 @@ Class PlayerWindow
                 End If
 
                 If PlayerActionCollection.CanAffectStructure(pargs) Then
-                    mVoiceControl.Restart(ActionList.MaxParallels, ActionList.Items.Count)
+                    RestartVoiceControl()
                 End If
 
                 ' A mark set or removed by the lane (a binding, not a command) enables or disables the mark commands
@@ -1242,6 +1584,14 @@ Class PlayerWindow
         UpdateAddMark()
     End Sub
 
+
+    ''' <summary>
+    ''' Ctrl+Shift+O or the voice command: the recent playlists open for the keyboard.
+    ''' </summary>
+    Private Sub RecentPlaylistsShowRequestedHandler(sender As Object, args As EventArgs) Handles Me.RecentPlaylistsShowRequested
+        LoadPlaylistButton.OpenFlyout(True)
+    End Sub
+
 #End Region
 
 
@@ -1510,12 +1860,17 @@ Class PlayerWindow
     End Sub
 
 
+    ''' <summary>
+    ''' Replace the playlist by a new one without a file, after the save question for unsaved changes.
+    ''' </summary>
     Private Sub NewPlaylistCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        SaveSilentlyOrAsk(True)
+        If IsShowRunning OrElse Not CanProceedWithReplacement() OrElse IsShowRunning Then Return
+
         ActionList = New PlayerActionCollection()
         AppConfiguration.Instance.LastPlaylistFile = String.Empty
         FileCache.Instance.Clear()
         ResetPlayer()
+        IsListModified = False
     End Sub
 
 
@@ -1615,13 +1970,12 @@ Class PlayerWindow
             Select(Function(v)
                        Dim phrases = String.Join(" or ", v.Setting.GetPhrases())
 
-                       If (v.Definition.ParameterType = CommandParameterTypes.ItemIndex) Then
-                           Return IIf(ActionList.Items.Count > 0, $"{phrases} 1 to {ActionList.Items.Count}", "")
-                       ElseIf (v.Definition.ParameterType = CommandParameterTypes.ParallelIndex) Then
-                           Return IIf(ActionList.MaxParallels > 0, $"{phrases} 1 to {ActionList.MaxParallels}", "")
-                       Else
-                           Return phrases
-                       End If
+                       If v.Definition.ParameterType = CommandParameterTypes.None Then Return phrases
+
+                       Dim count = v.Definition.GetIndexCount(ActionList.MaxParallels, ActionList.Items.Count,
+                                                              GetRecentVoiceCount())
+
+                       Return If(count > 0, $"{phrases} 1 to {count}".Trim(), "")
                    End Function)
 
         Dim str = String.Join(", ", commands)
@@ -1660,8 +2014,11 @@ Class PlayerWindow
     End Sub
 
 
+    ''' <summary>
+    ''' Build the grammar again: the parallels and actions of the playlist, the recent playlists while shown.
+    ''' </summary>
     Private Sub RestartVoiceControl()
-        mVoiceControl.Restart(ActionList.MaxParallels, ActionList.Items.Count)
+        mVoiceControl?.Restart(ActionList.MaxParallels, ActionList.Items.Count, GetRecentVoiceCount())
     End Sub
 
 #End Region
@@ -2150,7 +2507,7 @@ Class PlayerWindow
 
     ''' <summary>
     ''' The playback state is changed: the transport buttons may change their enabled state, the keep-awake request
-    ''' is taken or released.
+    ''' is taken or released, the playlist is locked or released (<see cref="IsShowRunning"/>).
     ''' </summary>
     ''' <remarks>
     ''' To be called on UI thread. The action of "Next" is taken first, and the commands and the keep-awake request are
@@ -2168,6 +2525,7 @@ Class PlayerWindow
         Finally
             CommandManager.InvalidateRequerySuggested()
             mKeepAwake.Update(sender)
+            IsShowRunning = sender.IsActive
         End Try
     End Sub
 

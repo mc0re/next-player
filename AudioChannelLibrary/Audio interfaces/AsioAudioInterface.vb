@@ -1,4 +1,5 @@
 ﻿Imports System.ComponentModel
+Imports System.Threading
 Imports System.Windows
 Imports Common
 Imports NAudio.Wave
@@ -41,6 +42,31 @@ Public Class AsioAudioInterface
         End Try
     End Sub
 
+
+    <NonSerialized>
+    Private ReadOnly mSelectDeviceCommand As New DelegateCommand(AddressOf SelectDeviceCommandExecuted)
+
+
+    ''' <summary>
+    ''' Take the driver the user chose (parameter: its name).
+    ''' </summary>
+    ''' <remarks>
+    ''' The driver box binds one way and calls this: a driver that leaves the list clears the box, not the saved name.
+    ''' </remarks>
+    Public ReadOnly Property SelectDeviceCommand As DelegateCommand
+        Get
+            Return mSelectDeviceCommand
+        End Get
+    End Property
+
+
+    Private Sub SelectDeviceCommandExecuted(param As Object)
+        Dim drvName = TryCast(param, String)
+        If String.IsNullOrEmpty(drvName) Then Return
+
+        DriverName = drvName
+    End Sub
+
 #End Region
 
 
@@ -64,12 +90,18 @@ Public Class AsioAudioInterface
 #End Region
 
 
-#Region " DeviceList read-only notifying property "
+#Region " DeviceList read-only property "
 
     ''' <summary>
-    ''' List of ASIO devices.
+    ''' List of ASIO devices; updated on the UI thread.
     ''' </summary>
-    Private Shared sDeviceList As BindingList(Of AsioInterfaceInfo)
+    Private Shared ReadOnly sDeviceList As New BindingList(Of AsioInterfaceInfo)()
+
+
+    ''' <summary>
+    ''' 1 while an update of <see cref="sDeviceList"/> is queued and has not started.
+    ''' </summary>
+    Private Shared sIsUpdateQueued As Integer
 
 
     ' ReSharper disable once MemberCanBeMadeStatic.Global
@@ -108,6 +140,7 @@ Public Class AsioAudioInterface
         WeakEventManager(Of AudioChangedListener, EventArgs).
             AddHandler(AudioChangedListener.Instance, "DevicesUpdated", AddressOf DevicesUpdatedHandler)
         UpdateDeviceInfo()
+        Application.Current?.Dispatcher.BeginInvoke(New Action(AddressOf UpdateFirstDeviceUnsafe))
     End Sub
 
 #End Region
@@ -136,26 +169,26 @@ Public Class AsioAudioInterface
     ''' <summary>
     ''' React on audio device updates.
     ''' </summary>
+    ''' <remarks>Runs on a thread pool thread.</remarks>
     Private Sub DevicesUpdatedHandler(sender As Object, args As EventArgs)
         UpdateDeviceInfo()
+        Application.Current?.Dispatcher.BeginInvoke(New Action(AddressOf UpdateFirstDeviceUnsafe))
     End Sub
 
 
     ''' <summary>
-    ''' Re-read ASIO drivers.
+    ''' Queue one reading of the ASIO drivers on the UI thread, whichever interface asks.
     ''' </summary>
-    Private Sub UpdateDeviceInfo()
-        Dim devList() As String = {}
+    ''' <remarks>Any thread; without a WPF application (tests, tools) the list stays as it is.</remarks>
+    Private Shared Sub UpdateDeviceInfo()
+        Dim dispatcher = Application.Current?.Dispatcher
+        If dispatcher Is Nothing OrElse Interlocked.Exchange(sIsUpdateQueued, 1) = 1 Then Return
 
-        If AsioOut.isSupported Then
-            devList = AsioOut.GetDriverNames()
-        End If
-
-        Application.Current.Dispatcher.BeginInvoke(
+        dispatcher.BeginInvoke(
             Sub()
+                Interlocked.Exchange(sIsUpdateQueued, 0)
+                Dim devList = If(AsioOut.isSupported, AsioOut.GetDriverNames(), New String() {})
                 UpdateDeviceInfoUnsafe(devList)
-                RaisePropertyChanged(Function() DeviceList)
-                UpdateFirstDeviceUnsafe()
             End Sub)
     End Sub
 
@@ -168,11 +201,6 @@ Public Class AsioAudioInterface
     ''' and every device change of any endpoint calls this.
     ''' </remarks>
     Private Shared Sub UpdateDeviceInfoUnsafe(devList As IEnumerable(Of String))
-        ' Make sure it is created in the right thread
-        If sDeviceList Is Nothing Then
-            sDeviceList = New BindingList(Of AsioInterfaceInfo)()
-        End If
-
         ' No devices - just empty the list
         If devList.Count = 0 Then
             sDeviceList.Clear()

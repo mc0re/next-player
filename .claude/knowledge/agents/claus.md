@@ -404,6 +404,46 @@
 - Add placement: `AddPlacement` (`NextPlayer/Configuration`) holds the rules and is tested without the window;
   the add handlers in `PlayerWindow.xaml.vb` only pass `args.Parameter` and `Playlist.SelectedIndex`. A property
   named like its type (`AddPlacement As AddPlacement`) still reaches the type's Shared members without a warning.
+- `AppConfiguration.LastPlaylistFile` is two things: the file opened at start-up and the target of the auto-save
+  (`SaveSilentlyOrAsk`). Set in `PlayerWindow.LoadPlaylist` on success (also for an empty list), in
+  `SavePlaylistInteractive` after a successful save, cleared by "New" and by a failed start-up load. `<SaveOnChange>`:
+  every change writes the whole `user.config` (`SaveSettings` assigns all mirrored settings, so each instance writes
+  its own values). Its change callback sets `RecentPlaylists.CurrentPath`.
+- Opening: `LoadFromFile` returns Nothing for a missing or broken file (message "Error loading playlist: ..."); the
+  open playlist is then kept (`LoadPlaylist` replaces only on success). Every `New PlayerActionCollection()` maps
+  itself as `IPlaylist` / `IAudioChannelStorage` / `ITextChannelStorage` (also the one a failed deserialisation
+  built): the kept list calls `RegisterAsCurrent()`. Only `LoadStartPlaylist` reads the result (clears the setting).
+- `CanProceedWithReplacement` (load, new, recent): with auto-save (`SavePlaylistOnChange`, default True) it first
+  writes pending changes to the file (`SavePendingChanges`, stops `mSaveTimer`); the question only for a list
+  without a file or a failed save. In auto-save mode `IsListModified` is never set; `ActionList.IsSaveNeeded` is the
+  flag. A posted `SaveSilentlyOrAsk` that runs after the list was replaced acts on the NEW list (old "New" bug).
+- Playlist lock ("is the show running"): `IAudioManager.IsActive` (playing, paused, passive start, pending triggers,
+  and also after the last sound until a reset). The window mirrors it in `IsShowRunning` (set last in
+  `StateChangedHandler`), `PlaybackLockNote` (tool tip suffix), `PlaylistReplacementCommandCanExecute`.
+- Recent playlists (`NextPlayer/Configuration/RecentPlaylist(s).vb`, `IRecentPlaylistStore`,
+  `RecentPlaylistFileStore`): owned by `AppConfiguration.RecentPlaylists` (limit = `RecentPlaylistCount`, coerced
+  1..30). File `RecentPlaylists.xml` in the parent of the version folder of `user.config` (per exe path, shared by
+  versions; the `-Copy` run has its own). Each change = exclusive open (FileShare.None, 10 x 20 ms retries), read,
+  apply, write; failures log once and the change is shown from memory. `Show` keeps the item objects per path
+  (availability survives a refresh). Window: `IsRecentPlaylistsOpen` (TwoWay, coerced False while running; opening
+  refreshes from disk and runs `CheckAvailability(BoundedFileCheck.Default.Exists)`), `RecentPlaylistsShowRequested`
+  event, routed commands Show/Load/Remove/PinRecentPlaylistCommand (Load takes the item or a number).
+- Voice numbers: `VoiceCommandDescription.GetIndexCount(maxPars, maxItems, maxRecent)`; the parallels' bare numbers
+  are left out of the grammar while the recent list is open (`maxRecent > 0`). `RestartVoiceControl` passes
+  `GetRecentVoiceCount()`; restart the grammar only when voice is on (an off grammar logs "Voice recognition
+  stopped." each time).
+- Jump list: `System.Windows.Shell.JumpList.AddToRecentCategory` (write the namespace: `Shell` alone is VB's
+  `Interaction.Shell`); shown only for a registered file type (the installer's `.tpl` verb `"%1"`).
+- VB: a parameter cannot share its function's name (`Change(change ...)` is BC30530); `ObservableCollection.Count(pred)`
+  does not bind (property `Count` wins): use `.Where(...).Count()`.
+- `LoadFromFile` in a test (`ActionCollectionTest.SetupLoad`): `IMessageLog`, `IConfiguration` (`TestConfiguration`),
+  `ISpeechSynthesizer` (`TestSpeechSynthesizer`: `PlaylistEnvironmentConfiguration.AfterLoad` calls `Setup`),
+  `IVolumeConfiguration`, `SetType(Of ITextOutputInterface, RenderTextInterface)` (harmless without a window) and
+  `SetupTestIo()`: the load creates the default physical channels of a new environment. PlayerTests references
+  TextChannelLibrary for it.
+- The player is not single-instance (no mutex): a double-click on a `.tpl` (installer's file type, `"%1"`) starts a
+  second process. A `.tpl` dropped on the playlist becomes a file action, it is not opened. The command line's
+  first argument replaces the last playlist at start-up (`LoadStartPlaylist`), unnormalized.
 
 
 ## Running the player
@@ -643,6 +683,51 @@
   frames between and after sounds; on = continuous from the open (5 s after start) through the sounds, another
   program plays meanwhile. Only the next action can be started by `invoke 'Start next action "<name>"'`.
 - `Room3D` has no `Imports`: an attribute needs its namespace (`<ComponentModel.DefaultValue(...)>`).
+
+## NAudio internals and the devices of this machine (output mixer task)
+
+- No NAudio sources in `packages`, only XML docs (summaries mostly empty) and DLLs: disassemble with
+  `C:\Program Files (x86)\Microsoft SDKs\Windows\v10.0A\bin\NETFX 4.8 Tools\x64\ildasm.exe /out=<f>.il /nobar <dll>`;
+  dumps of 2.4.0 are in `C:\Temp\next-player\output-mixer\round1\il`. Read a method by its `ldstr` / `call` lines.
+- Verified in the IL: `AsioOut.Init` = channels of the stream, throws "SampleRate is not supported", sets the driver's
+  rate to the stream's, `CreateBuffers` with the driver's preferred size, `ChannelOffset` applied; the float
+  converters clamp (`clampToInt`). `WasapiOut.Init` shared = `AUTOCONVERTPCM | SRC_DEFAULT_QUALITY`. `WaveOutEvent`
+  default 300 ms / 2 buffers. `MixingSampleProvider` locks its list in `Read`, needs one format, drops short readers.
+  `WdlResamplingSampleProvider` = `SetMode(interp, 2 filters, no sinc)`, filter 0.693 / 0.707: poor highs.
+- Scratch C# against NAudio without the player: csc of VS 18 (`MSBuild\Current\Bin\Roslyn\csc.exe -platform:x86`),
+  references `NAudio.Core.dll` (copied from packages) and `Facades\netstandard.dll` of the 4.8 reference assemblies
+  (`output-mixer\round1\resampler`). In 32-bit Windows PowerShell, `NAudio.Asio` needs `Microsoft.Win32.Registry`
+  4.1.3: register an `AssemblyResolve` handler written in C# via `Add-Type` (a PowerShell script block as handler
+  overflows the stack); `probe-devices.ps1` there lists ASIO / WASAPI / DirectSound without opening a stream.
+- This machine: ASIO4ALL v2 (2 outputs, Int32LSB, 44100 current, 44.1/48/96 ok, buffer 64/512/2048, load ~0.4 s,
+  two instances init in one process); all WASAPI endpoints mix 48 kHz stereo float. ASIO4ALL bypasses the Windows
+  engine: WASAPI loopback cannot record it; prove ASIO timing from `ITestDataWriter` recordings instead.
+- Resampler figures (`resampler\result.txt`): WDL sinc 64 flat to 20 kHz, 4.4 % of a core per stereo file;
+  NAudio's default provider -8.8 dB at 15 kHz.
+
+## Audio configuration (environments, channels, links)
+
+- Defaults come only from a storage's `AfterLoad` when it has no outputs; `PlaylistEnvironmentConfiguration.AfterLoad`
+  runs the storages' `AfterLoad` once per instance (it is called each time the environment becomes current). The
+  change handlers only `PrepareLinks` (new links need `AfterLoad` for their mono/stereo mappings) and `SetRoom`.
+- `ChannelEnvironmentStorage` removes links of missing outputs on every `Physical` change; `PlayerActionCollection`
+  removes links of missing logical channels in every environment (after `mIsLoaded`) and cleans all environments
+  and duplicates at load. `CreateNewLink` returns an existing link. Text links share all of it.
+- `PropertyChangedHelper.Clone` is Overridable; classes holding objects override it (link, mapping, outputs, text
+  output, `AppEnvironmentConfiguration`). VB `Shadows` hides by NAME: a base `Clone(Of T)` declared `Shadows` hides the
+  non-generic `Clone()` from an override in a subclass; use `Overloads`.
+- `ChannelCollection` / `ChannelLinkCollection` keep a snapshot array refreshed in their own `ListChanged` handler
+  (the first subscriber, so later handlers see it fresh): `Channel(n)` and `GetForLogical` read it on any thread.
+- The playlist serializer knows the real output interfaces only: a saved test playlist needs `WaveOutAudioInterface`
+  outputs (works without devices; `DeviceNumber` 50 is "absent" anywhere). An environment XML test can use its own
+  `XmlSerializer(GetType(PlaylistEnvironmentConfiguration), {RenderTextInterface, TestStereoOutputInterface})`.
+- `SetType(Of IAudioOutputInterface, TestStereoOutputInterface)` after `SetupTestIo` gives a new environment two
+  outputs with links panned -1 / +1, as the user's stereo Wave Out device does. `PlayTestSound` works in tests with
+  it (a `TestWavePlayer` reads on a task until stopped: stop the tones in `TestCleanup`).
+- A fresh worktree: `MSBuild NextPlayer.sln -t:restore -p:RestorePackagesConfig=true` before the first build
+  (DrawingLibrary's Helix package; the `packages` junction alone is not enough).
+- Proving tests catch a fix: comment the fix line with a `'MUTATION` marker, build, run the category, restore,
+  `grep MUTATION` before committing. Several independent mutations fit into one build.
 - Gains harness without a build of the app: `C:\Temp\next-player\distance-panning\round2\build-run.ps1` (runs
   `DistGains.exe <falloff>` for 3, 6, 12, 18 into `gains-<F>.txt`; round1 is the 6 dB original) copies
   `PlayerTests\bin\Debug\*.dll`, compiles `DistGains.cs` with the VS 18 csc (x86) and writes `gains.txt` (per output
@@ -663,6 +748,17 @@
   longer meet), never the RMS; with one delay per output peak = 0.7071 gL + 0.3536 gR again. The harness computes
   them from the waveform either way (`C:\Temp\next-player\stereo-centre-delays\round1\build-run.ps1` is the current
   copy of the delay harness).
+- "Make a copy" (settings window) = local `AppConfiguration.CloneCurrentEnvironment` + playlist
+  `PlayerActionCollection.CloneCurrentEnvironment` under one name from `ConfigurationManager.GetCopyName(name, Exists)`
+  (taken locally or in the playlist for any machine), then `EnvironmentName` switches both. The playlist clone keeps
+  `MachineId` and has `mIsLoaded` False: its `AfterLoad` adds no defaults (it has outputs). A full-copy test compares
+  the environment's XML (`AudioEnvironmentTest.Serialize`) with the name replaced; `Room3D` values at their
+  `DefaultValue` are not written, so set non-default ones.
+- Link mapping semantics (`SoundPositionUtility.CreatePanningInfo`): a mapping per source channel count; tick k = source
+  channel k of such files feeds the output; none ticked = the link is silent for them. `Panning` -1..1 places a point
+  on the line of the ticked channels (-0.5..0.5): -1 only the first, +1 only the last, nearer channels louder; with one
+  ticked channel it plays fully; ignored in 3D (coordinates), the ticks still count. The editor's check box tool tips
+  come from `WpfResources.MappingChannelToolTipConverter` (item + mapping).
 - A test that a stereo 3D output has no comb: an impulse on both channels (`TestInputStream(2, "0,0 x 4500; 1,1;
   0,0 x 4500")`), read twice 4410 frames (the first read is the start blend of `TestConfig`), exactly one non-zero
   sample = sum of the channel coefficients (`PositionOutputTest.VolumeProvider_StereoAlikeOnBothChannels_...`).

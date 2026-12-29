@@ -53,6 +53,8 @@
             {"LoadPlaylistCommand", "Load playlist", "Load list"},
             {"SavePlaylistCommand", "Save playlist in a new file", "Save list"},
             {"NewPlaylistCommand", "Create a new playlist", "New list", CommandFlags.Confirm},
+            {"ShowRecentPlaylistsCommand", "Show the recent playlists", "Recent playlists; Recent lists"},
+            {"LoadRecentPlaylistCommand", "Load a recent playlist by its number while the list is shown; index appended", "", CommandParameterTypes.RecentIndex, CommandFlags.Confirm},
             {"AddFilesCommand", "Add file(s) to playlist", "Add file"},
             {"AddAutoVolumeCommand", "Add a volume effect to playlist", "Add volume effect"},
             {"AddAutoPanningCommand", "Add a panning effect to playlist", "Add panning effect"},

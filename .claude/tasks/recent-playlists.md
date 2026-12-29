@@ -1,26 +1,43 @@
-Status: 2026-12-25 OPEN, not started. Next: Anna designs where the list opens and how it looks; then Claus (the
-list in the user settings) and Wendy (the control).
+Status: 2026-12-29 IN PROGRESS. Designed (Anna, `C:\Temp\next-player\recent-playlists\round1\design.md`) and decided
+by the user. Next: Claus builds the list, its storage, the playlist fixes, the voice commands and the jump list;
+then Wendy the flyout and the setting; then a smoke scenario for "New" and the list.
 
 # Recent playlists
 
 ## Goal
 
-The operator opens one of the playlists used lately without going through the file dialog: a "recent playlists"
-choice beside "Open a playlist" in the tool bar above the playlist.
+The operator loads one of the playlists used lately without going through the file dialog.
 
-## Known
+## Decisions
 
-- The player has no menu bar; the tool bar above the playlist holds image buttons (new, open, save, print, export,
-  settings, help). The add bar's group buttons open flyouts (`AddFlyoutButton`, `AddFlyoutRow`): the same kind of
-  flyout can carry the list.
-- The player remembers one "last playlist" in the user settings and opens it at start-up; a list of recent files is
-  a new user setting (user settings, not the playlist file, so no `.tpl` change).
-- Opening another playlist goes through the save question of the current one, as "Open a playlist" does.
+- **Where:** "Load a playlist" itself opens a flyout, like the add buttons (touch friendly). First row "From
+  file..." (the file dialog, `Ctrl+O`), then the recent playlists.
+- **Row:** two lines: the name, and the folder dimmed (long folders shortened in the middle, the whole path in the
+  tool tip). A "Remove from recent playlists" button and a pin switch on every row; the file is never touched.
+- **Open playlist:** listed first with a check mark, not pressable.
+- **Missing file:** marked ("Not found:"), not pressable, kept until the operator removes it. Files are checked when
+  the list opens, off the UI thread, with a time limit.
+- **Pinned** entries stay at the top, in the order of pinning (a new pin goes below the earlier ones; loading a pinned
+  playlist again does not move it; unpinning forgets the pin time), and do not count against the limit; the limit is
+  a setting ("Recent playlists kept", default 10). The open playlist is listed first even when pinned and returns to
+  its pinned place when another one is opened. The pin switch is a flat switch: off framed, on filled.
+- **Width:** as wide as the left pane.
+- **Playback:** while something plays or is paused the list, "Load a playlist" and "Create a new playlist" are
+  disabled, the reason in the tool tip; an open list closes.
+- **Keys:** `Ctrl+Shift+O` opens the list; arrows choose, Enter loads, Delete removes, Esc closes; Space never loads.
+- **Voice:** "Recent playlists" opens the list; while it is open a number loads that entry.
+- **Press on a row:** the file is looked for, then the save question, then the load.
+- **Storage:** user data, not the playlist (`.tpl` unchanged). More than one player may run: the list is kept so
+  that two players do not lose each other's entries (a file of its own, read, merged and written under a lock; the
+  user asked whether SQLite would do: open, see below). `LastPlaylistFile` stays as the start-up playlist and the
+  save target; the list is seeded from it once.
+- **Windows jump list:** loaded and saved playlists are added to the task bar's recent list. A click there starts
+  another player.
+- **Playlist fixes in this task:** a load that fails keeps the open playlist; "New" asks about unsaved changes;
+  "Save As" sets the save target only after a successful save. (An empty playlist counting as loaded is done.)
 
 ## Open questions
 
-- How many entries (proposal: 10), and is the current playlist listed (proposal: yes, first, marked)?
-- What is shown per entry: the playlist's name, with the folder as a second line or in the tool tip?
-- A file that no longer exists: shown disabled, or removed from the list when it is found missing?
-- A way to remove one entry or clear the list?
-- A voice command or key to open the list?
+- SQLite or a locked file of its own for the list (the top-level agent recommends the locked file: no native
+  library in the installer, the same protection).
+- A smoke scenario: load a playlist, then "New"; the list after two loads and a restart.

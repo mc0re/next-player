@@ -1,4 +1,5 @@
-﻿Imports System.ComponentModel
+﻿Imports System.Collections.Specialized
+Imports System.ComponentModel
 Imports Common
 
 
@@ -44,6 +45,16 @@ Public Class ChannelLinkCell
 #End Region
 
 
+#Region " Fields "
+
+	''' <summary>
+	''' The links listened to while the cell is shown.
+	''' </summary>
+	Private mLinks As IChannelLinkCollectionBase
+
+#End Region
+
+
 #Region " LogicalChannel attached dependency property "
 
 	Public Shared ReadOnly LogicalChannelProperty As DependencyProperty = DependencyProperty.RegisterAttached(
@@ -77,13 +88,7 @@ Public Class ChannelLinkCell
 		Dim this = TryCast(obj, ChannelLinkCell)
 		If this Is Nothing Then Return
 
-		Dim logChannel = this.LogicalChannel
-		Dim physChannel = this.PhysicalChannel
-
-		If logChannel > 0 And physChannel > 0 Then
-			Dim st = ChannelEditorControlBase.GetChannelStorage(this)
-			this.Link = st.Links.GetLink(logChannel, physChannel)
-		End If
+		this.RefreshLink()
 	End Sub
 
 #End Region
@@ -153,6 +158,30 @@ Public Class ChannelLinkCell
 #End Region
 
 
+#Region " Init and clean-up "
+
+	''' <summary>
+	''' Follow the links of the storage: a link deleted or added elsewhere (the link editor, a load) shows at once.
+	''' </summary>
+	Private Sub LoadedHandler() Handles Me.Loaded
+		mLinks = ChannelEditorControlBase.GetChannelStorage(Me)?.Links
+		If mLinks Is Nothing Then Return
+
+		CollectionChangedEventManager.AddHandler(mLinks, AddressOf LinksChangedHandler)
+		RefreshLink()
+	End Sub
+
+
+	Private Sub UnloadedHandler() Handles Me.Unloaded
+		If mLinks Is Nothing Then Return
+
+		CollectionChangedEventManager.RemoveHandler(mLinks, AddressOf LinksChangedHandler)
+		mLinks = Nothing
+	End Sub
+
+#End Region
+
+
 #Region " Command checkers "
 
 	Private Function AddEditingCommandCanExecute(sender As Object) As Boolean
@@ -178,6 +207,7 @@ Public Class ChannelLinkCell
 		End If
 
 		If Link Is Nothing Then
+			' An existing link between the channels is returned, so a stale cell adds no second one
 			Dim st = ChannelEditorControlBase.GetChannelStorage(Me)
 			Link = st.Links.CreateNewLink(LogicalChannel, PhysicalChannel)
 		End If
@@ -204,6 +234,32 @@ Public Class ChannelLinkCell
 		Dim st = ChannelEditorControlBase.GetChannelStorage(Me)
 		st.Links.DeleteLink(Link)
 		Link = Nothing
+	End Sub
+
+#End Region
+
+
+#Region " Event listeners "
+
+	Private Sub LinksChangedHandler(sender As Object, args As NotifyCollectionChangedEventArgs)
+		RefreshLink()
+	End Sub
+
+#End Region
+
+
+#Region " Utility "
+
+	''' <summary>
+	''' Take the link between the cell's channels from the storage.
+	''' </summary>
+	Private Sub RefreshLink()
+		If LogicalChannel <= 0 OrElse PhysicalChannel <= 0 Then Return
+
+		Dim st = ChannelEditorControlBase.GetChannelStorage(Me)
+		If st Is Nothing Then Return
+
+		Link = st.Links.GetLink(LogicalChannel, PhysicalChannel)
 	End Sub
 
 #End Region

@@ -338,6 +338,8 @@
     <Compile Include="Audio tests\FilePlaybackTest.vb" />
     <Compile Include="Audio tests\FixedModelTests.vb" />
     <Compile Include="Audio tests\AudioPhysicalChannelTests.vb" />
+    <Compile Include="Audio tests\AudioInterfaceTest.vb" />
+    <Compile Include="Audio tests\AudioEnvironmentTest.vb" />
     <Compile Include="Audio tests\ConstantPowerModelTests.vb" />
     <Compile Include="Audio tests\ConstantVolumeModelTests.vb" />
     <Compile Include="Audio tests\PlaybackTestUtility.vb" />
@@ -348,9 +350,16 @@
     <Compile Include="Common tests\EnvironmentConfigurationTest.vb" />
     <Compile Include="Common tests\WorkerErrorTest.vb" />
     <Compile Include="Common tests\TestStorageItem.vb" />
+    <Compile Include="Common tests\TextChannelTest.vb" />
+    <Compile Include="Common tests\LayoutConfigurationTest.vb" />
+    <Compile Include="Common tests\EnvironmentSettingsTest.vb" />
     <Compile Include="Utility\TestPlaylistUtility.vb" />
+    <Compile Include="Utility\TestTextRenderer.vb" />
+    <Compile Include="Utility\TestTextRendererFactory.vb" />
     <Compile Include="Utility\TestPowerRequest.vb" />
+    <Compile Include="Utility\TestRecentPlaylistStore.vb" />
     <Compile Include="Utility\TestTimeService.vb" />
+    <Compile Include="Utility\TestEnvironmentSource.vb" />
     <Compile Include="Utility\TestUnexpectedErrorReport.vb" />
     <Compile Include="AudioLib helpers\TestAudioEnvironmentStorage.vb" />
     <Compile Include="AudioLib helpers\TestConfig.vb" />
@@ -382,6 +391,7 @@
     <Compile Include="Geometry tests\AudienceProjectionTests.vb" />
     <Compile Include="Layout tests\Room3DLayoutStepsTests.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />
+    <Compile Include="Common tests\ColorDragRulesTest.vb" />
     <Compile Include="Common tests\ConverterTest.vb" />
     <Compile Include="Common tests\EffectGraphTest.vb" />
     <Compile Include="Common tests\ActionStatusIndicatorTest.vb" />
@@ -390,12 +400,16 @@
     <Compile Include="Common tests\PlaylistAddMarkTest.vb" />
     <Compile Include="Common tests\PopupNoteButtonTest.vb" />
     <Compile Include="Common tests\LevelBarBallisticsTest.vb" />
+    <Compile Include="Common tests\MiddleTrimmedPathConverterTest.vb" />
+    <Compile Include="Common tests\RecentPlaylistsFlyoutTest.vb" />
     <Compile Include="Common tests\RangeLimitConverterTest.vb" />
     <Compile Include="Common tests\ReportPlayerActionTest.vb" />
     <Compile Include="Common tests\SkinConfigurationTest.vb" />
     <Compile Include="Common tests\SkinEditorControlTest.vb" />
     <Compile Include="Common tests\AddPlacementTest.vb" />
     <Compile Include="Common tests\VoiceCommandListTest.vb" />
+    <Compile Include="Common tests\RecentPlaylistsTest.vb" />
+    <Compile Include="Common tests\RecentPlaylistFileStoreTest.vb" />
     <Compile Include="Common tests\WindowFrameTest.vb" />
     <Compile Include="Common tests\UnexpectedErrorLogTest.vb" />
     <None Include="Audio tests\AudioLibraryTest.vb" />
@@ -409,6 +423,7 @@
     <Compile Include="ActionCollectionTest.vb" />
     <Compile Include="Audio tests\DelayedBufferTest.vb" />
     <Compile Include="Audio tests\NAudioPlayerTest.vb" />
+    <Compile Include="Audio tests\LinkPanningMarksTest.vb" />
     <Compile Include="Audio tests\PanningCoefTests.vb" />
     <Compile Include="Audio tests\AudioChannelLinkMappingTests.vb" />
     <Compile Include="Geometry tests\Polygon3DTests.vb" />
@@ -416,6 +431,8 @@
     <Compile Include="Audio tests\PositionModelTests.vb" />
     <Compile Include="Geometry tests\Geometry3DTests.vb" />
     <Compile Include="Utility\TestAssert.vb" />
+    <Compile Include="Utility\TestConfiguration.vb" />
+    <Compile Include="Utility\TestSpeechSynthesizer.vb" />
     <Compile Include="Audio tests\AudioPlaybackLibraryTriggerTest.vb" />
     <Compile Include="Audio tests\PlaybackSnapshotThreadTest.vb" />
     <Compile Include="Audio tests\PlaylistEditTriggerTest.vb" />
@@ -458,6 +475,7 @@
     <Compile Include="Audio tests\DistancePanningTest.vb" />
     <Compile Include="AudioLib helpers\TestCoefficientGenerator.vb" />
     <Compile Include="Geometry tests\Room3DStereoWidthTest.vb" />
+    <Compile Include="Geometry tests\Room3DTest.vb" />
     <Compile Include="Audio tests\WaveOutDeviceListTest.vb" />
     <Compile Include="AudioLib helpers\TestFailingOutputInterface.vb" />
     <Compile Include="AudioLib helpers\TestFailingWavePlayer.vb" />
@@ -490,6 +508,10 @@
     <ProjectReference Include="..\RoomDivisionLibrary\RoomDivisionLibrary.vbproj">
       <Project>{CFA433B8-85E2-4AB8-9AC1-5F65056D0748}</Project>
       <Name>RoomDivisionLibrary</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\TextChannelLibrary\TextChannelLibrary.vbproj">
+      <Project>{d015254d-cdaa-4c4e-acc2-76f59c787080}</Project>
+      <Name>TextChannelLibrary</Name>
     </ProjectReference>
     <ProjectReference Include="..\WpfResources\WpfResources.vbproj">
       <Project>{f6d89bb3-718f-4805-9032-c94d293bf986}</Project>

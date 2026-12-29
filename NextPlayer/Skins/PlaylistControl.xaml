@@ -530,6 +530,14 @@
 				<Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}"/>
 				<Setter Property="BorderBrush" Value="{DynamicResource SelectedFrameBrush}"/>
 			</Trigger>
+			<!-- Next and selected: the selection's fill, the next frame -->
+			<MultiTrigger>
+				<MultiTrigger.Conditions>
+					<Condition Property="IsSelected" Value="True"/>
+					<Condition Property="IsNextItem" Value="True"/>
+				</MultiTrigger.Conditions>
+				<Setter Property="BorderBrush" Value="{DynamicResource NextFrameBrush}"/>
+			</MultiTrigger>
 		</Style.Triggers>
 	</Style>
     

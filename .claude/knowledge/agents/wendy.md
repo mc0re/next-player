@@ -45,7 +45,8 @@
 - Screens of all skins in one run: `C:\Temp\next-player\play-from-here-mark\round10\scripts\run-skins.ps1` (loads
   a skin through "Load skin from file" with the common dialog filled by `WM_SETTEXT`, sets marks, shoots rows,
   editor, transport bar, skin editor, a mark made unused by moving "Start at"). The copy keeps the last skin in
-  its own settings: end a run on the default skin. "Set default skin" is disabled while the default is loaded.
+  its own settings: end a run on the default skin. "Set default skin" is disabled while the default is loaded
+  without edits (enabled by a skin path or `HasUnsavedChanges`).
 - An edit of a saved field in a run (start, delay) is saved into the opened `.tpl` at once (automatic save, no log
   line), with new file time stamps and LF line ends: the repository's example changes. Run such steps on a copy of
   the playlist outside the repository, or restore the file after the run (`git checkout -- <file>` if it was
@@ -60,7 +61,8 @@
 - A new skin colour: give the `SkinConfiguration` field an initializer (old `.tps` files keep it, the others stay
   transparent), and test with `XamlReader.Parse` rather than `SkinConfiguration.Load`, whose failure path shows a
   message box (would hang a test run). The tests find the shipped `.tps` by walking up to `NextPlayer.sln`
-  (`PlayerTests/Common tests/SkinConfigurationTest.vb`); DarkSkin is a resource, not copied to the output.
+  (`PlayerTests/Common tests/SkinConfigurationTest.vb`); `DarkSkin.tps` is a `Resource` of `NextPlayer` (the default
+  skin, read by `DefaultSkin.Open()`).
 - Start and stop lines of the waveform: `GridSplitter`s 1 DIP wide in `Auto` columns of the overlay grid
   (`WaveSplitterStyle` / `WaveSplitterTemplate`, `Skins/GridSplitter.xaml`). The grab area is a transparent border
   inside the splitter template with `Margin="{TemplateBinding Padding}"`; the overlay sets a negative `Padding`
@@ -74,6 +76,19 @@
   lost its pennant that way; place overflow on the wide side of the mark.
 - Template precedence: values set on elements inside a template lose to that template's triggers, so a template
   may set `Margin` / `HorizontalAlignment` of a styled part and still switch it by a trigger.
+- Balance dots (link editor rows): `BalanceControl.ChannelPositions` (opt-in, value units; Nothing = no overlay: the
+  style sets `TrackOverlay` = `BalanceChannelMarksTemplate` and a trigger on `ChannelPositions` = `{x:Null}` clears
+  it, so the file editor and row bars stay pixel-identical) -> read-only `ChannelMarkOffsets` (DIP from the track's
+  left end, `GetMarkOffsets`, recomputed on size / min / max). Dots: 4 DIP ellipses in the control's `Background`
+  (the track colour), 2 DIP below the track, in the 9 DIP bottom padding, not hit-testable. Positions from
+  `SoundPositionUtility.GetTickedChannelPannings` through `MappingChannelPositionsConverter` (mapping + `MappingList`
+  as refresh value; Nothing below two ticks). Tests `LinkPanningMarksTest`; render and before/after:
+  `C:\Temp\next-player\balance-dots\scripts\render-balance.ps1 -Bin -Out` (registers `IVolumeConfiguration` in
+  `$PreLoad`: any call into `SoundPositionUtility` runs its module constructor, which needs it).
+- Link panning law (`SoundPositionUtility`): ticked channels sit evenly on -0.5..0.5 by tick order, not by source
+  index (ticks 1, 2, 5 of 6 = -0.5, 0, 0.5); source point = `Panning / 2`; coefficient = model(|x - s|), mapping model
+  always `ConstantPower` (sqrt(1 - d)), divided by 0.642 n for n > 2. So with three or more ticked, -1 does NOT mute
+  the inner channels (3 ticked at -1: 0.52, 0.37, 0); only with two is an end exclusive.
 - The lane (`PlayFromMarkLane`, `Skins/PlayFromMarkLane.xaml`): disabled while `Maximum` (duration) is 0 via
   `IsEnabledCore` and while the file cannot take a mark (`IsEnabled` bound to `CanSetPlayFromPosition`); the flag
   is collapsed while disabled; automation name and help text come from style setters; hover fill on a separate element at `ScrollThumbOpacity` so the pennant keeps its colour;
@@ -238,6 +253,14 @@
   `IsPlaying`; on the next and the selected row the row's text colour wins (font kept); a disabled item dims the
   whole row (`Opacity` 0.6, `PlaylistItemContainerStyle`). Reference icons of triggered parallels are at full
   strength; the play triangle of the status indicator is shown for main items only.
+- Row frame and fill (`PlaylistItemContainerStyle`): next = `NextBackgroundBrush` + `NextFrameBrush`, selected =
+  `SelectedBackgroundBrush` + `SelectedFrameBrush`, next and selected = the selection's fill and text with the next
+  frame (a `MultiTrigger` on `IsSelected` + `IsNextItem` after the selection trigger). One `Outline` border with
+  `NextBorder` thickness for every state (`BorderBrush` null on plain rows) lies over the content (ZIndex 1), so a
+  state change never resizes a row. Black and white has next frame = selected frame (white): there the combined row
+  looks selected only. Rows in every state, all selected, before/after with row rectangles and a per-row pixel diff:
+  `C:\Temp\next-player\next-selected-frame\scripts\render-rows.ps1` (Anna's, plus next+disabled, next+missing, drag
+  marks, CSV of rows), `compare-rows.ps1 -A -B`, `make-sheet.ps1 -Round`.
 - Add bar (`PlayerWindow.xaml`, left pane row 2; `.claude/tasks/add-bar.md`): `AddFlyoutButton` / `AddFlyoutRow` /
   `AddPlaceButton` (`WpfResources/Controls`). A flyout's rows are logical children of the window (property element
   `FlyoutContent`), so the window's bindings (`AddPlacement.DefaultPlace`) and routed commands reach them; they live
@@ -392,7 +415,7 @@
   (registers a writable `IConfiguration.Skin` fake in `$PreLoad`: the editor's style binds `DataContext` two-way).
 - Skin file dialogs (`SkinEditorControl`): the save dialog suggests the file loaded or saved last in the session,
   else `CurrentSkinPath`; a file under the application folder (`AppDomain.CurrentDomain.BaseDirectory`: the shipped
-  `Black and white.tps`, `Rainbow.tps`; DarkSkin is a resource without a file) is suggested under its name in the
+  `Black and white.tps`, `Rainbow.tps`; the default skin has no file) is suggested under its name in the
   user's Documents (`GetSuggestedSkinFile`, `SuggestFile`, tested in `SkinEditorControlTest`). `SaveToFile` (shared,
   also used by the settings window) writes the file and sets `CurrentSkinPath`, which saves the settings and reloads
   the skin from the file. Unsaved edits: `SkinConfiguration.HasUnsavedChanges` (any `PropertyChanged` outside
@@ -403,6 +426,36 @@
   `PlayerWindow.OnWindowClosing` calls `ResolveSkinChanges` for open settings windows itself and cancels the close on
   "Cancel" (scratch `owned-close.ps1`: two off-screen windows, `ShowActivated=False`, Loaded + Background close;
   `ContentRendered` never came on this machine's desktop and the script hung).
+- Load / restore with unsaved skin edits: `SkinEditorControl.SkinReplacing` (`CancelEventArgs`, raised first by
+  "Load skin from file" and "Set default skin"), handled in `SettingsWindow.SkinReplacingHandler` through the shared
+  `AskToSaveSkin` (same question as on close, own tool tips). "Discard" there does not reload: the replacement does it,
+  so a cancelled open dialog keeps the edits (Notepad's way). The close path reloads on "Discard" (`HasUnsavedChanges`
+  still True after the question = discarded). Tests without an `IConfiguration`: a replacement that goes on throws
+  `ArgumentException` from `InterfaceMapper`, which proves it went on (`SkinEditorControlTest`).
+- The default skin is the embedded `DarkSkin.tps` (`Resource`): "Set default skin" clears `CurrentSkinPath`, and
+  `LoadSkinFromAppConfig` loads `NextPlayer.DefaultSkin.Open()` through `Skin.Load` when the path is empty, the file is
+  missing or cannot be opened (IO / access error: default plus a message); `SkinConfiguration.LoadDefault()` (the
+  initializers) only when the resource is missing. `DefaultSkin.Open` reads the `.g` resources with
+  `New ResourceManager(asmName & ".g", asm).GetStream("resources/skins/darkskin.tps")` (lower case, no pack URI: works
+  in a test). Keep such helpers out of `AppConfiguration`: its shared `Instance = New AppConfiguration()` throws
+  `TypeInitializationException` in the test host. A file that is not a skin still shows `Load`'s message box and
+  keeps the current skin. `Colors.xaml` has no literal colours, only `SkinColorBinding`s. `Load` reads into a new
+  `SkinConfiguration`, so a missing key falls back to the initializer. Tests keep initializers = DarkSkin and the
+  embedded resource = the file (`SkinConfigurationTest`).
+- `SkinConfiguration.HasUnsavedChanges` raises `PropertyChanged` (set by a private method, not a setter: `Load` and
+  `CopyFrom` copy every property with a setter, private ones too, since `PropertyInfo.CanWrite` ignores visibility).
+  `SkinEditorControl` follows it with `PropertyChangedEventManager` (weak; subscribed in the constructor for the DP's
+  default value, which raises no change callback) to re-query "Set default skin".
+- Drag and drop of a colour between skin editor boxes: `ColorEditorControl` (drag source and drop target, `AllowDrop`
+  set in its constructor, read-only DP `IsDropTarget` for the template's `DropRing`, a 3 DIP ring in `SwitchBrush`,
+  the colour of the playlist's drop marks) with the rules in `ColorDragRules` (private data format
+  `NexTPlayer.SkinColor`, "#AARRGGBB" text; no text format on purpose: a text box would take it). The toolkit's swatch
+  toggle has `ClickMode` Release and captures the mouse on the press; `Mouse.Capture(Nothing)` before
+  `DoDragDrop` keeps it from opening the picker. Presses inside the picker's pop-up bubble to the box too: a drag starts
+  only from presses whose `OriginalSource` the box `IsAncestorOf`. `DropColor` uses `SetCurrentValue(EditedColor)`,
+  which keeps both bindings (picker, skin). Render of a row with the ring in three skins:
+  `C:\Users\mniki\AppData\Local\Temp\claude\s\490695772643\scratchpad\render-drop.ps1` (scratch; copy kept as
+  `C:\Temp\next-player\skin-drag-drop\render-drop.ps1`; sets the private `IsDropTarget` by `PropertyInfo.SetValue`).
 - Showing the skin editor writes nothing back to the skin (no `PropertyChanged` after a load in any of the three
   skins), so opening the Appearance tab does not count as an edit: checked off-screen with
   `C:\Temp\next-player\skin-save-question\round1\scripts\probe-dirty.ps1 -Bin <copy of bin\Debug>` (app-load, real
@@ -669,3 +722,39 @@
 - `rm -rf` of a relative path is refused by a safety check: write renders into new folders instead of deleting.
 - `player.ps1` keeps one player for all agents; when `status` shows one I did not start, work from the build and
   the XAML. XAML errors of resources and triggers show only at run time, not in the build.
+
+## Flyout buttons
+
+- `WpfResources/Controls/FlyoutButton.vb` (MustInherit) holds what every flyout button shares: `PART_Popup` with
+  custom placement (`GetFlyoutPlace`), `IsFlyoutOpen` / `FlyoutBoundary`, pointer versus keyboard mode (`OpenFlyout
+  (byKeyboard)`), the window's `PreviewKeyDown` / `PreviewMouseDown` (handledEventsToo), closing after a click inside
+  (`ClosesAfterClick(part)`), focus given back after a pointer open. `AddFlyoutButton` and `RecentPlaylistsButton`
+  override `OnFlyoutOpenChanged`, `OnFlyoutOpened`, `OnFlyoutKeyDown`. `UIElement.RaiseEvent` without `Me.` is the VB
+  keyword: write `[RaiseEvent](New RoutedEventArgs(...))`.
+- Recent playlists: `RecentPlaylistsButton` ("Load a playlist", `Skins/RecentPlaylistsButton.xaml`) with
+  `RecentPlaylistRow`s (`Skins/RecentPlaylistRow.xaml`; parts `PART_Row` spanning the texts, `PART_Pin`,
+  `PART_Remove`; `CursorColumn` 0 / 1 / 2, `HasCursor`). Cursor rules are shared functions over an `isEnabled(row,
+  column)` delegate (`MoveCursor`, `GetInitialCursor`, `GetNearestCursor`), tested with layout strings
+  (`RecentPlaylistsFlyoutTest`). A keyboard press runs the part's command directly (`RoutedCommand.Execute(param,
+  part)`): `ToggleButtonAutomationPeer` and `Toggle()` do not execute `Command`.
+- `SquareImageButtonStyle` applies `Padding` twice (button template and `ImageButtonContentTemplate`): a 32 high button
+  with Padding 8 shows no image; Padding 4 gives a 16 DIP cross. An `Image` with `Width="{Binding ActualHeight,
+  RelativeSource={RelativeSource Self}}"` stays 0 wide: bind to a container's height instead.
+- Off-screen render of a popup's content: take `PART_Popup.Child` out of the popup (`$popup.Child = $null`) and host it
+  in a grid with `CommandBinding`s for the commands (else every row renders disabled). PowerShell 5.1 has no generic
+  method call syntax (`F[T](x)`): walk the visual tree by hand. Script:
+  `C:\Temp\next-player\recent-playlists\round3\scripts\render-flyout.ps1` (`-Override` loose dictionaries to try a
+  template without a build, `-Tag` file suffix; prints pin / remove state per row; a path with "Locked" gets a pin
+  that cannot execute). Off-screen `IsMouseOver` is false: hover looks are judged through the cursor (same setters).
+- Pin switch = plain flat switch (`ToggleImageSettingButtonStyle`): off framed in `SwitchBrush` at full strength, on
+  filled; never fade an off switch (the user read the faint pin as disabled). Remove beside it stays the raised
+  secondary button (balanced in Dark, Light, Black and white; Rainbow's purple secondary buttons are louder everywhere).
+- Pin order (Claus's model, `RecentPlaylist.PinnedAt` UTC, XML attribute `PinnedAt` via `StoredPinnedAt` +
+  `ShouldSerializeStoredPinnedAt`; `IsPinned` kept as an attribute, setting it = `UnknownPinTime` for old files;
+  `RecentPlaylists.TimeUnknownPins` gives those synthetic ticks on the next write).
+- Build while the user's player runs from `NextPlayer\bin\Debug`: build the test projects with
+  `-p:OutDir=<temp folder>\` (only copy errors otherwise; compile is fine), then copy the folder under an ignored
+  folder inside the repo (`PlayerTests\bin\<name>`) before running vstest: the skin-parsing tests look for
+  `NextPlayer.sln` above the test folder (70 fail from `C:\Temp`). Delete the copy afterwards.
+- An empty `packages` folder (seen 2026-12-29) fails the build with "missing NuGet packages": restore with
+  `MSBuild NextPlayer.sln -t:restore -p:RestorePackagesConfig=true`.

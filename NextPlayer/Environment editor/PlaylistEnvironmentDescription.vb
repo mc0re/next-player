@@ -14,6 +14,8 @@ Public Class PlaylistEnvironmentDescription
 
 	Public Property MachineName As String
 
+	Public Property MachineId As String
+
 #End Region
 
 
@@ -30,9 +32,9 @@ Public Class PlaylistEnvironmentDescription
 			If mExists = value Then Return
 
 			If value Then
-				ConfigurationManager.CreatePlaylist(EnvName, MachineName)
+				ConfigurationManager.CreatePlaylist(EnvName, MachineId, MachineName)
 			Else
-				ConfigurationManager.DeletePlaylist(EnvName, MachineName)
+				ConfigurationManager.DeletePlaylist(EnvName, MachineId, MachineName)
 			End If
 
 			SetField(mExists, value, Function() Exists)
@@ -44,9 +46,10 @@ Public Class PlaylistEnvironmentDescription
 
 #Region " Init and clean-up "
 
-	Public Sub New(eName As String, machine As String, ex As Boolean)
+	Public Sub New(eName As String, machine As String, machId As String, ex As Boolean)
 		EnvName = eName
 		MachineName = machine
+		MachineId = machId
 		mExists = ex
 	End Sub
 

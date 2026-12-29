@@ -1,4 +1,5 @@
-﻿Imports System.Globalization
+﻿Imports AudioChannelLibrary
+Imports System.Globalization
 Imports System.Windows
 Imports System.Windows.Data
 Imports System.Windows.Media
@@ -477,6 +478,31 @@ Public Class ConverterTest
 
         Assert.AreSame(Transform.Identity, noFamily)
         Assert.AreSame(Transform.Identity, noSize)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    <DataRow(0, 1, "Play mono files on this output")>
+    <DataRow(0, 2, "Send the left channel of stereo files to this output")>
+    <DataRow(1, 2, "Send the right channel of stereo files to this output")>
+    <DataRow(2, 6, "Send channel 3 of 6-channel files to this output")>
+    Public Sub MappingChannelToolTipConverter_Channel_Ok(channelIdx As Integer, channelCount As Integer, expected As String)
+        Dim mapping As New AudioChannelLinkMapping(channelCount, 0, 1)
+        Dim target As New MappingChannelToolTipConverter()
+
+        Dim actual = target.Convert(New Object() {mapping.MappingList(channelIdx), mapping}, GetType(Object), Nothing, CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(expected, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub MappingChannelToolTipConverter_MissingValue_NoToolTip()
+        Dim mapping As New AudioChannelLinkMapping(2, 0, 1)
+        Dim target As New MappingChannelToolTipConverter()
+
+        Assert.IsNull(target.Convert(New Object() {DependencyProperty.UnsetValue, mapping}, GetType(Object), Nothing, CultureInfo.InvariantCulture))
+        Assert.IsNull(target.Convert(New Object() {New AudioChannelMappingItem(), mapping}, GetType(Object), Nothing, CultureInfo.InvariantCulture))
     End Sub
 
 

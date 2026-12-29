@@ -19,6 +19,12 @@ Public Module SoundPositionUtility
 
     Public ReadOnly RelativeVolumePrecision As Single
 
+
+    ''' <summary>
+    ''' A link's panning -1..1 spans the line of its ticked source channels, -0.5..0.5.
+    ''' </summary>
+    Private Const PanningPerLinePosition As Single = 2
+
 #End Region
 
 
@@ -147,6 +153,29 @@ Public Module SoundPositionUtility
 
 
     ''' <summary>
+    ''' The place of a ticked source channel on the line of the ticked channels: -0.5 for the first, 0.5 for the last,
+    ''' evenly spread between; 0 when only one is ticked.
+    ''' </summary>
+    ''' <param name="enabledIdx">The channel's index among the ticked ones, 0..</param>
+    Public Function GetSourceChannelPosition(enabledIdx As Integer, enabledCount As Integer) As Single
+        If enabledCount = 1 Then Return 0
+
+        Return -1.0F / 2 + enabledIdx / (enabledCount - 1.0F)
+    End Function
+
+
+    ''' <summary>
+    ''' The link panning (-1..1) that puts the sound on each ticked channel of the mapping, in the order of the ticks.
+    ''' </summary>
+    Public Function GetTickedChannelPannings(map As AudioChannelLinkMapping) As Single()
+        Dim info = CountEnabledChannels(map, False)
+
+        Return (From idx In Enumerable.Range(0, info.EnabledCount)
+                Select GetSourceChannelPosition(idx, info.EnabledCount) * PanningPerLinePosition).ToArray()
+    End Function
+
+
+    ''' <summary>
     ''' Calculate distances between the enabled source channels
     ''' and the single mono channel, offset by <paramref name="srcPanning"/>.
     ''' </summary>
@@ -186,8 +215,7 @@ Public Module SoundPositionUtility
             If Not chInfo.IsEnabled(srcIdx) Then Continue For
 
             ' A value in [-0.5..0.5], 0 if only 1 input channel is enabled
-            Dim srcChPos = If(chInfo.EnabledCount = 1, 0,
-                              -1.0F / 2 + enabledSrcIdx / (chInfo.EnabledCount - 1.0F))
+            Dim srcChPos = GetSourceChannelPosition(enabledSrcIdx, chInfo.EnabledCount)
 
             ' Distance between the given sound source and the current sound sink
             Dim dist = Math.Abs(srcChPos - srcPanning)
@@ -304,7 +332,7 @@ Public Module SoundPositionUtility
         ' Normalize to make sure the end value is <= 1.
         info.SourceToMono =
             MultiplyCoef(info.EnabledMap, GetOutputVolume(link, physical),
-            CalculatePanningCoefficients(map.PanningModel, map.Panning / 2, info.EnabledMap, True))
+            CalculatePanningCoefficients(map.PanningModel, map.Panning / PanningPerLinePosition, info.EnabledMap, True))
 
         info.Delay = link.Delay + physical.Delay
 

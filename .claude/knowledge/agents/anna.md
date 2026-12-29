@@ -8,9 +8,11 @@
 - Width at the window minimum with the own frame (`Skins/Window.xaml`: 1 px outline + 4 px inset per side):
   700 = 10 frame + 288 + 5 splitter + 375 + 22 spare; the default split of 310 for the left pane fits it exactly,
   which is why the right pane cannot grow. Design a bar under the playlist for 288 px.
-- The add bar is not in `PlayerWindow.xaml`: it is a `DockPanel` at the end of `PlaylistControlTemplate`
-  (`Skins/PlaylistControl.xaml`), i.e. inside the template of a `ListBox`. Consequences: its buttons are not in the
-  UI Automation tree (`Backlog.md`), and probably not reachable with Tab (read, not run).
+- The add bar is a `DockPanel` (`AddBar`) in `PlayerWindow.xaml`, under the playlist: three `res:AddFlyoutButton`
+  pills (54 x 36) with `res:AddFlyoutRow`s, then move up / down / remove. Controls in `WpfResources/Controls`
+  (`AddFlyoutButton.vb` documents the flyout's pointer and keyboard rules), looks in `Skins/AddFlyoutButton.xaml`,
+  `AddFlyoutRow.xaml`, `AddPlaceButton.xaml`. The playlist's title (`ItemHeaderStyle`) is in
+  `PlaylistControlTemplate`.
 - Transport bar: 6 round buttons at the left (36 px, "Next" 56 px) and 2 volume buttons at the right = 308 px;
   one more 36 px button still fits the right pane's minimum (375), two do not.
 - Playlist row: `PlaylistItemFileTemplate` in `NextPlayer/Skins/PlaylistControl.xaml`. The "Now" and "Next" panels
@@ -183,7 +185,8 @@
 
 ## Pop-ups and lists
 
-- The only pop-up of the player is the drop-down of the combo boxes (`Skins/ComboBox.xaml`): 1 px `FrameBrush` on
+- The pop-ups of the player are the add flyouts (which copy this look) and the drop-down of the combo boxes
+  (`Skins/ComboBox.xaml`): 1 px `FrameBrush` on
   `BackgroundBrush`, `SystemDropShadowChrome`; the highlighted item (`ComboBoxItemContainerStyle`) takes
   `SelectedBackgroundBrush`, a border of `SelectedFrameBrush` in the skin's `NextBorder` thickness (2 in all three
   skins) and `SelectedForegroundBrush` - the look of the selected playlist row. There is no `ContextMenu` or
@@ -210,9 +213,10 @@
 - "Black and white" sets every colour to white on black: a design must work by shape, thickness and outline alone
   (an outline in `ButtonTextBrush`, black there, cuts a mark out of the white waveform). In "Rainbow" the played
   part of a waveform is black and `ButtonTextBrush` is light.
-- DarkSkin values for mock-ups: background #282828, frame and graphics #8B8681, text #D3D3D3, selected #4D4B48,
-  next #665437 with frame #EAFC56, producer and buttons #EF8316, play indicator #EAFC56, marks #FAF9F9,
-  attention #FF0000, disabled text #808080.
+- DarkSkin values for mock-ups: background #282828, frame and graphics #8B8681, text #D3D3D3, selected #4D4B48
+  with text #7CB0B8 and frame #D4D4D4, next #665437 with frame #EAFC56, producer and buttons #EF8316, play
+  indicator #EAFC56, marks #FAF9F9, attention #FF0000, disabled text #808080 (Rainbow: #A3A3A3, lighter than a text
+  at 0.6 opacity). Read the `.tps` files instead of trusting this line: the skins change.
 - A `.tps` file is the XAML of `SkinConfiguration` (`WpfResources/Skins`), one attribute per colour.
   `SkinConfiguration.Load` reads it into a new object and copies every property: an attribute missing in an old
   file keeps the field initializer of its property (the colours have none, so transparent - a new colour needs
@@ -435,3 +439,117 @@
   [-Outputs 8] [-LongNames]` (Windows PowerShell, `-STA`); it prints the rectangles of every label, field, unit and
   header to `metrics.txt`. A comparison sheet is an HTML page that crops those PNGs (`overflow: hidden` boxes),
   rendered with Chrome at scale 1.
+
+
+## Tool bar, loading and saving a playlist
+
+- Tool bar (`PlayerWindow.xaml`, the first row of the left pane): seven `SquareImageButtonStyle` buttons of 27
+  (pitch 29) in three groups with star columns between - New, Load, Save / Print, Export / Settings, About: 203 of
+  the pane's minimum of 288. The UI's word is "Load" ("Load a playlist", voice "Load list", Ctrl+O), not "Open".
+- A playlist's name is its file name without the extension (`PlayerActionCollection.AfterLoad`); the folder is
+  shown nowhere in the window. The manual: the playlist "is saved automatically upon any modification".
+- Load asks first (`CanProceedWithReplacement`: `ContentModifiedWindow` "Playlist was modified." - "Save...",
+  "Don't save", "Cancel"), then opens the file dialog. New never asks. Neither has a `CanExecute`: both work during
+  playback. A failed load leaves an empty playlist (`LoadFromFile` returns `Nothing`, the property makes a new
+  collection of it).
+- `IAudioManager.IsActive` = playing or paused; `IsPlaying`, `IsManuallyPaused`, `IsSounding` beside it.
+- A checked check box is drawn as a cross; there is no check mark image. The cross is also `ClearImage` ("Clear
+  message log", a square button); "remove a row" in the add bar is a minus on a round button. A clock image exists
+  and means "wall clock" (`DelayReferenceWallClockImage`). The warning triangle is `EffectTargetsWarningImage`
+  (`AttentionBrush`, a cut-out, fills even-odd).
+- The player does not style tool tips: they are the system's (light box, dark text).
+- A voice command's `Confirm` flag is an echo of the phrase, not a question: nothing destructive can lean on it.
+- Design: `C:\Temp\next-player\recent-playlists\round1\design.md` (recent playlists: a drop-down part of 14 beside
+  "Load a playlist" with a flyout under the tool bar, rows of name and folder, the open playlist with a check mark,
+  a missing file marked and kept, "remove" per row, locked during playback; alternatives: Load opens the flyout, a
+  list on the empty playlist).
+- Learned there: text at 0.6 opacity is fine on the window (4.6 in Dark) but not on the selected row (2.3): a
+  highlighted row draws everything at full opacity, and a disabled row must not take the selected background
+  (2.2). A tool tip in a mock-up covers the row below it: put the pointer on the last row.
+- Generator of that design (the older ones under `add-bar` and `panning-effect` are gone): `...\round1\src\` -
+  `extract.js` (images of `Graphics.xaml` to `images.json`), `lib.js` (`skin(key)` reads a `.tps`; square button,
+  drop-down part, pill, round button, simplified playlist rows, system tool tip, pointer, numbered callouts; the
+  page script fits the images and trims texts with the real width - `max` and `mode: 'path'` drop folders from
+  the middle), `build.js` (tool bar variants, the left pane in a window, flyouts), `render.sh <name> <w> <h>`.
+  Three renders in one Bash call take about a minute.
+
+
+## A skin on a white window ("Light")
+
+- Design: `C:\Temp\next-player\light-skin\round1\design.md`, `Light.tps` beside it (63 settings, the keys and
+  format of `DarkSkin.tps`; a shipped file keeps `GraphicsFrameColor` although `Save` no longer writes it).
+- Every ink the templates pick themselves (digit of an armed parallel button, image of a switch that is on, edge of
+  the marks) is the window's text or back colour, whichever contrasts more (`ContrastingInkConverter`): the darkness
+  of `MainTextColor` decides the contrast of the digits, not `ActionButtonTextColor`.
+- Luminance budget on white: white, waveform grey, file colour and mark cannot all be 3 : 1 apart (the fourth
+  level would be below black). What works: waveform grey at luminance 0.2 (3.9 on white, 3.2 on a row tint of
+  0.82), the mark near black (4.5 on the grey; it is also the played part of a row while clicks are off, the
+  default), the file and effect colours at the grey's luminance, told by hue as in DarkSkin.
+- The fill of an armed parallel button has a window of luminance 0.22 to 0.24: below it the near-black digit drops
+  under 4.5 on the dark end of the round gradient, above it the played part drops under 3 on the selected row. The
+  row tints (next, selected) must stay above 0.8 for the waveform.
+- Yellow cannot be a foreground on white (3 : 1 needs a mustard brown): the playing colour became green, so the
+  delay reference moved from DarkSkin's green to violet. Rainbow already has green for playing: hues differ per
+  skin, the grouping does not.
+- Light raised buttons: the square gradient ends 0.2 darker (HSL) at the bottom; a coloured image needs 3 : 1
+  there, so the mark colours must be dark (luminance 0.14 or less on a back of #F7F7F8). The light end of a button
+  frame is the frame colour plus 0.2: a mid grey frame fails on white, a dark one passes.
+- Fading to disabled (opacity 0.6 or 0.4) costs more on white than on dark: a disabled bold amber name is 2.9, a
+  disabled number field (disabled text colour and 0.6 on top) 2.3.
+- A lit square toggle draws its image in the button's own back gradient: on the light band of the lit fill (plus
+  0.4 at 10 % from the top) the image is weakest; a darker lit colour fixes it.
+- Round 2 (`...\light-skin\round2\design.md`, `Light.tps` there; four settings differ from the shipped file): the
+  user ranks the row states next and playing above active ("active is just armed, available"). On white: the active
+  name in normal weight and black (the filled parallel button says "armed", the pause mark "paused"), the playing
+  name a mid green (#087F23, 5.2 on white and 3.4 away from the black names - a green at 7 : 1 reads as black), the
+  next row a marker yellow at the luminance of the selected fill (#FFEB80, 0.82: the limit set by the waveform, file
+  and effect colours at 3 : 1) in a dark amber frame.
+- How a row name gets its look (`PlaylistTextStyle`, `NextPlayer/Skins/Texts.xaml`): manual colour, then active
+  (`IsActiveParallel` = armed parallel, `IsActive` = started: playing or paused), then playing; on the next and the
+  selected row the row's text colour replaces all of them; last, a manual item (not a parallel, with
+  `UseSettingsForManual`) takes the manual weight and style in every state. So `ActiveFontWeight` and
+  `PlayingFontWeight` reach parallels and timed items only, and the playing colour is drawn on the window only (list,
+  "Now" panel, skin editor).
+- `NextBorder` is also the frame thickness of the selected row and of the highlighted row of flyouts and drop-downs.
+  The font switches of the skin editor know Normal / Bold and Normal / Italic only (another weight in a file is lost
+  at the first edit). `ActiveTextColor` is also the caret of the text fields and the active channel in the position
+  editor.
+- A row that is next and selected shows the selected look only (the selection trigger comes last,
+  `PlaylistControl.xaml`, `PlaylistItemContainerStyle`); "Select the next action in the playlist" produces it. Raised
+  as a question in round 2, not decided.
+
+
+## The real windows off-screen (no player)
+
+- `C:\Temp\next-player\light-skin\src\` (Windows PowerShell 5.1, `-STA`, a copy of `bin\Debug` as `-Bin`):
+  `render-main.ps1` parses `PlayerWindow.xaml` as loose XAML (the `Window` element becomes a `Grid`, command
+  bindings, input bindings, event handler attributes and `local:CommandItemCollector` removed, the two
+  `ConfigBinding` splits replaced by numbers, `xmlns:local` given `assembly=NextPlayer`) around real
+  `PlayerActionFile` / `PlayerActionEffect` / `PlayerActionPanningAutomation` / comment / text objects in every
+  state, and renders the whole window per skin: rows, "Now" / "Next", transport, the three editors, message list,
+  an empty playlist. `render-settings.ps1` does the same for `SettingsWindow.xaml` (tabs "Playlist settings",
+  "Audio output" without the channel list, "Appearance" with the skin editor); `render-controls.ps1` is a sheet of
+  every button, switch, parallel button, field, level bar and text style in its states.
+- What made it work: `IsPlaying` and `IsPaused` of an action and `Text`, `TriggerCount`, `NextTriggerName` of
+  `MessageLogControl` have private setters (reflection); an effect needs `IEffectDurationConfiguration` registered;
+  `PlaylistTextStyle` shows the manual colour only when the configuration's `CurrentActionCollection` is a real
+  `PlayerActionCollection` (`UseSettingsForManual`); the waveform converter is bypassed by setting `TrackGeometry` on
+  every `PlayPositionControl` after the first layout; without a `CommandBinding` per routed command of
+  `Commands.xaml` every button is disabled (a `CanExecute` handler reading a shared list turns single ones off);
+  the configuration fake needs every property a `ConfigBinding` names, with a setter (bindings are two-way).
+- `measure-rendered.ps1`: contrast of a button's content on its fill as drawn - the control is rendered with and
+  without content at 480 DPI, the pixels that differ (eroded by 2) are compared one by one; for an image with an
+  edge in another colour only the pixels in the nominal colour count. `contrast.js <tps> [md]` lists every
+  foreground on every background it is drawn on from the file; `histogram.ps1` names the dominant colours of a
+  render by skin attribute; `sheet.ps1` lays pictures out with captions; `final.sh` regenerates everything.
+- `render-rows.ps1` (same folder): the main window around a playlist with one row per state (idle timed / manual /
+  parallel, armed, paused, playing of each kind, next, disabled, missing), rendered once with nothing selected and
+  once with every row selected (`SelectionMode = 'Multiple'`, `SelectAll()` - the playlist is a `ListBox`); `-Click`
+  for the played part in the file colour. `round2.sh` shows the calls and the sheets (two skins side by side take
+  about two minutes). A skin variant is one line in `palette.js` and `node make-tps.js <variant> <out.tps>`.
+- The scripts read `PlayerWindow.xaml` from the repository and the compiled styles from the `-Bin` copy: copy
+  `NextPlayer\bin\Debug\*.dll, *.exe, *.config` afresh (`...\light-skin\bin2`) when the windows have changed since.
+- Pitfalls: `Add-Type -ReferencedAssemblies` with the path of an `.exe` throws in the resolve handler of
+  `app-load.ps1` (take the type by reflection from `$np`); `$script:x` inside `GetNewClosure()` is a copy (share a
+  list object); a control whose width is bound to its height needs an explicit `Width` before the first measure;
+  `python` here is the store stub - use `node`.

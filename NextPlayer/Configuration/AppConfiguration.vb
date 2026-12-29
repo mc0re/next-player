@@ -33,9 +33,6 @@ Public Class AppConfiguration
 
 #Region " Constants "
 
-    Private Const DefaultSkinUri = "pack://application:,,,/Resources/Skins/DarkSkin.tps"
-
-
     Public Const AppName = "NexT Player"
 
 #End Region
@@ -65,8 +62,61 @@ Public Class AppConfiguration
 
     Private Shared Sub LastPlaylistFileChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
         Dim this = CType(obj, AppConfiguration)
+        this.mRecentPlaylists.CurrentPath = CStr(args.NewValue)
         this.SaveIfNeeded(Function() this.LastPlaylistFile)
     End Sub
+
+#End Region
+
+
+#Region " RecentPlaylistCount dependency property "
+
+    Public Shared ReadOnly RecentPlaylistCountProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(RecentPlaylistCount), GetType(Integer), GetType(AppConfiguration),
+        New PropertyMetadata(RecentPlaylists.DefaultLimit, AddressOf RecentPlaylistCountChanged,
+                             AddressOf CoerceRecentPlaylistCount))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("How many recent playlists are kept, pinned ones not counted")>
+    Public Property RecentPlaylistCount As Integer
+        Get
+            Return CInt(GetValue(RecentPlaylistCountProperty))
+        End Get
+        Set(value As Integer)
+            SetValue(RecentPlaylistCountProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub RecentPlaylistCountChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        this.mRecentPlaylists.Limit = CInt(args.NewValue)
+        this.SaveIfNeeded(Function() this.RecentPlaylistCount)
+    End Sub
+
+
+    Private Shared Function CoerceRecentPlaylistCount(obj As DependencyObject, baseValue As Object) As Object
+        Return RecentPlaylists.LimitCount(CInt(baseValue))
+    End Function
+
+#End Region
+
+
+#Region " RecentPlaylists read-only property "
+
+    Private ReadOnly mRecentPlaylists As New RecentPlaylists(New RecentPlaylistFileStore(RecentPlaylistFileStore.GetDefaultPath()))
+
+
+    ''' <summary>
+    ''' The playlists loaded or saved lately, kept in a file of their own beside the user settings.
+    ''' </summary>
+    ''' <remarks>UI thread. The open playlist follows <see cref="LastPlaylistFile"/>, the limit <see cref="RecentPlaylistCount"/>.</remarks>
+    Public ReadOnly Property RecentPlaylists As RecentPlaylists
+        Get
+            Return mRecentPlaylists
+        End Get
+    End Property
 
 #End Region
 
@@ -875,6 +925,7 @@ Public Class AppConfiguration
             VolumeBlendMilliseconds = .VolumeBlendMilliseconds
             StopFadeMilliseconds = .StopFadeMilliseconds
             KeepOutputsAwake = .KeepOutputsAwake
+            RecentPlaylistCount = .RecentPlaylistCount
 
             VoiceCommands.CopyFrom(.VoiceCommands)
             CheckVoiceCommands(VoiceCommands)
@@ -933,6 +984,7 @@ Public Class AppConfiguration
             .VolumeBlendMilliseconds = VolumeBlendMilliseconds
             .StopFadeMilliseconds = StopFadeMilliseconds
             .KeepOutputsAwake = KeepOutputsAwake
+            .RecentPlaylistCount = RecentPlaylistCount
             .VoiceCommands = VoiceCommands
         End With
 
@@ -995,26 +1047,21 @@ Public Class AppConfiguration
 
 #Region " Environment methods "
 
+    ''' <summary>
+    ''' Add the environments of a loaded playlist that this computer does not have, as copies of the current one.
+    ''' </summary>
+    ''' <remarks>
+    ''' The local environments keep their settings and none is removed: the list stays bound to the settings window,
+    ''' and the current environment stays in it.
+    ''' </remarks>
     Public Sub SetEnvironments(envList As IEnumerable(Of IPlaylistConfigurationItem)) Implements IConfiguration.SetEnvironments
-        Dim oldName = EnvironmentName
-        Dim oldEnv = If(mCurrentEnvironment, New AppEnvironmentConfiguration)
+        Dim current = If(mCurrentEnvironment, New AppEnvironmentConfiguration())
 
-        EnvironmentSettingsList.Clear()
-
-        For Each envName In envList.Select(Function(e) e.Name).Distinct()
-            Dim envSett = oldEnv.Clone(Of AppEnvironmentConfiguration)()
-            envSett.Name = envName
-            EnvironmentSettingsList.Add(envSett)
-        Next
-
-        ' None defined - create a default one
-        If EnvironmentSettingsList.IsEmpty() Then
-            EnvironmentSettingsList.Add(oldEnv.Clone(Of AppEnvironmentConfiguration)())
+        If Not EnvironmentSettingsList.Contains(current) Then
+            EnvironmentSettingsList.Add(current)
         End If
 
-        If EnvironmentSettingsList.All(Function(e) e.Name <> oldName) Then
-            EnvironmentName = EnvironmentSettingsList.First().Name
-        End If
+        AppEnvironmentConfiguration.AddMissing(EnvironmentSettingsList, envList.Select(Function(e) e.Name), current)
     End Sub
 
 
@@ -1071,21 +1118,52 @@ Public Class AppConfiguration
 #Region " Skin utilities "
 
     ''' <summary>
-    ''' Copy all skin settings from app.config.
+    ''' Load the skin file named in the settings; without one, or when the file cannot be opened, the default skin.
     ''' </summary>
     Public Sub LoadSkinFromAppConfig()
         Dim path = My.Settings.CurrentSkin
-        Dim skinStream As Stream
 
-        If String.IsNullOrWhiteSpace(path) Or Not File.Exists(path) Then
-            skinStream = Application.GetResourceStream(New Uri(DefaultSkinUri)).Stream
-        Else
-            skinStream = File.OpenRead(path)
+        If String.IsNullOrWhiteSpace(path) OrElse Not File.Exists(path) Then
+            LoadDefaultSkin()
+            Return
         End If
 
-        Dim ignored = Skin.Load(skinStream)
-        skinStream.Close()
+        Dim ignored As IList(Of String)
 
+        Try
+            Using skinStream = File.OpenRead(path)
+                ignored = Skin.Load(skinStream)
+            End Using
+
+        Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
+            LoadDefaultSkin()
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError("Skin: ""{0}"" cannot be read, the default skin is used. {1}", path, ex.Message)
+            Return
+        End Try
+
+        LogIgnoredSkinSettings(ignored)
+    End Sub
+
+
+    ''' <summary>
+    ''' Load the default skin embedded in the application; the built-in values when it cannot be read.
+    ''' </summary>
+    Private Sub LoadDefaultSkin()
+        Dim skinStream = DefaultSkin.Open()
+
+        If skinStream Is Nothing Then
+            Skin.LoadDefault()
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError("Skin: the default skin is missing in the application, the built-in colours are used.")
+            Return
+        End If
+
+        Using skinStream
+            LogIgnoredSkinSettings(Skin.Load(skinStream))
+        End Using
+    End Sub
+
+
+    Private Shared Sub LogIgnoredSkinSettings(ignored As IEnumerable(Of String))
         For Each name In ignored
             InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError("Skin: setting ""{0}"" not known or not readable, ignored.", name)
         Next

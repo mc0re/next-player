@@ -4,6 +4,10 @@
 	<RoutedUICommand x:Key="LoadPlaylistCommand" Text="Load" />
 	<RoutedUICommand x:Key="SavePlaylistCommand" Text="Save" />
 	<RoutedUICommand x:Key="NewPlaylistCommand" Text="New" />
+	<RoutedUICommand x:Key="ShowRecentPlaylistsCommand" Text="Recent playlists" />
+	<RoutedUICommand x:Key="LoadRecentPlaylistCommand" Text="Load recent playlist" />
+	<RoutedUICommand x:Key="RemoveRecentPlaylistCommand" Text="Remove from recent playlists" />
+	<RoutedUICommand x:Key="PinRecentPlaylistCommand" Text="Pin recent playlist" />
 	<RoutedUICommand x:Key="AddFilesCommand" Text="Add" />
 	<RoutedUICommand x:Key="AddAutoVolumeCommand" Text="Volume effect" />
 	<RoutedUICommand x:Key="AddAutoPanningCommand" Text="Panning effect" />

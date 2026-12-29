@@ -1,5 +1,6 @@
 ﻿Imports System.Collections.Specialized
 Imports System.ComponentModel
+Imports System.Threading
 
 
 ''' <summary>
@@ -25,8 +26,20 @@ Public NotInheritable Class ChannelCollection(Of TElem As IChannel)
 
 
 	Private Sub HandleCollectionChanged() Handles MyBase.ListChanged
+		Volatile.Write(mSnapshot, Items.ToArray())
 		RaiseCollectionChanged()
 	End Sub
+
+#End Region
+
+
+#Region " Fields "
+
+	''' <summary>
+	''' The channels after the last change: other threads read this copy, the list may change on the UI thread meanwhile.
+	''' </summary>
+	<NonSerialized>
+	Private mSnapshot As TElem() = {}
 
 #End Region
 
@@ -36,10 +49,10 @@ Public NotInheritable Class ChannelCollection(Of TElem As IChannel)
 	''' <summary>
 	''' Get a channel configuration by channel number.
 	''' </summary>
-	''' <remarks>There should only be one configuration for a given channel number</remarks>
+	''' <remarks>There should only be one configuration for a given channel number. Any thread.</remarks>
 	Public ReadOnly Property Channel(channelNr As Integer) As TElem Implements IChannelCollection(Of TElem).Channel
 		Get
-			Return (From def In Items Where def.Channel = channelNr).SingleOrDefault()
+			Return Volatile.Read(mSnapshot).SingleOrDefault(Function(def) def.Channel = channelNr)
 		End Get
 	End Property
 

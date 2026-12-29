@@ -137,11 +137,29 @@ Public Class TextPhysicalChannel
             Function(info) info.ImplementingType = defType)
 
         If ifType Is Nothing Then
-            Throw New ArgumentException($"Interface type '{defType.Name}' is not found in the list of available implementations.")
+            Throw New ArgumentException($"Interface type '{defType?.Name}' is not found in the list of available implementations.")
         End If
 
         TextInterfaceType = ifType
     End Sub
+
+#End Region
+
+
+#Region " ICloneable implementation "
+
+    ''' <summary>
+    ''' A copy with a text interface of its own.
+    ''' </summary>
+    Public Overrides Function Clone() As Object
+        Dim copy = CType(MyBase.Clone(), TextPhysicalChannel)
+        copy.TextInterface = CType(TextInterface.Clone(), TextOutputInterfaceBase)
+
+        ' The shallow copy gave this output's interface to the copy
+        mTextInterface.SetChannel(Me)
+
+        Return copy
+    End Function
 
 #End Region
 

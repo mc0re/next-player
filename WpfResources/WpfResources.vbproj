@@ -94,12 +94,14 @@
     <Compile Include="Controls\CoordinateAxisSelector.vb" />
     <Compile Include="Controls\CoordinatesEditorControl.vb" />
     <Compile Include="Controls\CustomizableGrid.vb" />
+    <Compile Include="Controls\ColorDragRules.vb" />
     <Compile Include="Controls\ColorEditorControl.vb" />
     <Compile Include="Controls\DelayReferenceControl.vb" />
     <Compile Include="Controls\EffectListControl.vb" />
     <Compile Include="Controls\EffectTargetControl.vb" />
     <Compile Include="Controls\EffectTypeControl.vb" />
     <Compile Include="Controls\EnvironmentSelector.vb" />
+    <Compile Include="Controls\FlyoutButton.vb" />
     <Compile Include="Controls\FontEditorControl.vb" />
     <Compile Include="Controls\InsertItemsEventArgs.vb" />
     <Compile Include="Controls\LevelBarBallistics.vb" />
@@ -119,6 +121,8 @@
     <Compile Include="Controls\PointListReferenceCurves.vb" />
     <Compile Include="Controls\PopupNoteButton.vb" />
     <Compile Include="Controls\PositionedRangeBase.vb" />
+    <Compile Include="Controls\RecentPlaylistRow.vb" />
+    <Compile Include="Controls\RecentPlaylistsButton.vb" />
     <Compile Include="Controls\RelativePositionContainer.vb" />
     <Compile Include="Controls\SetParallelControl.vb" />
     <Compile Include="Controls\SetSlideControl.vb" />
@@ -167,7 +171,10 @@
     <Compile Include="Value converters\DoubleToMarginConverter.vb" />
     <Compile Include="Value converters\GridLengthConverter.vb" />
     <Compile Include="Value converters\IconPathConverter.vb" />
+    <Compile Include="Value converters\MappingChannelPositionsConverter.vb" />
+    <Compile Include="Value converters\MappingChannelToolTipConverter.vb" />
     <Compile Include="Value converters\MappingHasMoreThanOneSetConverter.vb" />
+    <Compile Include="Value converters\MiddleTrimmedPathConverter.vb" />
     <Compile Include="Value converters\StringComparerConverter.vb" />
     <Compile Include="Value converters\StringToFontWeightConverter.vb" />
     <Compile Include="Value converters\BooleanToVisibilityConverter.vb" />

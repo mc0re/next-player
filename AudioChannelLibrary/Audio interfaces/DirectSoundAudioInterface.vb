@@ -1,4 +1,5 @@
 ﻿Imports System.ComponentModel
+Imports System.Threading
 Imports System.Windows
 Imports NAudio.Wave
 
@@ -38,12 +39,18 @@ Public Class DirectSoundAudioInterface
 #End Region
 
 
-#Region " DeviceList read-only notifying property "
+#Region " DeviceList read-only property "
 
     ''' <summary>
-    ''' List of DirectSound devices.
+    ''' List of DirectSound devices; updated on the UI thread.
     ''' </summary>
-    Private Shared sDeviceList As BindingList(Of DirectSoundInterfaceInfo)
+    Private Shared ReadOnly sDeviceList As New BindingList(Of DirectSoundInterfaceInfo)()
+
+
+    ''' <summary>
+    ''' 1 while an update of <see cref="sDeviceList"/> is queued and has not started.
+    ''' </summary>
+    Private Shared sIsUpdateQueued As Integer
 
 
     ' ReSharper disable once MemberCanBeMadeStatic.Global
@@ -76,7 +83,13 @@ Public Class DirectSoundAudioInterface
 
 #Region " IAudioOutputInterface implementation "
 
+    ''' <remarks>
+    ''' Nothing when the device is not present: DirectSound opens the device only when it plays, so a missing one
+    ''' would fail there.
+    ''' </remarks>
     Public Overrides Function CreatePlayer() As IWavePlayer
+        If DeviceGuid <> Guid.Empty AndAlso Not DirectSoundOut.Devices.Any(Function(d) d.Guid = DeviceGuid) Then Return Nothing
+
         Return New DirectSoundOut(DeviceGuid, Latency)
     End Function
 
@@ -102,17 +115,22 @@ Public Class DirectSoundAudioInterface
     End Sub
 
 
-    Private Sub UpdateDeviceInfo()
-        Dim devList = DirectSoundOut.Devices.ToList()
+    ''' <summary>
+    ''' Queue one update of the device list on the UI thread, whichever interface asks.
+    ''' </summary>
+    ''' <remarks>Any thread; without a WPF application (tests, tools) the list stays as it is.</remarks>
+    Private Shared Sub UpdateDeviceInfo()
+        Dim dispatcher = Application.Current?.Dispatcher
+        If dispatcher Is Nothing OrElse Interlocked.Exchange(sIsUpdateQueued, 1) = 1 Then Return
 
-        Dim isListCurrent = sDeviceList IsNot Nothing AndAlso
-            devList.Select(Function(d) d.Guid).SequenceEqual(sDeviceList.ToList().Select(Function(d) d.DeviceGuid))
-        If isListCurrent Then Return
-
-        Application.Current?.Dispatcher.BeginInvoke(
+        dispatcher.BeginInvoke(
             Sub()
+                Interlocked.Exchange(sIsUpdateQueued, 0)
+                Dim devList = DirectSoundOut.Devices.ToList()
+                Dim isListCurrent = devList.Select(Function(d) d.Guid).SequenceEqual(sDeviceList.Select(Function(d) d.DeviceGuid))
+                If isListCurrent Then Return
+
                 UpdateDeviceInfoUnsafe(devList)
-                RaisePropertyChanged(Function() DeviceList)
             End Sub)
     End Sub
 
@@ -121,10 +139,6 @@ Public Class DirectSoundAudioInterface
     ''' Creation and updating of the list shall happen on the same thread.
     ''' </summary>
     Private Shared Sub UpdateDeviceInfoUnsafe(devList As IList(Of DirectSoundDeviceInfo))
-        If sDeviceList Is Nothing Then
-            sDeviceList = New BindingList(Of DirectSoundInterfaceInfo)()
-        End If
-
         ' Just empty the list
         If devList.Count = 0 Then
             sDeviceList.Clear()

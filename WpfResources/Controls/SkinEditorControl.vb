@@ -1,9 +1,20 @@
-﻿Imports System.IO
+﻿Imports System.ComponentModel
+Imports System.IO
 Imports Common
 
 
 Public Class SkinEditorControl
     Inherits Control
+
+#Region " SkinReplacing event "
+
+    ''' <summary>
+    ''' Raised before "Load skin from file" or "Set default skin" replaces the skin; a handler sets <c>Cancel</c> to keep it.
+    ''' </summary>
+    Public Event SkinReplacing As EventHandler(Of CancelEventArgs)
+
+#End Region
+
 
 #Region " Constants "
 
@@ -42,7 +53,12 @@ Public Class SkinEditorControl
     ''' </summary>
     Public Shared ReadOnly SkinProperty As DependencyProperty = DependencyProperty.Register(
         NameOf(Skin), GetType(SkinConfiguration), GetType(SkinEditorControl),
-        New PropertyMetadata(InterfaceMapper.GetImplementation(Of IConfiguration)(True)?.Skin))
+        New PropertyMetadata(InterfaceMapper.GetImplementation(Of IConfiguration)(True)?.Skin, AddressOf SkinChanged))
+
+
+    Private Shared Sub SkinChanged(d As DependencyObject, e As DependencyPropertyChangedEventArgs)
+        CType(d, SkinEditorControl).ListenToSkin(TryCast(e.OldValue, SkinConfiguration), TryCast(e.NewValue, SkinConfiguration))
+    End Sub
 
 
     Public Property Skin As SkinConfiguration
@@ -53,6 +69,16 @@ Public Class SkinEditorControl
             SetValue(SkinProperty, value)
         End Set
     End Property
+
+#End Region
+
+
+#Region " Init and clean-up "
+
+    Public Sub New()
+        ' The default value raises no change
+        ListenToSkin(Nothing, Skin)
+    End Sub
 
 #End Region
 
@@ -70,9 +96,11 @@ Public Class SkinEditorControl
 
 
     ''' <summary>
-    ''' Load from a file.
+    ''' Load from a file, once the handlers of <see cref="SkinReplacing"/> let it go on.
     ''' </summary>
     Private Sub LoadCommandExecute(param As Object)
+        If Not ConfirmReplace() Then Return
+
         Dim dlg As New Microsoft.Win32.OpenFileDialog() With {
             .DefaultExt = SkinDefaultExtension,
             .Filter = SkinExtensionFilter,
@@ -98,19 +126,23 @@ Public Class SkinEditorControl
 
 
     ''' <summary>
-    ''' Check whether there is a skin to delete.
+    ''' Check whether there is a skin file or an edit to replace by the default skin.
     ''' </summary>
     Private Function SetDefaultCommandCanExecute(param As Object) As Boolean
         ' Protection for design mode
         Dim conf = InterfaceMapper.GetImplementation(Of IConfiguration)(True)
-        Return If(conf Is Nothing, False, Not String.IsNullOrEmpty(conf.CurrentSkinPath))
+        If conf Is Nothing Then Return False
+
+        Return CanSetDefaultSkin(conf.CurrentSkinPath, If(Skin?.HasUnsavedChanges, False))
     End Function
 
 
     ''' <summary>
-    ''' Clear skin setting, thereby setting default skin.
+    ''' Clear the skin setting, which loads the default skin, once the handlers of <see cref="SkinReplacing"/> let it go on.
     ''' </summary>
     Private Sub SetDefaultCommandExecute(param As Object)
+        If Not ConfirmReplace() Then Return
+
         mLastSkinFile = String.Empty
         InterfaceMapper.GetImplementation(Of IConfiguration).CurrentSkinPath = String.Empty
         SetDefaultSkinCommand.RaiseCanExecuteChanged()
@@ -119,7 +151,27 @@ Public Class SkinEditorControl
 #End Region
 
 
+#Region " Event listeners "
+
+    ''' <summary>
+    ''' The skin was edited, loaded or saved: "Set default skin" may have become possible or impossible.
+    ''' </summary>
+    Private Sub SkinUnsavedChangesHandler(sender As Object, args As PropertyChangedEventArgs)
+        SetDefaultSkinCommand.RaiseCanExecuteChanged()
+    End Sub
+
+#End Region
+
+
 #Region " API "
+
+    ''' <summary>
+    ''' Whether "Set default skin" has something to replace: a skin file, or edits of the default skin.
+    ''' </summary>
+    Public Shared Function CanSetDefaultSkin(currentSkinPath As String, hasUnsavedChanges As Boolean) As Boolean
+        Return Not String.IsNullOrEmpty(currentSkinPath) OrElse hasUnsavedChanges
+    End Function
+
 
     ''' <summary>
     ''' Ask for a file, save <paramref name="skin"/> to it and make that file the current skin.
@@ -210,6 +262,35 @@ Public Class SkinEditorControl
                                    TypeOf ex Is PathTooLongException
             Return False
         End Try
+    End Function
+
+
+    ''' <summary>
+    ''' Follow <see cref="SkinConfiguration.HasUnsavedChanges"/> of <paramref name="newSkin"/> instead of
+    ''' <paramref name="oldSkin"/>; weakly, since the skin outlives the editor.
+    ''' </summary>
+    Private Sub ListenToSkin(oldSkin As SkinConfiguration, newSkin As SkinConfiguration)
+        If oldSkin IsNot Nothing Then
+            PropertyChangedEventManager.RemoveHandler(oldSkin, AddressOf SkinUnsavedChangesHandler, NameOf(SkinConfiguration.HasUnsavedChanges))
+        End If
+
+        If newSkin IsNot Nothing Then
+            PropertyChangedEventManager.AddHandler(newSkin, AddressOf SkinUnsavedChangesHandler, NameOf(SkinConfiguration.HasUnsavedChanges))
+        End If
+
+        SetDefaultSkinCommand.RaiseCanExecuteChanged()
+    End Sub
+
+
+    ''' <summary>
+    ''' Raise <see cref="SkinReplacing"/>.
+    ''' </summary>
+    ''' <returns>False when a handler cancelled the replacement.</returns>
+    Private Function ConfirmReplace() As Boolean
+        Dim args As New CancelEventArgs()
+        RaiseEvent SkinReplacing(Me, args)
+
+        Return Not args.Cancel
     End Function
 
 #End Region

@@ -216,6 +216,8 @@ Partial Public Class SettingsWindow
         Dim wnd As New ChannelLinkEditorWindow() With {
             .Owner = Me,
             .Link = args.Link,
+            .LogicalChannel = args.LogicalChannel,
+            .PhysicalChannel = args.PhysicalChannel,
             .LinkEditorTemplate = args.Template,
             .DeleteLinkCommand = args.DeleteCommand
         }

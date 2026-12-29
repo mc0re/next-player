@@ -347,6 +347,7 @@
     <Compile Include="Audio tests\PlaylistLibraryShould.vb" />
     <Compile Include="AudioLib helpers\TestActionEffect.vb" />
     <Compile Include="Common tests\BucketListTest.vb" />
+    <Compile Include="Common tests\ChannelLinkTextTest.vb" />
     <Compile Include="Common tests\EnvironmentConfigurationTest.vb" />
     <Compile Include="Common tests\WorkerErrorTest.vb" />
     <Compile Include="Common tests\TestStorageItem.vb" />

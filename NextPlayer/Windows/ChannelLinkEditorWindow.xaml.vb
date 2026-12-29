@@ -43,6 +43,44 @@ Public Class ChannelLinkEditorWindow
 #End Region
 
 
+#Region " LogicalChannel dependency property "
+
+	Public Shared ReadOnly LogicalChannelProperty As DependencyProperty = DependencyProperty.Register(
+		NameOf(LogicalChannel), GetType(IChannel), GetType(ChannelLinkEditorWindow))
+
+
+	<Category("Common Properties"), Description("Logical channel of the link: number and description")>
+	Public Property LogicalChannel As IChannel
+		Get
+			Return CType(GetValue(LogicalChannelProperty), IChannel)
+		End Get
+		Set(value As IChannel)
+			SetValue(LogicalChannelProperty, value)
+		End Set
+	End Property
+
+#End Region
+
+
+#Region " PhysicalChannel dependency property "
+
+	Public Shared ReadOnly PhysicalChannelProperty As DependencyProperty = DependencyProperty.Register(
+		NameOf(PhysicalChannel), GetType(IChannel), GetType(ChannelLinkEditorWindow))
+
+
+	<Category("Common Properties"), Description("Physical channel of the link: number and description")>
+	Public Property PhysicalChannel As IChannel
+		Get
+			Return CType(GetValue(PhysicalChannelProperty), IChannel)
+		End Get
+		Set(value As IChannel)
+			SetValue(PhysicalChannelProperty, value)
+		End Set
+	End Property
+
+#End Region
+
+
 #Region " LinkEditorTemplate dependency property "
 
 	Public Shared ReadOnly LinkEditorTemplateProperty As DependencyProperty = DependencyProperty.Register(

@@ -7,6 +7,7 @@
 
     <res:ObjectToVisibilityConverter x:Key="ObjectToVisibilityConverter"/>
 	<res:BooleanToVisibilityConverter x:Key="BooleanToVisibleCollapsedConverter"/>
+    <res:ChannelLinkToolTipConverter x:Key="ChannelLinkToolTipConverter"/>
 
 
 	<!-- General styles -->
@@ -50,9 +51,23 @@
 	</ControlTemplate>
 	
 	
+    <!-- A cell's tool tip names the two channels and the link's state (the logical channel is the data of the row's
+         ItemsControl); read again whenever the pointer enters the cell: descriptions, volume and state may have
+         changed in the meantime -->
     <Style x:Key="ChannelLinkCellStyle" TargetType="{x:Type res:ChannelLinkCell}">
         <Setter Property="Template" Value="{StaticResource ChannelLinkCellTemplate}"/>
 		<Setter Property="Command" Value="{Binding ClickCommand, RelativeSource={RelativeSource Self}}"/>
+		<Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+		<Setter Property="ToolTip">
+			<Setter.Value>
+				<MultiBinding Converter="{StaticResource ChannelLinkToolTipConverter}">
+					<Binding Path="DataContext" RelativeSource="{RelativeSource AncestorType={x:Type ItemsControl}}"/>
+					<Binding/>
+					<Binding Path="Link" RelativeSource="{RelativeSource Self}"/>
+					<Binding Path="IsMouseOver" RelativeSource="{RelativeSource Self}"/>
+				</MultiBinding>
+			</Setter.Value>
+		</Setter>
 	</Style>
 	
 	

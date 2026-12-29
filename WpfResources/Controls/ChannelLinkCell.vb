@@ -14,6 +14,16 @@ Public Class ShowLinkEditorCommandArgs
 	Public Link As IChannelLink
 
 	''' <summary>
+	''' The logical channel of the link, for its number and description; Nothing when not found.
+	''' </summary>
+	Public LogicalChannel As IChannel
+
+	''' <summary>
+	''' The physical channel of the link.
+	''' </summary>
+	Public PhysicalChannel As IChannel
+
+	''' <summary>
 	''' Editing template (for specific parts).
 	''' If Nothing, the window shouldn't be shown -
 	''' the link should just be deleted.
@@ -218,6 +228,8 @@ Public Class ChannelLinkCell
 
 		Dim cparam As New ShowLinkEditorCommandArgs() With {
 			.Link = Link,
+			.LogicalChannel = FindLogicalChannel(),
+			.PhysicalChannel = TryCast(DataContext, IChannel),
 			.Template = editorTemplate,
 			.DeleteCommand = DeleteLinkCommand
 		}
@@ -261,6 +273,17 @@ Public Class ChannelLinkCell
 
 		Link = st.Links.GetLink(LogicalChannel, PhysicalChannel)
 	End Sub
+
+
+	''' <summary>
+	''' The logical channel of the cell's row, from the channels of the editor it is in.
+	''' </summary>
+	Private Function FindLogicalChannel() As IChannel
+		Dim editor = FindVisualParent(Of ChannelEditorControlBase)(Me)
+		If editor?.LogicalChannels Is Nothing Then Return Nothing
+
+		Return editor.LogicalChannels.OfType(Of IChannel)().FirstOrDefault(Function(c) c.Channel = LogicalChannel)
+	End Function
 
 #End Region
 

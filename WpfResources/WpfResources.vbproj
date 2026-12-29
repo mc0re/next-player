@@ -181,6 +181,8 @@
     <Compile Include="Value converters\BooleanToWrapConverter.vb" />
     <Compile Include="Value converters\BrushToStringConverter.vb" />
     <Compile Include="Value converters\CapsCentringConverter.vb" />
+    <Compile Include="Value converters\ChannelLinkToolTipConverter.vb" />
+    <Compile Include="Value converters\ChannelTextConverter.vb" />
     <Compile Include="Value converters\ClipRectConverter.vb" />
     <Compile Include="Value converters\ColorsAlikeConverter.vb" />
     <Compile Include="Value converters\ColorChangerConverter.vb" />

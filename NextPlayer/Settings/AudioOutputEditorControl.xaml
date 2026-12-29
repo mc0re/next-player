@@ -280,10 +280,6 @@
         <Border Style="{StaticResource CellBorderStyle}"
 				Opacity="{Binding Volume}">
 
-			<Border.ToolTip>
-				<ToolTip Content="{Binding Volume}" ContentStringFormat="{}{0:p0}"/>
-			</Border.ToolTip>
-
             <Image Stretch="Fill">
                 <Image.Source>
                     <DrawingImage>

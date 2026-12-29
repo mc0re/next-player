@@ -3,6 +3,7 @@ Imports System.Text
 Imports System.Text.RegularExpressions
 Imports System.Windows.Markup
 Imports System.Windows.Media
+Imports NextPlayer
 Imports WpfResources
 
 
@@ -251,6 +252,44 @@ Public Class SkinConfigurationTest
 
         For Each pi In GetType(SkinConfiguration).GetProperties().Where(Function(p) p.CanWrite AndAlso p.GetIndexParameters().Length = 0)
             Assert.AreEqual(pi.GetValue(dark), pi.GetValue(fresh), pi.Name)
+        Next
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DefaultSkin_Embedded_EqualsDarkSkinFile()
+        Using strm = DefaultSkin.Open()
+            Assert.IsNotNull(strm)
+
+            Using reader As New StreamReader(strm)
+                Dim text = reader.ReadToEnd()
+
+                Assert.AreEqual(File.ReadAllText(SkinFilePath("DarkSkin")), text)
+            End Using
+        End Using
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DefaultSkin_Loaded_EverySettingEqualsNewSkin()
+        Dim skin As New SkinConfiguration()
+        skin.MainFontSize = 20
+        skin.GraphicsFrameColor = Color.FromRgb(1, 2, 3)
+        Dim expected As New SkinConfiguration()
+        Dim ignored As IList(Of String)
+
+        Using strm = DefaultSkin.Open()
+            ignored = skin.Load(strm)
+        End Using
+
+        Assert.AreEqual(0, ignored.Count)
+        Assert.IsFalse(skin.HasUnsavedChanges)
+
+        Dim properties = GetType(SkinConfiguration).GetProperties().Where(Function(p) p.CanWrite AndAlso p.GetIndexParameters().Length = 0).ToList()
+        Assert.AreEqual(63, properties.Count)
+
+        For Each pi In properties
+            Assert.AreEqual(pi.GetValue(expected), pi.GetValue(skin), pi.Name)
         Next
     End Sub
 

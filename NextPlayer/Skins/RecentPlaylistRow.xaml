@@ -1,0 +1,255 @@
+﻿<ResourceDictionary
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:res="http://nextplayer.nikitins.dk/Resources">
+
+	<res:MiddleTrimmedPathConverter x:Key="MiddleTrimmedPathConverter"/>
+
+
+	<!-- The row part of a recent playlist row: transparent, the row's template draws its looks -->
+	<ControlTemplate x:Key="RecentPlaylistRowPartTemplate" TargetType="{x:Type Button}">
+		<Border Background="Transparent"/>
+	</ControlTemplate>
+
+
+	<!-- A row of the recent playlists flyout: a mark (the open playlist, a file not found, an image) or the spoken
+	     number, the name, the folder below it (shortened in the middle), then the pin switch and "remove". The row
+	     under the pointer or the keyboard cursor has the look of the selected playlist row, both lines at full
+	     strength; its frame moves to a ring around the pin or "remove" under the pointer or the cursor. A row that
+	     cannot be loaded (the open playlist, a file not found) never takes that look. -->
+	<ControlTemplate x:Key="RecentPlaylistRowTemplate" TargetType="{x:Type res:RecentPlaylistRow}">
+		<Grid x:Name="RowGrid" Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
+			<Grid Margin="{TemplateBinding Padding}">
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="28"/>
+					<ColumnDefinition Width="*"/>
+					<ColumnDefinition Width="Auto"/>
+					<ColumnDefinition Width="Auto"/>
+					<ColumnDefinition Width="Auto"/>
+				</Grid.ColumnDefinitions>
+
+				<Button x:Name="PART_Row" Grid.ColumnSpan="3" Template="{StaticResource RecentPlaylistRowPartTemplate}"
+						Focusable="False"
+						Command="{TemplateBinding Command}"
+						CommandParameter="{TemplateBinding CommandParameter}"
+						AutomationProperties.Name="{TemplateBinding Text}"
+						AutomationProperties.AutomationId="{TemplateBinding ItemId}"
+						AutomationProperties.HelpText="{Binding ToolTip, RelativeSource={RelativeSource TemplatedParent}}"/>
+
+				<!-- The texts lie over the row part: a row that cannot be pressed keeps their colours -->
+				<Grid Grid.ColumnSpan="2" Margin="0,3" VerticalAlignment="Center" IsHitTestVisible="False">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="28"/>
+						<ColumnDefinition Width="*"/>
+					</Grid.ColumnDefinitions>
+					<Grid.RowDefinitions>
+						<RowDefinition Height="Auto"/>
+						<RowDefinition Height="Auto"/>
+					</Grid.RowDefinitions>
+
+					<TextBlock x:Name="NumberText"
+							   Style="{DynamicResource MainTextStyle}" Opacity="{StaticResource SecondaryTextOpacity}"
+							   HorizontalAlignment="Center" VerticalAlignment="Center"
+							   Text="{Binding Number, RelativeSource={RelativeSource TemplatedParent}}">
+
+						<TextBlock.LayoutTransform>
+							<ScaleTransform ScaleX="0.85" ScaleY="0.85"/>
+						</TextBlock.LayoutTransform>
+					</TextBlock>
+
+					<Image x:Name="MarkImage" Width="16" Height="16"
+						   HorizontalAlignment="Center" VerticalAlignment="Center"
+						   Source="{TemplateBinding Image}"/>
+
+					<TextBlock x:Name="NameText" Grid.Column="1"
+							   Style="{DynamicResource MainTextStyle}" TextTrimming="CharacterEllipsis"
+							   Text="{TemplateBinding Text}"/>
+
+					<Border x:Name="DetailBox" Grid.Row="1" Grid.Column="1">
+						<TextBlock x:Name="DetailText"
+								   Style="{DynamicResource MainTextStyle}" Opacity="{StaticResource SecondaryTextOpacity}"
+								   TextTrimming="CharacterEllipsis">
+
+							<!-- Measured again when the width, the prefix ("Not found: ") or the font changes -->
+							<TextBlock.Text>
+								<MultiBinding Converter="{StaticResource MiddleTrimmedPathConverter}">
+									<Binding Path="Detail" RelativeSource="{RelativeSource TemplatedParent}"/>
+									<Binding Path="ActualWidth" ElementName="DetailBox"/>
+									<Binding RelativeSource="{RelativeSource Self}"/>
+									<Binding Path="Tag" RelativeSource="{RelativeSource Self}"/>
+									<Binding Path="FontSize" RelativeSource="{RelativeSource Self}"/>
+									<Binding Path="FontWeight" RelativeSource="{RelativeSource Self}"/>
+									<Binding Path="FontStyle" RelativeSource="{RelativeSource Self}"/>
+								</MultiBinding>
+							</TextBlock.Text>
+						</TextBlock>
+					</Border>
+				</Grid>
+
+				<TextBlock x:Name="KeyText" Grid.Column="2" Margin="4,0,6,0"
+						   Style="{DynamicResource MainTextStyle}" VerticalAlignment="Center"
+						   IsHitTestVisible="False"
+						   Text="{TemplateBinding KeyText}"/>
+
+				<Border x:Name="PinRing" Grid.Column="3" Width="36" Height="36"
+						BorderThickness="2" BorderBrush="{DynamicResource SelectedFrameBrush}"
+						IsHitTestVisible="False" Visibility="Hidden"/>
+
+				<ToggleButton x:Name="PART_Pin" Grid.Column="3"
+							  Style="{DynamicResource ToggleImageSettingButtonStyle}"
+							  Margin="0" Padding="6" VerticalAlignment="Center"
+							  Focusable="False"
+							  Content="{DynamicResource PinImage}"
+							  IsChecked="{Binding IsPinned, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}"
+							  Command="{TemplateBinding PinCommand}"
+							  CommandParameter="{TemplateBinding CommandParameter}"
+							  ToolTipService.ShowOnDisabled="True" ToolTip="Keep in the list"
+							  AutomationProperties.Name="Keep in the list"
+							  AutomationProperties.AutomationId="{Binding ItemId, RelativeSource={RelativeSource TemplatedParent}, StringFormat={}{0}Pin}"/>
+
+				<Border x:Name="RemoveRing" Grid.Column="4" Width="36" Height="36"
+						BorderThickness="2" BorderBrush="{DynamicResource SelectedFrameBrush}"
+						IsHitTestVisible="False" Visibility="Hidden"/>
+
+				<Button x:Name="PART_Remove" Grid.Column="4"
+						Style="{DynamicResource SquareImageButtonStyle}"
+						Height="32" Margin="0" Padding="4" VerticalAlignment="Center"
+						Focusable="False"
+						Content="{DynamicResource ClearImage}"
+						Command="{TemplateBinding RemoveCommand}"
+						CommandParameter="{TemplateBinding CommandParameter}"
+						ToolTipService.ShowOnDisabled="True" ToolTip="Remove from recent playlists"
+						AutomationProperties.Name="Remove from recent playlists"
+						AutomationProperties.AutomationId="{Binding ItemId, RelativeSource={RelativeSource TemplatedParent}, StringFormat={}{0}Remove}"/>
+			</Grid>
+
+			<Border x:Name="RowFrame"
+					IsHitTestVisible="False" Visibility="Hidden"
+					BorderBrush="{DynamicResource SelectedFrameBrush}"
+					BorderThickness="{res:SkinBinding NextBorder, ConverterType={x:Type res:ThicknessValueConverter}}"/>
+		</Grid>
+
+		<ControlTemplate.Triggers>
+			<!-- What the row shows -->
+			<Trigger Property="Number" Value="0">
+				<Setter TargetName="NumberText" Property="Visibility" Value="Collapsed"/>
+			</Trigger>
+			<Trigger Property="Detail" Value="{x:Null}">
+				<Setter TargetName="DetailBox" Property="Visibility" Value="Collapsed"/>
+			</Trigger>
+			<Trigger Property="PinCommand" Value="{x:Null}">
+				<Setter TargetName="PART_Pin" Property="Visibility" Value="Collapsed"/>
+				<Setter TargetName="PinRing" Property="Visibility" Value="Collapsed"/>
+			</Trigger>
+			<Trigger Property="RemoveCommand" Value="{x:Null}">
+				<Setter TargetName="PART_Remove" Property="Visibility" Value="Collapsed"/>
+				<Setter TargetName="RemoveRing" Property="Visibility" Value="Collapsed"/>
+			</Trigger>
+
+			<!-- The open playlist: a check mark, cannot be removed -->
+			<Trigger Property="IsCurrent" Value="True">
+				<Setter TargetName="MarkImage" Property="Source" Value="{DynamicResource CheckMarkImage}"/>
+				<Setter TargetName="NumberText" Property="Visibility" Value="Collapsed"/>
+				<Setter TargetName="PART_Remove" Property="Visibility" Value="Hidden"/>
+			</Trigger>
+
+			<!-- A file not found: warning mark, grey, "Not found:", cannot be loaded -->
+			<Trigger Property="IsAvailable" Value="False">
+				<Setter TargetName="MarkImage" Property="Source" Value="{DynamicResource EffectTargetsWarningImage}"/>
+				<Setter TargetName="NumberText" Property="Visibility" Value="Collapsed"/>
+				<Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource DisabledTextBrush}"/>
+				<Setter TargetName="DetailText" Property="Foreground" Value="{DynamicResource DisabledTextBrush}"/>
+				<Setter TargetName="DetailText" Property="Opacity" Value="1"/>
+				<Setter TargetName="DetailText" Property="Tag" Value="Not found: "/>
+				<Setter TargetName="PART_Row" Property="IsEnabled" Value="False"/>
+			</Trigger>
+
+			<!-- A pin that is off is faint until the row is under the pointer or the cursor -->
+			<MultiTrigger>
+				<MultiTrigger.Conditions>
+					<Condition Property="IsPinned" Value="False"/>
+					<Condition Property="HasCursor" Value="False"/>
+					<Condition SourceName="RowGrid" Property="IsMouseOver" Value="False"/>
+				</MultiTrigger.Conditions>
+
+				<Setter TargetName="PART_Pin" Property="Opacity" Value="{StaticResource MouseOverOffOpacity}"/>
+			</MultiTrigger>
+
+			<!-- Under the pointer: the selected look, the frame around the part under the pointer -->
+			<MultiTrigger>
+				<MultiTrigger.Conditions>
+					<Condition SourceName="RowGrid" Property="IsMouseOver" Value="True"/>
+					<Condition SourceName="PART_Row" Property="IsEnabled" Value="True"/>
+				</MultiTrigger.Conditions>
+
+				<Setter TargetName="RowGrid" Property="Background" Value="{DynamicResource SelectedBackgroundBrush}"/>
+				<Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter TargetName="DetailText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter TargetName="DetailText" Property="Opacity" Value="1"/>
+				<Setter TargetName="NumberText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter TargetName="NumberText" Property="Opacity" Value="1"/>
+				<Setter TargetName="KeyText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+			</MultiTrigger>
+			<Trigger SourceName="PART_Row" Property="IsMouseOver" Value="True">
+				<Setter TargetName="RowFrame" Property="Visibility" Value="Visible"/>
+			</Trigger>
+			<MultiTrigger>
+				<MultiTrigger.Conditions>
+					<Condition SourceName="PART_Pin" Property="IsMouseOver" Value="True"/>
+					<Condition SourceName="PART_Pin" Property="IsEnabled" Value="True"/>
+				</MultiTrigger.Conditions>
+
+				<Setter TargetName="PinRing" Property="Visibility" Value="Visible"/>
+			</MultiTrigger>
+			<MultiTrigger>
+				<MultiTrigger.Conditions>
+					<Condition SourceName="PART_Remove" Property="IsMouseOver" Value="True"/>
+					<Condition SourceName="PART_Remove" Property="IsEnabled" Value="True"/>
+				</MultiTrigger.Conditions>
+
+				<Setter TargetName="RemoveRing" Property="Visibility" Value="Visible"/>
+			</MultiTrigger>
+
+			<!-- The keyboard cursor: the same looks -->
+			<MultiTrigger>
+				<MultiTrigger.Conditions>
+					<Condition Property="CursorColumn" Value="0"/>
+					<Condition SourceName="PART_Row" Property="IsEnabled" Value="True"/>
+				</MultiTrigger.Conditions>
+
+				<Setter TargetName="RowFrame" Property="Visibility" Value="Visible"/>
+			</MultiTrigger>
+			<Trigger Property="CursorColumn" Value="1">
+				<Setter TargetName="PinRing" Property="Visibility" Value="Visible"/>
+			</Trigger>
+			<Trigger Property="CursorColumn" Value="2">
+				<Setter TargetName="RemoveRing" Property="Visibility" Value="Visible"/>
+			</Trigger>
+			<MultiTrigger>
+				<MultiTrigger.Conditions>
+					<Condition Property="HasCursor" Value="True"/>
+					<Condition SourceName="PART_Row" Property="IsEnabled" Value="True"/>
+				</MultiTrigger.Conditions>
+
+				<Setter TargetName="RowGrid" Property="Background" Value="{DynamicResource SelectedBackgroundBrush}"/>
+				<Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter TargetName="DetailText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter TargetName="DetailText" Property="Opacity" Value="1"/>
+				<Setter TargetName="NumberText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+				<Setter TargetName="NumberText" Property="Opacity" Value="1"/>
+				<Setter TargetName="KeyText" Property="Foreground" Value="{DynamicResource SelectedForegroundBrush}"/>
+			</MultiTrigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
+	<Style x:Key="RecentPlaylistRowStyle" TargetType="{x:Type res:RecentPlaylistRow}">
+		<Setter Property="Template" Value="{DynamicResource RecentPlaylistRowTemplate}"/>
+		<Setter Property="Background" Value="{DynamicResource BackgroundBrush}"/>
+		<Setter Property="MinHeight" Value="44"/>
+		<Setter Property="Padding" Value="0,0,3,0"/>
+		<Setter Property="Focusable" Value="False"/>
+		<Setter Property="IsTabStop" Value="False"/>
+	</Style>
+
+</ResourceDictionary>

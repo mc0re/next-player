@@ -103,6 +103,26 @@
 											Content="min"/>
                         </Grid>
 
+                        <Grid Style="{DynamicResource SettingRowStyle}"
+							  ToolTip="How many recent playlists are kept in the list of &quot;Load a playlist&quot;; pinned ones are not counted">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"
+											Text="Recent playlists kept"/>
+
+                            <xctk:IntegerUpDown Grid.Column="1" Style="{DynamicResource IntegerUpDownStyle}" VerticalAlignment="Center"
+													Minimum="{x:Static local:RecentPlaylists.MinimumLimit}" Maximum="{x:Static local:RecentPlaylists.MaximumLimit}"
+													AutomationProperties.Name="Recent playlists kept"
+													Value="{res:ConfigBinding RecentPlaylistCount}"/>
+
+                            <!-- No unit: the empty cell keeps the field in line with the other number fields -->
+                            <ContentControl Grid.Column="2" Style="{DynamicResource NumberUnitStyle}"/>
+                        </Grid>
+
                         <res:EnvironmentSelector Style="{DynamicResource EnvironmentSelectorStyle}" Padding="2,4">
                             <StackPanel>
 								<CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"

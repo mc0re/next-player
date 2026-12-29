@@ -5,4 +5,5 @@
 - Test files that use `NextPlayer` types need `Imports NextPlayer`; `IAudioChannelStorage` needs `Imports AudioChannelLibrary`.
 - `System.Configuration.ConfigurationManager` must be written in full (clash with `NextPlayer.ConfigurationManager`).
 - Recent playlists tests: `TestRecentPlaylistStore` (Utility) is the in-memory store; `TestSynchronizationContext` (AudioLib helpers) queues posts until `RunAll()`.
+- `AppConfiguration` cannot be touched from PlayerTests, not even a Shared method: its static `Instance` loads the app.config environment section (NullReferenceException in `LoadSettings`, TypeInitializationException). Anything a test needs must live outside that class.
 - `player.ps1 build` then `test "<filter>"` with `|` between `FullyQualifiedName~X` terms works; ~10 s each when only tests changed.

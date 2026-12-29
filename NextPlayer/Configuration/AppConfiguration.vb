@@ -1123,14 +1123,13 @@ Public Class AppConfiguration
 #Region " Skin utilities "
 
     ''' <summary>
-    ''' Load the skin file named in the settings; without one, or when the file cannot be opened, the built-in default
-    ''' skin.
+    ''' Load the skin file named in the settings; without one, or when the file cannot be opened, the default skin.
     ''' </summary>
     Public Sub LoadSkinFromAppConfig()
         Dim path = My.Settings.CurrentSkin
 
         If String.IsNullOrWhiteSpace(path) OrElse Not File.Exists(path) Then
-            Skin.LoadDefault()
+            LoadDefaultSkin()
             Return
         End If
 
@@ -1142,11 +1141,34 @@ Public Class AppConfiguration
             End Using
 
         Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
-            Skin.LoadDefault()
+            LoadDefaultSkin()
             InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError("Skin: ""{0}"" cannot be read, the default skin is used. {1}", path, ex.Message)
             Return
         End Try
 
+        LogIgnoredSkinSettings(ignored)
+    End Sub
+
+
+    ''' <summary>
+    ''' Load the default skin embedded in the application; the built-in values when it cannot be read.
+    ''' </summary>
+    Private Sub LoadDefaultSkin()
+        Dim skinStream = DefaultSkin.Open()
+
+        If skinStream Is Nothing Then
+            Skin.LoadDefault()
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError("Skin: the default skin is missing in the application, the built-in colours are used.")
+            Return
+        End If
+
+        Using skinStream
+            LogIgnoredSkinSettings(Skin.Load(skinStream))
+        End Using
+    End Sub
+
+
+    Private Shared Sub LogIgnoredSkinSettings(ignored As IEnumerable(Of String))
         For Each name In ignored
             InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError("Skin: setting ""{0}"" not known or not readable, ignored.", name)
         Next

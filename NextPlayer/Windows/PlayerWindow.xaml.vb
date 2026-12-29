@@ -1584,6 +1584,14 @@ Class PlayerWindow
         UpdateAddMark()
     End Sub
 
+
+    ''' <summary>
+    ''' Ctrl+Shift+O or the voice command: the recent playlists open for the keyboard.
+    ''' </summary>
+    Private Sub RecentPlaylistsShowRequestedHandler(sender As Object, args As EventArgs) Handles Me.RecentPlaylistsShowRequested
+        LoadPlaylistButton.OpenFlyout(True)
+    End Sub
+
 #End Region
 
 

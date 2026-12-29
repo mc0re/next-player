@@ -761,7 +761,13 @@
   the last clipping read; `GetClipSourceNames` (timer thread) gives the names.
 - `NextPlayer\bin\Debug` locked by the user's own player: build and test in a detached scratch worktree with the
   working tree's changed files copied in (`git worktree add --detach`, `packages` junction, `MSBuild -t:restore`, then
-  the worktree's own `player.ps1 build` / `test`); remove the junction (`cmd /c rmdir`) before `git worktree remove`.
+  the worktree's own `player.ps1 build` / `test`); check out the repository's HEAD there before each copy (after a
+  commit it is stale); remove the junction (`cmd /c rmdir`) before `git worktree remove`.
+- Voice feedback channel and voice are general user settings (`My.Settings.VoiceControlFeedbackChannel` / `...Voice`,
+  `IsVoiceFeedbackGeneral` False = settings of an older player: `LoadSettings` takes the current environment's values
+  once, `VoiceFeedbackMigration.FindSource`). `EnvironmentConfigurationElement` keeps both attributes (an unknown
+  attribute throws) and gets the general values written into every environment, for an older player.
+  `IsVoiceControlEnabled` stays per environment.
 - Any `Shared` access to `AppConfiguration` in a test runs its static initializer, which fails outside the app
   (`TypeInitializationException` in `LoadSettings`): test settings through `MySettings` attributes instead.
 - The "Cache size" of the message list = file cache + waveform samples + figures; the file cache is filled only as a

@@ -71,6 +71,11 @@ Public Class EnvironmentConfigurationElement
 
 #Region " VoiceControlFeedbackChannel property "
 
+	''' <summary>
+	''' Read only from settings of an older player, which kept the voice feedback per environment
+	''' (<see cref="VoiceFeedbackMigration"/>); written with the general value, so that an older player finds it in every
+	''' environment.
+	''' </summary>
 	<ConfigurationProperty(NameOf(VoiceControlFeedbackChannel))>
 	Public Property VoiceControlFeedbackChannel As Integer
 		Get
@@ -86,6 +91,11 @@ Public Class EnvironmentConfigurationElement
 
 #Region " VoiceControlFeedbackVoice property "
 
+	''' <summary>
+	''' Read only from settings of an older player, which kept the voice feedback per environment
+	''' (<see cref="VoiceFeedbackMigration"/>); written with the general value, so that an older player finds it in every
+	''' environment.
+	''' </summary>
 	<ConfigurationProperty(NameOf(VoiceControlFeedbackVoice))>
 	Public Property VoiceControlFeedbackVoice As String
 		Get

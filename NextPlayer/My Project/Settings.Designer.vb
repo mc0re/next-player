@@ -483,6 +483,42 @@ Partial Friend NotInheritable Class MySettings
             Me("ShowStartWaitMilliseconds") = value
         End Set
     End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("0")>  _
+    Public Property VoiceControlFeedbackChannel() As Integer
+        Get
+            Return CType(Me("VoiceControlFeedbackChannel"),Integer)
+        End Get
+        Set
+            Me("VoiceControlFeedbackChannel") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("")>  _
+    Public Property VoiceControlFeedbackVoice() As String
+        Get
+            Return CType(Me("VoiceControlFeedbackVoice"),String)
+        End Get
+        Set
+            Me("VoiceControlFeedbackVoice") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("False")>  _
+    Public Property IsVoiceFeedbackGeneral() As Boolean
+        Get
+            Return CType(Me("IsVoiceFeedbackGeneral"),Boolean)
+        End Get
+        Set
+            Me("IsVoiceFeedbackGeneral") = value
+        End Set
+    End Property
 End Class
 
 Namespace My

@@ -473,6 +473,7 @@
     <Compile Include="Audio tests\SincResamplerTest.vb" />
     <Compile Include="Audio tests\NAudioPlayerOutputTest.vb" />
     <Compile Include="Audio tests\AudioFileFormatTest.vb" />
+    <Compile Include="Common tests\VoiceFeedbackSettingsTest.vb" />
     <Compile Include="Audio tests\ClippedOutputTest.vb" />
     <Compile Include="Audio tests\PlaylistCachesTest.vb" />
     <Compile Include="Audio tests\OutputDeviceHostTest.vb" />

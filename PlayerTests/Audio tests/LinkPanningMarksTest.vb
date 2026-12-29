@@ -180,6 +180,47 @@ Public Class LinkPanningMarksTest
         Assert.IsNull(BalanceControl.GetMarkOffsets({0.0}, 1, 1, 200))
     End Sub
 
+
+    <TestMethod>
+    <DataRow(0.0, 200.0, 3.0, 3.0)>
+    <DataRow(1.0, 200.0, 3.0, 197.0)>
+    <DataRow(0.5, 200.0, 3.0, 100.0)>
+    <DataRow(0.0, 200.0, 0.0, 0.0)>
+    <DataRow(1.0, 200.0, 0.0, 200.0)>
+    <DataRow(0.5, 4.0, 3.0, 3.0)>
+    Public Sub PositionedRangeBase_GetIndicatorWidth_Ok(relPos As Double, trackLength As Double, inset As Double,
+                                                        expected As Double)
+        Assert.AreEqual(expected, PositionedRangeBase.GetIndicatorWidth(relPos, trackLength, inset), 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(3.0, 200.0, 3.0, 0.0)>
+    <DataRow(197.0, 200.0, 3.0, 1.0)>
+    <DataRow(100.0, 200.0, 3.0, 0.5)>
+    <DataRow(0.0, 200.0, 3.0, 0.0)>
+    <DataRow(200.0, 200.0, 3.0, 1.0)>
+    <DataRow(50.0, 200.0, 0.0, 0.25)>
+    <DataRow(210.0, 200.0, 0.0, 1.05)>
+    <DataRow(10.0, 6.0, 3.0, 0.0)>
+    Public Sub PositionedRangeBase_GetRelativePosition_Ok(coord As Double, trackLength As Double, inset As Double,
+                                                          expected As Double)
+        Assert.AreEqual(expected, PositionedRangeBase.GetRelativePosition(coord, trackLength, inset), 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub BalanceControl_GetMarkOffsets_Inset_ThumbCentres()
+        Dim actual = BalanceControl.GetMarkOffsets({-1.0, 0.0, 1.0}, -1, 1, 200, BalanceControl.ThumbHalfWidth)
+        Dim expected = {3.0, 100.0, 197.0}
+
+        Assert.AreEqual(expected.Length, actual.Count)
+
+        For idx = 0 To expected.Length - 1
+            Assert.AreEqual(expected(idx), actual(idx), 0.0001)
+        Next
+    End Sub
+
 #End Region
 
 End Class

@@ -256,11 +256,22 @@ Public MustInherit Class PositionedRangeBase
 
 #Region " ValueChanged handler "
 
+    ''' <summary>
+    ''' How far inside the track's ends the indicator's end travels, so that a thumb drawn around it stays on the track;
+    ''' 0 by default.
+    ''' </summary>
+    Protected Overridable ReadOnly Property IndicatorInset As Double
+        Get
+            Return 0
+        End Get
+    End Property
+
+
     Private Sub ValueChangedHandler() Handles Me.ValueChanged, Me.SizeChanged
         If mIndicator Is Nothing OrElse mTrack Is Nothing Then Return
 
         Dim relPos = (Value - Minimum) / (Maximum - Minimum)
-        mIndicator.Width = relPos * mTrack.ActualWidth
+        mIndicator.Width = GetIndicatorWidth(relPos, mTrack.ActualWidth, IndicatorInset)
     End Sub
 
 
@@ -274,6 +285,33 @@ Public MustInherit Class PositionedRangeBase
         MyBase.OnMaximumChanged(oldMaximum, newMaximum)
         ValueChangedHandler()
     End Sub
+
+#End Region
+
+
+#Region " API "
+
+    ''' <summary>
+    ''' The width of the indicator part for a value at the relative position (0 to 1) on a track of the given length.
+    ''' </summary>
+    ''' <param name="inset">How far inside the track's ends the indicator's end travels</param>
+    Public Shared Function GetIndicatorWidth(relPos As Double, trackLength As Double, inset As Double) As Double
+        Return inset + relPos * Math.Max(0, trackLength - 2 * inset)
+    End Function
+
+
+    ''' <summary>
+    ''' The relative position (0 to 1) of a point on a track of the given length; with an inset, limited to 0 to 1.
+    ''' </summary>
+    ''' <param name="inset">How far inside the track's ends the indicator's end travels</param>
+    Public Shared Function GetRelativePosition(coord As Double, trackLength As Double, inset As Double) As Double
+        Dim travel = trackLength - 2 * inset
+        If travel <= 0 Then Return 0
+
+        Dim relPos = (coord - inset) / travel
+
+        Return If(inset > 0, Math.Max(0, Math.Min(1, relPos)), relPos)
+    End Function
 
 #End Region
 
@@ -400,7 +438,7 @@ Public MustInherit Class PositionedRangeBase
         Dim maxCoord = If(Orientation = Controls.Orientation.Horizontal, mTrack.ActualWidth, mTrack.ActualHeight)
         If maxCoord = 0 Then Return 0
 
-        Dim relCoord = hitCoord / maxCoord
+        Dim relCoord = GetRelativePosition(hitCoord, maxCoord, IndicatorInset)
 
         Return (Maximum - Minimum) * relCoord + Minimum
     End Function

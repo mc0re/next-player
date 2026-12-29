@@ -9,6 +9,17 @@
 Public Class BalanceControl
     Inherits PositionedRangeBase
 
+#Region " Constants "
+
+    ''' <summary>
+    ''' Half the width of the thumb (the 3 DIP halves of <c>BalanceIndicatorLeft</c> / <c>BalanceIndicatorRight</c>):
+    ''' its centre stays this far inside the track's ends.
+    ''' </summary>
+    Public Const ThumbHalfWidth As Double = 3
+
+#End Region
+
+
 #Region " Fields "
 
     ''' <summary>
@@ -80,6 +91,13 @@ Public Class BalanceControl
 
 #Region " Overrides "
 
+    Protected Overrides ReadOnly Property IndicatorInset As Double
+        Get
+            Return ThumbHalfWidth
+        End Get
+    End Property
+
+
     Protected Overrides Sub ProgressValueChanged(progress As Double)
         Dim bnd = GetBindingExpression(ValueProperty)
         progress = Math.Round(RangeLimitConverter.Limit(progress, Minimum, Maximum), 2)
@@ -115,13 +133,13 @@ Public Class BalanceControl
 #Region " API "
 
     ''' <summary>
-    ''' The distances of the given values from the left end of a track of the given width, as the indicator places a value;
-    ''' Nothing when there are no values or the range is empty.
+    ''' The distances of the given values from the left end of a track of the given width, where the thumb's centre stands
+    ''' for each value; Nothing when there are no values or the range is empty.
     ''' </summary>
-    Public Shared Function GetMarkOffsets(positions As IList(Of Double), minimum As Double, maximum As Double, width As Double) As IList(Of Double)
+    Public Shared Function GetMarkOffsets(positions As IList(Of Double), minimum As Double, maximum As Double, width As Double, Optional inset As Double = 0) As IList(Of Double)
         If positions Is Nothing OrElse maximum <= minimum Then Return Nothing
 
-        Return positions.Select(Function(p) (p - minimum) / (maximum - minimum) * width).ToArray()
+        Return positions.Select(Function(p) GetIndicatorWidth((p - minimum) / (maximum - minimum), width, inset)).ToArray()
     End Function
 
 #End Region
@@ -130,7 +148,7 @@ Public Class BalanceControl
 #Region " Utility "
 
     Private Sub UpdateChannelMarks() Handles Me.SizeChanged
-        ChannelMarkOffsets = If(mTrack Is Nothing, Nothing, GetMarkOffsets(ChannelPositions, Minimum, Maximum, mTrack.ActualWidth))
+        ChannelMarkOffsets = If(mTrack Is Nothing, Nothing, GetMarkOffsets(ChannelPositions, Minimum, Maximum, mTrack.ActualWidth, ThumbHalfWidth))
     End Sub
 
 #End Region

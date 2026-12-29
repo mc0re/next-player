@@ -1,4 +1,5 @@
 ﻿Imports System.ComponentModel
+Imports System.Threading
 Imports System.Windows
 Imports Common
 Imports NAudio.Wave
@@ -37,18 +38,49 @@ Public Class WaveOutAudioInterface
 
             SetField(mDeviceNumber, value, Function() DeviceNumber)
             Channels = GetDeviceChannels(value, Channels)
+            DeviceName = GetDeviceName(value, DeviceName)
         End Set
     End Property
 
 #End Region
 
 
-#Region " DeviceList read-only notifying property "
+#Region " DeviceName notifying property "
+
+    Private mDeviceName As String
+
 
     ''' <summary>
-    ''' List of WaveOut devices.
+    ''' The name of the device at <see cref="DeviceNumber"/> when it was chosen; Nothing for the default device.
     ''' </summary>
-    Private Shared sDeviceList As BindingList(Of WaveOutInterfaceInfo)
+    ''' <remarks>
+    ''' Set with the number; the saved name follows the number in the file, so a load keeps it.
+    ''' <see cref="CheckDevice"/> finds the device by it when the numbers have shifted.
+    ''' </remarks>
+    Public Property DeviceName As String
+        Get
+            Return mDeviceName
+        End Get
+        Set(value As String)
+            SetField(mDeviceName, value, Function() DeviceName)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " DeviceList read-only property "
+
+    ''' <summary>
+    ''' List of WaveOut devices; updated on the UI thread.
+    ''' </summary>
+    Private Shared ReadOnly sDeviceList As New BindingList(Of WaveOutInterfaceInfo)()
+
+
+    ''' <summary>
+    ''' 1 while an update of <see cref="sDeviceList"/> is queued and has not started.
+    ''' </summary>
+    Private Shared sIsUpdateQueued As Integer
 
 
     ' ReSharper disable once MemberCanBeMadeStatic.Global
@@ -101,26 +133,117 @@ Public Class WaveOutAudioInterface
         Return EndpointLookup.FindWaveOutEndpointId(DeviceNumber)
     End Function
 
+
+    ''' <summary>
+    ''' Follow the device by its name when its number has changed; report it once when no device has the name.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread. A missing device keeps the number: the device at it, if any, plays.</remarks>
+    Public Overrides Function CheckDevice() As String
+        If DeviceNumber < 0 OrElse String.IsNullOrEmpty(DeviceName) Then Return Nothing
+
+        Dim names = ReadDeviceNames()
+        Dim found = FindDevice(DeviceNumber, DeviceName, names)
+
+        If found.HasValue Then
+            DeviceNumber = found.Value
+            mReportedProblem = Nothing
+            Return Nothing
+        End If
+
+        Dim problem = If(DeviceNumber < names.Count,
+            $"Wave Out device '{DeviceName}' is not present; device {DeviceNumber} '{names(DeviceNumber)}' plays instead.",
+            $"Wave Out device '{DeviceName}' is not present.")
+        If problem = mReportedProblem Then Return Nothing
+
+        mReportedProblem = problem
+        Return problem
+    End Function
+
 #End Region
 
 
 #Region " Utility "
 
     ''' <summary>
+    ''' The problem <see cref="CheckDevice"/> reported last.
+    ''' </summary>
+    <NonSerialized>
+    Private mReportedProblem As String
+
+
+    ''' <summary>
+    ''' The number of the device with the given name: the saved number when its device has the name, else the first one
+    ''' with it.
+    ''' </summary>
+    ''' <param name="names">The names of the present devices by number (0..)</param>
+    ''' <returns>Nothing when no device has the name</returns>
+    Friend Shared Function FindDevice(savedNumber As Integer, savedName As String, names As IList(Of String)) As Integer?
+        If savedNumber >= 0 AndAlso savedNumber < names.Count AndAlso names(savedNumber) = savedName Then Return savedNumber
+
+        Dim idx = names.IndexOf(savedName)
+        If idx < 0 Then Return Nothing
+
+        Return idx
+    End Function
+
+
+    ''' <summary>
+    ''' The names of the present devices by number; a device that cannot be read ends the list.
+    ''' </summary>
+    Private Shared Function ReadDeviceNames() As IList(Of String)
+        Dim names As New List(Of String)()
+
+        Try
+            For devNum = 0 To WaveOut.DeviceCount - 1
+                names.Add(WaveOut.GetCapabilities(devNum).ProductName)
+            Next
+
+        Catch ex As Exception
+            ' A device went away while reading: the ones read so far
+        End Try
+
+        Return names
+    End Function
+
+
+    ''' <summary>
+    ''' The name of the given device; Nothing for the default device, <paramref name="fallback"/> when it is not present.
+    ''' </summary>
+    Private Shared Function GetDeviceName(deviceNumber As Integer, fallback As String) As String
+        If deviceNumber < 0 Then Return Nothing
+        If deviceNumber >= WaveOut.DeviceCount Then Return fallback
+
+        Try
+            Return WaveOut.GetCapabilities(deviceNumber).ProductName
+        Catch ex As Exception
+            Return fallback
+        End Try
+    End Function
+
+
+    ''' <summary>
     ''' React on audio device updates.
     ''' </summary>
+    ''' <remarks>Runs on a thread pool thread.</remarks>
     Private Sub DevicesUpdatedHandler(sender As Object, args As EventArgs)
         UpdateDeviceInfo()
     End Sub
 
 
-    Private Sub UpdateDeviceInfo()
-        If sDeviceList IsNot Nothing AndAlso IsListCurrent(sDeviceList.ToList()) Then Return
+    ''' <summary>
+    ''' Queue one update of the device list on the UI thread, whichever interface asks.
+    ''' </summary>
+    ''' <remarks>Any thread; without a WPF application (tests, tools) the list stays as it is.</remarks>
+    Private Shared Sub UpdateDeviceInfo()
+        Dim dispatcher = Application.Current?.Dispatcher
+        If dispatcher Is Nothing OrElse Interlocked.Exchange(sIsUpdateQueued, 1) = 1 Then Return
 
-        Application.Current?.Dispatcher.BeginInvoke(
+        dispatcher.BeginInvoke(
             Sub()
+                Interlocked.Exchange(sIsUpdateQueued, 0)
+                If IsListCurrent(sDeviceList) Then Return
+
                 UpdateDeviceInfoUnsafe()
-                RaisePropertyChanged(Function() DeviceList)
             End Sub)
     End Sub
 
@@ -181,10 +304,6 @@ Public Class WaveOutAudioInterface
     ''' Creation and updating of the list shall happen on the same thread.
     ''' </summary>
     Private Shared Sub UpdateDeviceInfoUnsafe()
-        If sDeviceList Is Nothing Then
-            sDeviceList = New BindingList(Of WaveOutInterfaceInfo)()
-        End If
-
         Dim devCount = WaveOut.DeviceCount
 
         ' Just empty the list

@@ -2528,7 +2528,10 @@ Class PlayerWindow
 
             ' The hosted output devices are held while the show runs
             Dim hosts = InterfaceMapper.GetImplementation(Of IOutputDeviceHosts)(True)
-            If hosts IsNot Nothing Then hosts.IsShowRunning = sender.IsActive
+
+            If hosts IsNot Nothing Then
+                hosts.IsShowRunning = sender.IsActive
+            End If
 
             IsShowRunning = sender.IsActive
         End Try

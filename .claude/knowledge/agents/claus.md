@@ -704,6 +704,24 @@
   engine: WASAPI loopback cannot record it; prove ASIO timing from `ITestDataWriter` recordings instead.
 - Resampler figures (`resampler\result.txt`): WDL sinc 64 flat to 20 kHz, 4.4 % of a core per stereo file;
   NAudio's default provider -8.8 dB at 15 kHz.
+- Stage 1 (task file "Stage 1 as built"): hosted outputs (`IsHostable`, ASIO) play through `OutputDeviceHost` /
+  `DeviceMixer` / `DeviceInput`; tests register `New OutputDeviceHosts()` as `IOutputDeviceHosts` (without it every
+  output uses the old per-link path) and use `TestFailingOutputInterface With {.Hosted, .DeviceKey, .Channels = 2}`;
+  the host opens the device with the FIRST output's interface, the test pulls `Players.Single().Provider` (the
+  mixer). `OutputDeviceHost.RequestReset()` (Friend) simulates an ASIO reset request.
+- VB: a loop variable named `input` binds to `Microsoft.VisualBasic.FileSystem.Input` (BC30516 "no accessible
+  'Input'"): name it `mixInput` / `hostedInput`.
+- ASIO4ALL in practice: sends `DriverResetRequest` sometimes ~0.2 s after a start (handle by reopening, never as a
+  failure); its first buffer callback comes 0.5-0.8 s after `AsioOut.Play` (1.2 s on the first open of a process);
+  it lets a second process open and play while one holds it. `AsioOut` does not tell the current rate: reflection
+  on its private `driver` (`AsioDriverExt`) and `Driver.GetSampleRate()`.
+- Silent real-device check: register an `ITestDataWriter` that copies the mix and zeroes the buffer (the mixer calls
+  it after writing, before the driver converts), sources at -80 dBFS: `C:\Temp\next-player\output-mixer\round2\
+  harness\AsioHost.cs` (`run <dir>` two files through `NAudioPlayer`, `startup` open timing, `probe` second process);
+  build: copy `PlayerTests\bin\Debug\*.dll` + `NextPlayer.exe` to `bin`, csc x86 with references to
+  AudioChannelLibrary, Common, PlayerTests, AudioPlayerLibrary, NAudio.Core, NAudio.Asio, NextPlayer.exe and the
+  netstandard facade; exe config = `<startup>` + the `<runtime>` of `NextPlayer.exe.config`. Lambdas given to
+  `OutputDeviceHosts` get `ex` Nothing for notes.
 
 ## Audio configuration (environments, channels, links)
 

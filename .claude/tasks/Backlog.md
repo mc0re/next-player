@@ -140,7 +140,15 @@ three entries below are design notes that stay, by design, not changed:
 
 - Links are not sample-aligned: each link is its own device stream and reader, so after a start or a seek the
   outputs of one logical channel may be up to one buffer period apart. By design, not changed. `NAudioPlayer.vb`.
-  Reasoning, not measured; Rene.
+  Reasoning, not measured; Rene. Since the output mixer's stage 1 aligned for ASIO (one input per device); the other
+  output types follow in stage 2 (`output-mixer.md`).
+- Output mixer stage 1, left open (Claus, 2026-12-29): the level bar does not show `OutputLevelReader.IsClipped` yet
+  (Wendy; `AudioChannelEditorWindow.xaml:26`); a hosted file cannot be played again after `NAudioPlayer.Stop` (the
+  input ends after the fade; the old path restarted its devices; no caller does it, `PlayerActionFile` disposes
+  after `Stop`); a seek of a hosted file jumps without a fade, as on the old path (`DeviceInput.ApplySeek`);
+  `IsDeviceInUse` is set only on the outputs of the environment current when the host opens or closes
+  (`OutputDeviceHosts.SetDeviceInUse`); the audio path still allocates in `VolumeProvider` / `DelayedBuffer`
+  (stage 3).
 - Stereo to one output at centre sums to 1.414 (constant-power panning of both channels into one speaker). By
   design, not changed; pinned by the panning tests. `SoundPositionUtility.vb`. Rene.
 - The 2D panning law loses level away from the centre: a mono file on one output gets 1.0 at balance 0 and 0.5

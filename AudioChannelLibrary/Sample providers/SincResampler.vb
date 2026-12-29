@@ -94,6 +94,7 @@ Public NotInheritable Class SincResampler
             Dim framesOut = mResampler.ResampleOut(buffer, offset + written, framesIn, framesWanted, mChannels)
 
             written += framesOut * mChannels
+
             If framesOut = 0 Then Exit Do
         Loop
 

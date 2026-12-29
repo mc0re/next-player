@@ -188,9 +188,7 @@ Public NotInheritable Class DeviceMixer
     ''' </param>
     Public Sub New(format As WaveFormat, Optional recordChannel As IChannel = Nothing)
         If format Is Nothing Then Throw New ArgumentNullException(NameOf(format))
-        If format.Encoding <> WaveFormatEncoding.IeeeFloat Then
-            Throw New ArgumentException("The mixer needs an IEEE float format.", NameOf(format))
-        End If
+        If format.Encoding <> WaveFormatEncoding.IeeeFloat Then Throw New ArgumentException("Not IEEE float.", NameOf(format))
 
         WaveFormat = format
         mChannels = format.Channels
@@ -261,7 +259,10 @@ Public NotInheritable Class DeviceMixer
         Try
             Dim frames = count \ mChannels
             Dim samples = frames * mChannels
-            If frames > mMaxReadFrames Then Volatile.Write(mMaxReadFrames, frames)
+
+            If frames > mMaxReadFrames Then
+                Volatile.Write(mMaxReadFrames, frames)
+            End If
 
             If mMix.Length < samples Then
                 mMix = New Single(samples - 1) {}

@@ -8,8 +8,7 @@ Imports Common
 ''' nothing plays on it any more. Warns once per output and show when the mix of an output clips.
 ''' </summary>
 ''' <remarks>
-''' Any thread; the hosts open and close their devices on threads of their own. Decisions that are still open with the
-''' user live here and in <see cref="SincResampler.SincTaps"/> and <see cref="AsioAudioInterface.GetHostFormat"/>.
+''' Any thread; the hosts open and close their devices on threads of their own.
 ''' </remarks>
 Public NotInheritable Class OutputDeviceHosts
     Implements IOutputDeviceHosts
@@ -249,7 +248,10 @@ Public NotInheritable Class OutputDeviceHosts
             End If
 
             isNew = isWhileOpen AndAlso mReportedFailures.Add(host.DeviceKey)
-            If mHosts.Count = 0 Then StopClipCheck()
+
+            If mHosts.Count = 0 Then
+                StopClipCheck()
+            End If
         End SyncLock
 
         Log(ex, If(isWhileOpen, $"The output device of '{host.Description}' stopped",
@@ -335,7 +337,9 @@ Public NotInheritable Class OutputDeviceHosts
         mClosing(host.DeviceKey) = host
         host.Close(False)
 
-        If mHosts.Count = 0 Then StopClipCheck()
+        If mHosts.Count = 0 Then
+            StopClipCheck()
+        End If
     End Sub
 
 

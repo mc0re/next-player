@@ -290,9 +290,8 @@ Public NotInheritable Class OutputDeviceHost
     ''' <exception cref="InvalidOperationException">It cannot be opened, or did not open in time.</exception>
     ''' <remarks>Any thread but the host's.</remarks>
     Friend Sub WaitOpen(timeoutMilliseconds As Integer)
-        If Not mOpened.Wait(timeoutMilliseconds) Then
-            Throw New InvalidOperationException($"The output device did not open within {timeoutMilliseconds} ms.")
-        End If
+        Dim isDone = mOpened.Wait(timeoutMilliseconds)
+        If Not isDone Then Throw New InvalidOperationException($"The device did not open in {timeoutMilliseconds} ms.")
 
         If IsOpen Then Return
 
@@ -358,10 +357,7 @@ Public NotInheritable Class OutputDeviceHost
     Private Sub StartDevice()
         Dim output = mPhysical.AudioInterface
         Dim pl = output.CreatePlayer()
-
-        If pl Is Nothing Then
-            Throw New InvalidOperationException($"The output device of '{Description}' is not available.")
-        End If
+        If pl Is Nothing Then Throw New InvalidOperationException($"The device of '{Description}' is not available.")
 
         mPlayer = pl
         Dim format = output.GetHostFormat(pl)

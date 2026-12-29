@@ -9,9 +9,9 @@ Imports NAudio.Wave
 ''' the device's buffer (silence between sounds).
 ''' </summary>
 ''' <remarks>
-''' Read on the device's audio thread; inputs are added and removed on other threads without a lock (an immutable
-''' array swapped by compare-exchange). Allocates nothing on the audio thread once its buffers have the size of the
-''' device's reads, except a pool work item when an input ends.
+''' Read on the device's audio thread without a lock: inputs are added and removed on other threads by publishing new
+''' immutable arrays (the inputs and the meters of their outputs, each meter once). Allocates nothing on the audio
+''' thread once its buffers have the size of the device's reads, except a pool work item when an input ends.
 ''' </remarks>
 Public NotInheritable Class DeviceMixer
     Implements ISampleProvider, IWaveProvider
@@ -23,6 +23,35 @@ Public NotInheritable Class DeviceMixer
     ''' </summary>
     ''' <remarks>Raised on a pool thread, once per input.</remarks>
     Public Event InputEnded(sender As DeviceMixer, input As DeviceInput)
+
+#End Region
+
+
+#Region " Helper class MeterTable "
+
+    ''' <summary>
+    ''' The meters of the outputs the inputs play on, each once, with the device channel it measures.
+    ''' </summary>
+    ''' <remarks>Immutable: built off the audio thread, read on it.</remarks>
+    Private NotInheritable Class MeterTable
+
+        Public ReadOnly Property Meters As OutputLevelMeter()
+
+
+        Public ReadOnly Property Channels As Integer()
+
+
+        Public Sub New(inputs As IEnumerable(Of DeviceInput), deviceChannels As Integer)
+            Dim pairs = inputs.SelectMany(Function(i) i.GetMeters()).
+                               Where(Function(m) m.Channel >= 0 AndAlso m.Channel < deviceChannels).
+                               Distinct().
+                               ToArray()
+
+            Meters = pairs.Select(Function(m) m.Meter).ToArray()
+            Channels = pairs.Select(Function(m) m.Channel).ToArray()
+        End Sub
+
+    End Class
 
 #End Region
 
@@ -50,6 +79,19 @@ Public NotInheritable Class DeviceMixer
     ''' The inputs; replaced as a whole, never changed in place.
     ''' </summary>
     Private mInputs As DeviceInput() = sNoInputs
+
+
+    ''' <summary>
+    ''' The meters of the outputs the inputs play on, each once, with its device channel; replaced with
+    ''' <see cref="mInputs"/>.
+    ''' </summary>
+    Private mMeters As New MeterTable(sNoInputs, 0)
+
+
+    ''' <summary>
+    ''' One change of the inputs at a time; the audio thread reads without it.
+    ''' </summary>
+    Private ReadOnly mChangeLock As New Object()
 
 
     ''' <summary>
@@ -171,20 +213,15 @@ Public NotInheritable Class DeviceMixer
     Public Sub Add(input As DeviceInput)
         If input Is Nothing Then Throw New ArgumentNullException(NameOf(input))
 
-        Dim seen = Volatile.Read(mInputs)
-
-        Do
+        SyncLock mChangeLock
+            Dim seen = mInputs
             If Array.IndexOf(seen, input) >= 0 Then Return
 
             Dim changed = New DeviceInput(seen.Length) {}
             Array.Copy(seen, changed, seen.Length)
             changed(seen.Length) = input
-
-            Dim found = Interlocked.CompareExchange(mInputs, changed, seen)
-            If found Is seen Then Return
-
-            seen = found
-        Loop
+            SetInputs(changed)
+        End SyncLock
     End Sub
 
 
@@ -194,18 +231,12 @@ Public NotInheritable Class DeviceMixer
     ''' <returns>False when the input was not in the mix</returns>
     ''' <remarks>Any thread but the audio thread. A removed input that still sounds stops with a step.</remarks>
     Public Function Remove(input As DeviceInput) As Boolean
-        Dim seen = Volatile.Read(mInputs)
+        SyncLock mChangeLock
+            Dim seen = mInputs
+            If Array.IndexOf(seen, input) < 0 Then Return False
 
-        Do
-            Dim idx = Array.IndexOf(seen, input)
-            If idx < 0 Then Return False
-
-            Dim changed = seen.Where(Function(i) i IsNot input).ToArray()
-            Dim found = Interlocked.CompareExchange(mInputs, changed, seen)
-            If found Is seen Then Exit Do
-
-            seen = found
-        Loop
+            SetInputs(seen.Where(Function(i) i IsNot input).ToArray())
+        End SyncLock
 
         WaitForRead()
         Return True
@@ -241,6 +272,7 @@ Public NotInheritable Class DeviceMixer
             Next
 
             Dim inputs = Volatile.Read(mInputs)
+            Dim meters = Volatile.Read(mMeters)
 
             For Each mixInput In inputs
                 ReadInput(mixInput, frames)
@@ -248,8 +280,11 @@ Public NotInheritable Class DeviceMixer
 
             WriteMix(buffer, offset, frames)
 
-            For Each mixInput In inputs
-                If Not mixInput.IsEnded Then mixInput.AddLevels(mPeaks, mSumsOfSquares, mClipped, frames)
+            ' Each output once: what its device channel got
+            For idx = 0 To meters.Meters.Length - 1
+                Dim channel = meters.Channels(idx)
+                meters.Meters(idx).Add(mPeaks(channel), mSumsOfSquares(channel), frames)
+                meters.Meters(idx).AddClipped(mClipped(channel))
             Next
 
             ' A read of a part of a frame cannot happen with whole-frame buffers; it is silence
@@ -346,6 +381,16 @@ Public NotInheritable Class DeviceMixer
             mSumsOfSquares(channel) = sum
             mClipped(channel) = clipped
         Next
+    End Sub
+
+
+    ''' <summary>
+    ''' Publish a new input list and the meters of its outputs.
+    ''' </summary>
+    ''' <remarks>Under <see cref="mChangeLock"/>. A read may see the new inputs with the old meters once: harmless.</remarks>
+    Private Sub SetInputs(inputs As DeviceInput())
+        Volatile.Write(mInputs, inputs)
+        Volatile.Write(mMeters, New MeterTable(inputs.Where(Function(i) Not i.IsEnded), mChannels))
     End Sub
 
 

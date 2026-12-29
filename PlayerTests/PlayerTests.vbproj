@@ -465,7 +465,10 @@
     <Compile Include="Audio tests\PanningEffectFileTest.vb" />
     <Compile Include="Audio tests\RelativeVolumeTest.vb" />
     <Compile Include="Audio tests\AudioOutputTest.vb" />
+    <Compile Include="Audio tests\DeviceMixerTest.vb" />
+    <Compile Include="Audio tests\SincResamplerTest.vb" />
     <Compile Include="Audio tests\NAudioPlayerOutputTest.vb" />
+    <Compile Include="Audio tests\OutputDeviceHostTest.vb" />
     <Compile Include="Audio tests\OutputKeepAwakeTest.vb" />
     <Compile Include="Audio tests\OutputWarmUpTest.vb" />
     <Compile Include="Audio tests\OutputLevelMeterTest.vb" />

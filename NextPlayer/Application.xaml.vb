@@ -71,7 +71,7 @@ Class Application
         AddHandler AppDomain.CurrentDomain.UnhandledException, AddressOf UnhandledAppDomainException
         AddHandler TaskScheduler.UnobservedTaskException, AddressOf UnhandledTaskException
         mLevelLog = OutputLevelLog.StartIfConfigured(mLogger)
-        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(New OutputDeviceHosts(Sub(ex, message) mLogger.Error(ex, message)))
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(New OutputDeviceHosts(AddressOf LogOutputDevice))
         OutputWarmUp.Start(mLogger)
     End Sub
 
@@ -182,6 +182,19 @@ Class Application
 
 
 #Region " Utility "
+
+    ''' <summary>
+    ''' Log what the output device hosts report: an error with its exception, a note without one.
+    ''' </summary>
+    ''' <remarks>Any thread.</remarks>
+    Private Sub LogOutputDevice(ex As Exception, message As String)
+        If ex Is Nothing Then
+            mLogger.Information(message)
+        Else
+            mLogger.Error(ex, message)
+        End If
+    End Sub
+
 
     ''' <summary>
     ''' Count an error and log it the first time.

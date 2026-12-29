@@ -10,8 +10,8 @@ Imports NAudio.Wave
 ''' <remarks>
 ''' Created and closed by <see cref="OutputDeviceHosts"/>. The device is opened, played, stopped and closed on the
 ''' host's own thread (STA, as ASIO drivers need), never on the UI or the audio thread; NAudio reports a stop there.
-''' <see cref="Attach"/> and <see cref="Detach"/> run on any thread. A device error or an ASIO reset request ends every
-''' input with the error and closes the host; the next sound opens a new one.
+''' <see cref="Attach"/> and <see cref="Detach"/> run on any thread. An ASIO reset request opens the device again with
+''' the same mix. A device error ends every input with the error and closes the host; the next sound opens a new one.
 ''' </remarks>
 Public NotInheritable Class OutputDeviceHost
 
@@ -39,6 +39,15 @@ Public NotInheritable Class OutputDeviceHost
 
 
     Private Const ClosedState As Integer = 3
+
+
+    ''' <summary>
+    ''' The most resets of the driver within <see cref="ResetWindowMilliseconds"/> before the host gives up.
+    ''' </summary>
+    Private Const MaxResets As Integer = 3
+
+
+    Private Const ResetWindowMilliseconds As Integer = 10000
 
 #End Region
 
@@ -82,6 +91,12 @@ Public NotInheritable Class OutputDeviceHost
 
 
     Private ReadOnly mClosed As New ManualResetEventSlim(False)
+
+
+    ''' <summary>
+    ''' When the driver asked to be reset lately (<see cref="Environment.TickCount"/>); host's thread only.
+    ''' </summary>
+    Private ReadOnly mResetTimes As New Queue(Of Integer)()
 
 #End Region
 
@@ -211,8 +226,7 @@ Public NotInheritable Class OutputDeviceHost
     ''' </summary>
     ''' <remarks>Raised on the driver's thread.</remarks>
     Private Sub DriverResetRequestHandler(sender As Object, args As EventArgs)
-        mDispatcher?.BeginInvoke(
-            New Action(Sub() Fail(New InvalidOperationException("The ASIO driver asked to be reset (its settings changed)."))))
+        RequestReset()
     End Sub
 
 
@@ -294,6 +308,15 @@ Public NotInheritable Class OutputDeviceHost
         Return mClosed.Wait(timeoutMilliseconds)
     End Function
 
+
+    ''' <summary>
+    ''' Open the device again with the same mix, as its driver asks (<see cref="ResetUnsafe"/>).
+    ''' </summary>
+    ''' <remarks>Any thread; the reset runs on the host's thread.</remarks>
+    Friend Sub RequestReset()
+        mDispatcher?.BeginInvoke(New Action(AddressOf ResetUnsafe))
+    End Sub
+
 #End Region
 
 
@@ -309,24 +332,7 @@ Public NotInheritable Class OutputDeviceHost
             mPredecessor = Nothing
             If Volatile.Read(mState) <> OpeningState Then Return
 
-            Dim output = mPhysical.AudioInterface
-            mPlayer = output.CreatePlayer()
-
-            If mPlayer Is Nothing Then
-                Throw New InvalidOperationException($"The output device of '{Description}' is not available.")
-            End If
-
-            mMixer = New DeviceMixer(output.GetHostFormat(mPlayer), mPhysical)
-            mPlayer.Init(mMixer)
-            AddHandler mPlayer.PlaybackStopped, AddressOf PlaybackStoppedHandler
-
-            Dim asio = TryCast(mPlayer, AsioOut)
-
-            If asio IsNot Nothing Then
-                AddHandler asio.DriverResetRequest, AddressOf DriverResetRequestHandler
-            End If
-
-            mPlayer.Play()
+            StartDevice()
 
             If Interlocked.CompareExchange(mState, OpenState, OpeningState) = OpeningState Then
                 mRegistry.HostOpened(Me)
@@ -340,6 +346,106 @@ Public NotInheritable Class OutputDeviceHost
 
         Finally
             mOpened.Set()
+        End Try
+    End Sub
+
+
+    ''' <summary>
+    ''' Create the device, open it with the mixer (made now, the first time) and start it.
+    ''' </summary>
+    ''' <exception cref="InvalidOperationException">The device is missing, or its format is no longer the mixer's.</exception>
+    ''' <remarks>Host's thread.</remarks>
+    Private Sub StartDevice()
+        Dim output = mPhysical.AudioInterface
+        Dim pl = output.CreatePlayer()
+
+        If pl Is Nothing Then
+            Throw New InvalidOperationException($"The output device of '{Description}' is not available.")
+        End If
+
+        mPlayer = pl
+        Dim format = output.GetHostFormat(pl)
+
+        If mMixer Is Nothing Then
+            mMixer = New DeviceMixer(format, mPhysical)
+        ElseIf format.SampleRate <> mMixer.WaveFormat.SampleRate OrElse format.Channels <> mMixer.WaveFormat.Channels Then
+            Throw New InvalidOperationException(
+                $"The output device now runs at {format.SampleRate} Hz with {format.Channels} channel(s).")
+        End If
+
+        pl.Init(mMixer)
+        AddHandler pl.PlaybackStopped, AddressOf PlaybackStoppedHandler
+
+        Dim asio = TryCast(pl, AsioOut)
+
+        If asio IsNot Nothing Then
+            AddHandler asio.DriverResetRequest, AddressOf DriverResetRequestHandler
+        End If
+
+        pl.Play()
+    End Sub
+
+
+    ''' <summary>
+    ''' Stop and dispose the device; the mixer and its inputs stay.
+    ''' </summary>
+    ''' <remarks>Host's thread; a failure is logged.</remarks>
+    Private Sub ReleaseDevice()
+        Dim pl = mPlayer
+        mPlayer = Nothing
+        If pl Is Nothing Then Return
+
+        RemoveHandler pl.PlaybackStopped, AddressOf PlaybackStoppedHandler
+
+        Dim asio = TryCast(pl, AsioOut)
+
+        If asio IsNot Nothing Then
+            RemoveHandler asio.DriverResetRequest, AddressOf DriverResetRequestHandler
+        End If
+
+        Try
+            pl.Stop()
+        Catch ex As Exception
+            mRegistry.Log(ex, $"Stopping the output device of '{Description}' failed")
+        End Try
+
+        Try
+            pl.Dispose()
+        Catch ex As Exception
+            mRegistry.Log(ex, $"Closing the output device of '{Description}' failed")
+        End Try
+    End Sub
+
+
+    ''' <summary>
+    ''' The driver asked to be reset: open it again with the same mixer, so the sounds go on after a short gap. A
+    ''' changed format, a failed reopen or too many resets end the inputs as a failure does.
+    ''' </summary>
+    ''' <remarks>Host's thread. ASIO4ALL asks once shortly after every start.</remarks>
+    Private Sub ResetUnsafe()
+        If Not IsOpen Then Return
+
+        Dim now = Environment.TickCount
+
+        While mResetTimes.Count > 0 AndAlso now - mResetTimes.Peek() > ResetWindowMilliseconds
+            mResetTimes.Dequeue()
+        End While
+
+        mResetTimes.Enqueue(now)
+
+        If mResetTimes.Count > MaxResets Then
+            Fail(New InvalidOperationException("The ASIO driver keeps asking to be reset."))
+            Return
+        End If
+
+        mRegistry.Log(Nothing, $"The driver of '{Description}' asked to be reset: opened again")
+
+        Try
+            ReleaseDevice()
+            StartDevice()
+
+        Catch ex As Exception
+            Fail(ex)
         End Try
     End Sub
 
@@ -384,31 +490,7 @@ Public NotInheritable Class OutputDeviceHost
     Private Sub CloseUnsafe()
         If mClosed.IsSet Then Return
 
-        Dim pl = mPlayer
-        mPlayer = Nothing
-
-        If pl IsNot Nothing Then
-            RemoveHandler pl.PlaybackStopped, AddressOf PlaybackStoppedHandler
-
-            Dim asio = TryCast(pl, AsioOut)
-
-            If asio IsNot Nothing Then
-                RemoveHandler asio.DriverResetRequest, AddressOf DriverResetRequestHandler
-            End If
-
-            Try
-                pl.Stop()
-            Catch ex As Exception
-                mRegistry.LogError(ex, $"Stopping the output device of '{Description}' failed")
-            End Try
-
-            Try
-                pl.Dispose()
-            Catch ex As Exception
-                mRegistry.LogError(ex, $"Closing the output device of '{Description}' failed")
-            End Try
-        End If
-
+        ReleaseDevice()
         mRegistry.HostClosed(Me)
         mClosed.Set()
         Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Normal)

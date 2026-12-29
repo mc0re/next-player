@@ -349,20 +349,12 @@ Public NotInheritable Class DeviceInput
 
 
     ''' <summary>
-    ''' Add the level of the mix of each link's device channel to the link's output meter.
+    ''' The meter of each link's output with the device channel the link writes.
     ''' </summary>
-    ''' <remarks>Audio thread; allocates nothing.</remarks>
-    Friend Sub AddLevels(peaks As Single(), sumsOfSquares As Double(), clipped As Integer(), frames As Integer)
-        If Volatile.Read(mRequest) = IdleRequest Then Return
-
-        For Each part In mParts
-            Dim idx = part.Provider.DeviceChannelIndex
-            If idx < 0 OrElse idx >= peaks.Length Then Continue For
-
-            part.Meter.Add(peaks(idx), sumsOfSquares(idx), frames)
-            part.Meter.AddClipped(clipped(idx))
-        Next
-    End Sub
+    ''' <remarks>After <see cref="Prepare"/>; any thread.</remarks>
+    Friend Function GetMeters() As IEnumerable(Of (Meter As OutputLevelMeter, Channel As Integer))
+        Return mParts.Select(Function(p) (p.Meter, p.Provider.DeviceChannelIndex))
+    End Function
 
 
     ''' <summary>

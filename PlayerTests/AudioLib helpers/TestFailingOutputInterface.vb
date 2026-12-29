@@ -33,6 +33,21 @@ Public Class TestFailingOutputInterface
 
 
     ''' <summary>
+    ''' Plays through a device host, like ASIO.
+    ''' </summary>
+    Public Property Hosted As Boolean
+
+
+    ''' <summary>
+    ''' Outputs with the same key share a device; Nothing: a device of its own.
+    ''' </summary>
+    Public Property DeviceKey As String
+
+
+    Public Property HostSampleRate As Integer = 44100
+
+
+    ''' <summary>
     ''' The players created so far.
     ''' </summary>
     Friend ReadOnly Property Players As New List(Of TestFailingWavePlayer)()
@@ -69,6 +84,23 @@ Public Class TestFailingOutputInterface
             Return Not IsExclusive
         End Get
     End Property
+
+
+    Public Overrides ReadOnly Property IsHostable As Boolean
+        Get
+            Return Hosted
+        End Get
+    End Property
+
+
+    Public Overrides Function GetDeviceKey() As Object
+        Return If(DeviceKey, MyBase.GetDeviceKey())
+    End Function
+
+
+    Public Overrides Function GetHostFormat(player As IWavePlayer) As WaveFormat
+        Return WaveFormat.CreateIeeeFloatWaveFormat(HostSampleRate, Channels)
+    End Function
 
 #End Region
 

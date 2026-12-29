@@ -70,7 +70,7 @@ Public NotInheritable Class OutputDeviceHosts
 
 
     ''' <summary>
-    ''' Writes an error with its exception to the application's log; Nothing: not logged.
+    ''' Writes an error with its exception, or a note without one, to the application's log; Nothing: not logged.
     ''' </summary>
     Private ReadOnly mLog As Action(Of Exception, String)
 
@@ -104,7 +104,9 @@ Public NotInheritable Class OutputDeviceHosts
 
 #Region " Init and clean-up "
 
-    ''' <param name="log">Writes an error with its exception to the application's log; Nothing: not logged</param>
+    ''' <param name="log">
+    ''' Writes an error with its exception, or a note without one, to the application's log; Nothing: not logged
+    ''' </param>
     Public Sub New(Optional log As Action(Of Exception, String) = Nothing)
         mLog = log
     End Sub
@@ -250,8 +252,8 @@ Public NotInheritable Class OutputDeviceHosts
             If mHosts.Count = 0 Then StopClipCheck()
         End SyncLock
 
-        LogError(ex, If(isWhileOpen, $"The output device of '{host.Description}' stopped",
-                        $"The output device of '{host.Description}' cannot be opened"))
+        Log(ex, If(isWhileOpen, $"The output device of '{host.Description}' stopped",
+                   $"The output device of '{host.Description}' cannot be opened"))
 
         If isNew Then
             InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
@@ -285,9 +287,9 @@ Public NotInheritable Class OutputDeviceHosts
 
 
     ''' <summary>
-    ''' Write an error to the application's log.
+    ''' Write an error with its exception, or a note (<paramref name="ex"/> Nothing), to the application's log.
     ''' </summary>
-    Friend Sub LogError(ex As Exception, message As String)
+    Friend Sub Log(ex As Exception, message As String)
         mLog?.Invoke(ex, message)
     End Sub
 

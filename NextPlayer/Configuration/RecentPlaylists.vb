@@ -10,7 +10,7 @@ Imports System.Threading.Tasks
 ''' <remarks>
 ''' UI thread. Each change goes to the store first and the list shows what the store holds afterwards, so entries
 ''' another player added appear and a removed one does not come back. Order: the open playlist, then the pinned
-''' playlists, then the others, each group most recent first. Pinned playlists do not count against
+''' playlists in the order they were pinned, then the others, most recent first. Pinned playlists do not count against
 ''' <see cref="Limit"/>. Paths are compared ignoring case, after <see cref="Normalize"/>.
 ''' </remarks>
 Public Class RecentPlaylists
@@ -198,18 +198,15 @@ Public Class RecentPlaylists
 
 
     ''' <summary>
-    ''' Pin the playlist (it stays at the top and does not count against the limit) or unpin it.
+    ''' Pin the playlist at <paramref name="time"/> (it goes below the playlists pinned before, stays at the top and does
+    ''' not count against the limit) or unpin it. Pinning a pinned playlist keeps its place.
     ''' </summary>
     ''' <remarks>An unpinned playlist stays until the next <see cref="Add"/> trims the list.</remarks>
-    Public Sub Pin(path As String, isPinned As Boolean)
+    Public Sub Pin(path As String, isPinned As Boolean, time As Date)
         Dim fullPath = Normalize(path)
         If fullPath Is Nothing Then Return
 
-        ApplyChange(Sub(entries)
-                        For Each entry In entries.Where(Function(e) IsSamePath(e.Path, fullPath))
-                            entry.IsPinned = isPinned
-                        Next
-                    End Sub)
+        ApplyChange(Sub(entries) PinEntries(entries, fullPath, isPinned, time))
     End Sub
 
 
@@ -267,14 +264,19 @@ Public Class RecentPlaylists
 
     ''' <summary>
     ''' Apply the change to the store and show the result; when the store cannot be changed, apply it to a copy of what
-    ''' is shown, so the operator sees it (it is then lost at the end of the session).
+    ''' is shown, so the operator sees it (it is then lost at the end of the session). Pins of unknown time get their
+    ''' times first (<see cref="TimeUnknownPins"/>).
     ''' </summary>
     Private Sub ApplyChange(change As Action(Of List(Of RecentPlaylist)))
-        Dim entries = mStore.Change(change)
+        Dim timedChange = Sub(changed As List(Of RecentPlaylist))
+                              TimeUnknownPins(changed)
+                              change(changed)
+                          End Sub
+        Dim entries = mStore.Change(timedChange)
 
         If entries Is Nothing Then
             entries = mItems.Select(Function(i) i.CloneStored()).ToList()
-            change(entries)
+            timedChange(entries)
         End If
 
         Show(entries)
@@ -291,6 +293,7 @@ Public Class RecentPlaylists
             Where(Function(e) Not String.IsNullOrWhiteSpace(e.Path)).
             OrderByDescending(Function(e) IsSamePath(e.Path, current)).
             ThenByDescending(Function(e) e.IsPinned).
+            ThenBy(Function(e) If(e.PinnedAt, Date.MaxValue)).
             ThenByDescending(Function(e) e.LastOpened).
             GroupBy(Function(e) e.Path, StringComparer.OrdinalIgnoreCase).
             Select(Function(g) g.First()).
@@ -305,7 +308,7 @@ Public Class RecentPlaylists
             ElseIf item IsNot entry Then
                 item.Path = entry.Path
                 item.LastOpened = entry.LastOpened
-                item.IsPinned = entry.IsPinned
+                item.PinnedAt = entry.PinnedAt
             End If
 
             Dim oldIdx = mItems.IndexOf(item)
@@ -332,16 +335,19 @@ Public Class RecentPlaylists
 
 
     ''' <summary>
-    ''' Put the path on top as loaded at the time, keeping its pin.
+    ''' Put the path on top as loaded at the time, keeping its pin and pin time.
     ''' </summary>
     Private Shared Sub AddEntry(entries As List(Of RecentPlaylist), path As String, time As Date)
-        Dim isPinned = entries.Any(Function(e) IsSamePath(e.Path, path) AndAlso e.IsPinned)
+        Dim pinnedAt = entries.
+            Where(Function(e) IsSamePath(e.Path, path) AndAlso e.IsPinned).
+            Select(Function(e) e.PinnedAt).
+            FirstOrDefault()
 
         entries.RemoveAll(Function(e) IsSamePath(e.Path, path))
         entries.Insert(0, New RecentPlaylist() With {
             .Path = path,
             .LastOpened = time,
-            .IsPinned = isPinned
+            .PinnedAt = pinnedAt
         })
     End Sub
 
@@ -358,6 +364,45 @@ Public Class RecentPlaylists
             ToList()
 
         entries.RemoveAll(Function(e) dropped.Contains(e))
+    End Sub
+
+
+    ''' <summary>
+    ''' Pin the path's entries after the last other pin (at the time, or just after a later pin) or unpin them; a pinned
+    ''' entry keeps its time.
+    ''' </summary>
+    Private Shared Sub PinEntries(entries As List(Of RecentPlaylist), path As String, isPinned As Boolean, time As Date)
+        Dim lastPin = entries.
+            Where(Function(e) e.IsPinned AndAlso Not IsSamePath(e.Path, path)).
+            Select(Function(e) e.PinnedAt.Value).
+            DefaultIfEmpty(RecentPlaylist.UnknownPinTime).
+            Max()
+        Dim utcTime = RecentPlaylist.ToUtc(time)
+        Dim pinTime = If(utcTime > lastPin, utcTime, lastPin.AddTicks(1))
+
+        For Each entry In entries.Where(Function(e) IsSamePath(e.Path, path))
+            If Not isPinned Then
+                entry.PinnedAt = Nothing
+            ElseIf Not entry.IsPinned Then
+                entry.PinnedAt = pinTime
+            End If
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' Give the pins of unknown time (a list written before pin times were kept) times before every other pin, in the
+    ''' order they are shown (most recent first), so that loading one again does not move it.
+    ''' </summary>
+    Private Shared Sub TimeUnknownPins(entries As List(Of RecentPlaylist))
+        Dim unknown = entries.
+            Where(Function(e) e.IsPinned AndAlso e.PinnedAt.Value = RecentPlaylist.UnknownPinTime).
+            OrderByDescending(Function(e) e.LastOpened).
+            ToList()
+
+        For idx = 0 To unknown.Count - 1
+            unknown(idx).PinnedAt = RecentPlaylist.UnknownPinTime.AddTicks(idx + 1)
+        Next
     End Sub
 
 

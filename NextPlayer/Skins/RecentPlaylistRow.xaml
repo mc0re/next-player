@@ -164,17 +164,6 @@
 				<Setter TargetName="PART_Row" Property="IsEnabled" Value="False"/>
 			</Trigger>
 
-			<!-- A pin that is off is faint until the row is under the pointer or the cursor -->
-			<MultiTrigger>
-				<MultiTrigger.Conditions>
-					<Condition Property="IsPinned" Value="False"/>
-					<Condition Property="HasCursor" Value="False"/>
-					<Condition SourceName="RowGrid" Property="IsMouseOver" Value="False"/>
-				</MultiTrigger.Conditions>
-
-				<Setter TargetName="PART_Pin" Property="Opacity" Value="{StaticResource MouseOverOffOpacity}"/>
-			</MultiTrigger>
-
 			<!-- Under the pointer: the selected look, the frame around the part under the pointer -->
 			<MultiTrigger>
 				<MultiTrigger.Conditions>

@@ -730,4 +730,18 @@
 - Off-screen render of a popup's content: take `PART_Popup.Child` out of the popup (`$popup.Child = $null`) and host it
   in a grid with `CommandBinding`s for the commands (else every row renders disabled). PowerShell 5.1 has no generic
   method call syntax (`F[T](x)`): walk the visual tree by hand. Script:
-  `C:\Temp\next-player\recent-playlists\round2\scripts\render-flyout.ps1`.
+  `C:\Temp\next-player\recent-playlists\round3\scripts\render-flyout.ps1` (`-Override` loose dictionaries to try a
+  template without a build, `-Tag` file suffix; prints pin / remove state per row; a path with "Locked" gets a pin
+  that cannot execute). Off-screen `IsMouseOver` is false: hover looks are judged through the cursor (same setters).
+- Pin switch = plain flat switch (`ToggleImageSettingButtonStyle`): off framed in `SwitchBrush` at full strength, on
+  filled; never fade an off switch (the user read the faint pin as disabled). Remove beside it stays the raised
+  secondary button (balanced in Dark, Light, Black and white; Rainbow's purple secondary buttons are louder everywhere).
+- Pin order (Claus's model, `RecentPlaylist.PinnedAt` UTC, XML attribute `PinnedAt` via `StoredPinnedAt` +
+  `ShouldSerializeStoredPinnedAt`; `IsPinned` kept as an attribute, setting it = `UnknownPinTime` for old files;
+  `RecentPlaylists.TimeUnknownPins` gives those synthetic ticks on the next write).
+- Build while the user's player runs from `NextPlayer\bin\Debug`: build the test projects with
+  `-p:OutDir=<temp folder>\` (only copy errors otherwise; compile is fine), then copy the folder under an ignored
+  folder inside the repo (`PlayerTests\bin\<name>`) before running vstest: the skin-parsing tests look for
+  `NextPlayer.sln` above the test folder (70 fail from `C:\Temp`). Delete the copy afterwards.
+- An empty `packages` folder (seen 2026-12-29) fails the build with "missing NuGet packages": restore with
+  `MSBuild NextPlayer.sln -t:restore -p:RestorePackagesConfig=true`.

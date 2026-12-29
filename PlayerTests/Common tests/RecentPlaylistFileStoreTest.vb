@@ -52,7 +52,7 @@ Public Class RecentPlaylistFileStoreTest
         store.Change(Sub(entries) entries.Add(New RecentPlaylist() With {
             .Path = "C:\Shows\A.tpl",
             .LastOpened = At(5),
-            .IsPinned = True
+            .PinnedAt = At(4)
         }))
 
         Dim other As New RecentPlaylistFileStore(FilePath())
@@ -63,7 +63,85 @@ Public Class RecentPlaylistFileStoreTest
         Assert.AreEqual(At(5), read(0).LastOpened)
         Assert.AreEqual(DateTimeKind.Utc, read(0).LastOpened.Kind)
         Assert.IsTrue(read(0).IsPinned)
+        Assert.AreEqual(At(4), read(0).PinnedAt)
+        Assert.AreEqual(DateTimeKind.Utc, read(0).PinnedAt.Value.Kind)
         Assert.IsTrue(other.Exists)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub FileStore_Unpinned_NoPinTime()
+        Dim store As New RecentPlaylistFileStore(FilePath())
+
+        store.Change(Sub(entries) entries.Add(New RecentPlaylist() With {
+            .Path = "C:\Shows\A.tpl",
+            .LastOpened = At(1)
+        }))
+
+        Assert.IsFalse(File.ReadAllText(FilePath()).Contains("PinnedAt"))
+        Dim read = New RecentPlaylistFileStore(FilePath()).Read()
+        Assert.IsNull(read(0).PinnedAt)
+        Assert.IsFalse(read(0).IsPinned)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub FileStore_OldFileIsPinnedOnly_PinnedInCurrentOrder()
+        Directory.CreateDirectory(mFolder)
+        Dim xml = String.Join(vbCrLf,
+            "<?xml version=""1.0""?>",
+            "<RecentPlaylists xmlns:xsi=""http://www.w3.org/2001/XMLSchema-instance"" xmlns:xsd=""http://www.w3.org/2001/XMLSchema"">",
+            "  <RecentPlaylist Path=""C:\Shows\A.tpl"" LastOpened=""2026-12-01T10:01:00Z"" IsPinned=""true"" />",
+            "  <RecentPlaylist Path=""C:\Shows\B.tpl"" LastOpened=""2026-12-01T10:02:00Z"" IsPinned=""true"" />",
+            "  <RecentPlaylist Path=""C:\Shows\C.tpl"" LastOpened=""2026-12-01T10:03:00Z"" IsPinned=""false"" />",
+            "</RecentPlaylists>")
+        File.WriteAllText(FilePath(), xml)
+        Dim list As New RecentPlaylists(New RecentPlaylistFileStore(FilePath()))
+
+        list.Load("")
+
+        CollectionAssert.AreEqual({"B", "A", "C"}, list.Items.Select(Function(i) i.Name).ToList())
+        Assert.IsTrue(list.Items(0).IsPinned)
+        Assert.IsTrue(list.Items(1).IsPinned)
+
+        list.Pin("C:\Shows\C.tpl", True, At(4))
+
+        CollectionAssert.AreEqual({"B", "A", "C"}, list.Items.Select(Function(i) i.Name).ToList())
+
+        list.Add("C:\Shows\A.tpl", At(5))
+
+        CollectionAssert.AreEqual({"B", "A", "C"}, list.Items.Select(Function(i) i.Name).ToList())
+
+        Dim read = New RecentPlaylistFileStore(FilePath()).Read()
+        Dim pinA = read.First(Function(e) e.Name = "A").PinnedAt.Value
+        Dim pinB = read.First(Function(e) e.Name = "B").PinnedAt.Value
+        Dim pinC = read.First(Function(e) e.Name = "C").PinnedAt.Value
+        Assert.IsTrue(pinB < pinA)
+        Assert.IsTrue(pinA < pinC)
+        Assert.AreEqual(At(4), pinC)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub FileStore_TwoPlayersPinning_BothPinsInOrder()
+        Dim list1 As New RecentPlaylists(New RecentPlaylistFileStore(FilePath()))
+        Dim list2 As New RecentPlaylists(New RecentPlaylistFileStore(FilePath()))
+        list1.Load("")
+        list2.Load("")
+        list1.Add("C:\Shows\A.tpl", At(1))
+        list1.Add("C:\Shows\B.tpl", At(2))
+        list1.Add("C:\Shows\C.tpl", At(3))
+        list1.Pin("C:\Shows\C.tpl", True, At(4))
+
+        list2.Pin("C:\Shows\A.tpl", True, At(5))
+
+        CollectionAssert.AreEqual({"C", "A", "B"}, list2.Items.Select(Function(i) i.Name).ToList())
+
+        list1.Refresh()
+
+        CollectionAssert.AreEqual({"C", "A", "B"}, list1.Items.Select(Function(i) i.Name).ToList())
+        Dim read = New RecentPlaylistFileStore(FilePath()).Read()
+        Assert.AreEqual(2, read.Where(Function(e) e.IsPinned).Count())
     End Sub
 
 

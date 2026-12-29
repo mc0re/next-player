@@ -17,8 +17,10 @@ The operator loads one of the playlists used lately without going through the fi
 - **Open playlist:** listed first with a check mark, not pressable.
 - **Missing file:** marked ("Not found:"), not pressable, kept until the operator removes it. Files are checked when
   the list opens, off the UI thread, with a time limit.
-- **Pinned** entries stay at the top and do not count against the limit; the limit is a setting ("Recent playlists
-  kept", default 10).
+- **Pinned** entries stay at the top, in the order of pinning (a new pin goes below the earlier ones; loading a pinned
+  playlist again does not move it; unpinning forgets the pin time), and do not count against the limit; the limit is
+  a setting ("Recent playlists kept", default 10). The open playlist is listed first even when pinned and returns to
+  its pinned place when another one is opened. The pin switch is a flat switch: off framed, on filled.
 - **Width:** as wide as the left pane.
 - **Playback:** while something plays or is paused the list, "Load a playlist" and "Create a new playlist" are
   disabled, the reason in the tool tip; an open list closes.

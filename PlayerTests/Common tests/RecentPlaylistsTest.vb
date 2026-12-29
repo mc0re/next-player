@@ -113,7 +113,7 @@ Public Class RecentPlaylistsTest
         list.Limit = 2
 
         list.Add(PathA, At(1))
-        list.Pin(PathA, True)
+        list.Pin(PathA, True, At(2))
         list.Add(PathB, At(2))
         list.Add(PathC, At(3))
         list.Add(PathD, At(4))
@@ -123,7 +123,7 @@ Public Class RecentPlaylistsTest
 
 
     <TestMethod>
-    Public Sub Pin_TwoPaths_OnTopMostRecentFirst()
+    Public Sub Pin_TwoPaths_OnTopInOrderOfPinning()
         Dim store As New TestRecentPlaylistStore()
         Dim list As New RecentPlaylists(store)
         list.Load("")
@@ -131,10 +131,10 @@ Public Class RecentPlaylistsTest
         list.Add(PathB, At(2))
         list.Add(PathC, At(3))
 
-        list.Pin(PathA, True)
-        list.Pin(PathB, True)
+        list.Pin(PathA, True, At(4))
+        list.Pin(PathB, True, At(5))
 
-        CollectionAssert.AreEqual({"B", "A", "C"}, Names(list))
+        CollectionAssert.AreEqual({"A", "B", "C"}, Names(list))
         Assert.IsTrue(list.Items(0).IsPinned)
         Assert.IsTrue(list.Items(1).IsPinned)
         Assert.IsFalse(list.Items(2).IsPinned)
@@ -147,12 +147,95 @@ Public Class RecentPlaylistsTest
         Dim list As New RecentPlaylists(store)
         list.Load("")
         list.Add(PathA, At(1))
-        list.Pin(PathA, True)
+        list.Pin(PathA, True, At(2))
 
-        list.Add(PathA, At(2))
+        list.Add(PathA, At(3))
 
         Assert.AreEqual(1, list.Items.Count)
         Assert.IsTrue(list.Items(0).IsPinned)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pin_EarlierClock_AfterEarlierPins()
+        Dim store As New TestRecentPlaylistStore()
+        Dim list As New RecentPlaylists(store)
+        list.Load("")
+        list.Add(PathA, At(1))
+        list.Add(PathB, At(2))
+        list.Add(PathC, At(3))
+
+        list.Pin(PathA, True, At(5))
+        list.Pin(PathB, True, At(4))
+
+        CollectionAssert.AreEqual({"A", "B", "C"}, Names(list))
+        Assert.IsTrue(list.Items(1).PinnedAt.Value > list.Items(0).PinnedAt.Value)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pin_PinnedAgain_KeepsPlace()
+        Dim store As New TestRecentPlaylistStore()
+        Dim list As New RecentPlaylists(store)
+        list.Load("")
+        list.Add(PathA, At(1))
+        list.Add(PathB, At(2))
+        list.Pin(PathA, True, At(3))
+        list.Pin(PathB, True, At(4))
+
+        list.Pin(PathA, True, At(5))
+
+        CollectionAssert.AreEqual({"A", "B"}, Names(list))
+        Assert.AreEqual(At(3), list.Items(0).PinnedAt)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Add_PinnedPathAgain_KeepsPinnedPlace()
+        Dim store As New TestRecentPlaylistStore()
+        Dim list As New RecentPlaylists(store)
+        list.Load("")
+        list.Add(PathA, At(1))
+        list.Add(PathB, At(2))
+        list.Add(PathC, At(3))
+        list.Pin(PathA, True, At(4))
+        list.Pin(PathB, True, At(5))
+
+        list.Add(PathA, At(6))
+
+        CollectionAssert.AreEqual({"A", "B", "C"}, Names(list))
+
+        list.Add(PathB, At(7))
+
+        CollectionAssert.AreEqual({"A", "B", "C"}, Names(list))
+        Assert.AreEqual(At(4), list.Items(0).PinnedAt)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pin_UnpinnedAndPinnedAgain_EndOfPinned()
+        Dim store As New TestRecentPlaylistStore()
+        Dim list As New RecentPlaylists(store)
+        list.Load("")
+        list.Add(PathA, At(1))
+        list.Add(PathB, At(2))
+        list.Add(PathC, At(3))
+        list.Pin(PathA, True, At(4))
+        list.Pin(PathB, True, At(5))
+        list.Pin(PathC, True, At(6))
+        CollectionAssert.AreEqual({"A", "B", "C"}, Names(list))
+
+        list.Pin(PathA, False, At(7))
+
+        Assert.IsNull(list.Items.First(Function(i) i.Name = "A").PinnedAt)
+        CollectionAssert.AreEqual({"B", "C", "A"}, Names(list))
+
+        list.Pin(PathA, True, At(8))
+
+        CollectionAssert.AreEqual({"B", "C", "A"}, Names(list))
+        Assert.IsTrue(list.Items(0).IsPinned)
+        Assert.IsTrue(list.Items(1).IsPinned)
+        Assert.IsTrue(list.Items(2).IsPinned)
     End Sub
 
 
@@ -163,12 +246,12 @@ Public Class RecentPlaylistsTest
         list.Load("")
         list.Limit = 2
         list.Add(PathA, At(1))
-        list.Pin(PathA, True)
+        list.Pin(PathA, True, At(2))
         list.Add(PathB, At(2))
         list.Add(PathC, At(3))
         Assert.AreEqual(3, list.Items.Count)
 
-        list.Pin(PathA, False)
+        list.Pin(PathA, False, At(4))
 
         Assert.AreEqual(3, list.Items.Count)
 
@@ -220,11 +303,42 @@ Public Class RecentPlaylistsTest
         list.Load("")
         list.Add(PathA, At(1))
         list.Add(PathB, At(2))
-        list.Pin(PathB, True)
+        list.Pin(PathB, True, At(3))
 
         list.CurrentPath = PathA
 
         CollectionAssert.AreEqual({"A", "B"}, Names(list))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CurrentPath_PinnedCurrent_BackToPinnedPlace()
+        Dim store As New TestRecentPlaylistStore()
+        Dim list As New RecentPlaylists(store)
+        list.Load("")
+        list.Add(PathA, At(1))
+        list.Add(PathB, At(2))
+        list.Add(PathC, At(3))
+        list.Pin(PathA, True, At(4))
+        list.Pin(PathB, True, At(5))
+        list.Add(PathB, At(6))
+
+        list.CurrentPath = PathB
+
+        CollectionAssert.AreEqual({"B", "A", "C"}, Names(list))
+        Assert.IsTrue(list.Items(0).IsCurrent)
+        Assert.IsTrue(list.Items(0).IsPinned)
+        Assert.AreEqual(0, list.Items(0).Number)
+        Assert.AreEqual(1, list.Items(1).Number)
+        Assert.AreEqual(2, list.Items(2).Number)
+        Assert.AreEqual(PathA, list.FindByNumber(1).Path)
+
+        list.Add(PathC, At(7))
+        list.CurrentPath = PathC
+
+        CollectionAssert.AreEqual({"C", "A", "B"}, Names(list))
+        Assert.AreEqual(PathA, list.FindByNumber(1).Path)
+        Assert.AreEqual(PathB, list.FindByNumber(2).Path)
     End Sub
 
 
@@ -493,6 +607,86 @@ Public Class RecentPlaylistsTest
 
         Assert.AreEqual(DateTimeKind.Utc, entry.LastOpened.Kind)
         Assert.AreEqual(unspecified.Ticks, entry.LastOpened.Ticks)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PinnedAt_LocalTime_StoredAsUtc()
+        Dim local As New Date(2026, 12, 1, 12, 0, 0, DateTimeKind.Local)
+        Dim entry As New RecentPlaylist() With {.PinnedAt = local}
+
+        Assert.AreEqual(DateTimeKind.Utc, entry.PinnedAt.Value.Kind)
+        Assert.AreEqual(local.ToUniversalTime(), entry.PinnedAt.Value)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub IsPinned_Set_UnknownTimeOrNone()
+        Dim entry As New RecentPlaylist()
+
+        entry.IsPinned = True
+
+        Assert.AreEqual(RecentPlaylist.UnknownPinTime, entry.PinnedAt)
+
+        entry.PinnedAt = At(1)
+        entry.IsPinned = True
+
+        Assert.AreEqual(At(1), entry.PinnedAt)
+
+        entry.IsPinned = False
+
+        Assert.IsNull(entry.PinnedAt)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Load_UnknownTimePins_CurrentOrderKept()
+        Dim store As New TestRecentPlaylistStore()
+        store.SetStored(
+            New RecentPlaylist() With {.Path = PathA, .LastOpened = At(1), .IsPinned = True},
+            New RecentPlaylist() With {.Path = PathB, .LastOpened = At(2), .IsPinned = True},
+            New RecentPlaylist() With {.Path = PathC, .LastOpened = At(3)})
+        Dim list As New RecentPlaylists(store)
+
+        list.Load("")
+
+        CollectionAssert.AreEqual({"B", "A", "C"}, Names(list))
+
+        list.Pin(PathC, True, At(4))
+
+        CollectionAssert.AreEqual({"B", "A", "C"}, Names(list))
+
+        list.Add(PathA, At(5))
+
+        CollectionAssert.AreEqual({"B", "A", "C"}, Names(list))
+        Assert.IsTrue(list.Items(0).IsPinned)
+        Assert.IsTrue(list.Items(1).IsPinned)
+        Assert.IsTrue(list.Items(2).IsPinned)
+        Assert.IsTrue(list.Items(0).PinnedAt.Value < list.Items(1).PinnedAt.Value)
+        Assert.IsTrue(list.Items(1).PinnedAt.Value < list.Items(2).PinnedAt.Value)
+        Assert.AreEqual(At(4), list.Items(2).PinnedAt)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Pin_TwoPlayers_MergedInOrderOfPinning()
+        Dim store As New TestRecentPlaylistStore()
+        Dim list1 As New RecentPlaylists(store)
+        Dim list2 As New RecentPlaylists(store)
+        list1.Load("")
+        list2.Load("")
+        list1.Add(PathA, At(1))
+        list1.Add(PathB, At(2))
+        list1.Add(PathC, At(3))
+        list1.Pin(PathC, True, At(4))
+
+        list2.Pin(PathA, True, At(5))
+
+        CollectionAssert.AreEqual({"C", "A", "B"}, Names(list2))
+
+        list1.Refresh()
+
+        CollectionAssert.AreEqual({"C", "A", "B"}, Names(list1))
     End Sub
 
 

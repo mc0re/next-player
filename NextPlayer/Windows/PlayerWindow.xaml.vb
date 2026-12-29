@@ -1115,7 +1115,7 @@ Class PlayerWindow
         Dim item = GetRecentPlaylist(args.Parameter)
         If item Is Nothing Then Return
 
-        RecentPlaylists.Pin(item.Path, Not item.IsPinned)
+        RecentPlaylists.Pin(item.Path, Not item.IsPinned, Date.UtcNow)
     End Sub
 
 

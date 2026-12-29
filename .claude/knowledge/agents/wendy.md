@@ -522,12 +522,13 @@
   `WrapPanel` (both parts need about 205 DIP: one line at 250, two at the minimum 200); tool tip switched on
   `LevelReader.DeviceSource`; `AutomationProperties.ItemStatus` = `OutputLevelStatus` ("Player -9 dB; device -15 dB",
   `LevelBarBallistics.FormatStatus`). Number ids `OutputLevelText`, `DeviceLevelText`.
-- Clip warning of that bar: DP `IsClipped` (bound to `LevelReader.IsClipped`) shows `ClipFrame` (2 DIP, margin -1:
-  1 DIP outside the box frame, the track untouched) and `ClipMark` (6 DIP post at the 0 dB end, 2 DIP above the box,
-  down over the ticks, its left edge 1 DIP of `BackgroundBrush`), both `AttentionBrush`. `AttentionBrush` is the
-  error colour of every skin (red; white in Black and white, where it equals `PlayIndicatorBrush`, so the shape must
-  carry it: a post alone was hard to tell from the full-scale hold marks at real size). The post covers the top
-  ~1.4 dB of the scale while clipped. Tool tip: clipped `DataTrigger` + one `MultiDataTrigger` per device source,
+- Clip warning of that bar: DP `IsClipped` (bound to `LevelReader.IsClipped`, live with a 1.5 s hold) shows only
+  `ClipMark` (the user found the frame too heavy): an 8 DIP post in `AttentionBrush` in the outer 21 DIP grid, margin
+  0,-2,0,0 (2 DIP above the box down to the control's bottom), left border 2 DIP of `BackgroundBrush`. `AttentionBrush`
+  is the error colour of every skin (red; white in Black and white, where it equals `PlayIndicatorBrush`): there the
+  height and the gap tell the post from the 4 DIP full-scale hold marks (a 6 DIP post with a 1 DIP gap did not). It
+  covers the top ~2 dB of the scale while clipped. Prototypes of four variants: `C:\Temp\next-player\ui-batch\
+  round1\clip-proto\` (`sheet-bw.png`). Tool tip: clipped `DataTrigger` + one `MultiDataTrigger` per device source,
   after the source triggers. Tests `LevelBarControlTest` (parses the skin file with a `MainTextStyle` stub). Renders,
   every skin, clipped and not, pixel compare: `C:\Temp\next-player\output-mixer\round5\scripts\render-clip.ps1 -Bin
   -Out [-Override loose.xaml] [-NoClipped]`, `make-sheet.ps1` (zoom crops), `realsize-sheet.ps1`.
@@ -767,3 +768,39 @@
   `NextPlayer.sln` above the test folder (70 fail from `C:\Temp`). Delete the copy afterwards.
 - An empty `packages` folder (seen 2026-12-29) fails the build with "missing NuGet packages": restore with
   `MSBuild NextPlayer.sln -t:restore -p:RestorePackagesConfig=true`.
+- Building beside the user's player: a scratch worktree (`git worktree add --detach`, a junction `packages` -> the
+  repo's, restore once), the changed and new files mirrored into it after `checkout -f` of HEAD, then its own
+  `player.ps1 build` / `test` (scratchpad `wt-ui.ps1`, from Claus's `wt-run.ps1`). Removing it: `rmdir` the junction
+  FIRST (`git worktree remove --force` through a junction empties the real `packages`), then the worktree; check 99
+  folders in `C:\Dev\next-player\packages`.
+- Splitting one file's changes over several commits: build the staged version (blobs are LF, `core.autocrlf` true;
+  keep the BOM, no final newline in the `.vbproj`s), `git hash-object -w --no-filters`, `git update-index --cacheinfo
+  100644,<hash>,<path>`. Pass array parameters to such a script in process (`& $script -Without @(...)`): `pwsh -File`
+  hands `'a','b'` over as one string.
+
+## Add bar, load button, main window parts
+
+- The add bar is one `AddFlyoutButton` `AddItemButton` ("Add playlist item", `AddItemButtonImage` plus drawn with
+  `RoundButtonImageRoundPen`; template an `Ellipse` with stroke 2 and a centred 16 DIP image, 36 x 36 like the
+  `RoundImageButtonStyle` neighbours). Its flyout: six `AddFlyoutRow`s in one `StackPanel`, groups separated by
+  `Border`s in `AddFlyoutSeparatorStyle` (1 DIP `FrameBrush`); `GetRows` returns only rows, so the cursor skips them.
+- "Load a playlist" (`RecentPlaylistsButton`) is square again (no arrow, no `Width` setter: `SquareImageButtonStyle`
+  binds the width to the height); its first row is "Browse..." (`LoadFromFileItem`).
+- Playlist clock row: a star / Auto / star grid keeps the clock centred whatever the side columns hold;
+  `ClippedOutputsMark` sits right in column 2 (hidden by a style trigger on `Tag` Nothing / `Tag.Count` 0; `Tag` is
+  the `ConfigBinding` of `OutputHosts.ClippedOutputs`). At the right pane's minimum (375) the side column has ~95 DIP:
+  the text wraps (`TextWrapping` + `CharacterEllipsis`, `MaxHeight` bound to the clock's `ActualHeight`, so the row
+  never grows) and the short text joins number and description by a no-break space.
+- Renders (Windows PowerShell -STA, `-Bin` a copy of the build output): `C:\Temp\next-player\ui-batch\scripts\`
+  `render-main-parts.ps1` (cuts named parts out of `PlayerWindow.xaml`: tool bar, add bar and its flyout, the
+  recent flyout, the clock row with 0/1/3/5 clipped outputs at 375 and 600; prints positions: the clock must not
+  move), `render-link-window.ps1` (compiled `ChannelLinkEditorWindow`, its `Content` moved into a border whose
+  `DataContext` is the window), `render-file-format.ps1`, `render-balance-ends.ps1` (thumb halves and dots per
+  value; render wide enough for Width + margins, else the render itself clips the ends).
+- Balance thumb: `PositionedRangeBase.IndicatorInset` (BalanceControl: `ThumbHalfWidth` 3) keeps the thumb's centre
+  3 DIP inside both ends; `GetIndicatorWidth` / `GetRelativePosition` map value and pointer, `GetMarkOffsets(..., inset)`
+  puts the channel dots under the thumb centres.
+- Link window: `LogicalChannel` / `PhysicalChannel` DPs come from `ShowLinkEditorCommandArgs` (the cell finds the
+  logical channel through its `ChannelEditorControlBase.LogicalChannels`); text by `ChannelTextConverter.Format`.
+  Link cell tool tip: `ChannelLinkToolTipConverter` over the row `ItemsControl`'s `DataContext` (logical channel), the
+  cell's (physical), its `Link` and its `IsMouseOver` (refresh on every hover).

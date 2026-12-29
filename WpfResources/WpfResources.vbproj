@@ -202,6 +202,7 @@
     <Compile Include="Value converters\RadioButtonCheckedConverter.vb" />
     <Compile Include="Value converters\RangeLimitConverter.vb" />
     <Compile Include="Value converters\RemainingLengthConverter.vb" />
+    <Compile Include="Value converters\SampleRateTextConverter.vb" />
     <Compile Include="Value converters\ScaleCoordinateConverter.vb" />
     <Compile Include="Value converters\StringToOneLineConverter.vb" />
     <Compile Include="Value converters\StringToVisibilityConverter.vb" />

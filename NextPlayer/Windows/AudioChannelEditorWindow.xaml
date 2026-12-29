@@ -18,6 +18,11 @@
 		Style="{DynamicResource SkinWindowStyle}"
 		Icon="../Resources/Logo.ico">
 
+	<Window.Resources>
+		<res:SampleRateTextConverter x:Key="SampleRateTextConverter"/>
+	</Window.Resources>
+
+
 	<StackPanel>
 		<Expander Style="{DynamicResource ExpanderStyle}" Header="Output level">
 			<StackPanel Style="{DynamicResource OutputLevelPanelStyle}"
@@ -63,6 +68,26 @@
 				<CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
 						  IsChecked="{Binding IsEnabled}"
 						  Content="Enabled"/>
+
+				<!-- The device's own rate: files at other rates are resampled for it -->
+				<Grid Style="{DynamicResource SettingRowStyle}"
+					  ToolTip="Sample rate of the audio device; sounds at other rates are resampled">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="*"/>
+						<ColumnDefinition Width="Auto"/>
+					</Grid.ColumnDefinitions>
+
+					<TextBlock Style="{DynamicResource LabelForTextBoxStyle}" Text="Device sample rate"/>
+
+					<TextBlock Grid.Column="1" Style="{DynamicResource MainTextStyle}" VerticalAlignment="Center"
+							   AutomationProperties.AutomationId="DeviceSampleRateText">
+						<TextBlock.Text>
+							<MultiBinding Converter="{StaticResource SampleRateTextConverter}">
+								<Binding Path="AudioInterface.DeviceSampleRate"/>
+							</MultiBinding>
+						</TextBlock.Text>
+					</TextBlock>
+				</Grid>
 			</StackPanel>
 		</Expander>
 		

@@ -62,8 +62,61 @@ Public Class AppConfiguration
 
     Private Shared Sub LastPlaylistFileChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
         Dim this = CType(obj, AppConfiguration)
+        this.mRecentPlaylists.CurrentPath = CStr(args.NewValue)
         this.SaveIfNeeded(Function() this.LastPlaylistFile)
     End Sub
+
+#End Region
+
+
+#Region " RecentPlaylistCount dependency property "
+
+    Public Shared ReadOnly RecentPlaylistCountProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(RecentPlaylistCount), GetType(Integer), GetType(AppConfiguration),
+        New PropertyMetadata(RecentPlaylists.DefaultLimit, AddressOf RecentPlaylistCountChanged,
+                             AddressOf CoerceRecentPlaylistCount))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("How many recent playlists are kept, pinned ones not counted")>
+    Public Property RecentPlaylistCount As Integer
+        Get
+            Return CInt(GetValue(RecentPlaylistCountProperty))
+        End Get
+        Set(value As Integer)
+            SetValue(RecentPlaylistCountProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub RecentPlaylistCountChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        this.mRecentPlaylists.Limit = CInt(args.NewValue)
+        this.SaveIfNeeded(Function() this.RecentPlaylistCount)
+    End Sub
+
+
+    Private Shared Function CoerceRecentPlaylistCount(obj As DependencyObject, baseValue As Object) As Object
+        Return RecentPlaylists.LimitCount(CInt(baseValue))
+    End Function
+
+#End Region
+
+
+#Region " RecentPlaylists read-only property "
+
+    Private ReadOnly mRecentPlaylists As New RecentPlaylists(New RecentPlaylistFileStore(RecentPlaylistFileStore.GetDefaultPath()))
+
+
+    ''' <summary>
+    ''' The playlists loaded or saved lately, kept in a file of their own beside the user settings.
+    ''' </summary>
+    ''' <remarks>UI thread. The open playlist follows <see cref="LastPlaylistFile"/>, the limit <see cref="RecentPlaylistCount"/>.</remarks>
+    Public ReadOnly Property RecentPlaylists As RecentPlaylists
+        Get
+            Return mRecentPlaylists
+        End Get
+    End Property
 
 #End Region
 
@@ -872,6 +925,7 @@ Public Class AppConfiguration
             VolumeBlendMilliseconds = .VolumeBlendMilliseconds
             StopFadeMilliseconds = .StopFadeMilliseconds
             KeepOutputsAwake = .KeepOutputsAwake
+            RecentPlaylistCount = .RecentPlaylistCount
 
             VoiceCommands.CopyFrom(.VoiceCommands)
             CheckVoiceCommands(VoiceCommands)
@@ -930,6 +984,7 @@ Public Class AppConfiguration
             .VolumeBlendMilliseconds = VolumeBlendMilliseconds
             .StopFadeMilliseconds = StopFadeMilliseconds
             .KeepOutputsAwake = KeepOutputsAwake
+            .RecentPlaylistCount = RecentPlaylistCount
             .VoiceCommands = VoiceCommands
         End With
 
@@ -1063,14 +1118,13 @@ Public Class AppConfiguration
 #Region " Skin utilities "
 
     ''' <summary>
-    ''' Load the skin file named in the settings; without one, or when the file cannot be opened, the built-in default
-    ''' skin.
+    ''' Load the skin file named in the settings; without one, or when the file cannot be opened, the default skin.
     ''' </summary>
     Public Sub LoadSkinFromAppConfig()
         Dim path = My.Settings.CurrentSkin
 
         If String.IsNullOrWhiteSpace(path) OrElse Not File.Exists(path) Then
-            Skin.LoadDefault()
+            LoadDefaultSkin()
             Return
         End If
 
@@ -1082,11 +1136,34 @@ Public Class AppConfiguration
             End Using
 
         Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
-            Skin.LoadDefault()
+            LoadDefaultSkin()
             InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError("Skin: ""{0}"" cannot be read, the default skin is used. {1}", path, ex.Message)
             Return
         End Try
 
+        LogIgnoredSkinSettings(ignored)
+    End Sub
+
+
+    ''' <summary>
+    ''' Load the default skin embedded in the application; the built-in values when it cannot be read.
+    ''' </summary>
+    Private Sub LoadDefaultSkin()
+        Dim skinStream = DefaultSkin.Open()
+
+        If skinStream Is Nothing Then
+            Skin.LoadDefault()
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError("Skin: the default skin is missing in the application, the built-in colours are used.")
+            Return
+        End If
+
+        Using skinStream
+            LogIgnoredSkinSettings(Skin.Load(skinStream))
+        End Using
+    End Sub
+
+
+    Private Shared Sub LogIgnoredSkinSettings(ignored As IEnumerable(Of String))
         For Each name In ignored
             InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError("Skin: setting ""{0}"" not known or not readable, ignored.", name)
         Next

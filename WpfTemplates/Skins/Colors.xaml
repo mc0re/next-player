@@ -16,6 +16,8 @@
 	<system:Double x:Key="DisabledTextOpacity">0.4</system:Double>
 	<system:Double x:Key="SkippedAudioBgOpacity">0.5</system:Double>
     <system:Double x:Key="ScrollThumbOpacity">0.25</system:Double>
+	<!-- A second line under a name: the folder of a recent playlist -->
+	<system:Double x:Key="SecondaryTextOpacity">0.6</system:Double>
 
 
     <!-- General colors and brushes -->

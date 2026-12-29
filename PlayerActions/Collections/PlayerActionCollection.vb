@@ -763,8 +763,18 @@ Public Class PlayerActionCollection
     Public Sub New()
         mMachineId = MachineFingerPrint.MachineInstance
 
-        ' Assign interfaces
         ' IPresenterConfiguration is set in AfterLoad
+        RegisterAsCurrent()
+    End Sub
+
+
+    ''' <summary>
+    ''' Map this list as the playlist and the audio and text channel storage of the player.
+    ''' </summary>
+    ''' <remarks>
+    ''' Every new list maps itself, also one that fails to load: the list the player keeps then maps itself again.
+    ''' </remarks>
+    Public Sub RegisterAsCurrent()
         InterfaceMapper.SetInstance(Of IPlaylist)(Me)
         InterfaceMapper.SetInstance(Of IAudioChannelStorage)(Me)
         InterfaceMapper.SetInstance(Of ITextChannelStorage)(Me)

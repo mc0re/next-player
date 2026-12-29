@@ -1,0 +1,127 @@
+﻿<ResourceDictionary
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:themes="clr-namespace:Microsoft.Windows.Themes;assembly=PresentationFramework.Aero"
+	xmlns:res="http://nextplayer.nikitins.dk/Resources"
+	xmlns:common="http://nextplayer.nikitins.dk/Common">
+
+	<common:StringFormatConverter x:Key="StringFormatConverter"/>
+
+
+	<!-- A recent playlist in the flyout; the tool tip gives the whole path -->
+	<DataTemplate x:Key="RecentPlaylistItemTemplate">
+		<res:RecentPlaylistRow x:Name="Row" Style="{DynamicResource RecentPlaylistRowStyle}"
+							   ItemId="{Binding Number, StringFormat=RecentPlaylist{0}}"
+							   Text="{Binding Name}"
+							   Detail="{Binding Folder}"
+							   Number="{Binding Number}"
+							   IsCurrent="{Binding IsCurrent}"
+							   IsPinned="{Binding IsPinned, Mode=OneWay}"
+							   IsAvailable="{Binding IsAvailable}"
+							   Command="{StaticResource LoadRecentPlaylistCommand}"
+							   CommandParameter="{Binding}"
+							   PinCommand="{StaticResource PinRecentPlaylistCommand}"
+							   RemoveCommand="{StaticResource RemoveRecentPlaylistCommand}"
+							   ToolTip="{Binding Path, Converter={StaticResource StringFormatConverter}, ConverterParameter='Load {0}'}"/>
+
+		<DataTemplate.Triggers>
+			<DataTrigger Binding="{Binding IsCurrent}" Value="True">
+				<Setter TargetName="Row" Property="ToolTip" Value="{Binding Path, Converter={StaticResource StringFormatConverter}, ConverterParameter='Open now: {0}'}"/>
+			</DataTrigger>
+			<DataTrigger Binding="{Binding IsAvailable}" Value="False">
+				<Setter TargetName="Row" Property="ToolTip" Value="{Binding Path, Converter={StaticResource StringFormatConverter}, ConverterParameter='Not found: {0}'}"/>
+			</DataTrigger>
+		</DataTemplate.Triggers>
+	</DataTemplate>
+
+
+	<!-- "Load a playlist": the square button widened by an arrow pointing down. Its flyout opens below the tool bar, as
+	     wide as the pane (placed by the control), with the frame and shadow of the add flyouts: "From file...", then
+	     the recent playlists or the line "No recent playlists". -->
+	<ControlTemplate x:Key="RecentPlaylistsButtonTemplate" TargetType="{x:Type res:RecentPlaylistsButton}">
+		<Grid>
+			<Border BorderThickness="{TemplateBinding BorderThickness}"
+					BorderBrush="{TemplateBinding BorderBrush}"
+					Background="{TemplateBinding Background}"
+					SnapsToDevicePixels="True"/>
+
+			<Grid x:Name="ContentArea" Margin="{TemplateBinding Padding}">
+				<!-- The image as large as on the square buttons: the padding of the content template again -->
+				<Image Margin="{TemplateBinding Padding}" HorizontalAlignment="Left"
+					   Width="{Binding ActualHeight, ElementName=ContentArea}"
+					   Source="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"/>
+
+				<Path Width="9" Height="6" Margin="0,0,2,0" Stretch="Fill"
+					  HorizontalAlignment="Right" VerticalAlignment="Center"
+					  Data="{DynamicResource UpDownDecreaseGeometry}"
+					  Fill="{TemplateBinding Foreground}"/>
+			</Grid>
+
+			<Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" StaysOpen="True"
+				   IsOpen="{TemplateBinding IsFlyoutOpen}">
+
+				<themes:SystemDropShadowChrome x:Name="Shadow" Color="Transparent">
+					<Border x:Name="PART_FlyoutBorder"
+							Width="{Binding FlyoutBoundary.ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+							MaxHeight="{Binding FlyoutBoundary.ActualHeight, RelativeSource={RelativeSource TemplatedParent}}"
+							BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1"
+							Background="{DynamicResource BackgroundBrush}">
+
+						<DockPanel>
+							<res:RecentPlaylistRow DockPanel.Dock="Top" Style="{DynamicResource RecentPlaylistRowStyle}"
+												   ItemId="LoadFromFileItem" Text="From file..." KeyText="[Ctrl+O]"
+												   Image="{DynamicResource OpenFileImage}"
+												   Command="{StaticResource LoadPlaylistCommand}"
+												   ToolTip="Load a playlist with the file dialog"/>
+
+							<Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource FrameBrush}"/>
+
+							<TextBlock x:Name="EmptyText" DockPanel.Dock="Top" Margin="28,10"
+									   Style="{DynamicResource MainTextStyle}" Opacity="{StaticResource SecondaryTextOpacity}"
+									   Visibility="Collapsed"
+									   Text="No recent playlists"/>
+
+							<ScrollViewer Style="{DynamicResource ScrollViewerAutoStyle}"
+										  HorizontalScrollBarVisibility="Disabled" Focusable="False">
+
+								<ItemsControl x:Name="Items" Focusable="False"
+											  ItemsSource="{TemplateBinding ItemsSource}"
+											  ItemTemplate="{StaticResource RecentPlaylistItemTemplate}"/>
+							</ScrollViewer>
+						</DockPanel>
+					</Border>
+				</themes:SystemDropShadowChrome>
+			</Popup>
+		</Grid>
+
+		<ControlTemplate.Triggers>
+			<Trigger SourceName="PART_Popup" Property="HasDropShadow" Value="True">
+				<Setter TargetName="Shadow" Property="Margin" Value="0,0,5,5"/>
+				<Setter TargetName="Shadow" Property="Color" Value="#71000000"/>
+			</Trigger>
+			<Trigger SourceName="Items" Property="HasItems" Value="False">
+				<Setter TargetName="EmptyText" Property="Visibility" Value="Visible"/>
+			</Trigger>
+			<Trigger Property="IsMouseOver" Value="True">
+				<Setter TargetName="ContentArea" Property="Opacity" Value="{StaticResource MouseOverOpacity}"/>
+			</Trigger>
+			<Trigger Property="IsEnabled" Value="False">
+				<Setter TargetName="ContentArea" Property="Opacity" Value="{StaticResource DisabledTextOpacity}"/>
+			</Trigger>
+		</ControlTemplate.Triggers>
+	</ControlTemplate>
+
+
+	<Style x:Key="RecentPlaylistsButtonStyle" TargetType="{x:Type res:RecentPlaylistsButton}" BasedOn="{StaticResource SquareImageButtonStyle}">
+		<Setter Property="Template" Value="{DynamicResource RecentPlaylistsButtonTemplate}"/>
+		<Setter Property="Width" Value="40"/>
+		<Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+
+		<Style.Triggers>
+			<Trigger Property="IsFlyoutOpen" Value="True">
+				<Setter Property="Background" Value="{DynamicResource RectButtonPressedBackgroundBrush}"/>
+			</Trigger>
+		</Style.Triggers>
+	</Style>
+
+</ResourceDictionary>

@@ -278,9 +278,14 @@
     <Compile Include="AppConfig\EnvironmentConfigurationCollection.vb" />
     <Compile Include="AppConfig\EnvironmentConfigurationSection.vb" />
     <Compile Include="Configuration\ConfigurationManager.vb" />
+    <Compile Include="Configuration\DefaultSkin.vb" />
     <Compile Include="Configuration\AddPlaces.vb" />
     <Compile Include="Configuration\AddPlacement.vb" />
     <Compile Include="Configuration\PlayFromMarkRules.vb" />
+    <Compile Include="Configuration\IRecentPlaylistStore.vb" />
+    <Compile Include="Configuration\RecentPlaylist.vb" />
+    <Compile Include="Configuration\RecentPlaylistFileStore.vb" />
+    <Compile Include="Configuration\RecentPlaylists.vb" />
     <Compile Include="Configuration\FollowActionTypes.vb" />
     <Compile Include="Configuration\SaveOnChangeAttribute.vb" />
     <Compile Include="Diagnostics\UnexpectedErrorLog.vb" />
@@ -410,6 +415,14 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Skins\AddFlyoutButton.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Skins\RecentPlaylistRow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Skins\RecentPlaylistsButton.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -615,7 +628,7 @@
     <Content Include="Resources\Skins\Light.tps">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <None Include="Resources\Skins\DarkSkin.tps" />
+    <Resource Include="Resources\Skins\DarkSkin.tps" />
     <None Include="..\Docs\Storage.dgml">
       <Link>Storage.dgml</Link>
     </None>

@@ -61,8 +61,8 @@
 - A new skin colour: give the `SkinConfiguration` field an initializer (old `.tps` files keep it, the others stay
   transparent), and test with `XamlReader.Parse` rather than `SkinConfiguration.Load`, whose failure path shows a
   message box (would hang a test run). The tests find the shipped `.tps` by walking up to `NextPlayer.sln`
-  (`PlayerTests/Common tests/SkinConfigurationTest.vb`); `DarkSkin.tps` is `None` in the project (neither embedded
-  nor copied): only the tests' reference of the built-in default.
+  (`PlayerTests/Common tests/SkinConfigurationTest.vb`); `DarkSkin.tps` is a `Resource` of `NextPlayer` (the default
+  skin, read by `DefaultSkin.Open()`).
 - Start and stop lines of the waveform: `GridSplitter`s 1 DIP wide in `Auto` columns of the overlay grid
   (`WaveSplitterStyle` / `WaveSplitterTemplate`, `Skins/GridSplitter.xaml`). The grab area is a transparent border
   inside the splitter template with `Margin="{TemplateBinding Padding}"`; the overlay sets a negative `Padding`
@@ -411,13 +411,16 @@
   so a cancelled open dialog keeps the edits (Notepad's way). The close path reloads on "Discard" (`HasUnsavedChanges`
   still True after the question = discarded). Tests without an `IConfiguration`: a replacement that goes on throws
   `ArgumentException` from `InterfaceMapper`, which proves it went on (`SkinEditorControlTest`).
-- The default skin is the built-in values: "Set default skin" clears `CurrentSkinPath`, and `LoadSkinFromAppConfig`
-  calls `SkinConfiguration.LoadDefault()` (copies a `New SkinConfiguration()` through the same `CopyFrom` as `Load`:
-  no unsaved changes after it) when the path is empty, the file is missing or cannot be opened (IO / access error:
-  default plus a message). A file that is not a skin still shows `Load`'s message box and keeps the current skin.
-  `Colors.xaml` has no literal colours, only `SkinColorBinding`s. `Load` reads into a new `SkinConfiguration`, so a
-  missing key falls back to the initializer. Tests keep initializers = DarkSkin (63 writable settings, also through
-  `LoadDefault`) and every saved setting present in the three shipped files (`SkinConfigurationTest`).
+- The default skin is the embedded `DarkSkin.tps` (`Resource`): "Set default skin" clears `CurrentSkinPath`, and
+  `LoadSkinFromAppConfig` loads `NextPlayer.DefaultSkin.Open()` through `Skin.Load` when the path is empty, the file is
+  missing or cannot be opened (IO / access error: default plus a message); `SkinConfiguration.LoadDefault()` (the
+  initializers) only when the resource is missing. `DefaultSkin.Open` reads the `.g` resources with
+  `New ResourceManager(asmName & ".g", asm).GetStream("resources/skins/darkskin.tps")` (lower case, no pack URI: works
+  in a test). Keep such helpers out of `AppConfiguration`: its shared `Instance = New AppConfiguration()` throws
+  `TypeInitializationException` in the test host. A file that is not a skin still shows `Load`'s message box and
+  keeps the current skin. `Colors.xaml` has no literal colours, only `SkinColorBinding`s. `Load` reads into a new
+  `SkinConfiguration`, so a missing key falls back to the initializer. Tests keep initializers = DarkSkin and the
+  embedded resource = the file (`SkinConfigurationTest`).
 - `SkinConfiguration.HasUnsavedChanges` raises `PropertyChanged` (set by a private method, not a setter: `Load` and
   `CopyFrom` copy every property with a setter, private ones too, since `PropertyInfo.CanWrite` ignores visibility).
   `SkinEditorControl` follows it with `PropertyChangedEventManager` (weak; subscribed in the constructor for the DP's
@@ -698,3 +701,25 @@
 - `rm -rf` of a relative path is refused by a safety check: write renders into new folders instead of deleting.
 - `player.ps1` keeps one player for all agents; when `status` shows one I did not start, work from the build and
   the XAML. XAML errors of resources and triggers show only at run time, not in the build.
+
+## Flyout buttons
+
+- `WpfResources/Controls/FlyoutButton.vb` (MustInherit) holds what every flyout button shares: `PART_Popup` with
+  custom placement (`GetFlyoutPlace`), `IsFlyoutOpen` / `FlyoutBoundary`, pointer versus keyboard mode (`OpenFlyout
+  (byKeyboard)`), the window's `PreviewKeyDown` / `PreviewMouseDown` (handledEventsToo), closing after a click inside
+  (`ClosesAfterClick(part)`), focus given back after a pointer open. `AddFlyoutButton` and `RecentPlaylistsButton`
+  override `OnFlyoutOpenChanged`, `OnFlyoutOpened`, `OnFlyoutKeyDown`. `UIElement.RaiseEvent` without `Me.` is the VB
+  keyword: write `[RaiseEvent](New RoutedEventArgs(...))`.
+- Recent playlists: `RecentPlaylistsButton` ("Load a playlist", `Skins/RecentPlaylistsButton.xaml`) with
+  `RecentPlaylistRow`s (`Skins/RecentPlaylistRow.xaml`; parts `PART_Row` spanning the texts, `PART_Pin`,
+  `PART_Remove`; `CursorColumn` 0 / 1 / 2, `HasCursor`). Cursor rules are shared functions over an `isEnabled(row,
+  column)` delegate (`MoveCursor`, `GetInitialCursor`, `GetNearestCursor`), tested with layout strings
+  (`RecentPlaylistsFlyoutTest`). A keyboard press runs the part's command directly (`RoutedCommand.Execute(param,
+  part)`): `ToggleButtonAutomationPeer` and `Toggle()` do not execute `Command`.
+- `SquareImageButtonStyle` applies `Padding` twice (button template and `ImageButtonContentTemplate`): a 32 high button
+  with Padding 8 shows no image; Padding 4 gives a 16 DIP cross. An `Image` with `Width="{Binding ActualHeight,
+  RelativeSource={RelativeSource Self}}"` stays 0 wide: bind to a container's height instead.
+- Off-screen render of a popup's content: take `PART_Popup.Child` out of the popup (`$popup.Child = $null`) and host it
+  in a grid with `CommandBinding`s for the commands (else every row renders disabled). PowerShell 5.1 has no generic
+  method call syntax (`F[T](x)`): walk the visual tree by hand. Script:
+  `C:\Temp\next-player\recent-playlists\round2\scripts\render-flyout.ps1`.

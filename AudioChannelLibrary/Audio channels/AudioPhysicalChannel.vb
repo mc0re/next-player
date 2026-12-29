@@ -1,4 +1,5 @@
 ﻿Imports System.ComponentModel
+Imports System.Threading.Tasks
 Imports System.Xml.Serialization
 Imports Common
 Imports NAudio.Wave
@@ -339,6 +340,25 @@ Public Class AudioPhysicalChannel
 
 
     ''' <summary>
+    ''' Guards <see cref="mTestInput"/> and <see cref="mTestToneNumber"/>: a hosted tone is set up on a pool thread.
+    ''' </summary>
+    Private ReadOnly mTestToneLock As New Object()
+
+
+    ''' <summary>
+    ''' The test tone on the device host; Nothing when none plays there.
+    ''' </summary>
+    Private mTestInput As DeviceInput
+
+
+    ''' <summary>
+    ''' Counts the test tones asked for: a hosted tone whose number is no longer current was stopped while its device
+    ''' opened.
+    ''' </summary>
+    Private mTestToneNumber As Integer
+
+
+    ''' <summary>
     ''' Stop the test tones of all outputs, also of deleted ones and of other environments.
     ''' </summary>
     ''' <remarks>Runs on the UI thread.</remarks>
@@ -352,9 +372,26 @@ Public Class AudioPhysicalChannel
     ''' <summary>
     ''' Play a test tone on this output, through the given link.
     ''' </summary>
-    ''' <remarks>Runs on the UI thread; a device failure is shown in the message list.</remarks>
+    ''' <remarks>
+    ''' Runs on the UI thread; a device failure is shown in the message list. On a hosted output the tone joins the
+    ''' device's mix once the device is open (opened on a pool thread). A change of the output's or the link's volume is
+    ''' heard while the tone plays.
+    ''' </remarks>
     Public Sub PlayTestSound(Optional link As AudioChannelLink = Nothing)
         StopTestSound()
+
+        If link Is Nothing Then
+            link = New AudioChannelLink() With {.Physical = Channel}
+        End If
+
+        Dim hosts = InterfaceMapper.GetImplementation(Of IOutputDeviceHosts)(True)
+
+        If hosts IsNot Nothing AndAlso hosts.IsHosted(AudioInterface) Then
+            PlayHostedTestSound(hosts, link)
+            sTestToneChannels.Add(Me)
+            IsActive = True
+            Return
+        End If
 
         Try
             mTestPlayer = AudioInterface.CreatePlayer()
@@ -363,10 +400,6 @@ Public Class AudioPhysicalChannel
                 InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
                     "Physical channel '{0}' is not available.", Description)
                 Return
-            End If
-
-            If link Is Nothing Then
-                link = New AudioChannelLink() With {.Physical = Channel}
             End If
 
             mTestProvider = CreateTestSoundProvider(link)
@@ -404,6 +437,18 @@ Public Class AudioPhysicalChannel
 
         mTestProvider?.Detach()
         mTestProvider = Nothing
+
+        ' A hosted tone fades out and leaves the mix by itself
+        Dim input As DeviceInput
+
+        SyncLock mTestToneLock
+            mTestToneNumber += 1
+            input = mTestInput
+            mTestInput = Nothing
+        End SyncLock
+
+        input?.Stop()
+
         sTestToneChannels.RemoveAll(Function(ch) ch Is Me)
         IsActive = False
     End Sub
@@ -426,21 +471,104 @@ Public Class AudioPhysicalChannel
     End Class
 
 
-    Private Function CreateTestSoundProvider(link As AudioChannelLink) As VolumeProvider
-        ' 1 source to 1 destination
-        Dim pan = CreatePanningInfo(
-            1,
-            New LinkResult(Of AudioChannelLink, AudioPhysicalChannel) With {.Link = link, .Physical = Me},
-            0F)
-        Dim panList As New List(Of SourcePanningInfo(Of Single)) From {pan}
+    ''' <summary>
+    ''' Generates the coefficients of the test tone from the output and the link as they are now, so a change of
+    ''' their volume is heard while the tone plays.
+    ''' </summary>
+    Private Class TestSoundCoefficientGenerator
+        Implements ICoefficientGenerator
 
+        Private ReadOnly mInfo As TestSoundPlaybackInfo
+
+
+        Private ReadOnly mLink As LinkResult(Of AudioChannelLink, AudioPhysicalChannel)
+
+
+        Public Sub New(info As TestSoundPlaybackInfo, link As AudioChannelLink, physical As AudioPhysicalChannel)
+            mInfo = info
+            mLink = New LinkResult(Of AudioChannelLink, AudioPhysicalChannel) With {.Link = link, .Physical = physical}
+        End Sub
+
+
+        Public Function Generate(phChNr As Integer) As ChannelModifierCollection Implements ICoefficientGenerator.Generate
+            ' 1 source to 1 destination
+            Dim panList As New List(Of SourcePanningInfo(Of Single)) From {CreatePanningInfo(1, mLink, 0F)}
+
+            Return New PanningCoefficientGenerator(mInfo, mInfo, panList).Generate(phChNr)
+        End Function
+
+    End Class
+
+
+    ''' <summary>
+    ''' The playback information of a test tone through the link.
+    ''' </summary>
+    Private Function CreateTestSoundInfo(link As AudioChannelLink) As TestSoundPlaybackInfo
         Dim info As New TestSoundPlaybackInfo()
-        info.CoefficientGenerator = New PanningCoefficientGenerator(info, info, panList)
+        info.CoefficientGenerator = New TestSoundCoefficientGenerator(info, link, Me)
 
-        ' Mono sinus generator, default frequency 440 Hz
-        Dim signal As New VolumeProvider(New SignalGenerator(44100, 1), info, Me, link)
-        Return signal
+        Return info
     End Function
+
+
+    Private Function CreateTestSoundProvider(link As AudioChannelLink) As VolumeProvider
+        ' Mono sinus generator, default frequency 440 Hz
+        Return New VolumeProvider(New SignalGenerator(44100, 1), CreateTestSoundInfo(link), Me, link)
+    End Function
+
+
+    ''' <summary>
+    ''' Open the device host in the background and add the tone to its mix, unless the tone was stopped meanwhile.
+    ''' </summary>
+    ''' <remarks>UI thread; the host is acquired on a pool thread. A device failure is shown in the message list.</remarks>
+    Private Sub PlayHostedTestSound(hosts As IOutputDeviceHosts, link As AudioChannelLink)
+        Dim number As Integer
+
+        SyncLock mTestToneLock
+            mTestToneNumber += 1
+            number = mTestToneNumber
+        End SyncLock
+
+        Task.Run(
+            Sub()
+                Dim host As OutputDeviceHost
+
+                Try
+                    host = hosts.Acquire(Me)
+
+                Catch ex As Exception
+                    InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
+                        "Physical channel '{0}' cannot play the test tone: {1}", Description, ex.Message)
+                    Return
+                End Try
+
+                Dim input As New DeviceInput(host.WaveFormat, "Test tone")
+
+                ' Generated at the device's rate: no resampler
+                input.AddSource(New SignalGenerator(host.WaveFormat.SampleRate, 1), CreateTestSoundInfo(link), Me, link)
+                AddHandler input.Ended, Sub(sender, errorMessage) sender.DetachProviders()
+
+                SyncLock mTestToneLock
+                    If number <> mTestToneNumber Then
+                        input.DetachProviders()
+                        hosts.Release(host)
+                        Return
+                    End If
+
+                    Try
+                        host.Attach(input)
+                        input.Play()
+                        mTestInput = input
+
+                    Catch ex As Exception
+                        input.DetachProviders()
+                        hosts.Release(host)
+                        InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
+                            "Physical channel '{0}' cannot play the test tone: {1}", Description, ex.Message)
+                    End Try
+                End SyncLock
+            End Sub)
+    End Sub
 
 #End Region
 

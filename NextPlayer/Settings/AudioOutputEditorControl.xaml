@@ -135,12 +135,20 @@
 				</i:Interaction.Triggers>
 			</ComboBox>
 
-            <Button Grid.Column="1"
+            <Button x:Name="ControlPanelButton"
+					Grid.Column="1"
 					Style="{DynamicResource SquareImageButtonStyle}"
 					Content="{DynamicResource SettingsImage}"
 					Command="{Binding OpenAsioControlCommand}"
-					ToolTip="Open ASIO driver control panel"/>
+					ToolTip="Open ASIO driver control panel"
+					ToolTipService.ShowOnDisabled="True"/>
         </Grid>
+
+		<DataTemplate.Triggers>
+			<DataTrigger Binding="{Binding IsDeviceInUse}" Value="True">
+				<Setter TargetName="ControlPanelButton" Property="ToolTip" Value="The driver is in use by the player; it is released when the playlist is reset"/>
+			</DataTrigger>
+		</DataTemplate.Triggers>
     </DataTemplate>
 
 	

@@ -1,5 +1,6 @@
 ﻿Imports System.Threading.Tasks
 Imports System.Windows.Threading
+Imports AudioChannelLibrary
 Imports Common
 Imports Serilog
 Imports WpfResources
@@ -70,6 +71,7 @@ Class Application
         AddHandler AppDomain.CurrentDomain.UnhandledException, AddressOf UnhandledAppDomainException
         AddHandler TaskScheduler.UnobservedTaskException, AddressOf UnhandledTaskException
         mLevelLog = OutputLevelLog.StartIfConfigured(mLogger)
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(New OutputDeviceHosts(Sub(ex, message) mLogger.Error(ex, message)))
         OutputWarmUp.Start(mLogger)
     End Sub
 
@@ -77,6 +79,7 @@ Class Application
     Protected Overrides Sub OnExit(e As ExitEventArgs)
         mLevelLog?.Dispose()
         OutputWarmUp.Shutdown()
+        InterfaceMapper.GetImplementation(Of IOutputDeviceHosts)(True)?.CloseAll()
 
         If UnexpectedErrors.HasErrors Then
             mLogger.Warning("Unexpected errors this session: {Distinct} different, {Total} in all: {Summary:l}",

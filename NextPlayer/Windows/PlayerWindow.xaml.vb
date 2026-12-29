@@ -2525,6 +2525,11 @@ Class PlayerWindow
         Finally
             CommandManager.InvalidateRequerySuggested()
             mKeepAwake.Update(sender)
+
+            ' The hosted output devices are held while the show runs
+            Dim hosts = InterfaceMapper.GetImplementation(Of IOutputDeviceHosts)(True)
+            If hosts IsNot Nothing Then hosts.IsShowRunning = sender.IsActive
+
             IsShowRunning = sender.IsActive
         End Try
     End Sub

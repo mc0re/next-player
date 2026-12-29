@@ -17,6 +17,11 @@ Friend Class AudioPlayerInfo
 
 	Public Property Player As IWavePlayer
 
+	''' <summary>
+	''' The input of the file on the device host the output plays through; Nothing for an output with a player of its own.
+	''' </summary>
+	Public Property Input As DeviceInput
+
 	Public Property Reader As WaveStream
 
 	Public Property HasStopped As Boolean

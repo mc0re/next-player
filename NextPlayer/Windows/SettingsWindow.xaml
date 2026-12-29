@@ -185,6 +185,12 @@
 								ToolTipService.ShowOnDisabled="True"
 								IsChecked="{res:ConfigBinding KeepOutputsAwake}"/>
 
+                        <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
+								Content="One stream per sound (fallback)"
+								ToolTip="Open streams of their own for every sound on every output, as before; an ASIO driver then plays one sound at a time. Use it only when the shared stream of a device fails"
+								ToolTipService.ShowOnDisabled="True"
+								IsChecked="{res:ConfigBinding OneStreamPerSound}"/>
+
                         <local:AudioOutputEditorControl Style="{DynamicResource AudioOutputEditorStyle}"
 													ShowLinkEditorCommand="{StaticResource ShowLinkEditorCommand}"/>
                     </StackPanel>

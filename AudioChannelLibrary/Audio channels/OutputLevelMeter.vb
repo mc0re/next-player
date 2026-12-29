@@ -8,7 +8,8 @@
 ''' The sample providers of everything that plays on the channel (files, the test tone, the voice feedback) add to it
 ''' on their playback threads, several at once, without locks and without allocation. With several sources at once
 ''' the peak is the largest of their samples and the RMS that of all their samples together, not of the mix the
-''' device makes; with one source both are exact.
+''' device makes; with one source both are exact. An output on a device mixer (<see cref="DeviceMixer"/>) gets the
+''' level of the mix of its device channel instead, after the clamp, and the count of the clamped samples.
 ''' </remarks>
 <Serializable>
 <CLSCompliant(True)>
@@ -38,6 +39,40 @@ Public Class OutputLevelMeter
     ''' The largest magnitude of a sample since the last read of the display peak.
     ''' </summary>
     Private mDisplayPeak As Double
+
+
+    ''' <summary>
+    ''' The number of samples above full scale since the last <see cref="ResetClipping"/>.
+    ''' </summary>
+    Private mClippedSamples As Long
+
+#End Region
+
+
+#Region " Properties "
+
+    ''' <summary>
+    ''' The number of samples the device mixer had to clamp to full scale since the last <see cref="ResetClipping"/>.
+    ''' </summary>
+    ''' <remarks>
+    ''' Any thread. Counted only for outputs that play through a device mixer (<see cref="DeviceMixer"/>); an output
+    ''' on a stream of its own clamps without counting.
+    ''' </remarks>
+    Public ReadOnly Property ClippedSamples As Long
+        Get
+            Return Interlocked.Read(mClippedSamples)
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' Whether anything was clipped since the last <see cref="ResetClipping"/>.
+    ''' </summary>
+    Public ReadOnly Property IsClipped As Boolean
+        Get
+            Return ClippedSamples > 0
+        End Get
+    End Property
 
 #End Region
 
@@ -101,6 +136,26 @@ Public Class OutputLevelMeter
     Public Function ReadDisplayPeak() As Single
         Return CSng(Interlocked.Exchange(mDisplayPeak, 0))
     End Function
+
+
+    ''' <summary>
+    ''' Count samples that were above full scale before the clamp.
+    ''' </summary>
+    ''' <remarks>Any thread, usually the audio thread of a device mixer. Allocates nothing.</remarks>
+    Public Sub AddClipped(count As Integer)
+        If count <= 0 Then Return
+
+        Interlocked.Add(mClippedSamples, count)
+    End Sub
+
+
+    ''' <summary>
+    ''' Forget the clipped samples counted so far.
+    ''' </summary>
+    ''' <remarks>Any thread; called when a show starts or ends.</remarks>
+    Public Sub ResetClipping()
+        Interlocked.Exchange(mClippedSamples, 0)
+    End Sub
 
 #End Region
 

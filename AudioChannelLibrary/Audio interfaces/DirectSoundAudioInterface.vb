@@ -93,6 +93,11 @@ Public Class DirectSoundAudioInterface
         Return New DirectSoundOut(DeviceGuid, Latency)
     End Function
 
+
+    Public Overrides Function GetDeviceKey() As Object
+        Return $"DirectSound {DeviceGuid}"
+    End Function
+
 #End Region
 
 

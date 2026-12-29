@@ -84,6 +84,13 @@ Public Class VolumeProvider
 
 
     ''' <summary>
+    ''' Whether a device mixer takes what this provider writes (<see cref="DeviceInput"/>): the mixer clamps, measures
+    ''' and records the sum, so the provider does none of it.
+    ''' </summary>
+    Private ReadOnly mIsMixed As Boolean
+
+
+    ''' <summary>
     ''' Guards <see cref="mCurrentCoef"/>, <see cref="mIsCoefChanged"/>, <see cref="mGlideMilliseconds"/> and
     ''' <see cref="mHasOutput"/>:
     ''' they are changed on the thread of a setting change and read on the audio thread.
@@ -228,6 +235,21 @@ Public Class VolumeProvider
 #End Region
 
 
+#Region " DeviceChannelIndex read-only property "
+
+    ''' <summary>
+    ''' The column of the output buffer this provider writes (the output's device channel - 1); outside 0 to the
+    ''' buffer's channels when that device channel does not exist.
+    ''' </summary>
+    Public ReadOnly Property DeviceChannelIndex As Integer
+        Get
+            Return mDestChannelIndex
+        End Get
+    End Property
+
+#End Region
+
+
 #Region " IsFadedOut read-only property "
 
     ''' <summary>
@@ -289,6 +311,10 @@ Public Class VolumeProvider
     ''' <param name="isReporting">
     ''' Whether problems are shown in the message list; not for the voice feedback, which would speak them again
     ''' </param>
+    ''' <param name="isMixed">
+    ''' Whether a device mixer sums this provider with others (<see cref="DeviceInput"/>): samples above full scale are
+    ''' passed on, and the level and the test data are left to the mixer
+    ''' </param>
     ''' <remarks>
     ''' The input comes from <paramref name="source"/>, which has a number of channels
     ''' (defined by <paramref name="source"/>.WaveFormat.Channels).
@@ -307,9 +333,10 @@ Public Class VolumeProvider
     ''' </remarks>
     Public Sub New(
         source As ISampleProvider, info As AudioPlaybackInfo, phCh As AudioPhysicalChannel, link As AudioChannelLink,
-        Optional isReporting As Boolean = True
+        Optional isReporting As Boolean = True, Optional isMixed As Boolean = False
     )
         mIsReporting = isReporting
+        mIsMixed = isMixed
         mSource = source
         mNofSourceChannels = mSource.WaveFormat.Channels
         mPlaybackInfo = info
@@ -329,7 +356,7 @@ Public Class VolumeProvider
         Dim fadeMs = LimitMilliseconds(If(config?.StopFadeMilliseconds, DefaultFadeMilliseconds))
         mBlendFrames = MillisecondsToFrames(blendMs)
         mFadeStep = 1.0F / Math.Max(1, MillisecondsToFrames(fadeMs))
-        mTestWriter = InterfaceMapper.GetImplementation(Of ITestDataWriter)(True)
+        mTestWriter = If(isMixed, Nothing, InterfaceMapper.GetImplementation(Of ITestDataWriter)(True))
 
         UpdateCoefficients()
 
@@ -548,7 +575,9 @@ Public Class VolumeProvider
                 End If
             Next
 
-            buffer(offset + frameIdx * mNofDestChannels + mDestChannelIndex) = TrimSample(outputSample)
+            ' A mixer clamps the sum, and counts what it clamps
+            buffer(offset + frameIdx * mNofDestChannels + mDestChannelIndex) =
+                If(mIsMixed, outputSample, TrimSample(outputSample))
         Next
     End Sub
 
@@ -636,7 +665,7 @@ Public Class VolumeProvider
     ''' </summary>
     ''' <remarks>Runs on the playback thread; allocates nothing.</remarks>
     Private Sub MeasureLevel(buffer As Single(), offset As Integer, framesRead As Integer, dest As AudioPhysicalChannel)
-        If dest Is Nothing OrElse framesRead <= 0 Then Return
+        If mIsMixed OrElse dest Is Nothing OrElse framesRead <= 0 Then Return
 
         Dim peak = 0F
         Dim sumOfSquares = 0.0

@@ -365,6 +365,34 @@ Public Class AppConfiguration
 #End Region
 
 
+#Region " OneStreamPerSound dependency property "
+
+    Public Shared ReadOnly OneStreamPerSoundProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(OneStreamPerSound), GetType(Boolean), GetType(AppConfiguration),
+        New PropertyMetadata(False, AddressOf OneStreamPerSoundChanged))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("Whether every sound opens streams of its own on every output instead of one stream per device (fallback)")>
+    Public Property OneStreamPerSound As Boolean
+        Get
+            Return CBool(GetValue(OneStreamPerSoundProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(OneStreamPerSoundProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub OneStreamPerSoundChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        OutputDeviceHosts.IsOneStreamPerSound = CBool(args.NewValue)
+        this.SaveIfNeeded(Function() this.OneStreamPerSound)
+    End Sub
+
+#End Region
+
+
 #Region " PowerPointUpdateInterval dependency property "
 
     Public Shared ReadOnly PowerPointUpdateIntervalProperty As DependencyProperty = DependencyProperty.Register(
@@ -925,6 +953,7 @@ Public Class AppConfiguration
             VolumeBlendMilliseconds = .VolumeBlendMilliseconds
             StopFadeMilliseconds = .StopFadeMilliseconds
             KeepOutputsAwake = .KeepOutputsAwake
+            OneStreamPerSound = .OneStreamPerSound
             RecentPlaylistCount = .RecentPlaylistCount
 
             VoiceCommands.CopyFrom(.VoiceCommands)
@@ -984,6 +1013,7 @@ Public Class AppConfiguration
             .VolumeBlendMilliseconds = VolumeBlendMilliseconds
             .StopFadeMilliseconds = StopFadeMilliseconds
             .KeepOutputsAwake = KeepOutputsAwake
+            .OneStreamPerSound = OneStreamPerSound
             .RecentPlaylistCount = RecentPlaylistCount
             .VoiceCommands = VoiceCommands
         End With

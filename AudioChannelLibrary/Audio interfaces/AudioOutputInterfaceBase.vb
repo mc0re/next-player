@@ -36,6 +36,37 @@ Public MustInherit Class AudioOutputInterfaceBase
 #End Region
 
 
+#Region " IsDeviceInUse read-only notifying property "
+
+    Private mIsDeviceInUse As Boolean
+
+
+    ''' <summary>
+    ''' Whether a device host (<see cref="OutputDeviceHost"/>) holds this output's device open.
+    ''' </summary>
+    ''' <remarks>Changes on the host's thread; not saved.</remarks>
+    Public ReadOnly Property IsDeviceInUse As Boolean
+        Get
+            Return mIsDeviceInUse
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' Tell the output whether a device host holds its device open.
+    ''' </summary>
+    ''' <remarks>Any thread.</remarks>
+    Friend Sub SetDeviceInUse(value As Boolean)
+        If mIsDeviceInUse = value Then Return
+
+        mIsDeviceInUse = value
+        RaisePropertyChanged(Function() IsDeviceInUse)
+        OnDeviceInUseChanged()
+    End Sub
+
+#End Region
+
+
 #Region " Must overrides "
 
 #Disable Warning BC40027 ' Return type of function is not CLS-compliant
@@ -53,6 +84,17 @@ Public MustInherit Class AudioOutputInterfaceBase
     Public Overridable ReadOnly Property IsShared As Boolean
         Get
             Return True
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' Whether this output can play through a device host: one stream per device for all sounds
+    ''' (<see cref="OutputDeviceHosts.IsHosted"/> decides).
+    ''' </summary>
+    Public Overridable ReadOnly Property IsHostable As Boolean
+        Get
+            Return False
         End Get
     End Property
 
@@ -79,6 +121,39 @@ Public MustInherit Class AudioOutputInterfaceBase
     Public Overridable Function CheckDevice() As String
         Return Nothing
     End Function
+
+
+    ''' <summary>
+    ''' What tells the devices apart: outputs with equal keys play on one device.
+    ''' </summary>
+    ''' <returns>The output itself for a kind that does not know its device</returns>
+    Public Overridable Function GetDeviceKey() As Object
+        Return Me
+    End Function
+
+
+#Disable Warning BC40027, BC40028 ' Return and parameter types are not CLS-compliant
+    ''' <summary>
+    ''' The format a device host opens the device with (<paramref name="player"/>, from <see cref="CreatePlayer"/>):
+    ''' IEEE float, the device's rate and all its channels.
+    ''' </summary>
+    ''' <remarks>Runs on the host's thread.</remarks>
+    Public Overridable Function GetHostFormat(player As IWavePlayer) As WaveFormat
+        Return WaveFormat.CreateIeeeFloatWaveFormat(44100, Math.Max(1, Channels))
+    End Function
+#Enable Warning BC40027, BC40028 ' Return and parameter types are not CLS-compliant
+
+#End Region
+
+
+#Region " Utility "
+
+    ''' <summary>
+    ''' The device came into use by a device host, or was released (<see cref="IsDeviceInUse"/>).
+    ''' </summary>
+    ''' <remarks>Any thread.</remarks>
+    Protected Overridable Sub OnDeviceInUseChanged()
+    End Sub
 
 #End Region
 

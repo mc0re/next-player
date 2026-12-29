@@ -121,6 +121,11 @@ Public Class WaveOutAudioInterface
         Return New WaveOutEvent With {.DeviceNumber = DeviceNumber}
     End Function
 
+
+    Public Overrides Function GetDeviceKey() As Object
+        Return $"WaveOut {DeviceNumber}"
+    End Function
+
 #End Region
 
 

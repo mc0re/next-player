@@ -1,8 +1,10 @@
 ﻿Imports System.ComponentModel
+Imports System.Reflection
 Imports System.Threading
 Imports System.Windows
 Imports Common
 Imports NAudio.Wave
+Imports NAudio.Wave.Asio
 
 
 <Description("ASIO")>
@@ -24,8 +26,9 @@ Public Class AsioAudioInterface
     End Property
 
 
+    ''' <remarks>Not while a device host holds the driver: the control panel may change its rate or buffers.</remarks>
     Private Function OpenAsioControlCommandCanExecute(obj As Object) As Boolean
-        Return Not String.IsNullOrEmpty(DriverName)
+        Return Not String.IsNullOrEmpty(DriverName) AndAlso Not IsDeviceInUse
     End Function
 
 
@@ -60,11 +63,18 @@ Public Class AsioAudioInterface
     End Property
 
 
+    ''' <remarks>The output's channels follow the driver's.</remarks>
     Private Sub SelectDeviceCommandExecuted(param As Object)
         Dim drvName = TryCast(param, String)
         If String.IsNullOrEmpty(drvName) Then Return
 
         DriverName = drvName
+
+        Dim info = DeviceList.FirstOrDefault(Function(d) d.DriverName = drvName)
+
+        If info IsNot Nothing AndAlso info.Channels > 0 Then
+            Channels = info.Channels
+        End If
     End Sub
 
 #End Region
@@ -128,6 +138,16 @@ Public Class AsioAudioInterface
         End Get
     End Property
 
+
+    ''' <summary>
+    ''' A driver allows one opening: every sound on it goes through one device host.
+    ''' </summary>
+    Public Overrides ReadOnly Property IsHostable As Boolean
+        Get
+            Return True
+        End Get
+    End Property
+
 #End Region
 
 
@@ -161,10 +181,61 @@ Public Class AsioAudioInterface
         End Try
     End Function
 
+
+    Public Overrides Function GetDeviceKey() As Object
+        Return $"ASIO {DriverName}"
+    End Function
+
+
+    ''' <summary>
+    ''' The driver's current rate (as set in its control panel) and all its output channels.
+    ''' </summary>
+    Public Overrides Function GetHostFormat(player As IWavePlayer) As WaveFormat
+        Dim asio = CType(player, AsioOut)
+
+        Return WaveFormat.CreateIeeeFloatWaveFormat(GetDriverSampleRate(asio), asio.DriverOutputChannelCount)
+    End Function
+
 #End Region
 
 
 #Region " Utility "
+
+    ''' <summary>
+    ''' The control panel button follows the device host.
+    ''' </summary>
+    ''' <remarks>Any thread: the command is re-queried on the UI thread.</remarks>
+    Protected Overrides Sub OnDeviceInUseChanged()
+        Dim dispatcher = Application.Current?.Dispatcher
+
+        If dispatcher Is Nothing Then
+            mOpenAsioControlCommand.RaiseCanExecuteChanged()
+        Else
+            dispatcher.BeginInvoke(New Action(AddressOf mOpenAsioControlCommand.RaiseCanExecuteChanged))
+        End If
+    End Sub
+
+
+    ''' <summary>
+    ''' The sample rate the driver runs at now.
+    ''' </summary>
+    ''' <remarks>
+    ''' <see cref="AsioOut"/> does not tell it (NAudio 2.4): the driver object behind it is read by reflection. Without it,
+    ''' the first of 48, 44.1 and 96 kHz the driver accepts; <see cref="AsioOut.Init"/> sets the driver to the rate.
+    ''' </remarks>
+    Private Shared Function GetDriverSampleRate(asio As AsioOut) As Integer
+        Dim field = GetType(AsioOut).GetField("driver", BindingFlags.Instance Or BindingFlags.NonPublic)
+        Dim driver = TryCast(field?.GetValue(asio), AsioDriverExt)
+        Dim rate = If(driver Is Nothing, 0, CInt(Math.Round(driver.Driver.GetSampleRate())))
+        If rate > 0 Then Return rate
+
+        For Each candidate In {48000, 44100, 96000}
+            If asio.IsSampleRateSupported(candidate) Then Return candidate
+        Next
+
+        Return 44100
+    End Function
+
 
     ''' <summary>
     ''' React on audio device updates.

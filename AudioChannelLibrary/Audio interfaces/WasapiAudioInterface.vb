@@ -125,6 +125,11 @@ Public Class WasapiAudioInterface
         End Using
     End Function
 
+
+    Public Overrides Function GetDeviceKey() As Object
+        Return $"WASAPI {DeviceId}"
+    End Function
+
 #End Region
 
 

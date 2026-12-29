@@ -280,19 +280,10 @@ Public NotInheritable Class OutputWarmUp
 
 
     ''' <summary>
-    ''' What tells the devices apart; an output of a kind not known here counts as a device of its own.
+    ''' What tells the devices apart (<see cref="AudioOutputInterfaceBase.GetDeviceKey"/>); an output of a kind not known here counts as a device of its own.
     ''' </summary>
     Friend Shared Function GetDeviceKey(output As IAudioOutputInterface) As Object
-        Dim waveOut = TryCast(output, WaveOutAudioInterface)
-        If waveOut IsNot Nothing Then Return $"WaveOut {waveOut.DeviceNumber}"
-
-        Dim wasapi = TryCast(output, WasapiAudioInterface)
-        If wasapi IsNot Nothing Then Return $"WASAPI {wasapi.DeviceId}"
-
-        Dim directSound = TryCast(output, DirectSoundAudioInterface)
-        If directSound IsNot Nothing Then Return $"DirectSound {directSound.DeviceGuid}"
-
-        Return output
+        Return If(TryCast(output, AudioOutputInterfaceBase)?.GetDeviceKey(), output)
     End Function
 
 #End Region

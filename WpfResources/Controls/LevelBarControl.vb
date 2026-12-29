@@ -3,7 +3,7 @@
 
 ''' <summary>
 ''' A horizontal level bar with a peak hold mark and, in a lane under it, a thin bar of a second figure (the device's).
-''' The positions are shares of the bar (0..1).
+''' The positions are shares of the bar (0..1). A clip mark shows while <see cref="IsClipped"/> is True.
 ''' </summary>
 Public Class LevelBarControl
     Inherits Control
@@ -159,6 +159,26 @@ Public Class LevelBarControl
         End Get
         Set(value As Boolean)
             SetValue(IsDeviceFullScaleProperty, value)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " IsClipped dependency property "
+
+    Public Shared ReadOnly IsClippedProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(IsClipped), GetType(Boolean), GetType(LevelBarControl),
+        New PropertyMetadata(False))
+
+
+    <Category("Common Properties"), Description("Whether the output clipped; the template shows a clip mark")>
+    Public Property IsClipped As Boolean
+        Get
+            Return CBool(GetValue(IsClippedProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(IsClippedProperty, value)
         End Set
     End Property
 

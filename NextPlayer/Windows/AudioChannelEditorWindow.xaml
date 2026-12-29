@@ -31,6 +31,7 @@
 									 IsFullScale="{Binding OutputLevel.IsFullScale}"
 									 DeviceLevel="{Binding DeviceOutputLevel.LevelPosition}"
 									 IsDeviceFullScale="{Binding DeviceOutputLevel.IsFullScale}"
+									 IsClipped="{Binding LevelReader.IsClipped, FallbackValue=False}"
 									 HasDeviceLevel="{Binding LevelReader.HasDeviceLevel, FallbackValue=False}"/>
 
 				<WrapPanel Style="{DynamicResource OutputLevelLegendStyle}">

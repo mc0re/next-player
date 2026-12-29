@@ -522,6 +522,15 @@
   `WrapPanel` (both parts need about 205 DIP: one line at 250, two at the minimum 200); tool tip switched on
   `LevelReader.DeviceSource`; `AutomationProperties.ItemStatus` = `OutputLevelStatus` ("Player -9 dB; device -15 dB",
   `LevelBarBallistics.FormatStatus`). Number ids `OutputLevelText`, `DeviceLevelText`.
+- Clip warning of that bar: DP `IsClipped` (bound to `LevelReader.IsClipped`) shows `ClipFrame` (2 DIP, margin -1:
+  1 DIP outside the box frame, the track untouched) and `ClipMark` (6 DIP post at the 0 dB end, 2 DIP above the box,
+  down over the ticks, its left edge 1 DIP of `BackgroundBrush`), both `AttentionBrush`. `AttentionBrush` is the
+  error colour of every skin (red; white in Black and white, where it equals `PlayIndicatorBrush`, so the shape must
+  carry it: a post alone was hard to tell from the full-scale hold marks at real size). The post covers the top
+  ~1.4 dB of the scale while clipped. Tool tip: clipped `DataTrigger` + one `MultiDataTrigger` per device source,
+  after the source triggers. Tests `LevelBarControlTest` (parses the skin file with a `MainTextStyle` stub). Renders,
+  every skin, clipped and not, pixel compare: `C:\Temp\next-player\output-mixer\round5\scripts\render-clip.ps1 -Bin
+  -Out [-Override loose.xaml] [-NoClipped]`, `make-sheet.ps1` (zoom crops), `realsize-sheet.ps1`.
 - Off-screen render of a whole window that has `x:Class`: parse the window's XAML from source with `x:Class`, `Icon`
   and the `RelativeSource AncestorType=Window` data contexts removed, take its `Content` out of the (never shown)
   window into a copy of the frame and give it a fake data context (C# class with the window's and the model's

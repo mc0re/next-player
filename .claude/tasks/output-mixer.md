@@ -285,6 +285,9 @@ runs (decided).
 ## Open questions (recommendation in brackets)
 
 9. ASIO control panel button while the show runs: disabled [yes, as built], or opened on the running driver.
-10. Clipping warning: the level bar's peak turns red until the reset, and one message per output per show [yes; the
-    message is built, the red peak is Wendy's].
+10. Clipping warning: one message per output per show, and the level bar of the "Physical channel" window shows it
+    until the reset [as built: while `OutputLevelReader.IsClipped`, `LevelBarControl.IsClipped` shows a 2 DIP frame
+    round the box and a post at the 0 dB end in `AttentionBrush` (the shape tells it in Black and white, where that
+    colour is the bar's), the tool tip starts "Clipped: lower the volume of the sounds on this output", the automation
+    status ends "; clipped"].
 11. Speaker names beside the channel numbers in the output editor [later, decided as not now].

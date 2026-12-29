@@ -192,13 +192,18 @@ Public Class LevelBarBallistics
 
 
     ''' <summary>
-    ''' Both figures for scripts and screen readers: "Player -9 dB; device -15 dB", "Player silent; no device level".
+    ''' Both figures and the clip for scripts and screen readers: "Player -9 dB; device -15 dB",
+    ''' "Player silent; no device level; clipped".
     ''' </summary>
-    Public Shared Function FormatStatus(playerReadOut As String, deviceReadOut As String, hasDeviceLevel As Boolean) As String
+    Public Shared Function FormatStatus(playerReadOut As String, deviceReadOut As String, hasDeviceLevel As Boolean,
+                                        isClipped As Boolean) As String
         Dim player = "Player " & If(String.IsNullOrEmpty(playerReadOut), "silent", playerReadOut)
-        If Not hasDeviceLevel Then Return player & "; no device level"
+        Dim device = If(hasDeviceLevel,
+            "device " & If(String.IsNullOrEmpty(deviceReadOut), "silent", deviceReadOut),
+            "no device level")
+        Dim status = player & "; " & device
 
-        Return player & "; device " & If(String.IsNullOrEmpty(deviceReadOut), "silent", deviceReadOut)
+        Return If(isClipped, status & "; clipped", status)
     End Function
 
 #End Region

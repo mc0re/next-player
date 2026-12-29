@@ -359,6 +359,8 @@
     <Compile Include="Utility\TestPowerRequest.vb" />
     <Compile Include="Utility\TestRecentPlaylistStore.vb" />
     <Compile Include="Utility\TestTimeService.vb" />
+    <Compile Include="Utility\TestLevelBarView.vb" />
+    <Compile Include="Utility\TestLevelReaderValues.vb" />
     <Compile Include="Utility\TestEnvironmentSource.vb" />
     <Compile Include="Utility\TestUnexpectedErrorReport.vb" />
     <Compile Include="AudioLib helpers\TestAudioEnvironmentStorage.vb" />
@@ -400,6 +402,7 @@
     <Compile Include="Common tests\PlaylistAddMarkTest.vb" />
     <Compile Include="Common tests\PopupNoteButtonTest.vb" />
     <Compile Include="Common tests\LevelBarBallisticsTest.vb" />
+    <Compile Include="Common tests\LevelBarControlTest.vb" />
     <Compile Include="Common tests\MiddleTrimmedPathConverterTest.vb" />
     <Compile Include="Common tests\RecentPlaylistsFlyoutTest.vb" />
     <Compile Include="Common tests\RangeLimitConverterTest.vb" />

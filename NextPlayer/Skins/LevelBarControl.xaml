@@ -8,54 +8,67 @@
 	<!-- Bar: a box with the level from the left (10 high) and the hold mark at the right end of PART_Hold; below it in
 	     the same box, with 1 px of the window colour above and below, a lane with the second figure (the device's) as a
 	     thin bar (4 high), its right end in the attention colour at full scale. Without a second figure the lane goes and
-	     the control keeps its height. Ticks every 10 dB under the box (-60 to 0). -->
+	     the control keeps its height. Ticks every 10 dB under the box (-60 to 0). Clipped: a thick frame round the box and
+	     a post at the 0 dB end, in the attention colour; the shape tells it where that colour equals the bar's (Black and
+	     white). -->
 	<ControlTemplate x:Key="LevelBarTemplate" TargetType="{x:Type res:LevelBarControl}">
 		<Grid Height="21">
-			<StackPanel VerticalAlignment="Top">
-				<Border SnapsToDevicePixels="True"
-						BorderThickness="1" BorderBrush="{DynamicResource FrameBrush}"
-						Background="{DynamicResource BackgroundBrush}">
+			<Grid VerticalAlignment="Top">
+				<StackPanel>
+					<Grid>
+						<Border SnapsToDevicePixels="True"
+								BorderThickness="1" BorderBrush="{DynamicResource FrameBrush}"
+								Background="{DynamicResource BackgroundBrush}">
 
-					<StackPanel>
-						<Grid x:Name="PART_Track" Height="10">
-							<Rectangle x:Name="PART_Level" HorizontalAlignment="Left" Width="0"
-									   Fill="{DynamicResource PlayIndicatorBrush}"/>
+							<StackPanel>
+								<Grid x:Name="PART_Track" Height="10">
+									<Rectangle x:Name="PART_Level" HorizontalAlignment="Left" Width="0"
+											   Fill="{DynamicResource PlayIndicatorBrush}"/>
 
-							<Grid x:Name="PART_Hold" HorizontalAlignment="Left" Width="0">
-								<Rectangle x:Name="HoldMark" HorizontalAlignment="Right" Width="2"
-										   Fill="{DynamicResource MainTextBrush}"/>
-							</Grid>
-						</Grid>
+									<Grid x:Name="PART_Hold" HorizontalAlignment="Left" Width="0">
+										<Rectangle x:Name="HoldMark" HorizontalAlignment="Right" Width="2"
+												   Fill="{DynamicResource MainTextBrush}"/>
+									</Grid>
+								</Grid>
 
-						<Grid x:Name="DeviceLane" Height="4" Margin="0,1" Visibility="Collapsed">
-							<Rectangle x:Name="PART_Device" HorizontalAlignment="Left" Width="0"
-									   Fill="{DynamicResource MainTextBrush}"/>
+								<Grid x:Name="DeviceLane" Height="4" Margin="0,1" Visibility="Collapsed">
+									<Rectangle x:Name="PART_Device" HorizontalAlignment="Left" Width="0"
+											   Fill="{DynamicResource MainTextBrush}"/>
 
-							<Rectangle x:Name="DeviceFullScaleMark" HorizontalAlignment="Right" Width="4"
-									   Visibility="Collapsed"
-									   Fill="{DynamicResource AttentionBrush}"/>
-						</Grid>
-					</StackPanel>
-				</Border>
+									<Rectangle x:Name="DeviceFullScaleMark" HorizontalAlignment="Right" Width="4"
+											   Visibility="Collapsed"
+											   Fill="{DynamicResource AttentionBrush}"/>
+								</Grid>
+							</StackPanel>
+						</Border>
 
-				<Grid Height="3" Margin="1,0" SnapsToDevicePixels="True">
-					<Grid.ColumnDefinitions>
-						<ColumnDefinition Width="*"/>
-						<ColumnDefinition Width="*"/>
-						<ColumnDefinition Width="*"/>
-						<ColumnDefinition Width="*"/>
-						<ColumnDefinition Width="*"/>
-						<ColumnDefinition Width="*"/>
-					</Grid.ColumnDefinitions>
+						<Border x:Name="ClipFrame" Margin="-1" BorderThickness="2" SnapsToDevicePixels="True"
+								BorderBrush="{DynamicResource AttentionBrush}" Visibility="Collapsed"/>
+					</Grid>
 
-					<Border Grid.Column="0" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
-					<Border Grid.Column="1" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
-					<Border Grid.Column="2" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
-					<Border Grid.Column="3" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
-					<Border Grid.Column="4" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
-					<Border Grid.Column="5" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,1,0"/>
-				</Grid>
-			</StackPanel>
+					<Grid Height="3" Margin="1,0" SnapsToDevicePixels="True">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="*"/>
+							<ColumnDefinition Width="*"/>
+							<ColumnDefinition Width="*"/>
+							<ColumnDefinition Width="*"/>
+							<ColumnDefinition Width="*"/>
+							<ColumnDefinition Width="*"/>
+						</Grid.ColumnDefinitions>
+
+						<Border Grid.Column="0" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
+						<Border Grid.Column="1" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
+						<Border Grid.Column="2" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
+						<Border Grid.Column="3" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
+						<Border Grid.Column="4" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,0,0"/>
+						<Border Grid.Column="5" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,1,0"/>
+					</Grid>
+				</StackPanel>
+
+				<Border x:Name="ClipMark" HorizontalAlignment="Right" Width="6" Margin="0,-2,0,0" SnapsToDevicePixels="True"
+						BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BackgroundBrush}"
+						Background="{DynamicResource AttentionBrush}" Visibility="Collapsed"/>
+			</Grid>
 		</Grid>
 
 		<ControlTemplate.Triggers>
@@ -72,6 +85,10 @@
 			<Trigger Property="IsDeviceFullScale" Value="True">
 				<Setter TargetName="DeviceFullScaleMark" Property="Visibility" Value="Visible"/>
 			</Trigger>
+			<Trigger Property="IsClipped" Value="True">
+				<Setter TargetName="ClipFrame" Property="Visibility" Value="Visible"/>
+				<Setter TargetName="ClipMark" Property="Visibility" Value="Visible"/>
+			</Trigger>
 		</ControlTemplate.Triggers>
 	</ControlTemplate>
 
@@ -85,7 +102,7 @@
 
 
 	<!-- Bar and legend of the output level in the physical channel window; the tool tip's last line follows where the
-	     device's figure comes from. Data context: AudioChannelEditorWindow. -->
+	     device's figure comes from; a first line says when the output clipped. Data context: AudioChannelEditorWindow. -->
 	<Style x:Key="OutputLevelPanelStyle" TargetType="{x:Type StackPanel}">
 		<Setter Property="ToolTip" Value="Output level (peak), -60 to 0 dB&#x0a;Bar: what the player sends to this channel&#x0a;No thin bar: this audio device reports no level"/>
 
@@ -96,6 +113,23 @@
 			<DataTrigger Binding="{Binding LevelReader.DeviceSource}" Value="{x:Static audioch:OutputLevelSource.EndpointMaster}">
 				<Setter Property="ToolTip" Value="Output level (peak), -60 to 0 dB&#x0a;Bar: what the player sends to this channel&#x0a;Thin bar: what the whole audio device reports, all programs, before the Windows volume"/>
 			</DataTrigger>
+			<DataTrigger Binding="{Binding LevelReader.IsClipped}" Value="True">
+				<Setter Property="ToolTip" Value="Clipped: lower the volume of the sounds on this output&#x0a;Output level (peak), -60 to 0 dB&#x0a;Bar: what the player sends to this channel&#x0a;No thin bar: this audio device reports no level"/>
+			</DataTrigger>
+			<MultiDataTrigger>
+				<MultiDataTrigger.Conditions>
+					<Condition Binding="{Binding LevelReader.IsClipped}" Value="True"/>
+					<Condition Binding="{Binding LevelReader.DeviceSource}" Value="{x:Static audioch:OutputLevelSource.EndpointChannel}"/>
+				</MultiDataTrigger.Conditions>
+				<Setter Property="ToolTip" Value="Clipped: lower the volume of the sounds on this output&#x0a;Output level (peak), -60 to 0 dB&#x0a;Bar: what the player sends to this channel&#x0a;Thin bar: what the audio device reports for it, all programs, before the Windows volume"/>
+			</MultiDataTrigger>
+			<MultiDataTrigger>
+				<MultiDataTrigger.Conditions>
+					<Condition Binding="{Binding LevelReader.IsClipped}" Value="True"/>
+					<Condition Binding="{Binding LevelReader.DeviceSource}" Value="{x:Static audioch:OutputLevelSource.EndpointMaster}"/>
+				</MultiDataTrigger.Conditions>
+				<Setter Property="ToolTip" Value="Clipped: lower the volume of the sounds on this output&#x0a;Output level (peak), -60 to 0 dB&#x0a;Bar: what the player sends to this channel&#x0a;Thin bar: what the whole audio device reports, all programs, before the Windows volume"/>
+			</MultiDataTrigger>
 		</Style.Triggers>
 	</Style>
 

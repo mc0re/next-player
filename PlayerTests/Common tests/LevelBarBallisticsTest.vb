@@ -175,13 +175,16 @@ Public Class LevelBarBallisticsTest
 
 
     <TestMethod>
-    <DataRow("-9 dB", "-15 dB", True, "Player -9 dB; device -15 dB")>
-    <DataRow("-9 dB", "", True, "Player -9 dB; device silent")>
-    <DataRow("", "", True, "Player silent; device silent")>
-    <DataRow("-9 dB", "-15 dB", False, "Player -9 dB; no device level")>
-    <DataRow("", Nothing, False, "Player silent; no device level")>
-    Public Sub LevelBarBallistics_FormatStatus_Ok(player As String, device As String, hasDevice As Boolean, expected As String)
-        Assert.AreEqual(expected, LevelBarBallistics.FormatStatus(player, device, hasDevice))
+    <DataRow("-9 dB", "-15 dB", True, False, "Player -9 dB; device -15 dB")>
+    <DataRow("-9 dB", "", True, False, "Player -9 dB; device silent")>
+    <DataRow("", "", True, False, "Player silent; device silent")>
+    <DataRow("-9 dB", "-15 dB", False, False, "Player -9 dB; no device level")>
+    <DataRow("", Nothing, False, False, "Player silent; no device level")>
+    <DataRow("-9 dB", "-15 dB", True, True, "Player -9 dB; device -15 dB; clipped")>
+    <DataRow("", Nothing, False, True, "Player silent; no device level; clipped")>
+    Public Sub LevelBarBallistics_FormatStatus_Ok(player As String, device As String, hasDevice As Boolean,
+                                                  isClipped As Boolean, expected As String)
+        Assert.AreEqual(expected, LevelBarBallistics.FormatStatus(player, device, hasDevice, isClipped))
     End Sub
 
 End Class

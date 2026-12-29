@@ -7,6 +7,8 @@ Public Class MachineDescription
 
 	Public Property Name As String
 
+	Public Property Id As String
+
 	Public Property FingerPrint As MachineFingerPrint
 
 	Public Property IsThisMachine As Boolean

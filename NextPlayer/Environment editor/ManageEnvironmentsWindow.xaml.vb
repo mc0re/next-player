@@ -26,7 +26,7 @@ Public Class ManageEnvironmentsWindow
 
         Dim isLastLocal =
             item.HasLocal AndAlso
-            EnvironmentList.Select(Function(d) d.HasLocal).Count() = 1
+            EnvironmentList.Where(Function(d) d.HasLocal).Count() = 1
 
         Return Not isLastLocal
     End Function
@@ -132,6 +132,14 @@ Public Class ManageEnvironmentsWindow
         AddHandler ConfigurationManager.ConfigurationChanged, AddressOf ReloadColumns
     End Sub
 
+
+    ''' <summary>
+    ''' The event is Shared: a closed window must not be reloaded.
+    ''' </summary>
+    Private Sub ClosedHandler() Handles Me.Closed
+        RemoveHandler ConfigurationManager.ConfigurationChanged, AddressOf ReloadColumns
+    End Sub
+
 #End Region
 
 
@@ -167,9 +175,9 @@ Public Class ManageEnvironmentsWindow
             col.Header = machList(midx).Name
         Next
 
-        Dim machColumnCount = lastColIdx + mInitialColumns
-        While machColumnCount > EnvTable.Columns.Count
-            EnvTable.Columns.RemoveAt(machColumnCount)
+        ' The columns of computers no longer in the playlist
+        While EnvTable.Columns.Count > machList.Count + mInitialColumns
+            EnvTable.Columns.RemoveAt(EnvTable.Columns.Count - 1)
         End While
     End Sub
 
@@ -183,11 +191,12 @@ Public Class ManageEnvironmentsWindow
         ' Collect machine names and info
         Dim machList As New List(Of MachineDescription)()
         For Each mn In playList
-            Dim mnId = MachineFingerPrint.Create(mn.MachineId)
+            Dim mnId = MachineFingerPrint.Create(If(mn.MachineId, String.Empty))
 
             If Not machList.Any(Function(m) m.FingerPrint.IsMatching(mnId)) Then
                 machList.Add(New MachineDescription With {
                             .Name = mn.MachineName,
+                            .Id = mn.MachineId,
                             .FingerPrint = mnId,
                             .IsThisMachine = thisId.IsMatching(mnId)
                         })
@@ -220,8 +229,8 @@ Public Class ManageEnvironmentsWindow
 
             For Each machInfo In machList
                 Dim plEnv As New PlaylistEnvironmentDescription(
-                    envDesc.Name, machInfo.Name,
-                    ConfigurationManager.GetPlaylistEnv(envDesc.Name, machInfo.Name) IsNot Nothing)
+                    envDesc.Name, machInfo.Name, machInfo.Id,
+                    ConfigurationManager.GetPlaylistEnv(envDesc.Name, machInfo.Id, machInfo.Name) IsNot Nothing)
 
                 env.Playlist.Add(plEnv)
             Next

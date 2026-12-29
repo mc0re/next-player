@@ -992,26 +992,21 @@ Public Class AppConfiguration
 
 #Region " Environment methods "
 
+    ''' <summary>
+    ''' Add the environments of a loaded playlist that this computer does not have, as copies of the current one.
+    ''' </summary>
+    ''' <remarks>
+    ''' The local environments keep their settings and none is removed: the list stays bound to the settings window,
+    ''' and the current environment stays in it.
+    ''' </remarks>
     Public Sub SetEnvironments(envList As IEnumerable(Of IPlaylistConfigurationItem)) Implements IConfiguration.SetEnvironments
-        Dim oldName = EnvironmentName
-        Dim oldEnv = If(mCurrentEnvironment, New AppEnvironmentConfiguration)
+        Dim current = If(mCurrentEnvironment, New AppEnvironmentConfiguration())
 
-        EnvironmentSettingsList.Clear()
-
-        For Each envName In envList.Select(Function(e) e.Name).Distinct()
-            Dim envSett = oldEnv.Clone(Of AppEnvironmentConfiguration)()
-            envSett.Name = envName
-            EnvironmentSettingsList.Add(envSett)
-        Next
-
-        ' None defined - create a default one
-        If EnvironmentSettingsList.IsEmpty() Then
-            EnvironmentSettingsList.Add(oldEnv.Clone(Of AppEnvironmentConfiguration)())
+        If Not EnvironmentSettingsList.Contains(current) Then
+            EnvironmentSettingsList.Add(current)
         End If
 
-        If EnvironmentSettingsList.All(Function(e) e.Name <> oldName) Then
-            EnvironmentName = EnvironmentSettingsList.First().Name
-        End If
+        AppEnvironmentConfiguration.AddMissing(EnvironmentSettingsList, envList.Select(Function(e) e.Name), current)
     End Sub
 
 

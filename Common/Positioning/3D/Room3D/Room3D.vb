@@ -30,9 +30,12 @@ Public Class Room3D
         Set(value As Double)
             If value < 0 Then value = 0
             value = Math.Round(value, AbsoluteCoordPrecisionDigits)
-            SetField(mXLeft, value, NameOf(XLeft))
+            If value = mXLeft Then Return
+
+            mXLeft = value
             mXLeftPlane = Nothing
             UpdateReadOnlyProperties()
+            RaisePropertyChanged(NameOf(XLeft))
         End Set
     End Property
 
@@ -54,9 +57,12 @@ Public Class Room3D
         Set(value As Double)
             If value < 0 Then value = 0
             value = Math.Round(value, AbsoluteCoordPrecisionDigits)
-            SetField(mXRight, value, NameOf(XRight))
+            If value = mXRight Then Return
+
+            mXRight = value
             mXRightPlane = Nothing
             UpdateReadOnlyProperties()
+            RaisePropertyChanged(NameOf(XRight))
         End Set
     End Property
 
@@ -78,9 +84,12 @@ Public Class Room3D
         Set(value As Double)
             If value < 0 Then value = 0
             value = Math.Round(value, AbsoluteCoordPrecisionDigits)
-            SetField(mYFront, value, NameOf(YFront))
+            If value = mYFront Then Return
+
+            mYFront = value
             mYFrontPlane = Nothing
             UpdateReadOnlyProperties()
+            RaisePropertyChanged(NameOf(YFront))
         End Set
     End Property
 
@@ -102,9 +111,12 @@ Public Class Room3D
         Set(value As Double)
             If value < 0 Then value = 0
             value = Math.Round(value, AbsoluteCoordPrecisionDigits)
-            SetField(mYBack, value, NameOf(YBack))
+            If value = mYBack Then Return
+
+            mYBack = value
             mYBackPlane = Nothing
             UpdateReadOnlyProperties()
+            RaisePropertyChanged(NameOf(YBack))
         End Set
     End Property
 
@@ -126,9 +138,12 @@ Public Class Room3D
         Set(value As Double)
             If value < 0 Then value = 0
             value = Math.Round(value, AbsoluteCoordPrecisionDigits)
-            SetField(mZAbove, value, NameOf(ZAbove))
+            If value = mZAbove Then Return
+
+            mZAbove = value
             mZAbovePlane = Nothing
             UpdateReadOnlyProperties()
+            RaisePropertyChanged(NameOf(ZAbove))
         End Set
     End Property
 
@@ -150,9 +165,12 @@ Public Class Room3D
         Set(value As Double)
             If value < 0 Then value = 0
             value = Math.Round(value, AbsoluteCoordPrecisionDigits)
-            SetField(mZBelow, value, NameOf(ZBelow))
+            If value = mZBelow Then Return
+
+            mZBelow = value
             mZBelowPlane = Nothing
             UpdateReadOnlyProperties()
+            RaisePropertyChanged(NameOf(ZBelow))
         End Set
     End Property
 
@@ -174,7 +192,11 @@ Public Class Room3D
         Set(value As Double)
             If value < 0 Then value = 0
             value = Math.Round(value, AbsoluteCoordPrecisionDigits)
-            SetField(mAudienceLeft, value, NameOf(AudienceLeft))
+            If value = mAudienceLeft Then Return
+
+            mAudienceLeft = value
+            mAudiencePoints = Nothing
+            RaisePropertyChanged(NameOf(AudienceLeft))
         End Set
     End Property
 
@@ -196,7 +218,11 @@ Public Class Room3D
         Set(value As Double)
             If value < 0 Then value = 0
             value = Math.Round(value, AbsoluteCoordPrecisionDigits)
-            SetField(mAudienceRight, value, NameOf(AudienceRight))
+            If value = mAudienceRight Then Return
+
+            mAudienceRight = value
+            mAudiencePoints = Nothing
+            RaisePropertyChanged(NameOf(AudienceRight))
         End Set
     End Property
 
@@ -218,7 +244,11 @@ Public Class Room3D
         Set(value As Double)
             If value < 0 Then value = 0
             value = Math.Round(value, AbsoluteCoordPrecisionDigits)
-            SetField(mAudienceFront, value, NameOf(AudienceFront))
+            If value = mAudienceFront Then Return
+
+            mAudienceFront = value
+            mAudiencePoints = Nothing
+            RaisePropertyChanged(NameOf(AudienceFront))
         End Set
     End Property
 
@@ -240,7 +270,11 @@ Public Class Room3D
         Set(value As Double)
             If value < 0 Then value = 0
             value = Math.Round(value, AbsoluteCoordPrecisionDigits)
-            SetField(mAudienceBack, value, NameOf(AudienceBack))
+            If value = mAudienceBack Then Return
+
+            mAudienceBack = value
+            mAudiencePoints = Nothing
+            RaisePropertyChanged(NameOf(AudienceBack))
         End Set
     End Property
 
@@ -701,6 +735,25 @@ Public Class Room3D
 
         Return LineSegment3DHelper.Create(aud, ep)
     End Function
+
+
+    ''' <summary>
+    ''' Take the sizes and the sound settings of the other room.
+    ''' </summary>
+    Public Sub CopyFrom(other As Room3D)
+        XLeft = other.XLeft
+        XRight = other.XRight
+        YFront = other.YFront
+        YBack = other.YBack
+        ZAbove = other.ZAbove
+        ZBelow = other.ZBelow
+        AudienceLeft = other.AudienceLeft
+        AudienceRight = other.AudienceRight
+        AudienceFront = other.AudienceFront
+        AudienceBack = other.AudienceBack
+        StereoWidth = other.StereoWidth
+        DistanceFalloff = other.DistanceFalloff
+    End Sub
 
 #End Region
 

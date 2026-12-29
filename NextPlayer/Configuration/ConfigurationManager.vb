@@ -66,11 +66,18 @@ Public Class ConfigurationManager
 	''' <summary>
 	''' Get playlist configuration with the given name for the given computer.
 	''' </summary>
-	Public Shared Function GetPlaylistEnv(envName As String, machineName As String) As PlaylistEnvironmentConfiguration
-		Dim env = AppConfiguration.Instance.CurrentActionCollectionTyped.EnvironmentList.
-			FirstOrDefault(Function(c) c.MachineName = machineName AndAlso c.Name = envName)
+	''' <remarks>The computer is matched by its fingerprint, as the playlist does; by name when it has none.</remarks>
+	Public Shared Function GetPlaylistEnv(envName As String, machineId As String, machineName As String) As PlaylistEnvironmentConfiguration
+		Return AppConfiguration.Instance.CurrentActionCollectionTyped.EnvironmentList.Find(envName, machineId, machineName)
+	End Function
 
-		Return env
+
+	''' <summary>
+	''' Whether an environment of the given name exists, locally or in the playlist.
+	''' </summary>
+	Public Shared Function Exists(envName As String) As Boolean
+		Return AppConfiguration.Instance.EnvironmentSettingsList.Any(Function(e) e.Name = envName) OrElse
+			AppConfiguration.Instance.CurrentActionCollectionTyped.EnvironmentList.Any(Function(e) e.Name = envName)
 	End Function
 
 
@@ -107,20 +114,8 @@ Public Class ConfigurationManager
 	''' Add a playlist configuration with the given name for the given computer
 	''' as a copy of an existing one.
 	''' </summary>
-	Public Shared Sub CreatePlaylist(envName As String, machineName As String)
-		Dim coll = AppConfiguration.Instance.CurrentActionCollectionTyped.EnvironmentList
-
-		Dim existingForEnv = coll.FirstOrDefault(Function(c) c.Name = envName)
-		Dim existingForMachine = If(coll.FirstOrDefault(Function(c) c.MachineName = machineName), New PlaylistEnvironmentConfiguration())
-
-		Dim newEnv = If(existingForEnv IsNot Nothing,
-			existingForEnv.Clone(),
-			New PlaylistEnvironmentConfiguration() With {
-				.MachineId = existingForMachine.MachineId,
-				.MachineName = existingForMachine.MachineName
-			})
-
-		coll.Add(newEnv)
+	Public Shared Sub CreatePlaylist(envName As String, machineId As String, machineName As String)
+		AppConfiguration.Instance.CurrentActionCollectionTyped.EnvironmentList.AddFor(envName, machineId, machineName)
 		RaiseEvent ConfigurationChanged()
 	End Sub
 
@@ -128,11 +123,9 @@ Public Class ConfigurationManager
 	''' <summary>
 	''' Delete a playlist configuration with the given name for the given computer.
 	''' </summary>
-	Public Shared Sub DeletePlaylist(envName As String, machineName As String)
+	Public Shared Sub DeletePlaylist(envName As String, machineId As String, machineName As String)
 		Dim coll = AppConfiguration.Instance.CurrentActionCollectionTyped.EnvironmentList
-
-		Dim existing = coll.
-			FirstOrDefault(Function(c) c.Name = envName AndAlso c.MachineName = machineName)
+		Dim existing = coll.Find(envName, machineId, machineName)
 
 		If existing IsNot Nothing Then
 			coll.Remove(existing)

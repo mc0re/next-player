@@ -553,3 +553,50 @@
   `app-load.ps1` (take the type by reflection from `$np`); `$script:x` inside `GetNewClosure()` is a copy (share a
   list object); a control whose width is bound to its height needs an explicit `Width` before the first measure;
   `python` here is the store stub - use `node`.
+
+
+## Channel tables of the settings ("Audio output", "Text output")
+
+- One template for both tabs: `Settings/ChannelEditorControlBase.xaml` (`ChannelEditorControlTemplate`: add button,
+  logical header and rows, then the `EnvironmentSelector` around the logical "footer" - add-physical button and the
+  row of physical numbers -, the physical header, rows and footer). The physical rows and their headers are per tab
+  (`AudioOutputEditorControl.xaml`, `TextOutputEditorControl.xaml`). A change of the base shows in both tabs.
+- The logical channels belong to the playlist (`PlaylistBinding AudioLogicalChannels`); the physical channels and
+  the links belong to the environment (`ChannelStorage`). The matrix is drawn in the logical rows, outside the
+  environment's frame, although its columns and cells change with the environment.
+- A link cell is `res:ChannelLinkCell` (a `Button`, no tool tip while empty, no focus look): `LogicalChannel` is an
+  inherited attached property, `PhysicalChannel` a plain one; cells are squares of the row height
+  (`HorizontalSquareList`). The audio cell image comes from `AudioChannelLinkCellConverter` (one band per file
+  channel count, most channels on top). The link window (`Windows/ChannelLinkEditorWindow.xaml`, 250 wide, title
+  "Link l-p", not modal) gets only the link: it knows the two numbers, not the descriptions.
+- Measures (DIP, from a 125 % screenshot): row pitch 27, cell 26.4, "Ch #" 29, "Use" 27, a button slot 30 (26 x 25
+  with margins), interface combo 84, "Out ch" 44; text box 19 high, combo 25. Fixed part of a physical row 274, the
+  two star columns have minimums of 80 and 60: the physical table needs 414 and has no spare width at the default
+  window; the logical table needs 196 plus 27 per output. The tabs have no horizontal scrolling: a table wider than
+  the window is cut at the right (the delete buttons go first).
+- Width rule of a link matrix: columns in the logical table cost nothing up to about 8 outputs; columns in the
+  physical table cost 27 per logical channel from the first one, in every environment (the logical channels are the
+  same in all of them, the outputs are not).
+- Names turned 45 degrees over 27 px columns do not collide (19 between the base lines, 17.7 line height); 108 DIP
+  of text need 88 of height and overhang 76 to the right - the two or three button columns take it.
+- Lines from rows into columns cross unless the lane order follows the side: a zone at the left of the tables gives
+  lanes 1..n from left to right without a crossing, a zone at the right would need them reversed.
+- Marks in "Black and white": a fill under cells is invisible and a 2 px frame under 1 px cell frames too - draw the
+  frame of a marked column over the cells, 1 px outside; add a bold name.
+- Design: `C:\Temp\next-player\channel-link-matrix\round1\` (`today.png`, `option-a/b/c[-12|-skins].png`,
+  `link-window.png`); generator in `src\` (`parts.js`: window chrome with tabs, check box, text box, combo, up-down,
+  link cell, mark, slanted name; `editor.js`: the channel editor in the layouts T / A / B / C for any data;
+  `build.js` prints the `render.sh` calls with the page sizes).
+- Round 2 (`...\round2\`, `d-4/d-12.png`, `e-4/e-12/e-12-folded.png`, `link-window.png`; `src\editor2.js` layouts D
+  and E, `build2.js`): the user chose C's drawn lines (4 to 6 logical channels, a wider default window is fine) but
+  not its width. Where the link cells sit decides the width, not where the lines run: lines at the right or over
+  the free space of the logical table leave the physical row at 418 + 27 per logical channel. What frees it is a
+  second line or a second list: D = a read-only links section (cells, number, description, device, out ch as text)
+  above today's table (+27 per output, +34 of height; 450 wide up to 8 logical channels), E = two lines per output
+  with cells of 27 x 54 (line 2: interface, device, out ch under the description and the buttons; +27 per output,
+  +18; 450 wide up to 6). Same height, so the choice is "listed twice" against "matrix twice as high".
+- A read-only device summary that is trimmed loses its end first: keep the device channel in a column of its own.
+  Lines drawn between separated cells of a column read as more grid in "Black and white" - make the cells as high
+  as the block instead.
+- Link window, decided by the user: labels "Logical" / "Physical" (label column about 60, about 27 characters of
+  value at 250), standard text, 6 DIP more before "Enabled".

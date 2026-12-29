@@ -51,6 +51,32 @@
 	</Style>
 
 
+	<!-- Main window, right of the clock: the outputs that clipped in this show, in the attention colour; hidden while
+	     none did -->
+	<Style x:Key="ClippedOutputsMarkStyle" TargetType="{x:Type DockPanel}">
+		<Setter Property="HorizontalAlignment" Value="Right"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+		<Setter Property="Margin" Value="8,0,4,0"/>
+		<Setter Property="Background" Value="Transparent"/>
+
+		<Style.Triggers>
+			<Trigger Property="Tag" Value="{x:Null}">
+				<Setter Property="Visibility" Value="Collapsed"/>
+			</Trigger>
+			<DataTrigger Binding="{Binding Tag.Count, RelativeSource={RelativeSource Self}}" Value="0">
+				<Setter Property="Visibility" Value="Collapsed"/>
+			</DataTrigger>
+		</Style.Triggers>
+	</Style>
+
+
+	<Style x:Key="ClippedOutputsTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource FailedTextStyle}">
+		<Setter Property="TextWrapping" Value="Wrap"/>
+		<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+
+
 	<Style x:Key="ActionHeaderStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MainTextStyle}">
 		<Setter Property="Foreground" Value="{DynamicResource ActionHeaderBrush}"/>
         <Setter Property="FontWeight" Value="{res:SkinBinding ActionHeaderFontWeight}"/>

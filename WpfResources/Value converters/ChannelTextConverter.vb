@@ -26,6 +26,9 @@ Public Class ChannelTextConverter
 
 #Region " API "
 
+    ''' <summary>
+    ''' "3 Test"; "3" when the description is empty.
+    ''' </summary>
     Public Shared Function Format(number As Integer, description As String) As String
         If String.IsNullOrWhiteSpace(description) Then Return number.ToString(CultureInfo.InvariantCulture)
 

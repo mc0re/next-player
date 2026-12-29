@@ -1,7 +1,7 @@
-Status: 2026-12-29 OPEN, stages 1 and 2 built on `feature/output-mixer`, with the follow-ups of the user's decisions 9
+Status: 2026-12-30 OPEN, stages 1 and 2 built on `feature/output-mixer`, with the follow-ups of the user's decisions 9
 and 10 (below): every output type plays through one device host per device. Unit-tested, checked silently on ASIO4ALL
-(stage 1) and on the Wave Out, DirectSound and WASAPI devices of the development machine (stage 2); not heard. Next:
-Wendy shows the device and file sample rates and the clipped outputs of the show (data in "Follow-ups as built"), the
+(stage 1) and on the Wave Out, DirectSound and WASAPI devices of the development machine (stage 2); not heard. The
+sample rates and the clipped outputs are on screen ("On screen"; rendered off-screen, not seen in a show). Next: the
 user's listening checks (below), then stage 3.
 
 # One stream per output device, with a mixer in front
@@ -256,6 +256,21 @@ Stage 1's fallback setting "One stream per sound" was removed in stage 2 (decisi
   (`PlaylistCaches.Clear`), so the new playlist's rows compute their waveforms again, which reads their files into the
   cache; before, a playlist whose waveforms were still cached read no file and the cache stayed empty. A failed load
   keeps the open playlist's caches.
+
+## On screen (views of the follow-ups)
+
+- Level bar (`Skins/LevelBarControl.xaml`): while `IsClipped`, a post at the 0 dB end in the attention colour, 8 DIP
+  wide, from 2 DIP above the box to the control's bottom, set off from the bar by a 2 DIP gap in the window colour
+  (tells it from the 4 DIP full-scale marks in "Black and white"); no frame.
+- Main window, right of the playlist clock (`ClippedOutputsMark`, `ClippedOutputsText` in `PlayerWindow.xaml`; the
+  clock grid is star / Auto / star, so the clock never moves): hidden while `ClippedOutputs` is empty; otherwise
+  `EffectTargetsWarningImage` and "Clipped: 2 Left, 4 Sub" in `FailedTextStyle` (at most 3 outputs, then "...";
+  descriptions over 12 characters cut; number and description kept on one line), wrapped and trimmed within the
+  clock's height at the pane's minimum width. The tool tip (also the automation help text) lists every output with
+  what played on it. `ClippedOutputsTextConverter`.
+- Sample rates: "Device sample rate" row in the physical channel window ("General"; "unknown" for 0); the file
+  editor shows "44100 Hz, 2 channels" beside the file name, hidden while not read. `SampleRateTextConverter`. No
+  mismatch warning.
 
 ### Listening checks left for the user
 

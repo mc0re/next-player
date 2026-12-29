@@ -20,6 +20,7 @@
 		<res:EnumToBooleanConverter x:Key="EnumToTrueFalseFollowConverter" NonMatchEnumValue="None"/>
 		<common:StringFormatConverter x:Key="StringFormatConverter"/>
 		<res:BooleanNotConverter x:Key="BooleanNotConverter"/>
+		<res:ClippedOutputsTextConverter x:Key="ClippedOutputsTextConverter"/>
 	</Window.Resources>
 
 	
@@ -280,16 +281,38 @@
 
 			<Border BorderBrush="{DynamicResource FrameBrush}" BorderThickness="0,0,0,1">
 				<Grid>
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="*"/>
+						<ColumnDefinition Width="Auto"/>
+						<ColumnDefinition Width="*"/>
+					</Grid.ColumnDefinitions>
+
 					<Border Height="{Binding ActualHeight, ElementName=ClockText}" HorizontalAlignment="Left" Padding="4">
 						<Image Source="{DynamicResource DelayReferencePlayClockImage}"
 							   ToolTip="Playlist clock: time since the playlist started, without pauses"/>
 					</Border>
 					
-					<TextBlock Name="ClockText"
+					<TextBlock Name="ClockText" Grid.Column="1"
 							   Style="{DynamicResource MainClockTextStyle}"
 							   VerticalAlignment="Center"
 							   Text="{Binding ActiveTime,
 									  Converter={StaticResource StringFormatConverter}, ConverterParameter='{}{0:hh\\:mm\\:ss}'}"/>
+
+					<!-- The outputs that clipped in this show (emptied when a show starts and ends); the clock stays centred -->
+					<DockPanel x:Name="ClippedOutputsMark" Grid.Column="2" Style="{DynamicResource ClippedOutputsMarkStyle}"
+							   Tag="{res:ConfigBinding OutputHosts.ClippedOutputs, Mode=OneWay}"
+							   ToolTip="{Binding Tag, RelativeSource={RelativeSource Self},
+										 Converter={StaticResource ClippedOutputsTextConverter}, ConverterParameter=ToolTip}">
+						<Image DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,4,0"
+							   Source="{DynamicResource EffectTargetsWarningImage}"/>
+
+						<!-- Wraps where the pane is narrow, never taller than the clock -->
+						<TextBlock x:Name="ClippedOutputsText" Style="{DynamicResource ClippedOutputsTextStyle}"
+								   MaxHeight="{Binding ActualHeight, ElementName=ClockText}"
+								   Text="{Binding Tag, ElementName=ClippedOutputsMark, Converter={StaticResource ClippedOutputsTextConverter}}"
+								   AutomationProperties.AutomationId="ClippedOutputsText"
+								   AutomationProperties.HelpText="{Binding ToolTip, ElementName=ClippedOutputsMark}"/>
+					</DockPanel>
 				</Grid>
 			</Border>
 

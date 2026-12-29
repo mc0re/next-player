@@ -184,6 +184,7 @@
     <Compile Include="Value converters\ChannelLinkToolTipConverter.vb" />
     <Compile Include="Value converters\ChannelTextConverter.vb" />
     <Compile Include="Value converters\ClipRectConverter.vb" />
+    <Compile Include="Value converters\ClippedOutputsTextConverter.vb" />
     <Compile Include="Value converters\ColorsAlikeConverter.vb" />
     <Compile Include="Value converters\ColorChangerConverter.vb" />
     <Compile Include="Value converters\ContrastingInkConverter.vb" />

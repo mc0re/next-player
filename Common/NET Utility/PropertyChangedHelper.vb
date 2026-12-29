@@ -137,7 +137,8 @@ Public Class PropertyChangedHelper
 	''' <summary>
 	''' Create a shallow copy of all XML-serialization-relevant properties.
 	''' </summary>
-	Public Function Clone() As Object Implements ICloneable.Clone
+	''' <remarks>A class whose saved properties hold objects of their own overrides this to copy them too.</remarks>
+	Public Overridable Function Clone() As Object Implements ICloneable.Clone
 		Dim copy = Activator.CreateInstance(Me.GetType())
 		Dim propList =
 			From pi In Me.GetType().GetProperties()

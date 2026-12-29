@@ -90,7 +90,7 @@ Public MustInherit Class ChannelBase
 
 #Region " IChannel methods "
 
-	Public Shadows Function Clone(Of T As IChannel)() As T Implements IChannel.Clone
+	Public Overloads Function Clone(Of T As IChannel)() As T Implements IChannel.Clone
 		Return MyBase.Clone(Of T)()
 	End Function
 
@@ -108,7 +108,7 @@ Public MustInherit Class ChannelBase
 
 
 	Public Overrides Function GetHashCode() As Integer
-		Return Channel.GetHashCode() Xor Description.GetHashCode()
+		Return Channel.GetHashCode() Xor If(Description, String.Empty).GetHashCode()
 	End Function
 
 #End Region

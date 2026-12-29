@@ -152,6 +152,22 @@ Public Class AudioChannelLinkMapping
 #End Region
 
 
+#Region " ICloneable implementation "
+
+    ''' <summary>
+    ''' A copy with flags of its own.
+    ''' </summary>
+    Public Overrides Function Clone() As Object
+        Dim copy = CType(MyBase.Clone(), AudioChannelLinkMapping)
+        copy.MappingList = New BindingList(Of AudioChannelMappingItem)(
+            MappingList.Select(Function(item) CType(item.Clone(), AudioChannelMappingItem)).ToList())
+
+        Return copy
+    End Function
+
+#End Region
+
+
 #Region " ToString "
 
     Public Overrides Function ToString() As String

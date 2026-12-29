@@ -22,8 +22,13 @@ Public Class AudioEnvironmentStorage
 #Region " General API "
 
     ''' <summary>
-    ''' If no physical channels present, create default setup.
+    ''' If no physical channels present (a new environment), create the default outputs and links.
+    ''' Removes the links that are not valid and checks the devices of the outputs.
     ''' </summary>
+    ''' <remarks>
+    ''' Once per environment, after it is created or loaded: an environment whose outputs or links are deleted later keeps
+    ''' none.
+    ''' </remarks>
     Public Overrides Sub AfterLoad()
         If Physical.Count = 0 Then
             Dim firstCh = Physical.CreateNewChannel()
@@ -45,9 +50,7 @@ Public Class AudioEnvironmentStorage
             Next
 
             Links.Clear()
-        End If
 
-        If Links.Count = 0 Then
             Dim physCount = Physical.Count
 
             For Each ch In Physical
@@ -55,21 +58,45 @@ Public Class AudioEnvironmentStorage
             Next
         End If
 
-        For Each lnk In Links
-            lnk.AfterLoad()
-        Next
+        RemoveInvalidLinks()
+        PrepareLinks()
+        CheckDevices()
 
         mIsLoaded = True
     End Sub
 
 
     ''' <summary>
-    ''' Stop all test sounds.
+    ''' Follow the devices of the outputs whose numbers changed; a missing device is reported in the message list once.
     ''' </summary>
-    Public Sub StopAllTests() Implements IAudioEnvironmentStorage.StopAllTests
-        For Each ph In Physical
-            ph.StopTestSound()
+    ''' <remarks>Runs on the UI thread: after a load and when the devices change.</remarks>
+    Public Sub CheckDevices()
+        For Each ph In Physical.ToList()
+            Dim problem = ph.AudioInterface.CheckDevice()
+            If problem Is Nothing Then Continue For
+
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
+                "Output '{0}': {1}", ph.Description, problem)
         Next
+    End Sub
+
+
+    ''' <summary>
+    ''' Give the links their default mappings (a new link has none).
+    ''' </summary>
+    Public Sub PrepareLinks()
+        For Each lnk In Links.ToList()
+            lnk.AfterLoad()
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' Stop all test sounds, also of outputs deleted or of another environment.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread.</remarks>
+    Public Sub StopAllTests() Implements IAudioEnvironmentStorage.StopAllTests
+        AudioPhysicalChannel.StopAllTestSounds()
     End Sub
 
 #End Region

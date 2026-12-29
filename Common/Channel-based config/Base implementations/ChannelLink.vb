@@ -71,7 +71,7 @@ Public MustInherit Class ChannelLink
 
 #Region " IChannelLink methods "
 
-	Public Shadows Function Clone(Of T As IChannelLink)() As T Implements IChannelLink.Clone
+	Public Overloads Function Clone(Of T As IChannelLink)() As T Implements IChannelLink.Clone
 		Return MyBase.Clone(Of T)()
 	End Function
 

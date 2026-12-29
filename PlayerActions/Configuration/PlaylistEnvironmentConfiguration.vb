@@ -66,12 +66,14 @@ Public Class PlaylistEnvironmentConfiguration
 	End Property
 
 
+	''' <summary>
+	''' A deleted output or link stays deleted: no defaults come back.
+	''' </summary>
 	Private Sub AudioOutputPropertyChangedHandler() Handles mAudioOutput.PropertyChanged
 		RaisePropertyChanged(NameOf(AudioOutput))
 		If Not mIsLoaded Then Return
 
-		' Make sure defaults are created
-		AudioOutput.AfterLoad()
+		AudioOutput.PrepareLinks()
 		AudioOutput.SetRoom(mRoom)
 	End Sub
 
@@ -93,12 +95,11 @@ Public Class PlaylistEnvironmentConfiguration
 	End Property
 
 
+	''' <summary>
+	''' A deleted output or link stays deleted: no defaults come back.
+	''' </summary>
 	Private Sub TextOutputPropertyChangedHandler() Handles mTextOutput.PropertyChanged
 		RaisePropertyChanged(NameOf(TextOutput))
-		If Not mIsLoaded Then Return
-
-		' Make sure defaults are created
-		TextOutput.AfterLoad()
 	End Sub
 
 #End Region
@@ -145,14 +146,35 @@ Public Class PlaylistEnvironmentConfiguration
 
 #Region " Ensure the correct setup "
 
+	''' <summary>
+	''' Prepare the environment for use; the default outputs and links only the first time, when it has none.
+	''' </summary>
+	''' <remarks>Called each time the environment becomes the current one.</remarks>
 	Public Sub AfterLoad()
-		AudioOutput.AfterLoad()
+		If Not mIsLoaded Then
+			AudioOutput.AfterLoad()
+			TextOutput.AfterLoad()
+		End If
+
 		AudioOutput.SetRoom(Room)
-		TextOutput.AfterLoad()
 		InterfaceMapper.GetImplementation(Of ISpeechSynthesizer)().Setup()
 
 		mIsLoaded = True
 	End Sub
+
+#End Region
+
+
+#Region " API "
+
+	''' <summary>
+	''' Whether the environment is for the given computer: by its fingerprint, by name when one has none.
+	''' </summary>
+	Public Function IsOnMachine(otherId As String, otherName As String) As Boolean
+		If String.IsNullOrEmpty(MachineId) OrElse String.IsNullOrEmpty(otherId) Then Return MachineName = otherName
+
+		Return MachineFingerPrint.Create(MachineId).IsMatching(otherId)
+	End Function
 
 #End Region
 

@@ -106,22 +106,26 @@ Public Class AudioChannelLink
             If mCollectionIsBeingModified OrElse value = mMaxInputs Then Return
             mCollectionIsBeingModified = True
 
-            SetField(mMaxInputs, value, Function() MaxInputs)
+            Try
+                SetField(mMaxInputs, value, Function() MaxInputs)
 
-            ' Add missing mappings
-            For nch = 1 To value
-                GetOrCreateMapping(nch)
-            Next
+                ' Add missing mappings
+                For nch = 1 To value
+                    GetOrCreateMapping(nch)
+                Next
 
-            ' Remove surplus mappings
-            For Each m In mMappingBacking.ToList()
-                If m.NofChannels > value Then
-                    mMappingBacking.Remove(m)
-                End If
-            Next
+                ' Remove surplus mappings
+                For Each m In mMappingBacking.ToList()
+                    If m.NofChannels > value Then
+                        mMappingBacking.Remove(m)
+                    End If
+                Next
 
-            MappingCollection.ResetBindings()
-            mCollectionIsBeingModified = False
+                MappingCollection.ResetBindings()
+            Finally
+                mCollectionIsBeingModified = False
+            End Try
+
             RaisePropertyChanged(Function() MappingCollection)
         End Set
     End Property
@@ -212,7 +216,7 @@ Public Class AudioChannelLink
 
         If res Is Nothing Then
             ' Set all mappings to True
-            res = New AudioChannelLinkMapping(chCount, mLinkIndex, mLinkCount)
+            res = CreateMapping(chCount, mMappingBacking.ToArray())
             MappingCollection.Add(res)
         End If
 
@@ -230,9 +234,54 @@ Public Class AudioChannelLink
     ''' </remarks>
     Public Function GetMappingOrDefault(chCount As Integer) As AudioChannelLinkMapping
         ' A copy: the list may change on the UI thread meanwhile
-        Dim res = MappingCollection.ToArray().FirstOrDefault(Function(m) m.NofChannels = chCount)
+        Dim mappings = MappingCollection.ToArray()
+        Dim res = mappings.FirstOrDefault(Function(m) m.NofChannels = chCount)
 
-        Return If(res, New AudioChannelLinkMapping(chCount, mLinkIndex, mLinkCount))
+        Return If(res, CreateMapping(chCount, mappings))
+    End Function
+
+#End Region
+
+
+#Region " ICloneable implementation "
+
+    ''' <summary>
+    ''' A copy with mappings of its own.
+    ''' </summary>
+    Public Overrides Function Clone() As Object
+        Dim copy = CType(MyBase.Clone(), AudioChannelLink)
+
+        ' The shallow copy took this link's list
+        copy.mMappingCollection = New BindingList(Of AudioChannelLinkMapping)(copy.mMappingBacking)
+
+        For Each m In mMappingBacking
+            copy.mMappingBacking.Add(CType(m.Clone(), AudioChannelLinkMapping))
+        Next
+
+        Return copy
+    End Function
+
+#End Region
+
+
+#Region " Utility "
+
+    ''' <summary>
+    ''' A new mapping with all channels set.
+    ''' </summary>
+    ''' <remarks>
+    ''' Its panning is the one of the mono mapping, which keeps the link's default (its panning cannot be edited), so a
+    ''' link loaded from a file gets the mappings it had before the save; the first mono mapping takes the default.
+    ''' </remarks>
+    Private Function CreateMapping(chCount As Integer, mappings As IEnumerable(Of AudioChannelLinkMapping)) As AudioChannelLinkMapping
+        Dim res As New AudioChannelLinkMapping(chCount, mLinkIndex, mLinkCount)
+        Dim mono = mappings.FirstOrDefault(Function(m) m.NofChannels = 1)
+
+        If mono IsNot Nothing Then
+            res.Panning = mono.Panning
+        End If
+
+        Return res
     End Function
 
 #End Region

@@ -66,6 +66,9 @@ Public Class NAudioPlayerOutputTest
 
     Private mLog As TestMessageLog
 
+
+    Private mHosts As OutputDeviceHosts
+
 #End Region
 
 
@@ -88,7 +91,16 @@ Public Class NAudioPlayerOutputTest
     Public Sub InitTest()
         mLog = New TestMessageLog()
         InterfaceMapper.SetInstance(Of IMessageLog)(mLog)
+        mHosts = New OutputDeviceHosts()
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(mHosts)
         InterfaceMapper.SetType(Of IAudioOutputInterface, TestMonoOutputInterface)()
+    End Sub
+
+
+    <TestCleanup>
+    Public Sub CleanupTest()
+        mHosts.CloseAll()
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(Nothing)
     End Sub
 
 #End Region
@@ -137,7 +149,7 @@ Public Class NAudioPlayerOutputTest
     ''' What the device would get: one read of the given number of frames from the provider of the output's player.
     ''' </summary>
     Private Shared Function ReadDevice(output As TestFailingOutputInterface, frames As Integer) As Single()
-        Dim provider = output.Players.Single().Provider
+        Dim provider = output.Players.Last().Provider
         Dim bytes = New Byte(frames * provider.WaveFormat.BlockAlign - 1) {}
         Dim count = provider.Read(bytes, 0, bytes.Length)
         Dim samples = New Single(count \ 4 - 1) {}
@@ -147,6 +159,30 @@ Public Class NAudioPlayerOutputTest
         Next
 
         Return samples
+    End Function
+
+
+    ''' <summary>
+    ''' The mixer of the latest device player of the output; Nothing before it exists.
+    ''' </summary>
+    Private Shared Function GetMixer(output As TestFailingOutputInterface) As DeviceMixer
+        Dim list As List(Of TestFailingWavePlayer)
+
+        SyncLock output.Players
+            list = output.Players.ToList()
+        End SyncLock
+
+        Return TryCast(list.LastOrDefault()?.Provider, DeviceMixer)
+    End Function
+
+
+    ''' <summary>
+    ''' True when an input of the output's device mixer has started.
+    ''' </summary>
+    Private Shared Function IsInputStarted(output As TestFailingOutputInterface) As Boolean
+        Dim mixer = GetMixer(output)
+
+        Return mixer IsNot Nothing AndAlso mixer.Inputs.Any(Function(i) i.IsStarted)
     End Function
 
 
@@ -162,8 +198,7 @@ Public Class NAudioPlayerOutputTest
         pl.Open("Any name.wav", 1)
         Assert.IsTrue(events.WaitOpen(), events.Reason)
         pl.Play()
-        Assert.IsTrue(SpinWait.SpinUntil(Function() output.Players.Any(Function(p) p.IsPlaying), 5000), "Not playing.")
-        Assert.IsTrue(ReadDevice(output, 4410).Any(Function(s) s > 0.1F), "Nothing sounds.")
+        Assert.IsTrue(SpinWait.SpinUntil(Function() ReadDevice(output, 4410).Any(Function(s) s > 0.1F), 5000), "Nothing sounds.")
 
         Return pl
     End Function
@@ -174,18 +209,17 @@ Public Class NAudioPlayerOutputTest
 #Region " Tests "
 
     <TestMethod>
-    Public Sub NAudioPlayer_PlayThrows_EndsWithError()
+    Public Sub NAudioPlayer_PlayThrows_OpenFailsWithMessage()
         Dim output As New TestFailingOutputInterface With {.ThrowOnPlay = True}
         CreateStorage(output)
         Dim pl As New NAudioPlayer()
         Dim events As New PlayerEvents(pl)
 
         pl.Open("Any name.wav", 1)
-        Assert.IsTrue(events.WaitOpen(), events.Reason)
-        pl.Play()
 
-        Assert.IsTrue(events.Ended.WaitOne(5000), "The file did not end.")
-        StringAssert.Contains(events.EndError, "Device error in Play")
+        Assert.IsFalse(events.WaitOpen(), "Opened without an output.")
+        StringAssert.Contains(events.Reason, "has no physical channel")
+        StringAssert.Contains(mLog.AudioErrors.Single(), "Device error in Play")
 
         Dim ran = False
         pl.Execute(Sub() ran = True)
@@ -245,10 +279,14 @@ Public Class NAudioPlayerOutputTest
         Assert.IsTrue(events.WaitOpen(), events.Reason)
         pl.Play()
 
-        Assert.IsTrue(SpinWait.SpinUntil(Function() working.Players.Single().IsPlaying, 5000), "The other output does not play.")
+        Assert.IsTrue(SpinWait.SpinUntil(Function() IsInputStarted(working), 5000), "The other output does not play.")
+        Assert.IsTrue(working.Players.Single().IsPlaying)
         Assert.IsTrue(SpinWait.SpinUntil(Function() mLog.AudioErrors.Count > 0, 5000), "No message.")
         StringAssert.Contains(mLog.AudioErrors.Single(), "Device error in Play")
-        Assert.IsTrue(failing.Players.Single().IsDisposed)
+        ' Tried by the show start and by the sound itself
+        Assert.IsTrue(
+            SpinWait.SpinUntil(Function() failing.Players.ToList().All(Function(p) p.IsDisposed), 5000),
+            "The failing device stays open.")
         Assert.IsFalse(events.Ended.WaitOne(200), "The file ended while an output plays.")
 
         pl.Dispose()
@@ -256,7 +294,7 @@ Public Class NAudioPlayerOutputTest
 
 
     <TestMethod>
-    Public Sub NAudioPlayer_StopThrowsOnOneOutput_AllReleased()
+    Public Sub NAudioPlayer_DeviceStopThrows_AllReleased()
         Dim failing As New TestFailingOutputInterface With {.ThrowOnStop = True}
         Dim working As New TestFailingOutputInterface()
         CreateStorage(failing, working)
@@ -266,15 +304,20 @@ Public Class NAudioPlayerOutputTest
         pl.Open("Any name.wav", 1)
         Assert.IsTrue(events.WaitOpen(), events.Reason)
         pl.Play()
-        Assert.IsTrue(SpinWait.SpinUntil(Function() working.Players.Single().IsPlaying, 5000))
+        Assert.IsTrue(SpinWait.SpinUntil(Function() IsInputStarted(working), 5000), "The other output does not play.")
 
         Dim caller As New Thread(Sub() pl.Dispose()) With {.IsBackground = True}
         caller.Start()
 
         Assert.IsTrue(caller.Join(5000), "Dispose did not return.")
+
+        ' The window reports that no show runs: the devices opened for the sound are released
+        mHosts.IsShowRunning = False
+
+        Assert.IsTrue(SpinWait.SpinUntil(
+            Function() working.Players.Single().IsDisposed AndAlso failing.Players.Single().IsDisposed, 8000), "Not released.")
         Assert.IsTrue(working.Players.Single().IsStopped, "The other output still plays.")
-        Assert.IsTrue(working.Players.Single().IsDisposed)
-        Assert.IsTrue(failing.Players.Single().IsDisposed)
+        Assert.AreEqual(0, mLog.AudioErrors.Count)
     End Sub
 
 
@@ -298,7 +341,7 @@ Public Class NAudioPlayerOutputTest
 
 
     <TestMethod>
-    Public Sub NAudioPlayer_OpenAgain_NewPlayers()
+    Public Sub NAudioPlayer_OpenAgain_OneDeviceInit()
         Dim output As New TestFailingOutputInterface()
         CreateStorage(output)
         Dim pl As New NAudioPlayer()
@@ -311,9 +354,10 @@ Public Class NAudioPlayerOutputTest
         Next
 
         pl.Dispose()
+        mHosts.IsShowRunning = False
 
-        Assert.AreEqual(3, output.Players.Count)
-        Assert.IsTrue(output.Players.All(Function(p) p.InitCount = 1 AndAlso p.IsDisposed))
+        Assert.IsTrue(SpinWait.SpinUntil(Function() output.Players.Single().IsDisposed, 5000), "The device stays open.")
+        Assert.AreEqual(1, output.Players.Single().InitCount)
     End Sub
 
 
@@ -337,7 +381,7 @@ Public Class NAudioPlayerOutputTest
 
 
     <TestMethod>
-    Public Sub NAudioPlayer_VoiceTwice_NewPlayers()
+    Public Sub NAudioPlayer_VoiceTwice_DeviceOpenedAgain()
         Dim output As New TestFailingOutputInterface()
         CreateStorage(output)
         Dim pl As New NAudioPlayer()
@@ -350,7 +394,7 @@ Public Class NAudioPlayerOutputTest
 
         Assert.AreEqual(2, output.Players.Count)
         Assert.IsTrue(output.Players.All(Function(p) p.InitCount = 1))
-        Assert.IsTrue(output.Players(0).IsDisposed, "The first phrase was not stopped.")
+        Assert.IsTrue(SpinWait.SpinUntil(Function() output.Players(0).IsDisposed, 5000), "The first phrase was not stopped.")
         Assert.IsTrue(output.Players(1).IsPlaying)
 
         pl.Dispose()
@@ -414,7 +458,7 @@ Public Class NAudioPlayerOutputTest
         pl.Position = TimeSpan.FromMilliseconds(10)
         pl.Play()
 
-        Assert.IsTrue(SpinWait.SpinUntil(Function() output.Players.Any(Function(p) p.IsPlaying), 5000), "Not playing.")
+        Assert.IsTrue(SpinWait.SpinUntil(Function() IsInputStarted(output), 5000), "Not playing.")
         Assert.AreEqual(10, pl.Position.TotalMilliseconds, 0.1)
         pl.Dispose()
     End Sub
@@ -445,6 +489,7 @@ Public Class NAudioPlayerOutputTest
         Dim samples As New List(Of Single)()
 
         pl.Dispose()
+        mHosts.IsShowRunning = False
 
         Assert.IsFalse(device.IsStopped, "Stopped before the fade was read.")
         Assert.IsTrue(SpinWait.SpinUntil(
@@ -472,6 +517,7 @@ Public Class NAudioPlayerOutputTest
         Dim device = output.Players.Single()
 
         pl.Dispose()
+        mHosts.IsShowRunning = False
 
         Assert.IsTrue(SpinWait.SpinUntil(Function() device.IsDisposed, 5000), "Not closed.")
         Assert.IsTrue(device.IsStopped)

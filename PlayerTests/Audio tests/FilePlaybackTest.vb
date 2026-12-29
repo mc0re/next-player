@@ -15,8 +15,8 @@ Imports Serilog
 ''' effect row and a cue.
 ''' </summary>
 ''' <remarks>
-''' The player opens, seeks and plays on its own thread, as in the application; the test outputs read nothing, so a
-''' file stays where it was put. The stream is 3 s of stereo.
+''' The player opens, seeks and plays on its own thread, as in the application; the test devices read nothing (the
+''' test reads their mixers), so a file stays where it was put. The stream is 3 s of stereo.
 ''' </remarks>
 <TestClass>
 <TestCategory("File playback")>
@@ -31,6 +31,9 @@ Public Class FilePlaybackTest
 
 
     Private mPlayer As NAudioPlayer
+
+
+    Private mHosts As OutputDeviceHosts
 
 
     Private mLeft As TestFailingOutputInterface
@@ -101,6 +104,8 @@ Public Class FilePlaybackTest
         InterfaceMapper.SetInstance(Of IAudioEnvironmentStorage)(mStorage)
         InterfaceMapper.SetInstance(Of IInputStreamProvider)(New TestInputStreamProvider(2, "0.5,0.25 x 132300"))
 
+        mHosts = New OutputDeviceHosts()
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(mHosts)
         mPlayer = New NAudioPlayer()
         InterfaceMapper.SetInstance(Of IAudioPlayer)(mPlayer)
         mTempFile = Path.GetTempFileName()
@@ -110,6 +115,8 @@ Public Class FilePlaybackTest
     <TestCleanup>
     Public Sub CleanUp()
         mPlayer.Dispose()
+        mHosts.CloseAll()
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(Nothing)
         File.Delete(mTempFile)
     End Sub
 
@@ -319,13 +326,28 @@ Public Class FilePlaybackTest
     ''' Wait until the player plays, then read where it was put [ms].
     ''' </summary>
     Private Function PlayedPosition(name As String) As Double
-        Assert.IsTrue(
-            SpinWait.SpinUntil(Function() mLeft.Players.Any(Function(p) p.IsPlaying), 5000), "The file does not play.")
+        Assert.IsTrue(SpinWait.SpinUntil(Function() IsInputStarted(mLeft), 5000), "The file does not play.")
 
         Dim file = Item(Of PlayerActionFile)(name)
         file.UpdatePlayPosition()
 
         Return file.PlayPosition.TotalMilliseconds
+    End Function
+
+
+    ''' <summary>
+    ''' True when an input of the mixer of the output's device has started.
+    ''' </summary>
+    Private Shared Function IsInputStarted(output As TestFailingOutputInterface) As Boolean
+        Dim player As TestFailingWavePlayer
+
+        SyncLock output.Players
+            player = output.Players.LastOrDefault()
+        End SyncLock
+
+        Dim mixer = TryCast(player?.Provider, DeviceMixer)
+
+        Return mixer IsNot Nothing AndAlso mixer.Inputs.Any(Function(i) i.IsStarted)
     End Function
 
 
@@ -339,8 +361,8 @@ Public Class FilePlaybackTest
 
 
     ''' <summary>
-    ''' The level the output plays on its device channel now: the last sample of the second of two reads (an effect's
-    ''' update glides over both).
+    ''' The level the output plays on its device channel now: the last sample of the second of two reads from the
+    ''' output's device (an effect's update glides over both).
     ''' </summary>
     Private Shared Function LastSampleLevel(output As TestFailingOutputInterface, deviceChannel As Integer) As Single
         Dim provider = output.Players.Last().Provider
@@ -378,7 +400,7 @@ Public Class FilePlaybackTest
 
 
     ''' <summary>
-    ''' One read of 20 ms from the output's last player.
+    ''' One read of 20 ms from the output's device.
     ''' </summary>
     Private Shared Sub ReadOutput(output As TestFailingOutputInterface)
         Dim buffer = New Byte(882 * 2 * 4 - 1) {}

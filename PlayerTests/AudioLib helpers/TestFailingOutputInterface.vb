@@ -1,4 +1,5 @@
-﻿Imports AudioChannelLibrary
+﻿Imports System.Threading
+Imports AudioChannelLibrary
 Imports NAudio.Wave
 
 
@@ -33,18 +34,18 @@ Public Class TestFailingOutputInterface
 
 
     ''' <summary>
-    ''' Plays through a device host, like ASIO.
-    ''' </summary>
-    Public Property Hosted As Boolean
-
-
-    ''' <summary>
     ''' Outputs with the same key share a device; Nothing: a device of its own.
     ''' </summary>
     Public Property DeviceKey As String
 
 
     Public Property HostSampleRate As Integer = 44100
+
+
+    ''' <summary>
+    ''' How long creating a player takes (ms), as for a slow device; it runs on the thread that opens the device.
+    ''' </summary>
+    Public Property OpenDelayMilliseconds As Integer
 
 
     ''' <summary>
@@ -67,6 +68,10 @@ Public Class TestFailingOutputInterface
 #Region " AudioOutputInterfaceBase implementation "
 
     Public Overrides Function CreatePlayer() As IWavePlayer
+        If OpenDelayMilliseconds > 0 Then
+            Thread.Sleep(OpenDelayMilliseconds)
+        End If
+
         If IsUnavailable Then Return Nothing
 
         Dim pl As New TestFailingWavePlayer With {.ThrowOnInit = ThrowOnInit, .ThrowOnPlay = ThrowOnPlay, .ThrowOnStop = ThrowOnStop}
@@ -82,13 +87,6 @@ Public Class TestFailingOutputInterface
     Public Overrides ReadOnly Property IsShared As Boolean
         Get
             Return Not IsExclusive
-        End Get
-    End Property
-
-
-    Public Overrides ReadOnly Property IsHostable As Boolean
-        Get
-            Return Hosted
         End Get
     End Property
 

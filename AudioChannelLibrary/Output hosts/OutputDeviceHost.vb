@@ -116,6 +116,12 @@ Public NotInheritable Class OutputDeviceHost
 
 
     ''' <summary>
+    ''' Whether Windows shares the device with other programs (not ASIO): it may be kept open between shows.
+    ''' </summary>
+    Public ReadOnly Property IsShared As Boolean
+
+
+    ''' <summary>
     ''' The number of sounds that hold the host (attached inputs and pending ones).
     ''' </summary>
     ''' <remarks>Guarded by the registry's lock.</remarks>
@@ -166,6 +172,7 @@ Public NotInheritable Class OutputDeviceHost
         mPredecessor = predecessor
         DeviceKey = physical.AudioInterface.GetDeviceKey()
         Description = physical.Description
+        IsShared = physical.AudioInterface.IsShared
 
         Using ready As New ManualResetEventSlim(False)
             Dim thread As New Thread(
@@ -255,6 +262,7 @@ Public NotInheritable Class OutputDeviceHost
         input.Prepare(mMixer.MaxReadFrames)
         input.Host = Me
         mMixer.Add(input)
+        mRegistry.InputAttached(Me, input)
 
         ' The device may have failed meanwhile: then nothing reads or ends the input
         If Not IsOpen AndAlso input.MarkEnded("The output device was closed.") Then
@@ -275,6 +283,7 @@ Public NotInheritable Class OutputDeviceHost
         If input Is Nothing OrElse input.Host IsNot Me Then Return
 
         If mMixer.Remove(input) Then
+            mRegistry.InputDetached(input)
             mRegistry.Release(Me)
         End If
     End Sub
@@ -298,6 +307,15 @@ Public NotInheritable Class OutputDeviceHost
         Dim ex = mOpenError
         Throw New InvalidOperationException(If(ex?.Message, "The output device was closed."), ex)
     End Sub
+
+
+    ''' <summary>
+    ''' Wait until the device is open or has failed to open.
+    ''' </summary>
+    ''' <returns>False when neither happened in time</returns>
+    Friend Function WaitOpened(timeoutMilliseconds As Integer) As Boolean
+        Return mOpened.Wait(timeoutMilliseconds)
+    End Function
 
 
     ''' <summary>

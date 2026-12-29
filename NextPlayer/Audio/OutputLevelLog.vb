@@ -81,6 +81,31 @@ Public NotInheritable Class OutputLevelLog
 #End Region
 
 
+#Region " API "
+
+    ''' <summary>
+    ''' Read and reset the meters of the outputs: "1 'Left' 0.5000/0.3536; 2 'Right' 0.0250/0.0177" (peak/RMS, the
+    ''' line the UI smoke tests parse).
+    ''' </summary>
+    ''' <param name="isSounding">Set when any output's peak is above zero</param>
+    Public Shared Function ReadLevels(channels As IEnumerable(Of AudioPhysicalChannel), ByRef isSounding As Boolean) As String
+        Dim line As New StringBuilder()
+
+        For Each phys In channels
+            Dim level = phys.LevelMeter.ReadAndReset()
+            isSounding = isSounding OrElse level.Peak > 0
+            line.Append(If(line.Length > 0, "; ", String.Empty)).
+                 Append(phys.Channel.ToString(CultureInfo.InvariantCulture)).
+                 Append(" '").Append(phys.Description).Append("' ").
+                 Append(level.ToString())
+        Next
+
+        Return line.ToString()
+    End Function
+
+#End Region
+
+
 #Region " Utility "
 
     ''' <summary>
@@ -95,20 +120,11 @@ Public NotInheritable Class OutputLevelLog
             Dim storage = InterfaceMapper.GetImplementation(Of IAudioEnvironmentStorage)(True)
             If storage Is Nothing Then Return
 
-            Dim line As New StringBuilder()
             Dim isSounding = False
-
-            For Each phys In storage.Physical.ToList()
-                Dim level = phys.LevelMeter.ReadAndReset()
-                isSounding = isSounding OrElse level.Peak > 0
-                line.Append(If(line.Length > 0, "; ", String.Empty)).
-                     Append(phys.Channel.ToString(CultureInfo.InvariantCulture)).
-                     Append(" '").Append(phys.Description).Append("' ").
-                     Append(level.ToString())
-            Next
+            Dim line = ReadLevels(storage.Physical.ToList(), isSounding)
 
             If isSounding OrElse mWasSounding Then
-                mLogger.Debug("Output levels: {Levels:l}", line.ToString())
+                mLogger.Debug("Output levels: {Levels:l}", line)
             End If
 
             mWasSounding = isSounding

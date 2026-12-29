@@ -345,7 +345,7 @@ Public Class AppConfiguration
 
 
     <SaveOnChange>
-    <Category("Common Properties"), Description("Whether a silent stream keeps the used shared output devices running while a playlist is open")>
+    <Category("Common Properties"), Description("Whether the shared output devices of the environment stay open between shows, playing silence")>
     Public Property KeepOutputsAwake As Boolean
         Get
             Return CBool(GetValue(KeepOutputsAwakeProperty))
@@ -365,30 +365,51 @@ Public Class AppConfiguration
 #End Region
 
 
-#Region " OneStreamPerSound dependency property "
+#Region " ResamplingQuality dependency property "
 
-    Public Shared ReadOnly OneStreamPerSoundProperty As DependencyProperty = DependencyProperty.Register(
-        NameOf(OneStreamPerSound), GetType(Boolean), GetType(AppConfiguration),
-        New PropertyMetadata(False, AddressOf OneStreamPerSoundChanged))
+    Public Shared ReadOnly ResamplingQualityProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(ResamplingQuality), GetType(ResamplingQualities), GetType(AppConfiguration),
+        New PropertyMetadata(ResamplingQualities.High, AddressOf ResamplingQualityChanged))
 
 
     <SaveOnChange>
-    <Category("Common Properties"), Description("Whether every sound opens streams of its own on every output instead of one stream per device (fallback)")>
-    Public Property OneStreamPerSound As Boolean
+    <Category("Common Properties"), Description("How sounds whose sample rate differs from their output device's are converted")>
+    Public Property ResamplingQuality As ResamplingQualities
         Get
-            Return CBool(GetValue(OneStreamPerSoundProperty))
+            Return CType(GetValue(ResamplingQualityProperty), ResamplingQualities)
         End Get
-        Set(value As Boolean)
-            SetValue(OneStreamPerSoundProperty, value)
+        Set(value As ResamplingQualities)
+            SetValue(ResamplingQualityProperty, value)
         End Set
     End Property
 
 
-    Private Shared Sub OneStreamPerSoundChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+    Private Shared Sub ResamplingQualityChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
         Dim this = CType(obj, AppConfiguration)
-        OutputDeviceHosts.IsOneStreamPerSound = CBool(args.NewValue)
-        this.SaveIfNeeded(Function() this.OneStreamPerSound)
+        OutputDeviceHosts.ResamplingQuality = CType(args.NewValue, ResamplingQualities)
+        this.SaveIfNeeded(Function() this.ResamplingQuality)
     End Sub
+
+#End Region
+
+
+#Region " Output device properties "
+
+    ''' <summary>
+    ''' The choices of <see cref="ResamplingQuality"/>.
+    ''' </summary>
+    Public ReadOnly Property ResamplingQualityList As IEnumerable(Of ResamplingQualities) =
+        {ResamplingQualities.High, ResamplingQualities.Fast}
+
+
+    ''' <summary>
+    ''' The device hosts of the application, for the settings to show whether a sound is resampled now.
+    ''' </summary>
+    Public ReadOnly Property OutputHosts As IOutputDeviceHosts
+        Get
+            Return InterfaceMapper.GetImplementation(Of IOutputDeviceHosts)(True)
+        End Get
+    End Property
 
 #End Region
 
@@ -953,7 +974,7 @@ Public Class AppConfiguration
             VolumeBlendMilliseconds = .VolumeBlendMilliseconds
             StopFadeMilliseconds = .StopFadeMilliseconds
             KeepOutputsAwake = .KeepOutputsAwake
-            OneStreamPerSound = .OneStreamPerSound
+            ResamplingQuality = .ResamplingQuality
             RecentPlaylistCount = .RecentPlaylistCount
 
             VoiceCommands.CopyFrom(.VoiceCommands)
@@ -1013,7 +1034,7 @@ Public Class AppConfiguration
             .VolumeBlendMilliseconds = VolumeBlendMilliseconds
             .StopFadeMilliseconds = StopFadeMilliseconds
             .KeepOutputsAwake = KeepOutputsAwake
-            .OneStreamPerSound = OneStreamPerSound
+            .ResamplingQuality = ResamplingQuality
             .RecentPlaylistCount = RecentPlaylistCount
             .VoiceCommands = VoiceCommands
         End With

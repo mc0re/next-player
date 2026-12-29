@@ -101,7 +101,67 @@ Public Class SincResamplerTest
 
         Dim total = counts.Sum()
 
-        Assert.IsTrue(total <= 480000 AndAlso total >= 480000 - SincResampler.SincTaps, $"Total {total}")
+        Assert.IsTrue(total <= 480000 AndAlso total >= 480000 - SincResampler.HighQualityTaps, $"Total {total}")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SincResampler_Quality_FilterLength()
+        Dim source = New SignalGenerator(44100, 1).Take(TimeSpan.FromSeconds(1))
+
+        Dim fast As New SincResampler(source, 48000, ResamplingQualities.Fast)
+        Dim standard As New SincResampler(source, 48000)
+
+        Assert.AreEqual(SincResampler.FastTaps, fast.Taps)
+        Assert.AreEqual(16, fast.Taps)
+        Assert.AreEqual(SincResampler.HighQualityTaps, standard.Taps)
+        Assert.AreEqual(64, standard.Taps)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(44100, 48000, 1000.0, -0.1, 0.1)>
+    <DataRow(44100, 48000, 10000.0, -0.5, 0.5)>
+    <DataRow(44100, 48000, 20000.0, -4.0, -1.0)>
+    <DataRow(48000, 44100, 1000.0, -0.1, 0.1)>
+    <DataRow(48000, 44100, 10000.0, -0.5, 0.5)>
+    Public Sub SincResampler_FastSine_GainInBounds(
+        inRate As Integer, outRate As Integer, frequency As Double, minDb As Double, maxDb As Double)
+
+        Dim source = New SignalGenerator(inRate, 2) With {
+            .Frequency = frequency, .Gain = 0.5, .Type = SignalGeneratorType.Sin
+        }.Take(TimeSpan.FromSeconds(2))
+        Dim resampler As New SincResampler(source, outRate, ResamplingQualities.Fast)
+
+        Dim samples = ReadAll(resampler, 512)
+        Dim gain = FitGainDb(samples, 2, outRate, frequency)
+
+        Assert.IsTrue(gain >= minDb AndAlso gain <= maxDb, $"Gain {gain} dB")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SincResampler_FastTenSeconds_NoDrift()
+        Dim source = New SignalGenerator(44100, 1) With {
+            .Frequency = 1000, .Gain = 0.5, .Type = SignalGeneratorType.Sin
+        }.Take(TimeSpan.FromSeconds(10))
+        Dim resampler As New SincResampler(source, 48000, ResamplingQualities.Fast)
+        Dim buffer = New Single(511) {}
+        Dim counts As New List(Of Integer)()
+        Dim count = resampler.Read(buffer, 0, buffer.Length)
+
+        Do While count > 0
+            counts.Add(count)
+            count = resampler.Read(buffer, 0, buffer.Length)
+        Loop
+
+        For idx = 0 To counts.Count - 3
+            Assert.AreEqual(512, counts(idx), $"Read {idx}")
+        Next
+
+        Dim total = counts.Sum()
+
+        Assert.IsTrue(total <= 480000 AndAlso total >= 480000 - SincResampler.FastTaps, $"Total {total}")
     End Sub
 
 End Class

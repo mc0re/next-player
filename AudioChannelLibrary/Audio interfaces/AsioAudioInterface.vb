@@ -138,16 +138,6 @@ Public Class AsioAudioInterface
         End Get
     End Property
 
-
-    ''' <summary>
-    ''' A driver allows one opening: every sound on it goes through one device host.
-    ''' </summary>
-    Public Overrides ReadOnly Property IsHostable As Boolean
-        Get
-            Return True
-        End Get
-    End Property
-
 #End Region
 
 
@@ -190,6 +180,10 @@ Public Class AsioAudioInterface
     ''' <summary>
     ''' The driver's current rate (as set in its control panel) and all its output channels.
     ''' </summary>
+    ''' <remarks>
+    ''' Always plain IEEE float, never extensible: <see cref="AsioOut"/> picks its float converters by the encoding and
+    ''' would convert an extensible format as integers.
+    ''' </remarks>
     Public Overrides Function GetHostFormat(player As IWavePlayer) As WaveFormat
         Dim asio = CType(player, AsioOut)
 

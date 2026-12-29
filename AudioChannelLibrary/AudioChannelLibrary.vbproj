@@ -189,6 +189,7 @@
     <Compile Include="Sample providers\DeviceInput.vb" />
     <Compile Include="Sample providers\DeviceInputPart.vb" />
     <Compile Include="Sample providers\DeviceMixer.vb" />
+    <Compile Include="Sample providers\ResamplingQualities.vb" />
     <Compile Include="Sample providers\SincResampler.vb" />
     <Compile Include="Output hosts\IOutputDeviceHosts.vb" />
     <Compile Include="Output hosts\OutputDeviceHost.vb" />

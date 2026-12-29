@@ -140,6 +140,13 @@ Public NotInheritable Class DeviceInput
 
 
     ''' <summary>
+    ''' Whether the message list hears of the input (its resampling); not for the voice feedback, whose messages would
+    ''' be spoken through it again.
+    ''' </summary>
+    Public Property IsReporting As Boolean = True
+
+
+    ''' <summary>
     ''' Whether <see cref="Play"/> was called: something may sound.
     ''' </summary>
     Public ReadOnly Property IsStarted As Boolean
@@ -175,6 +182,38 @@ Public NotInheritable Class DeviceInput
     Public ReadOnly Property LinkCount As Integer
         Get
             Return If(mParts?.Length, mPartList.Count)
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' The sample rate of a source converted to the device's rate; 0 when no link is resampled.
+    ''' </summary>
+    Public ReadOnly Property ResampledRate As Integer
+        Get
+            Dim resampled = If(mParts, mPartList.ToArray()).FirstOrDefault(Function(p) p.Resampler IsNot Nothing)
+            Return If(resampled Is Nothing, 0, resampled.SourceRate)
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' The device's sample rate.
+    ''' </summary>
+    Public ReadOnly Property DeviceRate As Integer
+        Get
+            Return mFormat.SampleRate
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' The filter length of the resampler of the first resampled link; 0 when no link is resampled.
+    ''' </summary>
+    Friend ReadOnly Property ResamplerTaps As Integer
+        Get
+            Dim resampled = If(mParts, mPartList.ToArray()).FirstOrDefault(Function(p) p.Resampler IsNot Nothing)
+            Return If(resampled Is Nothing, 0, resampled.Resampler.Taps)
         End Get
     End Property
 
@@ -302,9 +341,12 @@ Public NotInheritable Class DeviceInput
     ''' <paramref name="mix"/>.
     ''' </summary>
     ''' <param name="mix">The mix, <paramref name="mixChannels"/> interleaved, from index 0</param>
+    ''' <param name="producedFrames">The frames a link wrote, from the first; 0 while the input is not played</param>
     ''' <returns>Whether the input has ended: stopped and faded out, or every link played to its end</returns>
     ''' <remarks>Audio thread; allocates nothing once the scratch buffer is large enough.</remarks>
-    Friend Function Read(mix As Single(), frames As Integer, mixChannels As Integer) As Boolean
+    Friend Function Read(mix As Single(), frames As Integer, mixChannels As Integer, ByRef producedFrames As Integer) As Boolean
+        producedFrames = 0
+
         Dim request = Volatile.Read(mRequest)
         If request = IdleRequest Then Return False
 
@@ -329,6 +371,7 @@ Public NotInheritable Class DeviceInput
 
             Dim samplesRead = part.Provider.Read(mScratch, 0, samplesWanted)
             AddToMix(part, mix, samplesRead \ part.Channels, mixChannels)
+            producedFrames = Math.Max(producedFrames, samplesRead \ part.Channels)
 
             If samplesRead < samplesWanted Then
                 part.IsEnded = True
@@ -390,13 +433,14 @@ Public NotInheritable Class DeviceInput
 
         ' Delays and blends count frames of the device: the rate is converted before the provider
         Dim resampler = If(source.WaveFormat.SampleRate = mFormat.SampleRate, Nothing,
-            New SincResampler(source, mFormat.SampleRate))
+            New SincResampler(source, mFormat.SampleRate, OutputDeviceHosts.ResamplingQuality))
         Dim provider As New VolumeProvider(
             If(CType(resampler, ISampleProvider), source), info, physical, link, isReporting, isMixed:=True)
 
         mPartList.Add(New DeviceInputPart With {
             .Reader = reader,
             .Resampler = resampler,
+            .SourceRate = source.WaveFormat.SampleRate,
             .Provider = provider,
             .Meter = physical.LevelMeter,
             .Channels = provider.WaveFormat.Channels

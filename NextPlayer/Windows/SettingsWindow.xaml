@@ -20,6 +20,7 @@
 
 	<Window.Resources>
 		<common:StringFormatConverter x:Key="StringFormatConverter"/>
+		<BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
 
         <RoutedUICommand x:Key="ShowLinkEditorCommand" Text="Show link editor window"/>
     </Window.Resources>
@@ -179,17 +180,31 @@
                             <ContentControl Grid.Column="2" Style="{DynamicResource NumberUnitStyle}" Content="ms"/>
                         </Grid>
 
-                        <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
-								Content="Keep the outputs awake between sounds"
-								ToolTip="Hold a silent stream on the used outputs, so a wireless or USB device does not cut the beginning of a sound. Shared outputs only (not ASIO)"
-								ToolTipService.ShowOnDisabled="True"
-								IsChecked="{res:ConfigBinding KeepOutputsAwake}"/>
+                        <Grid Style="{DynamicResource SettingRowStyle}"
+							  ToolTip="How a sound is converted when its sample rate differs from its output device's. High: full quality, about 4 % of a processor core per stereo sound. Fast: about half of that, the highest notes up to 2.5 dB quieter">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"
+										Text="Resampling quality"/>
+
+                            <ComboBox Grid.Column="1" Style="{DynamicResource ComboBoxStyle}" VerticalAlignment="Center"
+									  AutomationProperties.Name="Resampling quality"
+									  ItemsSource="{res:ConfigBinding ResamplingQualityList, Mode=OneTime}"
+									  SelectedItem="{res:ConfigBinding ResamplingQuality}"/>
+
+                            <ContentControl Grid.Column="2" Style="{DynamicResource NumberUnitStyle}" Content="in use now"
+											Visibility="{res:ConfigBinding OutputHosts.IsResampling, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        </Grid>
 
                         <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
-								Content="One stream per sound (fallback)"
-								ToolTip="Open streams of their own for every sound on every output, as before; an ASIO driver then plays one sound at a time. Use it only when the shared stream of a device fails"
+								Content="Keep shared devices open between shows"
+								ToolTip="Hold the shared output devices of the environment open, playing silence, also while no show runs, so a wireless or USB device does not cut the beginning of the first sound. Not ASIO. Off: the devices are released at the reset"
 								ToolTipService.ShowOnDisabled="True"
-								IsChecked="{res:ConfigBinding OneStreamPerSound}"/>
+								IsChecked="{res:ConfigBinding KeepOutputsAwake}"/>
 
                         <local:AudioOutputEditorControl Style="{DynamicResource AudioOutputEditorStyle}"
 													ShowLinkEditorCommand="{StaticResource ShowLinkEditorCommand}"/>

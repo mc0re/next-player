@@ -462,13 +462,13 @@ Partial Friend NotInheritable Class MySettings
 
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
-     Global.System.Configuration.DefaultSettingValueAttribute("False")>  _
-    Public Property OneStreamPerSound() As Boolean
+     Global.System.Configuration.DefaultSettingValueAttribute("High")>  _
+    Public Property ResamplingQuality() As Global.AudioChannelLibrary.ResamplingQualities
         Get
-            Return CType(Me("OneStreamPerSound"),Boolean)
+            Return CType(Me("ResamplingQuality"),Global.AudioChannelLibrary.ResamplingQualities)
         End Get
         Set
-            Me("OneStreamPerSound") = value
+            Me("ResamplingQuality") = value
         End Set
     End Property
 End Class

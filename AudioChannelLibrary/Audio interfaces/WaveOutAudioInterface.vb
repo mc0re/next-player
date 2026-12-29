@@ -14,6 +14,12 @@ Public Class WaveOutAudioInterface
 
     Private Const DefaultName As String = "Default windows device"
 
+
+    ''' <summary>
+    ''' The number of buffers the latency is divided into.
+    ''' </summary>
+    Public Const NumberOfBuffers As Integer = 3
+
 #End Region
 
 
@@ -69,6 +75,17 @@ Public Class WaveOutAudioInterface
 #End Region
 
 
+#Region " Latency property "
+
+    ''' <summary>
+    ''' Desired latency [milliseconds]: the silence queued before a new sound, in <see cref="NumberOfBuffers"/> buffers.
+    ''' </summary>
+    ''' <remarks>Saved after the device; missing in a file, it is the default.</remarks>
+    Public Property Latency As Integer = 100
+
+#End Region
+
+
 #Region " DeviceList read-only property "
 
     ''' <summary>
@@ -118,7 +135,7 @@ Public Class WaveOutAudioInterface
         Dim devCount = WaveOut.DeviceCount
         If devCount = 0 OrElse DeviceNumber >= devCount Then Return Nothing
 
-        Return New WaveOutEvent With {.DeviceNumber = DeviceNumber}
+        Return New WaveOutEvent With {.DeviceNumber = DeviceNumber, .DesiredLatency = Latency, .NumberOfBuffers = NumberOfBuffers}
     End Function
 
 

@@ -265,7 +265,6 @@
     <Compile Include="Audio\NAudioPlayer.vb" />
     <Compile Include="Audio\AudioPlayerInfo.vb" />
     <Compile Include="Audio\FileCache.vb" />
-    <Compile Include="Audio\OutputKeepAwake.vb" />
     <Compile Include="Audio\OutputLevelLog.vb" />
     <Compile Include="Audio\OutputWarmUp.vb" />
     <Compile Include="Audio\TimeService.vb" />

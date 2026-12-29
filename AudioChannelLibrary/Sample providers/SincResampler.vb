@@ -8,7 +8,7 @@ Imports NAudio.Wave
 ''' </summary>
 ''' <remarks>
 ''' Read on one thread at a time (the audio thread); allocates nothing after the first reads. The output lags the
-''' source by half the filter (<see cref="SincTaps"/> / 2 source frames); the last half filter of the source is not
+''' source by half the filter (<see cref="Taps"/> / 2 source frames); the last half filter of the source is not
 ''' played.
 ''' </remarks>
 Public NotInheritable Class SincResampler
@@ -17,10 +17,17 @@ Public NotInheritable Class SincResampler
 #Region " Constants "
 
     ''' <summary>
-    ''' The length of the sinc filter in source frames: 64 is flat to 20 kHz and costs about 4 % of a core per stereo
-    ''' file (16: 2 %, but -2.5 dB at 20 kHz).
+    ''' The length of the sinc filter of <see cref="ResamplingQualities.High"/> in source frames: flat to 20 kHz, about
+    ''' 4 % of a core per stereo file.
     ''' </summary>
-    Public Const SincTaps As Integer = 64
+    Public Const HighQualityTaps As Integer = 64
+
+
+    ''' <summary>
+    ''' The length of the sinc filter of <see cref="ResamplingQualities.Fast"/>: about 2 % of a core per stereo file,
+    ''' -2.5 dB at 20 kHz.
+    ''' </summary>
+    Public Const FastTaps As Integer = 16
 
 
     ''' <summary>
@@ -54,6 +61,12 @@ Public NotInheritable Class SincResampler
 
     Public ReadOnly Property WaveFormat As WaveFormat Implements ISampleProvider.WaveFormat
 
+
+    ''' <summary>
+    ''' The length of the sinc filter in source frames.
+    ''' </summary>
+    Public ReadOnly Property Taps As Integer
+
 #End Region
 
 
@@ -62,14 +75,17 @@ Public NotInheritable Class SincResampler
     ''' <summary>
     ''' Convert <paramref name="source"/> (IEEE float) to <paramref name="sampleRate"/>.
     ''' </summary>
-    Public Sub New(source As ISampleProvider, sampleRate As Integer)
+    Public Sub New(
+        source As ISampleProvider, sampleRate As Integer, Optional quality As ResamplingQualities = ResamplingQualities.High
+    )
         If source Is Nothing Then Throw New ArgumentNullException(NameOf(source))
 
         mSource = source
         mChannels = source.WaveFormat.Channels
         WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, mChannels)
+        Taps = If(quality = ResamplingQualities.Fast, FastTaps, HighQualityTaps)
 
-        mResampler.SetMode(True, 0, True, SincTaps, SincInterpolationSteps)
+        mResampler.SetMode(True, 0, True, Taps, SincInterpolationSteps)
         mResampler.SetFeedMode(False)
         mResampler.SetRates(source.WaveFormat.SampleRate, sampleRate)
     End Sub

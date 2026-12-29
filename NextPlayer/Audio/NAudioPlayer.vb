@@ -13,9 +13,8 @@ Imports Serilog
 ''' Player using NAudio.
 ''' </summary>
 ''' <remarks>
-''' A single player for the given source file and logical audio channel. An output of a hosted device (ASIO) plays
-''' through the device's host (<see cref="IOutputDeviceHosts"/>): the file's links on one device form one input of the
-''' device's mixer; every other output gets a device player of its own per link.
+''' A single player for the given source file and logical audio channel. Every output plays through its device's host
+''' (<see cref="IOutputDeviceHosts"/>): the file's links on one device form one input of the device's mixer.
 ''' </remarks>
 Public NotInheritable Class NAudioPlayer
     Implements IAudioPlayer
@@ -69,9 +68,7 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' A list of mini-players, one for each link in the logical channel setup.
-    ''' Each such player outputs only into the defined physical channel,
-    ''' the other channels are set to 0.
+    ''' One entry per link of the logical channel: its reader and provider, and the input of its device's host.
     ''' </summary>
     Private ReadOnly mInfoList As New List(Of AudioPlayerInfo)()
 
@@ -108,13 +105,13 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' Checks a pending stop or close (<see cref="mAfterFade"/>); runs on the player thread.
+    ''' Checks a pending close (<see cref="mAfterFade"/>); runs on the player thread.
     ''' </summary>
     Private WithEvents mFadeTimer As DispatcherTimer
 
 
     ''' <summary>
-    ''' What follows when every output has faded out (stop the devices, or close); Nothing when nothing is pending.
+    ''' What follows when every input has faded out (the close); Nothing when nothing is pending.
     ''' </summary>
     Private mAfterFade As Action
 
@@ -218,13 +215,9 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' Move every reader to the position; a later position set meanwhile stays pending.
+    ''' Move every reader to the position (each input at its next read); a later position set meanwhile stays pending.
     ''' </summary>
     Private Sub SetPositionUnsafe(value As TimeSpan)
-        For Each info In mInfoList.Where(Function(i) i.Reader IsNot Nothing AndAlso i.Input Is Nothing)
-            info.Reader.CurrentTime = value
-        Next
-
         For Each hostedInput In GetInputs()
             hostedInput.Seek(value)
         Next
@@ -289,16 +282,6 @@ Public NotInheritable Class NAudioPlayer
 
 
 #Region " Event listeners "
-
-    ''' <summary>
-    ''' An output stopped (its end, Stop or an error); raise MediaEnded when all have stopped.
-    ''' </summary>
-    ''' <remarks>NAudio raises it on the player thread or on a thread of its own; it is handled on the player thread.</remarks>
-    Private Sub PlaybackStoppedHandler(sender As Object, args As StoppedEventArgs)
-        Dim pl = CType(sender, IWavePlayer)
-        BeginExecute(Sub() OutputStopped(pl, args.Exception))
-    End Sub
-
 
     ''' <summary>
     ''' A hosted input ended (its end, a stop, or its device failed); raise MediaEnded when all outputs have stopped.
@@ -403,73 +386,10 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' Run <paramref name="operation"/> on every output. An output that fails is released and counts as stopped;
-    ''' when none is left, the file ends with the error.
+    ''' Release the provider and the reader of one output, each on its own.
     ''' </summary>
-    ''' <remarks>Runs on the player thread: a device error must not end the thread.</remarks>
-    Private Sub RunOnOutputs(operationName As String, operation As Action(Of IWavePlayer))
-        Dim errorMessage As String = Nothing
-
-        For Each info In mInfoList
-            If info.Player Is Nothing Then Continue For
-
-            Try
-                operation(info.Player)
-
-            Catch ex As Exception
-                Logger?.Error(ex, "{Operation} failed on physical channel {PhysicalChannel}", operationName, info.ToString())
-                errorMessage = $"{operationName} failed on physical channel '{info}': {ex.Message}"
-                ReleaseOutput(info)
-                info.HasStopped = True
-            End Try
-        Next
-
-        If errorMessage Is Nothing Then Return
-
-        If mInfoList.Any(Function(i) Not i.HasStopped) Then
-            ReportOutputError(errorMessage)
-        Else
-            RaiseEndedIfAllStopped(errorMessage)
-        End If
-    End Sub
-
-
-    ''' <summary>
-    ''' Stop one output and stop listening to it; a failure is logged.
-    ''' </summary>
-    Private Sub StopOutput(info As AudioPlayerInfo)
-        Dim pl = info.Player
-        If pl Is Nothing Then Return
-
-        RemoveHandler pl.PlaybackStopped, AddressOf PlaybackStoppedHandler
-
-        Try
-            pl.Stop()
-        Catch ex As Exception
-            Logger?.Error(ex, "Stop failed on physical channel {PhysicalChannel}", info.ToString())
-        End Try
-    End Sub
-
-
-    ''' <summary>
-    ''' Dispose the player, the provider and the reader of one output, each on its own.
-    ''' </summary>
-    ''' <remarks>Stop the output first: the player reads from the reader.</remarks>
+    ''' <remarks>Detach the input first: the device's mixer reads from the reader.</remarks>
     Private Sub ReleaseOutput(info As AudioPlayerInfo)
-        Dim pl = info.Player
-
-        If pl IsNot Nothing Then
-            RemoveHandler pl.PlaybackStopped, AddressOf PlaybackStoppedHandler
-
-            Try
-                pl.Dispose()
-            Catch ex As Exception
-                Logger?.Error(ex, "Dispose failed on physical channel {PhysicalChannel}", info.ToString())
-            End Try
-
-            info.Player = Nothing
-        End If
-
         info.Provider?.Detach()
         info.Provider = Nothing
 
@@ -492,19 +412,6 @@ Public NotInheritable Class NAudioPlayer
         Else
             Logger?.Warning("Voice feedback: {Message}", message)
         End If
-    End Sub
-
-
-    ''' <summary>
-    ''' Find the output that stopped and raise MediaEnded when it was the last one.
-    ''' </summary>
-    Private Sub OutputStopped(pl As IWavePlayer, ex As Exception)
-        Dim info = mInfoList.FirstOrDefault(Function(i) i.Player Is pl)
-        ' Closed or opened again meanwhile
-        If info Is Nothing Then Return
-
-        info.HasStopped = True
-        RaiseEndedIfAllStopped(ex?.Message)
     End Sub
 
 
@@ -542,18 +449,12 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' Start or resume every output: the providers of the own players fade in, the hosted inputs play.
+    ''' Start or resume every input: its links fade in where they were held.
     ''' </summary>
     Private Sub PlayOutputs()
-        For Each info In mInfoList.Where(Function(i) i.Input Is Nothing)
-            info.Provider?.Resume()
-        Next
-
         For Each hostedInput In GetInputs()
             hostedInput.Play()
         Next
-
-        RunOnOutputs(NameOf(Play), Sub(pl) pl.Play())
     End Sub
 
 
@@ -566,23 +467,18 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' Fade every output to silence, then run <paramref name="action"/>: at once when nothing sounds, else when every
-    ''' output has faded out (<see cref="VolumeProvider.IsFadedOut"/>) or after <see cref="FadeTimeoutMilliseconds"/>.
+    ''' Fade every input to silence, then close the player: at once when nothing sounds, else when every input has
+    ''' faded out and left its device's mix, or after <see cref="FadeTimeoutMilliseconds"/>.
     ''' </summary>
-    ''' <param name="isClose">Whether the action closes the player; it then replaces any pending stop for good.</param>
-    ''' <remarks>Runs on the player thread; the devices keep running until the action.</remarks>
-    Private Sub FadeOutThen(action As Action, isClose As Boolean)
+    ''' <remarks>Runs on the player thread; a later stop or play is ignored.</remarks>
+    Private Sub FadeOutThenClose()
         If mIsClosing Then Return
 
-        mIsClosing = isClose
-        mAfterFade = action
+        mIsClosing = True
+        mAfterFade = Sub() CloseUnsafe(True)
         mFadeStart = Environment.TickCount
 
-        For Each info In mInfoList.Where(Function(i) i.Input Is Nothing)
-            info.Provider?.Pause()
-        Next
-
-        ' A hosted input fades out and then leaves its device's mix
+        ' An input fades out and then leaves its device's mix
         For Each hostedInput In GetInputs()
             hostedInput.Stop()
         Next
@@ -599,7 +495,7 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' Run the pending action of <see cref="FadeOutThen"/> once no output sounds any more.
+    ''' Run the pending action of <see cref="FadeOutThenClose"/> once no output sounds any more.
     ''' </summary>
     Private Sub RunAfterFadeIfDone()
         Dim action = mAfterFade
@@ -626,12 +522,7 @@ Public NotInheritable Class NAudioPlayer
     ''' Whether nothing of the output can still be heard.
     ''' </summary>
     Private Shared Function IsSilent(info As AudioPlayerInfo) As Boolean
-        If info.Input IsNot Nothing Then
-            Return info.HasStopped OrElse info.Input.IsEnded OrElse Not info.Input.IsStarted
-        End If
-
-        Return info.Player Is Nothing OrElse info.HasStopped OrElse info.Provider Is Nothing OrElse
-            info.Provider.IsFadedOut
+        Return info.HasStopped OrElse info.Input Is Nothing OrElse info.Input.IsEnded OrElse Not info.Input.IsStarted
     End Function
 
 
@@ -721,7 +612,7 @@ Public NotInheritable Class NAudioPlayer
                 mAudioConfig = InterfaceMapper.GetImplementation(Of IAudioEnvironmentStorage)()
                 mLogicalChannelNr = channelNo
                 CreateGeneratorFactory()
-                CollectLinks(Function() streamProvider.CreateStream(fileName))
+                CollectLinks(Function() streamProvider.CreateStream(fileName), True)
             End If
 
             Interlocked.Exchange(mDurationTicks, fileDuration.Ticks)
@@ -735,7 +626,7 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' Close the currently opened file: stop and release every output.
+    ''' Close the currently opened file: take its inputs out of their devices' mixes and release every output.
     ''' If <paramref name="dispose"/>, also stop listening to the settings and end the player thread.
     ''' </summary>
     ''' <param name="dispose">Whether to dispose the player and other resources.</param>
@@ -744,11 +635,7 @@ Public NotInheritable Class NAudioPlayer
         CancelFade()
 
         Try
-            ' Every output stops before any reader is disposed
-            For Each info In mInfoList
-                StopOutput(info)
-            Next
-
+            ' Every input leaves its mix before any reader is disposed
             For Each hostedInput In GetInputs()
                 DetachInput(hostedInput)
             Next
@@ -800,7 +687,7 @@ Public NotInheritable Class NAudioPlayer
             CreateGeneratorFactory()
 
             ' The WaveFormat must match the generated one in SpeechSynthesizerControl
-            CollectLinks(Function() New RawSourceWaveStream(New MemoryStream(data, False), New WaveFormat(44100, 16, 1)))
+            CollectLinks(Function() New RawSourceWaveStream(New MemoryStream(data, False), New WaveFormat(44100, 16, 1)), False)
             PlayOutputs()
 
             RaiseEvent MediaOpened(Me, EventArgs.Empty)
@@ -814,37 +701,24 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' Collect all assigned links and connected physical channels.
-    ''' For each physical channel create a player with a shared mPlaybackInfo.
+    ''' Collect all assigned links and connected physical channels: the links of each device go into one input of the
+    ''' device's host, with a reader and a provider per link sharing <see cref="mPlaybackInfo"/>.
     ''' </summary>
     ''' <param name="generateStreamFn">
     ''' A function to generate a <see cref="WaveStream"/> for each linked physical channel.
     ''' </param>
+    ''' <param name="isShowSound">A sound of the show (a file), not the voice feedback</param>
     ''' <remarks>
-    ''' Every open creates new players: WASAPI and ASIO outputs accept one Init only. The links on a hosted device go
-    ''' into one input of its host, which the open waits for.
-    ''' An output that cannot be opened is left out with a message; when none is left, the open fails.
+    ''' Waits for the devices to open. An output that cannot be opened is left out with a message; when none is left,
+    ''' the open fails.
     ''' </remarks>
-    Private Sub CollectLinks(generateStreamFn As Func(Of WaveStream))
+    Private Sub CollectLinks(generateStreamFn As Func(Of WaveStream), isShowSound As Boolean)
         Dim hosts = InterfaceMapper.GetImplementation(Of IOutputDeviceHosts)(True)
-        Dim hostedLinks As New List(Of LinkResult(Of AudioChannelLink, AudioPhysicalChannel))()
-
-        For Each chOutput In mAudioConfig.GetLinks(mLogicalChannelNr)
-            If hosts IsNot Nothing AndAlso hosts.IsHosted(chOutput.Physical.AudioInterface) Then
-                hostedLinks.Add(chOutput)
-                Continue For
-            End If
-
-            Dim info = CreateOutput(chOutput, generateStreamFn)
-
-            If info IsNot Nothing Then
-                mInfoList.Add(info)
-            End If
-        Next
+        If hosts Is Nothing Then Throw New InvalidOperationException("No output device host is registered.")
 
         ' All links of the file on one device in one input: its channels start in the same read
-        For Each device In hostedLinks.GroupBy(Function(l) l.Physical.AudioInterface.GetDeviceKey())
-            AddInput(hosts, device.ToList(), generateStreamFn)
+        For Each device In mAudioConfig.GetLinks(mLogicalChannelNr).GroupBy(Function(l) l.Physical.AudioInterface.GetDeviceKey())
+            AddInput(hosts, device.ToList(), generateStreamFn, isShowSound)
         Next
 
         If mInfoList.IsEmpty() Then
@@ -855,53 +729,18 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' Create the player, the reader and the provider of one link.
-    ''' </summary>
-    ''' <returns>Nothing if the output cannot be opened</returns>
-    Private Function CreateOutput(
-        chOutput As LinkResult(Of AudioChannelLink, AudioPhysicalChannel), generateStreamFn As Func(Of WaveStream)
-    ) As AudioPlayerInfo
-        Dim ph = chOutput.Physical
-        Dim info As New AudioPlayerInfo With {.Channel = ph, .Link = chOutput.Link}
-
-        Try
-            info.Player = ph.AudioInterface.CreatePlayer()
-
-            If info.Player Is Nothing Then
-                ReportOutputError($"Physical channel '{ph.Description}' is not available.")
-                Return Nothing
-            End If
-
-            info.Reader = generateStreamFn.Invoke()
-            info.Provider = New VolumeProvider(
-                info.Reader.ToSampleProvider(), mPlaybackInfo, ph, chOutput.Link, mIsMessageListUsed)
-            info.Player.Init(info.Provider)
-            AddHandler info.Player.PlaybackStopped, AddressOf PlaybackStoppedHandler
-
-            Return info
-
-        Catch ex As Exception
-            Logger?.Error(ex, "Physical channel {PhysicalChannel} cannot be opened", ph.Description)
-            ReportOutputError($"Physical channel '{ph.Description}' cannot be opened: {ex.Message}")
-            ReleaseOutput(info)
-            Return Nothing
-        End Try
-    End Function
-
-
-    ''' <summary>
     ''' Create the input of the file on the host of one device: a reader and a provider per link.
     ''' </summary>
     ''' <param name="links">The file's links on the device</param>
     ''' <remarks>Waits for the device to open. A device that cannot be opened is left out with a message per link.</remarks>
     Private Sub AddInput(
         hosts As IOutputDeviceHosts, links As List(Of LinkResult(Of AudioChannelLink, AudioPhysicalChannel)),
-        generateStreamFn As Func(Of WaveStream)
+        generateStreamFn As Func(Of WaveStream), isShowSound As Boolean
     )
         Dim host As OutputDeviceHost
 
         Try
-            host = hosts.Acquire(links(0).Physical)
+            host = hosts.Acquire(links(0).Physical, isShowSound)
 
         Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
             Logger?.Error(ex, "The device of physical channel {PhysicalChannel} cannot be opened", links(0).Physical.Description)
@@ -913,7 +752,7 @@ Public NotInheritable Class NAudioPlayer
             Return
         End Try
 
-        Dim input As New DeviceInput(host.WaveFormat, Path.GetFileName(mFileName))
+        Dim input As New DeviceInput(host.WaveFormat, Path.GetFileName(mFileName)) With {.IsReporting = mIsMessageListUsed}
         Dim infos As New List(Of AudioPlayerInfo)()
 
         Try
@@ -972,10 +811,6 @@ Public NotInheritable Class NAudioPlayer
     Public Sub Pause() Implements IAudioPlayer.Pause
         BeginExecute(
             Sub()
-                For Each info In mInfoList.Where(Function(i) i.Input Is Nothing)
-                    info.Provider?.Pause()
-                Next
-
                 For Each hostedInput In GetInputs()
                     hostedInput.Pause()
                 Next
@@ -984,10 +819,17 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' Stop playback: the outputs fade out, then the devices stop.
+    ''' Stop playback: the inputs fade out and leave their devices' mixes; <see cref="MediaEnded"/> follows.
     ''' </summary>
     Public Sub [Stop]() Implements IAudioPlayer.Stop
-        BeginExecute(Sub() FadeOutThen(Sub() RunOnOutputs(NameOf([Stop]), Sub(pl) pl.Stop()), False))
+        BeginExecute(
+            Sub()
+                If mIsClosing Then Return
+
+                For Each hostedInput In GetInputs()
+                    hostedInput.Stop()
+                Next
+            End Sub)
     End Sub
 
 #End Region
@@ -1003,7 +845,7 @@ Public NotInheritable Class NAudioPlayer
     ''' at once.
     ''' </remarks>
     Public Sub Dispose() Implements IDisposable.Dispose
-        Execute(Sub() FadeOutThen(Sub() CloseUnsafe(True), True))
+        Execute(AddressOf FadeOutThenClose)
     End Sub
 
 #End Region

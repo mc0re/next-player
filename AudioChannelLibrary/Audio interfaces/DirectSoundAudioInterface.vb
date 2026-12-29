@@ -12,9 +12,10 @@ Public Class DirectSoundAudioInterface
 #Region " Latency property "
 
     ''' <summary>
-    ''' Desired latency [milliseconds].
+    ''' Desired latency [milliseconds]: NAudio queues twice this of silence before a new sound.
     ''' </summary>
-    Public Property Latency As Integer = 100
+    ''' <remarks>A saved value is kept; a new output starts with 50.</remarks>
+    Public Property Latency As Integer = 50
 
 #End Region
 
@@ -27,12 +28,14 @@ Public Class DirectSoundAudioInterface
     ''' <summary>
     ''' Device ID, comes from DirectSoundOut.GetDevices().
     ''' </summary>
+    ''' <remarks><see cref="Channels"/> follows the mix format of the device's endpoint when Windows knows it.</remarks>
     Public Property DeviceGuid As Guid
         Get
             Return mDeviceGuid
         End Get
         Set(value As Guid)
             SetField(mDeviceGuid, value, Function() DeviceGuid)
+            Channels = ReadEndpointChannels(FindEndpointIdQuietly(), Channels)
         End Set
     End Property
 
@@ -111,6 +114,18 @@ Public Class DirectSoundAudioInterface
 
 
 #Region " Utility "
+
+    ''' <summary>
+    ''' The endpoint of the device; Nothing when Windows cannot tell.
+    ''' </summary>
+    Private Function FindEndpointIdQuietly() As String
+        Try
+            Return FindEndpointId()
+        Catch ex As Exception When Not Common.RepeatedErrorFilter.IsFatal(ex)
+            Return Nothing
+        End Try
+    End Function
+
 
     ''' <summary>
     ''' React on audio device updates.

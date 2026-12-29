@@ -98,7 +98,6 @@ Public Class OutputDeviceHostTest
     Public Sub CleanupTest()
         mHosts.CloseAll()
         InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(Nothing)
-        OutputDeviceHosts.IsOneStreamPerSound = False
         AudioPhysicalChannel.StopAllTestSounds()
         InterfaceMapper.SetInstance(Of IInputStreamProvider)(FileCache.Instance)
     End Sub
@@ -113,8 +112,8 @@ Public Class OutputDeviceHostTest
     ''' </summary>
     Private Function CreateDevice(Optional samples As String = "0.5 x 200000") As TestFailingOutputInterface()
         Dim outputs = {
-            New TestFailingOutputInterface With {.Hosted = True, .DeviceKey = "Test device", .Channels = 2},
-            New TestFailingOutputInterface With {.Hosted = True, .DeviceKey = "Test device", .Channels = 2}
+            New TestFailingOutputInterface With {.DeviceKey = "Test device", .Channels = 2},
+            New TestFailingOutputInterface With {.DeviceKey = "Test device", .Channels = 2}
         }
 
         mStorage = New TestAudioEnvironmentStorage("1;1")
@@ -275,6 +274,9 @@ Public Class OutputDeviceHostTest
 
         ReadUntil(outputs(0), Function(s) events.Ended.WaitOne(0))
 
+        ' The window reports that no show runs: the device the sound opened is released
+        mHosts.IsShowRunning = False
+
         Dim device = outputs(0).Players.Single()
         Assert.IsTrue(SpinWait.SpinUntil(Function() device.IsDisposed, 5000), "The device stays open.")
         Assert.IsTrue(device.IsStopped)
@@ -420,27 +422,6 @@ Public Class OutputDeviceHostTest
 
 
     <TestMethod>
-    Public Sub NAudioPlayer_OneStreamPerSound_PlayerPerLink()
-        Dim outputs = CreateDevice()
-        OutputDeviceHosts.IsOneStreamPerSound = True
-        Dim events As PlayerEvents = Nothing
-        Dim pl = OpenAndPlay(events)
-
-        Assert.IsTrue(
-            SpinWait.SpinUntil(
-                Function() outputs(0).Players.Count = 1 AndAlso outputs(1).Players.Count = 1 AndAlso
-                    outputs(0).Players(0).Provider IsNot Nothing AndAlso outputs(1).Players(0).Provider IsNot Nothing, 5000),
-            "The outputs do not play.")
-        Assert.AreEqual(1, outputs(0).Players.Count)
-        Assert.AreEqual(1, outputs(1).Players.Count)
-        Assert.IsNotInstanceOfType(outputs(0).Players.Single().Provider, GetType(DeviceMixer))
-        Assert.IsNotInstanceOfType(outputs(1).Players.Single().Provider, GetType(DeviceMixer))
-
-        pl.Dispose()
-    End Sub
-
-
-    <TestMethod>
     Public Sub NAudioPlayer_HostedDeviceUnavailable_FailsWithMessage()
         Dim outputs = CreateDevice()
         outputs(0).IsUnavailable = True
@@ -569,27 +550,6 @@ Public Class OutputDeviceHostTest
 
         mHosts.Release(host)
         pl.Dispose()
-    End Sub
-
-
-    <TestMethod>
-    Public Sub AudioPhysicalChannel_TestTone_FollowsVolume()
-        Dim output As New TestFailingOutputInterface With {.Channels = 1}
-        Dim storage As New TestAudioEnvironmentStorage("1")
-        storage.Physical(0).AudioInterface = output
-        InterfaceMapper.SetInstance(Of IAudioEnvironmentStorage)(storage)
-
-        storage.Physical(0).PlayTestSound()
-
-        ReadDevice(output, 4410)
-        Dim p1 = PeakOfChannel1(ReadDevice(output, 4410), 1)
-        storage.Physical(0).Volume = 0.5F
-        ReadDevice(output, 4410)
-        Dim p2 = PeakOfChannel1(ReadDevice(output, 4410), 1)
-
-        Assert.AreEqual(0.5F, p2 / p1, 0.02F)
-
-        storage.Physical(0).StopTestSound()
     End Sub
 
 #End Region

@@ -43,9 +43,10 @@ Public Class WasapiAudioInterface
 #Region " Latency property "
 
     ''' <summary>
-    ''' Desired latency [milliseconds].
+    ''' Desired latency [milliseconds]: the silence queued before a new sound.
     ''' </summary>
-    Public Property Latency As Integer = 100
+    ''' <remarks>A saved value is kept; a new output starts with 50.</remarks>
+    Public Property Latency As Integer = 50
 
 #End Region
 
@@ -58,12 +59,14 @@ Public Class WasapiAudioInterface
     ''' <summary>
     ''' Device ID
     ''' </summary>
+    ''' <remarks><see cref="Channels"/> follows the endpoint's mix format when Windows knows the device.</remarks>
     Public Property DeviceId As String
         Get
             Return mDeviceId
         End Get
         Set(value As String)
             SetField(mDeviceId, value, Function() DeviceId)
+            Channels = ReadEndpointChannels(value, Channels)
         End Set
     End Property
 

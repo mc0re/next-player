@@ -22,6 +22,12 @@ Friend NotInheritable Class DeviceInputPart
     Public Property Resampler As SincResampler
 
 
+    ''' <summary>
+    ''' The sample rate of the source.
+    ''' </summary>
+    Public Property SourceRate As Integer
+
+
     Public Property Provider As VolumeProvider
 
 

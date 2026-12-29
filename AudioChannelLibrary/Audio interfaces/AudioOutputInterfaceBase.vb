@@ -87,17 +87,6 @@ Public MustInherit Class AudioOutputInterfaceBase
         End Get
     End Property
 
-
-    ''' <summary>
-    ''' Whether this output can play through a device host: one stream per device for all sounds
-    ''' (<see cref="OutputDeviceHosts.IsHosted"/> decides).
-    ''' </summary>
-    Public Overridable ReadOnly Property IsHostable As Boolean
-        Get
-            Return False
-        End Get
-    End Property
-
 #End Region
 
 
@@ -137,9 +126,36 @@ Public MustInherit Class AudioOutputInterfaceBase
     ''' The format a device host opens the device with (<paramref name="player"/>, from <see cref="CreatePlayer"/>):
     ''' IEEE float, the device's rate and all its channels.
     ''' </summary>
-    ''' <remarks>Runs on the host's thread.</remarks>
+    ''' <remarks>
+    ''' Runs on the host's thread. A shared output takes the mix format of its Windows endpoint
+    ''' (<see cref="FindEndpointId"/>), so Windows converts nothing; 44.1 kHz and <see cref="Channels"/> when the endpoint
+    ''' is not known.
+    ''' </remarks>
     Public Overridable Function GetHostFormat(player As IWavePlayer) As WaveFormat
-        Return WaveFormat.CreateIeeeFloatWaveFormat(44100, Math.Max(1, Channels))
+        Dim endpointId As String
+
+        Try
+            endpointId = FindEndpointId()
+        Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
+            endpointId = Nothing
+        End Try
+
+        Dim mix = EndpointLookup.GetMixFormat(endpointId)
+        If mix Is Nothing Then Return CreateHostFormat(44100, Math.Max(1, Channels), 0)
+
+        Return CreateHostFormat(mix.SampleRate, mix.Channels, EndpointLookup.GetChannelMask(mix))
+    End Function
+
+
+    ''' <summary>
+    ''' The IEEE float format of a device host: plain up to two channels, extensible with the speaker mask above.
+    ''' </summary>
+    ''' <param name="channelMask">The speakers of the channels; 0: the first <paramref name="channels"/> speakers</param>
+    ''' <remarks>Not for ASIO: NAudio converts an extensible format there as integers.</remarks>
+    Public Shared Function CreateHostFormat(sampleRate As Integer, channels As Integer, channelMask As Integer) As WaveFormat
+        If channels <= 2 Then Return WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, channels)
+
+        Return New WaveFormatExtensible(sampleRate, 32, channels, channelMask)
     End Function
 #Enable Warning BC40027, BC40028 ' Return and parameter types are not CLS-compliant
 
@@ -154,6 +170,18 @@ Public MustInherit Class AudioOutputInterfaceBase
     ''' <remarks>Any thread.</remarks>
     Protected Overridable Sub OnDeviceInUseChanged()
     End Sub
+
+
+    ''' <summary>
+    ''' The number of channels Windows mixes the endpoint in.
+    ''' </summary>
+    ''' <returns><paramref name="fallback"/> when the endpoint is not known or cannot be read</returns>
+    ''' <remarks>Any thread; asks Windows.</remarks>
+    Protected Shared Function ReadEndpointChannels(endpointId As String, fallback As Integer) As Integer
+        Dim mix = EndpointLookup.GetMixFormat(endpointId)
+
+        Return If(mix Is Nothing OrElse mix.Channels < 1, fallback, mix.Channels)
+    End Function
 
 #End Region
 

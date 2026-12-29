@@ -493,30 +493,48 @@ Public Class AudioEnvironmentTest
 
     <TestMethod>
     Public Sub TestTone_OutputDeleted_StoppedWithTheOthers()
-        Dim env = CreateEnvironment()
-        Dim st = env.AudioOutput
-        Dim ph = st.Physical.Channel(1)
-        ph.PlayTestSound()
-        Assert.IsTrue(ph.IsActive)
+        Dim hosts As New OutputDeviceHosts()
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(hosts)
 
-        st.Physical.RemoveChannel(1)
-        st.StopAllTests()
+        Try
+            Dim env = CreateEnvironment()
+            Dim st = env.AudioOutput
+            Dim ph = st.Physical.Channel(1)
+            ph.PlayTestSound()
+            Assert.IsTrue(ph.IsActive)
 
-        Assert.IsFalse(ph.IsActive)
+            st.Physical.RemoveChannel(1)
+            st.StopAllTests()
+
+            Assert.IsFalse(ph.IsActive)
+        Finally
+            AudioPhysicalChannel.StopAllTestSounds()
+            hosts.CloseAll()
+            InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(Nothing)
+        End Try
     End Sub
 
 
     <TestMethod>
     Public Sub TestTone_EnvironmentSwitched_Stopped()
-        Dim list = PlayerActionCollection.CreateEmpty()
-        Dim ph = list.CurrentEnvironment.AudioOutput.Physical.Channel(1)
-        ph.PlayTestSound()
-        Assert.IsTrue(ph.IsActive)
+        Dim hosts As New OutputDeviceHosts()
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(hosts)
 
-        CType(list, IPlaylist).EnvironmentName = "Show"
+        Try
+            Dim list = PlayerActionCollection.CreateEmpty()
+            Dim ph = list.CurrentEnvironment.AudioOutput.Physical.Channel(1)
+            ph.PlayTestSound()
+            Assert.IsTrue(ph.IsActive)
 
-        Assert.AreEqual("Show", list.EnvironmentName)
-        Assert.IsFalse(ph.IsActive)
+            CType(list, IPlaylist).EnvironmentName = "Show"
+
+            Assert.AreEqual("Show", list.EnvironmentName)
+            Assert.IsFalse(ph.IsActive)
+        Finally
+            AudioPhysicalChannel.StopAllTestSounds()
+            hosts.CloseAll()
+            InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(Nothing)
+        End Try
     End Sub
 
 
@@ -584,15 +602,24 @@ Public Class AudioEnvironmentTest
 
     <TestMethod>
     Public Sub Playlist_CopyCurrentEnvironment_TestToneStopped()
-        Dim list = PlayerActionCollection.CreateEmpty()
-        Dim ph = list.CurrentEnvironment.AudioOutput.Physical.Channel(1)
-        ph.PlayTestSound()
-        Assert.IsTrue(ph.IsActive)
+        Dim hosts As New OutputDeviceHosts()
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(hosts)
 
-        list.CloneCurrentEnvironment("Default Copy")
-        CType(list, IPlaylist).EnvironmentName = "Default Copy"
+        Try
+            Dim list = PlayerActionCollection.CreateEmpty()
+            Dim ph = list.CurrentEnvironment.AudioOutput.Physical.Channel(1)
+            ph.PlayTestSound()
+            Assert.IsTrue(ph.IsActive)
 
-        Assert.IsFalse(ph.IsActive)
+            list.CloneCurrentEnvironment("Default Copy")
+            CType(list, IPlaylist).EnvironmentName = "Default Copy"
+
+            Assert.IsFalse(ph.IsActive)
+        Finally
+            AudioPhysicalChannel.StopAllTestSounds()
+            hosts.CloseAll()
+            InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(Nothing)
+        End Try
     End Sub
 
 

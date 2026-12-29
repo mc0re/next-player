@@ -134,7 +134,8 @@ Public NotInheritable Class DeviceMixer
 
 
     ''' <summary>
-    ''' The output under which <see cref="mTestWriter"/> records the device's whole stream.
+    ''' The output under which <see cref="mTestWriter"/> records the device's stream while a sound plays (the frames the
+    ''' sounds wrote; the silence between sounds is left out).
     ''' </summary>
     Private ReadOnly mRecordChannel As IChannel
 
@@ -188,7 +189,7 @@ Public NotInheritable Class DeviceMixer
     ''' </param>
     Public Sub New(format As WaveFormat, Optional recordChannel As IChannel = Nothing)
         If format Is Nothing Then Throw New ArgumentNullException(NameOf(format))
-        If format.Encoding <> WaveFormatEncoding.IeeeFloat Then Throw New ArgumentException("Not IEEE float.", NameOf(format))
+        If Not IsFloatFormat(format) Then Throw New ArgumentException("Not 32-bit IEEE float.", NameOf(format))
 
         WaveFormat = format
         mChannels = format.Channels
@@ -274,9 +275,10 @@ Public NotInheritable Class DeviceMixer
 
             Dim inputs = Volatile.Read(mInputs)
             Dim meters = Volatile.Read(mMeters)
+            Dim producedFrames = 0
 
             For Each mixInput In inputs
-                ReadInput(mixInput, frames)
+                producedFrames = Math.Max(producedFrames, ReadInput(mixInput, frames))
             Next
 
             WriteMix(buffer, offset, frames)
@@ -293,7 +295,10 @@ Public NotInheritable Class DeviceMixer
                 buffer(idx) = 0
             Next
 
-            mTestWriter?.Write(mRecordChannel, buffer, offset, count, count)
+            ' What the sounds wrote, as a provider of its own would have recorded it; the rest is silence
+            If producedFrames > 0 Then
+                mTestWriter?.Write(mRecordChannel, buffer, offset, count, producedFrames * mChannels)
+            End If
 
             Return count
 
@@ -326,17 +331,31 @@ Public NotInheritable Class DeviceMixer
 #Region " Utility "
 
     ''' <summary>
+    ''' Whether the format has 32-bit IEEE float samples: plain, or extensible with the float sub-format.
+    ''' </summary>
+    Friend Shared Function IsFloatFormat(format As WaveFormat) As Boolean
+        If format.BitsPerSample <> 32 Then Return False
+        If format.Encoding = WaveFormatEncoding.IeeeFloat Then Return True
+
+        Dim extensible = TryCast(format, WaveFormatExtensible)
+        Return extensible IsNot Nothing AndAlso extensible.SubFormat = NAudio.Dmo.AudioMediaSubtypes.MEDIASUBTYPE_IEEE_FLOAT
+    End Function
+
+
+    ''' <summary>
     ''' Read one input into the mix; mark it ended when it has ended or failed, and report that on a pool thread.
     ''' </summary>
+    ''' <returns>The frames the input wrote, from the first</returns>
     ''' <remarks>Audio thread. A failing input ends; the device and the other inputs go on.</remarks>
-    Private Sub ReadInput(input As DeviceInput, frames As Integer)
-        If input.IsEnded Then Return
+    Private Function ReadInput(input As DeviceInput, frames As Integer) As Integer
+        If input.IsEnded Then Return 0
 
         Dim isFinished As Boolean
+        Dim producedFrames = 0
         Dim errorMessage As String = Nothing
 
         Try
-            isFinished = input.Read(mMix, frames, mChannels)
+            isFinished = input.Read(mMix, frames, mChannels, producedFrames)
 
         Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
             isFinished = True
@@ -346,7 +365,9 @@ Public NotInheritable Class DeviceMixer
         If isFinished AndAlso input.MarkEnded(errorMessage) Then
             ThreadPool.UnsafeQueueUserWorkItem(mEndCallback, input)
         End If
-    End Sub
+
+        Return producedFrames
+    End Function
 
 
     ''' <summary>

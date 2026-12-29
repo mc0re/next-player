@@ -76,6 +76,19 @@
   lost its pennant that way; place overflow on the wide side of the mark.
 - Template precedence: values set on elements inside a template lose to that template's triggers, so a template
   may set `Margin` / `HorizontalAlignment` of a styled part and still switch it by a trigger.
+- Balance dots (link editor rows): `BalanceControl.ChannelPositions` (opt-in, value units; Nothing = no overlay: the
+  style sets `TrackOverlay` = `BalanceChannelMarksTemplate` and a trigger on `ChannelPositions` = `{x:Null}` clears
+  it, so the file editor and row bars stay pixel-identical) -> read-only `ChannelMarkOffsets` (DIP from the track's
+  left end, `GetMarkOffsets`, recomputed on size / min / max). Dots: 4 DIP ellipses in the control's `Background`
+  (the track colour), 2 DIP below the track, in the 9 DIP bottom padding, not hit-testable. Positions from
+  `SoundPositionUtility.GetTickedChannelPannings` through `MappingChannelPositionsConverter` (mapping + `MappingList`
+  as refresh value; Nothing below two ticks). Tests `LinkPanningMarksTest`; render and before/after:
+  `C:\Temp\next-player\balance-dots\scripts\render-balance.ps1 -Bin -Out` (registers `IVolumeConfiguration` in
+  `$PreLoad`: any call into `SoundPositionUtility` runs its module constructor, which needs it).
+- Link panning law (`SoundPositionUtility`): ticked channels sit evenly on -0.5..0.5 by tick order, not by source
+  index (ticks 1, 2, 5 of 6 = -0.5, 0, 0.5); source point = `Panning / 2`; coefficient = model(|x - s|), mapping model
+  always `ConstantPower` (sqrt(1 - d)), divided by 0.642 n for n > 2. So with three or more ticked, -1 does NOT mute
+  the inner channels (3 ticked at -1: 0.52, 0.37, 0); only with two is an end exclusive.
 - The lane (`PlayFromMarkLane`, `Skins/PlayFromMarkLane.xaml`): disabled while `Maximum` (duration) is 0 via
   `IsEnabledCore` and while the file cannot take a mark (`IsEnabled` bound to `CanSetPlayFromPosition`); the flag
   is collapsed while disabled; automation name and help text come from style setters; hover fill on a separate element at `ScrollThumbOpacity` so the pennant keeps its colour;

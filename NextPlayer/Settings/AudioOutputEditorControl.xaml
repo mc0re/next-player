@@ -16,6 +16,7 @@
 	<res:IconPathConverter x:Key="IconPathConverter"/>
     <res:MappingHasMoreThanOneSetConverter x:Key="MappingHasMoreThanOneSetConverter"/>
     <res:MappingChannelToolTipConverter x:Key="MappingChannelToolTipConverter"/>
+    <res:MappingChannelPositionsConverter x:Key="MappingChannelPositionsConverter"/>
 
 
     <!-- Interface type selector -->
@@ -343,7 +344,15 @@
                                 IsEnabled="{Binding MappingList, Converter={StaticResource MappingHasMoreThanOneSetConverter}}"
 								IsIndicatorMoveable="True"
 								ToolTipService.ShowOnDisabled="True"
-								ToolTip="Balance between the ticked channels (two or more); not used for 3D sounds"/>
+								ToolTip="Balance between the ticked channels (two or more); not used for 3D sounds">
+
+				<res:BalanceControl.ChannelPositions>
+					<MultiBinding Converter="{StaticResource MappingChannelPositionsConverter}">
+						<Binding/>
+						<Binding Path="MappingList"/>
+					</MultiBinding>
+				</res:BalanceControl.ChannelPositions>
+			</res:BalanceControl>
 		</Grid>
 	</DataTemplate>
 	

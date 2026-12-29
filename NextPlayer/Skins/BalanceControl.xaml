@@ -19,8 +19,36 @@
 				  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type res:PositionedRangeBase}}}"/>
 		</Grid>
 	</DataTemplate>
-	
-	
+
+
+	<!-- The ticked channels of a link: dots under the track, in the track's colour -->
+	<DataTemplate x:Key="BalanceChannelMarksTemplate">
+		<ItemsControl VerticalAlignment="Bottom" Height="0" IsHitTestVisible="False" Focusable="False"
+					  ItemsSource="{Binding ChannelMarkOffsets, RelativeSource={RelativeSource AncestorType={x:Type res:BalanceControl}}}">
+			<ItemsControl.ItemsPanel>
+				<ItemsPanelTemplate>
+					<Canvas/>
+				</ItemsPanelTemplate>
+			</ItemsControl.ItemsPanel>
+
+			<ItemsControl.ItemContainerStyle>
+				<Style TargetType="{x:Type ContentPresenter}">
+					<Setter Property="Canvas.Left" Value="{Binding}"/>
+				</Style>
+			</ItemsControl.ItemContainerStyle>
+
+			<ItemsControl.ItemTemplate>
+				<DataTemplate>
+					<Canvas>
+						<Ellipse Canvas.Left="-2" Canvas.Top="2" Width="4" Height="4"
+								 Fill="{Binding Background, RelativeSource={RelativeSource AncestorType={x:Type res:BalanceControl}}}"/>
+					</Canvas>
+				</DataTemplate>
+			</ItemsControl.ItemTemplate>
+		</ItemsControl>
+	</DataTemplate>
+
+
 	<Style x:Key="BalanceControlStyle" TargetType="{x:Type res:BalanceControl}" BasedOn="{StaticResource PositionedRangeBaseStyle}">
 		<Setter Property="Height" Value="32"/>
 		<Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -34,10 +62,15 @@
 		<Setter Property="TrackGeometry" Value="{DynamicResource BalanceBackgroundGeometry}"/>
 		<Setter Property="IndicatorOverlay" Value="{DynamicResource BalanceIndicatorLeft}"/>
 		<Setter Property="AfterIndicatorOverlay" Value="{DynamicResource BalanceIndicatorRight}"/>
+		<Setter Property="TrackOverlay" Value="{DynamicResource BalanceChannelMarksTemplate}"/>
 
 		<Style.Triggers>
 			<Trigger Property="Orientation" Value="Vertical">
 				<Setter Property="Height" Value="Auto"/>
+			</Trigger>
+
+			<Trigger Property="ChannelPositions" Value="{x:Null}">
+				<Setter Property="TrackOverlay" Value="{x:Null}"/>
 			</Trigger>
 		</Style.Triggers>
 	</Style>

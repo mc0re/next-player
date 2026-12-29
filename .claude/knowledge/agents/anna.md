@@ -498,6 +498,25 @@
   disabled number field (disabled text colour and 0.6 on top) 2.3.
 - A lit square toggle draws its image in the button's own back gradient: on the light band of the lit fill (plus
   0.4 at 10 % from the top) the image is weakest; a darker lit colour fixes it.
+- Round 2 (`...\light-skin\round2\design.md`, `Light.tps` there; four settings differ from the shipped file): the
+  user ranks the row states next and playing above active ("active is just armed, available"). On white: the active
+  name in normal weight and black (the filled parallel button says "armed", the pause mark "paused"), the playing
+  name a mid green (#087F23, 5.2 on white and 3.4 away from the black names - a green at 7 : 1 reads as black), the
+  next row a marker yellow at the luminance of the selected fill (#FFEB80, 0.82: the limit set by the waveform, file
+  and effect colours at 3 : 1) in a dark amber frame.
+- How a row name gets its look (`PlaylistTextStyle`, `NextPlayer/Skins/Texts.xaml`): manual colour, then active
+  (`IsActiveParallel` = armed parallel, `IsActive` = started: playing or paused), then playing; on the next and the
+  selected row the row's text colour replaces all of them; last, a manual item (not a parallel, with
+  `UseSettingsForManual`) takes the manual weight and style in every state. So `ActiveFontWeight` and
+  `PlayingFontWeight` reach parallels and timed items only, and the playing colour is drawn on the window only (list,
+  "Now" panel, skin editor).
+- `NextBorder` is also the frame thickness of the selected row and of the highlighted row of flyouts and drop-downs.
+  The font switches of the skin editor know Normal / Bold and Normal / Italic only (another weight in a file is lost
+  at the first edit). `ActiveTextColor` is also the caret of the text fields and the active channel in the position
+  editor.
+- A row that is next and selected shows the selected look only (the selection trigger comes last,
+  `PlaylistControl.xaml`, `PlaylistItemContainerStyle`); "Select the next action in the playlist" produces it. Raised
+  as a question in round 2, not decided.
 
 
 ## The real windows off-screen (no player)
@@ -523,6 +542,13 @@
   edge in another colour only the pixels in the nominal colour count. `contrast.js <tps> [md]` lists every
   foreground on every background it is drawn on from the file; `histogram.ps1` names the dominant colours of a
   render by skin attribute; `sheet.ps1` lays pictures out with captions; `final.sh` regenerates everything.
+- `render-rows.ps1` (same folder): the main window around a playlist with one row per state (idle timed / manual /
+  parallel, armed, paused, playing of each kind, next, disabled, missing), rendered once with nothing selected and
+  once with every row selected (`SelectionMode = 'Multiple'`, `SelectAll()` - the playlist is a `ListBox`); `-Click`
+  for the played part in the file colour. `round2.sh` shows the calls and the sheets (two skins side by side take
+  about two minutes). A skin variant is one line in `palette.js` and `node make-tps.js <variant> <out.tps>`.
+- The scripts read `PlayerWindow.xaml` from the repository and the compiled styles from the `-Bin` copy: copy
+  `NextPlayer\bin\Debug\*.dll, *.exe, *.config` afresh (`...\light-skin\bin2`) when the windows have changed since.
 - Pitfalls: `Add-Type -ReferencedAssemblies` with the path of an `.exe` throws in the resolve handler of
   `app-load.ps1` (take the type by reflection from `$np`); `$script:x` inside `GetNewClosure()` is a copy (share a
   list object); a control whose width is bound to its height needs an explicit `Width` before the first measure;

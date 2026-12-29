@@ -42,7 +42,7 @@ Public Class LevelBarControlTest
 
 
     <TestMethod>
-    Public Sub LevelBarControl_ClipReset_ClipMarksCollapsed()
+    Public Sub LevelBarControl_ClipEnds_ClipMarksCollapsed()
         RunOnSta(
             Sub()
                 Dim ctl = CreateStyledBar()

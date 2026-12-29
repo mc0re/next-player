@@ -131,10 +131,33 @@ Public NotInheritable Class DeviceInput
 #End Region
 
 
+#Region " Mixer property "
+
+    Private mMixer As DeviceMixer
+
+
+    ''' <summary>
+    ''' The mix the input was added to; Nothing before.
+    ''' </summary>
+    ''' <remarks>
+    ''' Set by <see cref="OutputDeviceHost.Attach"/>; a host that opens its device at another rate makes a new mix.
+    ''' </remarks>
+    Friend Property Mixer As DeviceMixer
+        Get
+            Return Volatile.Read(mMixer)
+        End Get
+        Set(value As DeviceMixer)
+            Volatile.Write(mMixer, value)
+        End Set
+    End Property
+
+#End Region
+
+
 #Region " Properties "
 
     ''' <summary>
-    ''' What the input plays, for messages and the log.
+    ''' What the input plays, for messages and the log: the playlist item's name, "Test tone" or "Voice feedback".
     ''' </summary>
     Public ReadOnly Property Name As String
 
@@ -203,6 +226,16 @@ Public NotInheritable Class DeviceInput
     Public ReadOnly Property DeviceRate As Integer
         Get
             Return mFormat.SampleRate
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' The format of the device the input was made for.
+    ''' </summary>
+    Friend ReadOnly Property DeviceFormat As WaveFormat
+        Get
+            Return mFormat
         End Get
     End Property
 

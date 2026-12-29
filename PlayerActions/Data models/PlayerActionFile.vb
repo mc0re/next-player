@@ -733,6 +733,81 @@ Public Class PlayerActionFile
 #End Region
 
 
+#Region " FileSampleRate and FileChannelCount read-only notifying properties "
+
+    Private mFileSampleRate As Integer
+
+
+    Private mFileChannelCount As Integer
+
+
+    ''' <summary>
+    ''' The file whose format <see cref="FileSampleRate"/> and <see cref="FileChannelCount"/> tell; Nothing when none.
+    ''' </summary>
+    Private mFormatFileName As String
+
+
+    ''' <summary>
+    ''' The sample rate of the file (Hz); 0 while it is not known (being read, or the file cannot be read).
+    ''' </summary>
+    ''' <remarks>
+    ''' Not saved: read from the file in the background after every <see cref="AfterLoad"/>; changes on the thread that
+    ''' loaded the action (the UI thread).
+    ''' </remarks>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    Public ReadOnly Property FileSampleRate As Integer
+        Get
+            Return mFileSampleRate
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' The number of channels of the file; 0 while it is not known.
+    ''' </summary>
+    ''' <remarks>As <see cref="FileSampleRate"/>.</remarks>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    Public ReadOnly Property FileChannelCount As Integer
+        Get
+            Return mFileChannelCount
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' Take the format read from the file; a format of a file the action no longer plays is dropped.
+    ''' </summary>
+    ''' <param name="fileName">The file it was read from</param>
+    ''' <param name="format">Nothing: not known</param>
+    ''' <remarks>The thread that loaded the action.</remarks>
+    Friend Sub SetFileFormat(fileName As String, format As AudioFileFormat)
+        If Not String.Equals(fileName, AbsFileToPlay, StringComparison.OrdinalIgnoreCase) Then Return
+
+        mFormatFileName = fileName
+        SetFormatValues(If(format?.SampleRate, 0), If(format?.Channels, 0))
+    End Sub
+
+
+    ''' <summary>
+    ''' Set both values and raise their changes.
+    ''' </summary>
+    Private Sub SetFormatValues(sampleRate As Integer, channelCount As Integer)
+        If mFileSampleRate <> sampleRate Then
+            mFileSampleRate = sampleRate
+            RaisePropertyChanged(Function() FileSampleRate)
+        End If
+
+        If mFileChannelCount <> channelCount Then
+            mFileChannelCount = channelCount
+            RaisePropertyChanged(Function() FileChannelCount)
+        End If
+    End Sub
+
+#End Region
+
+
 #Region " CanSetPlayFromPosition read-only notifying property "
 
     ''' <summary>
@@ -947,6 +1022,14 @@ Public Class PlayerActionFile
             DurationLibrary.GetDuration(Me)
             FileTimestamp = lastDate
         End If
+
+        ' The format of another file is not this one's
+        If Not String.Equals(mFormatFileName, AbsFileToPlay, StringComparison.OrdinalIgnoreCase) Then
+            mFormatFileName = Nothing
+            SetFormatValues(0, 0)
+        End If
+
+        AudioFileFormatProbe.Request(Me)
     End Sub
 
 

@@ -1,4 +1,5 @@
-﻿Imports System.Threading
+﻿Imports System.Collections.ObjectModel
+Imports System.Threading
 Imports Common
 
 
@@ -6,7 +7,7 @@ Imports Common
 ''' The device hosts of the application: one per output device, opened when a sound needs it or when the show starts,
 ''' closed when the show has ended and nothing plays on it any more (shared devices may be kept open between shows).
 ''' Warns once per output and show when the mix of an output clips, and once per device and show when sounds are
-''' resampled for it.
+''' resampled for it. Keeps the outputs that clipped during the show (<see cref="ClippedOutputs"/>).
 ''' </summary>
 ''' <remarks>
 ''' Any thread; the hosts open and close their devices on threads of their own. <see cref="IsResampling"/> changes on
@@ -25,10 +26,16 @@ Public NotInheritable Class OutputDeviceHosts
 
 
     ''' <summary>
-    ''' The longest a sound of the show waits for the other devices the show start is opening (ms), so the first sounds
-    ''' do not start while a slow device still opens.
+    ''' The default of <see cref="ShowStartWait"/> (ms): it covers the first open of an ASIO4ALL driver in a process,
+    ''' about 1.2 s.
     ''' </summary>
-    Public Const ShowStartWaitMilliseconds As Integer = 3000
+    Public Const DefaultShowStartWaitMilliseconds As Integer = 1500
+
+
+    ''' <summary>
+    ''' The longest <see cref="ShowStartWait"/> (ms).
+    ''' </summary>
+    Public Const MaxShowStartWaitMilliseconds As Integer = 5000
 
 
     ''' <summary>
@@ -163,13 +170,57 @@ Public NotInheritable Class OutputDeviceHosts
 #End Region
 
 
-#Region " Properties "
+#Region " ClippedOutputs read-only notifying property "
+
+    Private Shared ReadOnly NoOutputs As New ReadOnlyCollection(Of ClippedOutput)(New ClippedOutput() {})
+
 
     ''' <summary>
-    ''' The longest a sound of the show waits for the other devices the show start is opening (ms).
+    ''' Guarded by <see cref="mLock"/>; replaced, never changed.
     ''' </summary>
-    ''' <remarks>Shorter in tests.</remarks>
-    Friend Property ShowStartWait As Integer = ShowStartWaitMilliseconds
+    Private mClippedOutputs As ReadOnlyCollection(Of ClippedOutput) = NoOutputs
+
+
+    ''' <summary>
+    ''' The outputs whose mix clipped since the show started, each with what was playing on it when that was found, in
+    ''' the order they clipped (the ones the message list warned about); empty when none did.
+    ''' </summary>
+    ''' <remarks>
+    ''' A new list at each change, raised on the timer thread that checks the clipping, or on the thread that sets
+    ''' <see cref="IsShowRunning"/>; WPF bindings take such a change on any thread. Emptied when the show starts or ends.
+    ''' </remarks>
+    Public ReadOnly Property ClippedOutputs As ReadOnlyCollection(Of ClippedOutput) Implements IOutputDeviceHosts.ClippedOutputs
+        Get
+            SyncLock mLock
+                Return mClippedOutputs
+            End SyncLock
+        End Get
+    End Property
+
+#End Region
+
+
+#Region " ShowStartWait shared property "
+
+    Private Shared sShowStartWait As Integer = DefaultShowStartWaitMilliseconds
+
+
+    ''' <summary>
+    ''' The longest a sound of the show waits for the other devices the show start is opening (ms); it starts as soon as
+    ''' they are open. 0: a sound waits only for its own device.
+    ''' </summary>
+    ''' <remarks>
+    ''' Set on any thread (the settings); applies to the sounds started afterwards. Limited to
+    ''' 0..<see cref="MaxShowStartWaitMilliseconds"/>.
+    ''' </remarks>
+    Public Shared Property ShowStartWait As Integer
+        Get
+            Return Volatile.Read(sShowStartWait)
+        End Get
+        Set(value As Integer)
+            Volatile.Write(sShowStartWait, Math.Max(0, Math.Min(MaxShowStartWaitMilliseconds, value)))
+        End Set
+    End Property
 
 #End Region
 
@@ -191,7 +242,7 @@ Public NotInheritable Class OutputDeviceHosts
     ''' <summary>
     ''' Whether the show runs (the playlist is active): the hosts stay open between sounds. Its start opens the hosts
     ''' of the current environment in the background; its end closes those without a sound (but the shared ones kept
-    ''' open). Both forget the clipping, the resampling and the failures shown.
+    ''' open). Both forget the clipping (<see cref="ClippedOutputs"/> empties), the resampling and the failures shown.
     ''' </summary>
     ''' <remarks>
     ''' Set on the UI thread from the playback state. Any set ends the holding of the devices a sound of the show opened
@@ -205,6 +256,7 @@ Public NotInheritable Class OutputDeviceHosts
         End Get
         Set(value As Boolean)
             Dim channels = GetPhysicalChannels()
+            Dim isClipListCleared = False
 
             SyncLock mLock
                 Dim wasStarting = mIsShowStarting
@@ -222,6 +274,8 @@ Public NotInheritable Class OutputDeviceHosts
                 mIsShowRunning = value
                 mReportedFailures.Clear()
                 mReportedClips.Clear()
+                isClipListCleared = mClippedOutputs.Count > 0
+                mClippedOutputs = NoOutputs
                 mReportedResampling.Clear()
                 mFailedDevices.Clear()
                 UpdateSharedDevices(channels)
@@ -238,6 +292,10 @@ Public NotInheritable Class OutputDeviceHosts
                     CloseIdleHosts()
                 End If
             End SyncLock
+
+            If isClipListCleared Then
+                RaisePropertyChanged(Function() ClippedOutputs)
+            End If
         End Set
     End Property
 
@@ -276,7 +334,7 @@ Public NotInheritable Class OutputDeviceHosts
 
     ''' <remarks>
     ''' A sound of the show waits for its own device up to <see cref="OpenTimeoutMilliseconds"/>, and for the other
-    ''' devices the show start is still opening up to <see cref="ShowStartWaitMilliseconds"/> from the call; a device
+    ''' devices the show start is still opening up to <see cref="ShowStartWait"/> from the call; a device
     ''' that failed to open does not hold it.
     ''' </remarks>
     Public Function Acquire(physical As AudioPhysicalChannel, Optional isShowSound As Boolean = False) As OutputDeviceHost _
@@ -299,7 +357,7 @@ Public NotInheritable Class OutputDeviceHosts
             host = GetOrCreateHost(physical, isShowStart:=False)
             host.Claims += 1
 
-            If isShowSound Then
+            If isShowSound AndAlso ShowStartWait > 0 Then
                 others = mShowOpens.Where(Function(h) h IsNot host).ToArray()
             End If
         End SyncLock
@@ -359,7 +417,28 @@ Public NotInheritable Class OutputDeviceHosts
                 OpenDevices(channels, isSharedOnly:=True, isShowStart:=False)
             End If
         End SyncLock
+
+        ' What the devices no host holds run at now
+        For Each ph In channels.Where(Function(c) c.AudioInterface IsNot Nothing)
+            ph.AudioInterface.UpdateDeviceSampleRate()
+        Next
     End Sub
+
+
+    ''' <remarks>UI thread (the button); a host that is still opening counts as not open.</remarks>
+    Public Function ShowControlPanel(output As AudioOutputInterfaceBase) As Boolean Implements IOutputDeviceHosts.ShowControlPanel
+        If output Is Nothing Then Return False
+
+        Dim host As OutputDeviceHost = Nothing
+
+        SyncLock mLock
+            If Not mHosts.TryGetValue(output.GetDeviceKey(), host) OrElse Not host.IsOpen Then Return False
+        End SyncLock
+
+        host.ShowControlPanel()
+
+        Return True
+    End Function
 
 
     Public Sub CloseAll() Implements IOutputDeviceHosts.CloseAll
@@ -389,7 +468,7 @@ Public NotInheritable Class OutputDeviceHosts
 #Region " Host API "
 
     ''' <summary>
-    ''' A host has opened its device: its outputs are in use.
+    ''' A host has opened its device, or opened it again: its outputs are in use, at the device's rate.
     ''' </summary>
     ''' <remarks>Host's thread.</remarks>
     Friend Sub HostOpened(host As OutputDeviceHost)
@@ -397,7 +476,7 @@ Public NotInheritable Class OutputDeviceHosts
             mShowOpens.Remove(host)
         End SyncLock
 
-        SetDeviceInUse(host.DeviceKey, True)
+        SetDeviceInUse(host.DeviceKey, True, If(host.WaveFormat?.SampleRate, 0))
     End Sub
 
 
@@ -631,27 +710,45 @@ Public NotInheritable Class OutputDeviceHosts
 
 
     ''' <summary>
-    ''' Show once per output and show that its mix was clamped.
+    ''' Show once per output and show that its mix was clamped, with what was playing on it, and add it to
+    ''' <see cref="ClippedOutputs"/>.
     ''' </summary>
     ''' <remarks>Timer thread.</remarks>
     Private Sub CheckClipping(state As Object)
         Dim storage = InterfaceMapper.GetImplementation(Of IAudioEnvironmentStorage)(True)
         Dim clipped As New List(Of AudioPhysicalChannel)()
+        Dim found As List(Of ClippedOutput)
 
         SyncLock mLock
             For Each ph In GetPhysicalChannels(storage)
-                If ph.LevelMeter.IsClipped AndAlso mReportedClips.Add(ph) Then
+                If ph.LevelMeter.ClippedSamples > 0 AndAlso mReportedClips.Add(ph) Then
                     clipped.Add(ph)
                 End If
             Next
+
+            found = clipped.Select(Function(ph) New ClippedOutput(ph, ph.LevelMeter.GetClipSourceNames())).ToList()
+
+            If found.Count > 0 Then
+                mClippedOutputs = New ReadOnlyCollection(Of ClippedOutput)(mClippedOutputs.Concat(found).ToArray())
+            End If
         End SyncLock
+
+        If found.Count > 0 Then
+            RaisePropertyChanged(Function() ClippedOutputs)
+        End If
 
         Dim log = InterfaceMapper.GetImplementation(Of IMessageLog)(True)
 
-        For Each ph In clipped
-            log?.LogAudioError(
-                "Output '{0}' is clipping: the sounds on it add up to more than full scale. Lower their volume.",
-                ph.Description)
+        For Each item In found
+            If item.ItemText.Length = 0 Then
+                log?.LogAudioError(
+                    "Output '{0}' is clipping: the sounds on it add up to more than full scale. Lower their volume.",
+                    item.Output.Description)
+            Else
+                log?.LogAudioError(
+                    "Output '{0}' is clipping while {1} {2}: the sounds on it add up to more than full scale. Lower their volume.",
+                    item.Output.Description, item.ItemText, If(item.ItemNames.Count = 1, "plays", "play"))
+            End If
         Next
     End Sub
 
@@ -659,14 +756,19 @@ Public NotInheritable Class OutputDeviceHosts
     ''' <summary>
     ''' Tell the outputs of the environment on the device whether a host holds it.
     ''' </summary>
+    ''' <param name="sampleRate">The rate the device runs at; 0: unchanged</param>
     ''' <remarks>Any thread, outside the lock: the outputs raise property changes.</remarks>
-    Private Shared Sub SetDeviceInUse(deviceKey As Object, value As Boolean)
+    Private Shared Sub SetDeviceInUse(deviceKey As Object, value As Boolean, Optional sampleRate As Integer = 0)
         Dim storage = InterfaceMapper.GetImplementation(Of IAudioEnvironmentStorage)(True)
 
         For Each ph In GetPhysicalChannels(storage)
             Dim output = ph.AudioInterface
 
             If output IsNot Nothing AndAlso Equals(output.GetDeviceKey(), deviceKey) Then
+                If sampleRate > 0 Then
+                    output.SetDeviceSampleRate(sampleRate)
+                End If
+
                 output.SetDeviceInUse(value)
             End If
         Next

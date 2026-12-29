@@ -99,8 +99,8 @@ Public Class OutputLevelReader
 
 
     ''' <summary>
-    ''' Whether the mix of the channel's device channel was clamped since the show started or ended
-    ''' (<see cref="OutputLevelMeter.IsClipped"/>); only for outputs on a device mixer.
+    ''' Whether the output clipped lately (<see cref="OutputLevelMeter.IsClipped"/>): True while it clips and
+    ''' <see cref="OutputLevelMeter.ClipHoldMilliseconds"/> after; only for outputs on a device mixer.
     ''' </summary>
     Public Property IsClipped As Boolean
         Get

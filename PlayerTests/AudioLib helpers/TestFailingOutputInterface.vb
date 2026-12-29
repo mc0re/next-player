@@ -10,6 +10,13 @@ Imports NAudio.Wave
 Public Class TestFailingOutputInterface
     Inherits AudioOutputInterfaceBase
 
+#Region " Fields "
+
+    Private mControlPanelCount As Integer
+
+#End Region
+
+
 #Region " Properties "
 
     ''' <summary>
@@ -52,6 +59,22 @@ Public Class TestFailingOutputInterface
     ''' The players created so far.
     ''' </summary>
     Friend ReadOnly Property Players As New List(Of TestFailingWavePlayer)()
+
+
+    ''' <summary>
+    ''' What the driver's control panel does while it is open; it runs on the thread that opens it.
+    ''' </summary>
+    Public Property ControlPanelAction As Action
+
+
+    ''' <summary>
+    ''' How often the control panel was opened.
+    ''' </summary>
+    Public ReadOnly Property ControlPanelCount As Integer
+        Get
+            Return Volatile.Read(mControlPanelCount)
+        End Get
+    End Property
 
 #End Region
 
@@ -98,6 +121,17 @@ Public Class TestFailingOutputInterface
 
     Public Overrides Function GetHostFormat(player As IWavePlayer) As WaveFormat
         Return WaveFormat.CreateIeeeFloatWaveFormat(HostSampleRate, Channels)
+    End Function
+
+
+    Public Overrides Sub ShowControlPanel(player As IWavePlayer)
+        Interlocked.Increment(mControlPanelCount)
+        ControlPanelAction?.Invoke()
+    End Sub
+
+
+    Public Overrides Function ReadDeviceSampleRate() As Integer
+        Return If(IsUnavailable, 0, HostSampleRate)
     End Function
 
 #End Region

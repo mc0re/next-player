@@ -1,4 +1,5 @@
-﻿Imports System.ComponentModel
+﻿Imports System.Collections.ObjectModel
+Imports System.ComponentModel
 
 
 ''' <summary>
@@ -28,6 +29,17 @@ Public Interface IOutputDeviceHosts
 
 
     ''' <summary>
+    ''' The outputs whose mix clipped since the show started, each with what was playing on it when that was found, in
+    ''' the order they clipped; empty when none did (notifying).
+    ''' </summary>
+    ''' <remarks>
+    ''' A new list at each change, never changed afterwards: a view binds it on the UI thread while it is replaced on
+    ''' another. Emptied when the show starts or ends.
+    ''' </remarks>
+    ReadOnly Property ClippedOutputs As ReadOnlyCollection(Of ClippedOutput)
+
+
+    ''' <summary>
     ''' The open host of the output's device, opened now if needed; the caller holds it until it detaches the input
     ''' it attaches, or calls <see cref="Release"/>.
     ''' </summary>
@@ -48,7 +60,7 @@ Public Interface IOutputDeviceHosts
 
     ''' <summary>
     ''' The environment or the devices changed: open what the environment needs now (all its devices while the show
-    ''' runs, its shared ones while they are kept open) and close the idle hosts it no longer uses.
+    ''' runs, its shared ones while they are kept open) and close the idle hosts it no longer uses; read the sample rates of the devices no host holds.
     ''' </summary>
     ''' <param name="isDevicesChanged">
     ''' Devices came or went: the devices that failed are tried again, and the hosts kept open between shows are opened
@@ -56,6 +68,14 @@ Public Interface IOutputDeviceHosts
     ''' </param>
     ''' <remarks>Any thread; does not wait for the devices.</remarks>
     Sub Refresh(isDevicesChanged As Boolean)
+
+
+    ''' <summary>
+    ''' Open the control panel of the output's driver on the running device, when an open host holds it.
+    ''' </summary>
+    ''' <returns>False when no open host holds the output's device: the caller loads the driver itself</returns>
+    ''' <remarks>Returns at once: the panel opens on the host's thread.</remarks>
+    Function ShowControlPanel(output As AudioOutputInterfaceBase) As Boolean
 
 
     ''' <summary>

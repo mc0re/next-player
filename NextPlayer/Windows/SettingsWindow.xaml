@@ -181,6 +181,25 @@
                         </Grid>
 
                         <Grid Style="{DynamicResource SettingRowStyle}"
+							  ToolTip="The first sound of a show waits at most this long for the other output devices to open, so that they start together; it starts as soon as they are ready. 0: a sound waits only for its own device">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"
+										Text="Longest wait for the other output devices"/>
+
+                            <xctk:IntegerUpDown Grid.Column="1" Style="{DynamicResource IntegerUpDownStyle}" VerticalAlignment="Center"
+												Minimum="0" Maximum="5000" Increment="100"
+												AutomationProperties.Name="Longest wait for the other output devices in milliseconds"
+												Value="{res:ConfigBinding ShowStartWaitMilliseconds}"/>
+
+                            <ContentControl Grid.Column="2" Style="{DynamicResource NumberUnitStyle}" Content="ms"/>
+                        </Grid>
+
+                        <Grid Style="{DynamicResource SettingRowStyle}"
 							  ToolTip="How a sound is converted when its sample rate differs from its output device's. High: full quality, about 4 % of a processor core per stereo sound. Fast: about half of that, the highest notes up to 2.5 dB quieter">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>

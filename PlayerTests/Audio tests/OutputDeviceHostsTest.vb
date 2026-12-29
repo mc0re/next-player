@@ -96,6 +96,7 @@ Public Class OutputDeviceHostsTest
         mLog = New TestMessageLog()
         InterfaceMapper.SetInstance(Of IMessageLog)(mLog)
         OutputDeviceHosts.ResamplingQuality = ResamplingQualities.High
+        OutputDeviceHosts.ShowStartWait = OutputDeviceHosts.DefaultShowStartWaitMilliseconds
         mHosts = New OutputDeviceHosts()
         InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(mHosts)
         mPlayers.Clear()
@@ -111,6 +112,7 @@ Public Class OutputDeviceHostsTest
         mHosts.CloseAll()
         InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(Nothing)
         OutputDeviceHosts.ResamplingQuality = ResamplingQualities.High
+        OutputDeviceHosts.ShowStartWait = OutputDeviceHosts.DefaultShowStartWaitMilliseconds
         InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig())
         InterfaceMapper.SetInstance(Of IInputStreamProvider)(FileCache.Instance)
     End Sub
@@ -240,6 +242,23 @@ Public Class OutputDeviceHostsTest
         Dim events As PlayerEvents = Nothing
 
         Return OpenAndPlay(events)
+    End Function
+
+
+    ''' <summary>
+    ''' A new player of the file for the playlist item of the given name, opened and playing.
+    ''' </summary>
+    Private Function OpenAndPlayNamed(name As String) As NAudioPlayer
+        Dim pl As New NAudioPlayer()
+        mPlayers.Add(pl)
+        Dim events As New PlayerEvents(pl)
+        pl.PlaybackInfo = New AudioPlaybackInfo With {.ActionName = name}
+
+        pl.Open("Any name.wav", mStorage.LastLogicalChannel)
+        Assert.IsTrue(events.WaitOpen(), events.Reason)
+        pl.Play()
+
+        Return pl
     End Function
 
 
@@ -516,7 +535,7 @@ Public Class OutputDeviceHostsTest
         Dim outputA As New TestFailingOutputInterface With {.DeviceKey = "A"}
         Dim outputB As New TestFailingOutputInterface With {.DeviceKey = "B", .OpenDelayMilliseconds = 2000}
         CreateEnvironment(outputA, outputB)
-        mHosts.ShowStartWait = 300
+        OutputDeviceHosts.ShowStartWait = 300
         mHosts.IsShowRunning = True
         Dim host As OutputDeviceHost = Nothing
 
@@ -527,6 +546,109 @@ Public Class OutputDeviceHostsTest
         Assert.IsTrue(host.IsOpen)
 
         mHosts.Release(host)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputDeviceHosts_SlowDeviceBeyondDefaultWait_ShowSoundGoesAheadAfterWait()
+        Dim outputA As New TestFailingOutputInterface With {.DeviceKey = "A"}
+        Dim outputB As New TestFailingOutputInterface With {.DeviceKey = "B", .OpenDelayMilliseconds = 2500}
+        CreateEnvironment(outputA, outputB)
+        mHosts.IsShowRunning = True
+        Dim host As OutputDeviceHost = Nothing
+
+        Dim elapsed = TimeAcquire(mStorage.Physical(0), True, host)
+
+        Assert.IsTrue(elapsed >= 1400 AndAlso elapsed < 2300, $"Returned after {elapsed} ms.")
+        Assert.IsFalse(outputB.IsDeviceInUse, "The slow device is open already.")
+        Assert.IsTrue(host.IsOpen)
+
+        mHosts.Release(host)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputDeviceHosts_HostOpens_OutputsGetDeviceRate()
+        Dim output1 As New TestFailingOutputInterface With {.DeviceKey = "A", .HostSampleRate = 48000}
+        Dim output2 As New TestFailingOutputInterface With {.DeviceKey = "A", .HostSampleRate = 48000}
+        CreateEnvironment(output1, output2)
+
+        mHosts.IsShowRunning = True
+
+        Assert.IsTrue(
+            SpinWait.SpinUntil(Function() output1.DeviceSampleRate = 48000 AndAlso output2.DeviceSampleRate = 48000, 5000),
+            "The outputs do not know the rate of their device.")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputDeviceHosts_Refresh_RateReadWithoutOpening()
+        Dim outputA As New TestFailingOutputInterface With {.DeviceKey = "A", .HostSampleRate = 44100}
+        Dim outputB As New TestFailingOutputInterface With {.DeviceKey = "B", .IsUnavailable = True}
+        CreateEnvironment(outputA, outputB)
+
+        mHosts.Refresh(False)
+
+        Assert.AreEqual(44100, outputA.DeviceSampleRate)
+        Assert.AreEqual(0, outputB.DeviceSampleRate)
+        Assert.AreEqual(0, GetPlayers(outputA).Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputDeviceHosts_ControlPanelWhileOpen_OpensOnHostThread()
+        Dim output1 As New TestFailingOutputInterface With {.DeviceKey = "A", .IsExclusive = True}
+        Dim output2 As New TestFailingOutputInterface With {.DeviceKey = "A", .IsExclusive = True}
+        CreateEnvironment(output1, output2)
+        mHosts.IsShowRunning = True
+        WaitPlaying(output1)
+        Dim threadName As String = Nothing
+        output1.ControlPanelAction = Sub() threadName = Thread.CurrentThread.Name
+
+        Assert.IsTrue(mHosts.ShowControlPanel(output2))
+        Assert.IsTrue(SpinWait.SpinUntil(Function() threadName IsNot Nothing, 5000), "The panel did not open.")
+        Assert.AreEqual(1, output1.ControlPanelCount)
+        Assert.AreEqual("Output device host", threadName)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputDeviceHosts_ControlPanelNoHost_False()
+        Dim output As New TestFailingOutputInterface With {.DeviceKey = "A", .IsExclusive = True}
+        CreateEnvironment(output)
+
+        Assert.IsFalse(mHosts.ShowControlPanel(output))
+        Assert.AreEqual(0, output.ControlPanelCount)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputDeviceHosts_ShowStartWaitZero_ShowSoundWaitsOnlyForItsDevice()
+        Dim outputA As New TestFailingOutputInterface With {.DeviceKey = "A"}
+        Dim outputB As New TestFailingOutputInterface With {.DeviceKey = "B", .OpenDelayMilliseconds = 1000}
+        CreateEnvironment(outputA, outputB)
+        OutputDeviceHosts.ShowStartWait = 0
+        mHosts.IsShowRunning = True
+        Dim host As OutputDeviceHost = Nothing
+
+        Dim elapsed = TimeAcquire(mStorage.Physical(0), True, host)
+
+        Assert.IsTrue(elapsed < 500, $"Returned after {elapsed} ms.")
+        Assert.IsFalse(outputB.IsDeviceInUse, "The slow device is open already.")
+        Assert.IsTrue(host.IsOpen)
+
+        mHosts.Release(host)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(-5, 0)>
+    <DataRow(800, 800)>
+    <DataRow(99999, 5000)>
+    Public Sub OutputDeviceHosts_ShowStartWait_Limited(value As Integer, expected As Integer)
+        OutputDeviceHosts.ShowStartWait = value
+
+        Assert.AreEqual(expected, OutputDeviceHosts.ShowStartWait)
     End Sub
 
 
@@ -803,6 +925,35 @@ Public Class OutputDeviceHostsTest
             Assert.IsTrue(reader.IsClipped)
             Assert.IsTrue(mStorage.Physical(0).LevelMeter.ClippedSamples > 0)
         End Using
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputDeviceHosts_TwoLoudItemsClip_MessageAndListNameThem()
+        Dim output As New TestFailingOutputInterface With {.DeviceKey = "A"}
+        CreateEnvironment(output)
+        UseFile("0.8 x 200000")
+        mHosts.IsShowRunning = True
+
+        OpenAndPlayNamed("Loud A")
+        OpenAndPlayNamed("Loud B")
+        Dim device = GetPlayers(output).Single()
+        Dim isFullScale = False
+
+        For reads = 1 To 200
+            isFullScale = ReadDevice(device, 441).Any(Function(v) v >= 1.0F)
+
+            If isFullScale Then
+                Exit For
+            End If
+        Next
+
+        Assert.IsTrue(isFullScale, "The mix did not reach full scale.")
+        Assert.IsTrue(SpinWait.SpinUntil(Function() Messages("is clipping").Count = 1, 3000), "No message.")
+        StringAssert.Contains(Messages("is clipping")(0), "while 'Loud A', 'Loud B' play")
+        Assert.IsTrue(SpinWait.SpinUntil(Function() mHosts.ClippedOutputs.Count = 1, 3000), "Not listed.")
+        CollectionAssert.AreEqual({"Loud A", "Loud B"}, mHosts.ClippedOutputs(0).ItemNames.ToArray())
+        Assert.AreEqual("'Loud A', 'Loud B'", mHosts.ClippedOutputs(0).ItemText)
     End Sub
 
 #End Region

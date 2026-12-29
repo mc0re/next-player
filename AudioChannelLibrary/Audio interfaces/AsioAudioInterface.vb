@@ -1,4 +1,5 @@
-﻿Imports System.ComponentModel
+﻿Imports System.Collections.Concurrent
+Imports System.ComponentModel
 Imports System.Reflection
 Imports System.Threading
 Imports System.Windows
@@ -26,23 +27,31 @@ Public Class AsioAudioInterface
     End Property
 
 
-    ''' <remarks>Not while a device host holds the driver: the control panel may change its rate or buffers.</remarks>
     Private Function OpenAsioControlCommandCanExecute(obj As Object) As Boolean
-        Return Not String.IsNullOrEmpty(DriverName) AndAlso Not IsDeviceInUse
+        Return Not String.IsNullOrEmpty(DriverName)
     End Function
 
 
-    ''' <remarks>The driver is released when the control panel returns: ASIO drivers allow one user at a time.</remarks>
+    ''' <remarks>
+    ''' While a device host holds the driver, the panel opens on the running driver, on the host's thread. Otherwise the
+    ''' driver is loaded for the panel and released when the panel returns: ASIO drivers allow one user at a time.
+    ''' </remarks>
     Private Sub OpenAsioControlCommandExecuted(param As Object)
+        Dim hosts = InterfaceMapper.GetImplementation(Of IOutputDeviceHosts)(True)
+        If hosts IsNot Nothing AndAlso hosts.ShowControlPanel(Me) Then Return
+
         Try
             Using asioDrv As New AsioOut(DriverName)
                 asioDrv.ShowControlPanel()
+                sDriverRates(DriverName) = GetDriverSampleRate(asioDrv)
             End Using
 
         Catch ex As Exception
             InterfaceMapper.GetImplementation(Of IMessageLog).LogAudioError(
                 "Cannot open control panel for '{0}': {1}", DriverName, ex.Message)
         End Try
+
+        UpdateDeviceSampleRate()
     End Sub
 
 
@@ -76,6 +85,16 @@ Public Class AsioAudioInterface
             Channels = info.Channels
         End If
     End Sub
+
+#End Region
+
+
+#Region " Fields "
+
+    ''' <summary>
+    ''' The rate each driver ran at when the player last loaded it (listing, control panel, device host), by name.
+    ''' </summary>
+    Private Shared ReadOnly sDriverRates As New ConcurrentDictionary(Of String, Integer)()
 
 #End Region
 
@@ -186,28 +205,38 @@ Public Class AsioAudioInterface
     ''' </remarks>
     Public Overrides Function GetHostFormat(player As IWavePlayer) As WaveFormat
         Dim asio = CType(player, AsioOut)
+        Dim rate = GetDriverSampleRate(asio)
+        sDriverRates(DriverName) = rate
 
-        Return WaveFormat.CreateIeeeFloatWaveFormat(GetDriverSampleRate(asio), asio.DriverOutputChannelCount)
+        Return WaveFormat.CreateIeeeFloatWaveFormat(rate, asio.DriverOutputChannelCount)
+    End Function
+
+
+    ''' <remarks>
+    ''' Runs on the device host's thread, which loaded the driver. The driver may change its rate or buffers there; the
+    ''' host opens it again when it asks for a reset or runs at another rate.
+    ''' </remarks>
+    Public Overrides Sub ShowControlPanel(player As IWavePlayer)
+        CType(player, AsioOut).ShowControlPanel()
+    End Sub
+
+
+    ''' <summary>
+    ''' The rate the driver ran at when the player last loaded it (listing, control panel, device host); 0 when it was
+    ''' never loaded.
+    ''' </summary>
+    ''' <remarks>Loads no driver: a loaded ASIO driver is taken from other programs.</remarks>
+    Public Overrides Function ReadDeviceSampleRate() As Integer
+        Dim rate As Integer
+        If String.IsNullOrEmpty(DriverName) OrElse Not sDriverRates.TryGetValue(DriverName, rate) Then Return 0
+
+        Return rate
     End Function
 
 #End Region
 
 
 #Region " Utility "
-
-    ''' <summary>
-    ''' The control panel button follows the device host.
-    ''' </summary>
-    ''' <remarks>Any thread: the command is re-queried on the UI thread.</remarks>
-    Protected Overrides Sub OnDeviceInUseChanged()
-        Dim dispatcher = Application.Current?.Dispatcher
-
-        If dispatcher Is Nothing Then
-            mOpenAsioControlCommand.RaiseCanExecuteChanged()
-        Else
-            dispatcher.BeginInvoke(New Action(AddressOf mOpenAsioControlCommand.RaiseCanExecuteChanged))
-        End If
-    End Sub
 
 
     ''' <summary>
@@ -282,6 +311,7 @@ Public Class AsioAudioInterface
                         .DriverName = drvName,
                         .Channels = asioDriver.DriverOutputChannelCount
                     })
+                    sDriverRates(drvName) = GetDriverSampleRate(asioDriver)
                 End Using
 
             Catch ex As Exception

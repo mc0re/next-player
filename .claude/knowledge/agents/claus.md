@@ -746,6 +746,27 @@
   AudioChannelLibrary, Common, PlayerTests, AudioPlayerLibrary, NAudio.Core, NAudio.Asio, NextPlayer.exe and the
   netstandard facade; exe config = `<startup>` + the `<runtime>` of `NextPlayer.exe.config`. Lambdas given to
   `OutputDeviceHosts` get `ex` Nothing for notes.
+- NAudio 2.4 `AsioDriverExt.AsioMessageCallBack` (IL): a driver's query `kAsioSelectorSupported(kAsioResetRequest)`
+  fires `ResetRequestCallback` (= `DriverResetRequest`) and answers 0 = not supported; a real `kAsioResetRequest`
+  fires it and answers 1; `sampleRateDidChange` only stores the rate (no event). So the "reset 0.2 s after a start" is
+  that query, and a driver may change its rate without any event: an ASIO host polls `GetHostFormat` every second.
+  `AsioOut.ShowControlPanel` = `driver.ControlPanel()`, no state check.
+- Device host rules since the follow-ups: inputs leave their own mix (`DeviceInput.Mixer`, `RemoveInput` returns
+  whether this call took it out; `Ended` is raised only by the one that did). A reopen at another format replaces the
+  mixer (old inputs end with "The output device changed to N Hz ..."); `Attach` refuses an input made for another
+  format. Reopen/close while the control panel call is on the host's stack are deferred (a modal panel pumps the host
+  dispatcher: simulate with a `DispatcherFrame` pushed inside `TestFailingOutputInterface.ControlPanelAction`).
+- `OutputLevelMeter.IsClipped` is time-based (`ClipHoldMilliseconds` 1500, `IsClippedAt(Stopwatch timestamp)` for
+  tests); the once-per-show message and `ClippedOutputs` use `ClippedSamples > 0`. The meter keeps the input array of
+  the last clipping read; `GetClipSourceNames` (timer thread) gives the names.
+- `NextPlayer\bin\Debug` locked by the user's own player: build and test in a detached scratch worktree with the
+  working tree's changed files copied in (`git worktree add --detach`, `packages` junction, `MSBuild -t:restore`, then
+  the worktree's own `player.ps1 build` / `test`); remove the junction (`cmd /c rmdir`) before `git worktree remove`.
+- Any `Shared` access to `AppConfiguration` in a test runs its static initializer, which fails outside the app
+  (`TypeInitializationException` in `LoadSettings`): test settings through `MySettings` attributes instead.
+- The "Cache size" of the message list = file cache + waveform samples + figures; the file cache is filled only as a
+  side effect (waveform computing, duration measuring, playing). `PlaylistCaches.Clear` empties all of them together
+  on New and on a successful Load.
 
 ## Audio configuration (environments, channels, links)
 

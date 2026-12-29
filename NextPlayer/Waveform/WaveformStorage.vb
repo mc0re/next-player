@@ -88,16 +88,26 @@ Public Class WaveformStorage
         }
 
         SampleCache.AddOrUpdate(fileName, item, Function(fname, cacheItem) item)
-
-        Dim sz = (
-            From s In SampleCache.Values
-            Let sl = CType(Nothing, ICollection(Of Single))
-            Where s.Samples.TryGetTarget(sl)
-            Select sl
-            ).Sum(Function(s) If(s Is Nothing, 0, s.Count * 4))
-
-        InterfaceMapper.GetImplementation(Of IMessageLog)().LogSampleCacheInfo(sz)
+        InterfaceMapper.GetImplementation(Of IMessageLog)().LogSampleCacheInfo(GetSampleCacheSize())
     End Sub
+
+
+    ''' <summary>
+    ''' The bytes of the samples the cache still holds (the collector may have taken some).
+    ''' </summary>
+    Private Shared Function GetSampleCacheSize() As Integer
+        Dim size = 0
+
+        For Each cached In SampleCache.Values
+            Dim samples As ICollection(Of Single) = Nothing
+
+            If cached.Samples.TryGetTarget(samples) Then
+                size += samples.Count * 4
+            End If
+        Next
+
+        Return size
+    End Function
 
 #End Region
 
@@ -172,6 +182,21 @@ Public Class WaveformStorage
     ''' </summary>
     Public Shared Sub ForceUpdate(filename As String, disp As Dispatcher)
         disp.BeginInvoke(Sub() RaiseEvent GeometryUpdated(filename))
+    End Sub
+
+#End Region
+
+
+#Region " Clear API "
+
+    ''' <summary>
+    ''' Forget the samples and the figures of all files: the next request computes them again from the file.
+    ''' </summary>
+    ''' <remarks>UI thread. A computation already queued or running stores its result afterwards.</remarks>
+    Public Shared Sub ClearCache()
+        SampleCache.Clear()
+        InterfaceMapper.GetImplementation(Of IMessageLog)().LogSampleCacheInfo(0)
+        GeometryCache.Clear()
     End Sub
 
 #End Region

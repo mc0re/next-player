@@ -1,4 +1,5 @@
 ﻿Imports System.Threading
+Imports System.Windows.Threading
 Imports AudioChannelLibrary
 Imports Common
 Imports NextPlayer
@@ -458,6 +459,43 @@ Public Class OutputDeviceHostTest
 
 
     <TestMethod>
+    Public Sub OutputDeviceHosts_Clipping_ClippedOutputsLatchedForShow()
+        CreateDevice()
+        mHosts.IsShowRunning = True
+        Dim changes = 0
+
+        AddHandler mHosts.PropertyChanged,
+            Sub(s, a)
+                If a.PropertyName = NameOf(OutputDeviceHosts.ClippedOutputs) Then
+                    Interlocked.Increment(changes)
+                End If
+            End Sub
+
+        mStorage.Physical(0).LevelMeter.AddClipped(5)
+
+        Assert.IsTrue(SpinWait.SpinUntil(Function() mHosts.ClippedOutputs.Count = 1, 3000), "Not listed.")
+        Assert.AreSame(mStorage.Physical(0), mHosts.ClippedOutputs(0).Output)
+        Assert.AreEqual(0, mHosts.ClippedOutputs(0).ItemNames.Count)
+
+        mStorage.Physical(0).LevelMeter.AddClipped(5)
+        mStorage.Physical(1).LevelMeter.AddClipped(5)
+
+        Assert.IsTrue(SpinWait.SpinUntil(Function() mHosts.ClippedOutputs.Count = 2, 3000), "The second is not listed.")
+
+        Thread.Sleep(700)
+
+        Assert.AreEqual(2, mHosts.ClippedOutputs.Count)
+        Assert.AreSame(mStorage.Physical(1), mHosts.ClippedOutputs(1).Output)
+
+        Dim before = Volatile.Read(changes)
+        mHosts.IsShowRunning = False
+
+        Assert.AreEqual(0, mHosts.ClippedOutputs.Count)
+        Assert.AreEqual(before + 1, Volatile.Read(changes))
+    End Sub
+
+
+    <TestMethod>
     Public Sub AudioPhysicalChannel_HostedTestTone_FollowsVolumeAndCloses()
         Dim outputs = CreateDevice()
 
@@ -552,10 +590,117 @@ Public Class OutputDeviceHostTest
         pl.Dispose()
     End Sub
 
+
+    <TestMethod>
+    Public Sub OutputDeviceHost_ResetAtNewRate_NewMixFilesEnd()
+        Dim outputs = CreateDevice()
+        Dim events As PlayerEvents = Nothing
+        Dim pl = OpenAndPlay(events)
+
+        ReadUntil(outputs(0), Function(s) LastFrame(s, 1) <> 0F)
+
+        Dim host = mHosts.Acquire(mStorage.Physical(0))
+        Dim oldMixer = host.Mixer
+        outputs(0).HostSampleRate = 48000
+
+        host.RequestReset()
+
+        Assert.IsTrue(SpinWait.SpinUntil(Function() outputs(0).Players.Count = 2, 5000), "The device was not opened again.")
+        Assert.IsTrue(events.Ended.WaitOne(5000), "The file did not end.")
+        StringAssert.Contains(events.EndError, "48000 Hz")
+        Assert.IsTrue(host.IsOpen)
+        Assert.AreNotSame(oldMixer, host.Mixer)
+        Assert.AreEqual(48000, host.WaveFormat.SampleRate)
+        Assert.AreSame(host.Mixer, outputs(0).Players(1).Provider)
+        Assert.IsTrue(outputs(0).Players(1).IsPlaying)
+        Assert.IsTrue(
+            SpinWait.SpinUntil(Function() outputs(0).DeviceSampleRate = 48000 AndAlso outputs(1).DeviceSampleRate = 48000, 5000),
+            "The outputs do not know the new rate.")
+        Assert.AreEqual(0, mLog.AudioErrors.Where(Function(m) m.Contains("stopped")).Count())
+
+        Dim events2 As PlayerEvents = Nothing
+        Dim pl2 = OpenAndPlay(events2)
+        Dim isSounding = False
+
+        For reads = 1 To 50
+            isSounding = LastFrame(ReadDevice(outputs(0).Players(1), 441), 1) <> 0F
+            If isSounding Then Exit For
+
+            Thread.Sleep(1)
+        Next
+
+        Assert.IsTrue(isSounding, "Nothing sounds on the new mix.")
+
+        mHosts.Release(host)
+        pl.Dispose()
+        pl2.Dispose()
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputDeviceHost_ExclusiveDriverRateChanged_ReopenedWithoutReset()
+        Dim outputs = CreateDevice()
+        outputs(0).IsExclusive = True
+        outputs(1).IsExclusive = True
+        Dim events As PlayerEvents = Nothing
+        Dim pl = OpenAndPlay(events)
+
+        ReadUntil(outputs(0), Function(s) LastFrame(s, 1) <> 0F)
+
+        outputs(0).HostSampleRate = 48000
+
+        Assert.IsTrue(SpinWait.SpinUntil(Function() outputs(0).Players.Count = 2, 5000), "The device was not opened again.")
+        Assert.IsTrue(events.Ended.WaitOne(5000), "The file did not end.")
+        StringAssert.Contains(events.EndError, "48000 Hz")
+        Assert.AreEqual(48000, outputs(0).Players(1).Provider.WaveFormat.SampleRate)
+
+        pl.Dispose()
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputDeviceHost_ResetDuringControlPanel_ReopenedAfterIt()
+        Dim outputs = CreateDevice()
+        outputs(0).IsExclusive = True
+        outputs(1).IsExclusive = True
+        mHosts.IsShowRunning = True
+
+        Assert.IsTrue(
+            SpinWait.SpinUntil(Function() outputs(0).Players.Count = 1 AndAlso outputs(0).Players(0).IsPlaying, 5000),
+            "The device does not play.")
+
+        Dim host = mHosts.Acquire(mStorage.Physical(0))
+        Dim playersInPanel = -1
+
+        outputs(0).ControlPanelAction =
+            Sub()
+                host.RequestReset()
+                PumpPending()
+                playersInPanel = outputs(0).Players.Count
+            End Sub
+
+        Assert.IsTrue(mHosts.ShowControlPanel(outputs(0)))
+        Assert.IsTrue(SpinWait.SpinUntil(Function() outputs(0).Players.Count = 2, 5000), "The device was not opened again.")
+        Assert.AreEqual(1, playersInPanel)
+        Assert.IsTrue(host.IsOpen)
+
+        mHosts.Release(host)
+    End Sub
+
 #End Region
 
 
 #Region " Utility "
+
+    ''' <summary>
+    ''' Run the work queued on this thread, as the message loop of a modal dialog would.
+    ''' </summary>
+    Private Shared Sub PumpPending()
+        Dim frame As New DispatcherFrame()
+        Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background, New Action(Sub() frame.Continue = False))
+        Dispatcher.PushFrame(frame)
+    End Sub
+
 
     Private Function CountStoppedMessages() As Integer
         SyncLock mLog.AudioErrors

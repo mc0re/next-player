@@ -471,6 +471,18 @@ Partial Friend NotInheritable Class MySettings
             Me("ResamplingQuality") = value
         End Set
     End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("1500")>  _
+    Public Property ShowStartWaitMilliseconds() As Integer
+        Get
+            Return CType(Me("ShowStartWaitMilliseconds"),Integer)
+        End Get
+        Set
+            Me("ShowStartWaitMilliseconds") = value
+        End Set
+    End Property
 End Class
 
 Namespace My

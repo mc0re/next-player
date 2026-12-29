@@ -752,7 +752,10 @@ Public NotInheritable Class NAudioPlayer
             Return
         End Try
 
-        Dim input As New DeviceInput(host.WaveFormat, Path.GetFileName(mFileName)) With {.IsReporting = mIsMessageListUsed}
+        ' The playlist item for messages; the voice feedback by what it is
+        Dim inputName = If(Not mIsMessageListUsed, "Voice feedback",
+                           If(String.IsNullOrEmpty(mPlaybackInfo?.ActionName), Path.GetFileName(mFileName), mPlaybackInfo.ActionName))
+        Dim input As New DeviceInput(host.WaveFormat, inputName) With {.IsReporting = mIsMessageListUsed}
         Dim infos As New List(Of AudioPlayerInfo)()
 
         Try

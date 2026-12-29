@@ -287,7 +287,7 @@ Public NotInheritable Class DeviceMixer
             For idx = 0 To meters.Meters.Length - 1
                 Dim channel = meters.Channels(idx)
                 meters.Meters(idx).Add(mPeaks(channel), mSumsOfSquares(channel), frames)
-                meters.Meters(idx).AddClipped(mClipped(channel))
+                meters.Meters(idx).AddClipped(mClipped(channel), inputs)
             Next
 
             ' A read of a part of a frame cannot happen with whole-frame buffers; it is silence

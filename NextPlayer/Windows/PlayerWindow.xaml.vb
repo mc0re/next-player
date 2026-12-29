@@ -868,14 +868,13 @@ Class PlayerWindow
 
     ''' <summary>
     ''' Load the given playlist; an empty one counts as loaded. The open playlist is replaced only when the file was
-    ''' read.
+    ''' read. The caches of the open playlist are emptied only when the file was read.
     ''' </summary>
     ''' <param name="fileName">
     ''' File name to load. If loaded, the name is written into the configuration file and the recent playlists.
     ''' </param>
     ''' <returns>False if the file is missing or cannot be read; the open playlist then stays.</returns>
     Private Function LoadPlaylist(fileName As String) As Boolean
-        FileCache.Instance.Clear()
         MessageLog.ClearLog("Loading " & fileName, "Loading playlist")
 
         Dim loaded = PlayerActionCollection.LoadFromFile(fileName)
@@ -887,6 +886,7 @@ Class PlayerWindow
             Return False
         End If
 
+        PlaylistCaches.Clear()
         ActionList = loaded
         ResetPlayer()
         IsListModified = False
@@ -1868,7 +1868,7 @@ Class PlayerWindow
 
         ActionList = New PlayerActionCollection()
         AppConfiguration.Instance.LastPlaylistFile = String.Empty
-        FileCache.Instance.Clear()
+        PlaylistCaches.Clear()
         ResetPlayer()
         IsListModified = False
     End Sub

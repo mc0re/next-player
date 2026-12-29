@@ -1,4 +1,5 @@
-﻿Imports System.Xml.Serialization
+﻿Imports System.Threading
+Imports System.Xml.Serialization
 Imports Common
 Imports NAudio.Wave
 
@@ -61,7 +62,40 @@ Public MustInherit Class AudioOutputInterfaceBase
 
         mIsDeviceInUse = value
         RaisePropertyChanged(Function() IsDeviceInUse)
-        OnDeviceInUseChanged()
+    End Sub
+
+#End Region
+
+
+#Region " DeviceSampleRate read-only notifying property "
+
+    Private mDeviceSampleRate As Integer
+
+
+    ''' <summary>
+    ''' The sample rate the output's device runs at (Hz): the open stream's, else the rate it would be opened at; 0 when
+    ''' it is not known or the device is missing.
+    ''' </summary>
+    ''' <remarks>
+    ''' Not saved. Set when a device host opens the device, or opens it again at another rate (host's thread), and by
+    ''' <see cref="UpdateDeviceSampleRate"/> while no host holds it.
+    ''' </remarks>
+    <XmlIgnore>
+    Public ReadOnly Property DeviceSampleRate As Integer
+        Get
+            Return Volatile.Read(mDeviceSampleRate)
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' Tell the output the rate its device runs at.
+    ''' </summary>
+    ''' <remarks>Any thread.</remarks>
+    Friend Sub SetDeviceSampleRate(value As Integer)
+        If Interlocked.Exchange(mDeviceSampleRate, value) = value Then Return
+
+        RaisePropertyChanged(Function() DeviceSampleRate)
     End Sub
 
 #End Region
@@ -157,20 +191,52 @@ Public MustInherit Class AudioOutputInterfaceBase
 
         Return New WaveFormatExtensible(sampleRate, 32, channels, channelMask)
     End Function
+
+
+    ''' <summary>
+    ''' Open the control panel of the driver that plays the device (<paramref name="player"/>, from
+    ''' <see cref="CreatePlayer"/>); nothing for outputs that have none.
+    ''' </summary>
+    ''' <remarks>Runs on the thread that created the player: a device host's.</remarks>
+    Public Overridable Sub ShowControlPanel(player As IWavePlayer)
+    End Sub
 #Enable Warning BC40027, BC40028 ' Return and parameter types are not CLS-compliant
+
+
+    ''' <summary>
+    ''' The rate the device would be opened at, found without opening a stream: the mix format of the output's Windows
+    ''' endpoint.
+    ''' </summary>
+    ''' <returns>0 when the endpoint is not known (a missing device, test outputs)</returns>
+    ''' <remarks>Any thread; asks Windows each time.</remarks>
+    Public Overridable Function ReadDeviceSampleRate() As Integer
+        Dim endpointId As String
+
+        Try
+            endpointId = FindEndpointId()
+        Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
+            Return 0
+        End Try
+
+        Return If(EndpointLookup.GetMixFormat(endpointId)?.SampleRate, 0)
+    End Function
+
+
+    ''' <summary>
+    ''' Read <see cref="DeviceSampleRate"/> again (<see cref="ReadDeviceSampleRate"/>), unless a device host holds the
+    ''' device: then the open stream's rate stands.
+    ''' </summary>
+    ''' <remarks>Any thread but the audio thread; asks Windows.</remarks>
+    Public Sub UpdateDeviceSampleRate()
+        If IsDeviceInUse Then Return
+
+        SetDeviceSampleRate(ReadDeviceSampleRate())
+    End Sub
 
 #End Region
 
 
 #Region " Utility "
-
-    ''' <summary>
-    ''' The device came into use by a device host, or was released (<see cref="IsDeviceInUse"/>).
-    ''' </summary>
-    ''' <remarks>Any thread.</remarks>
-    Protected Overridable Sub OnDeviceInUseChanged()
-    End Sub
-
 
     ''' <summary>
     ''' The number of channels Windows mixes the endpoint in.

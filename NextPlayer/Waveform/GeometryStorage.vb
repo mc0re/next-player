@@ -70,6 +70,16 @@ Public Class GeometryStorage
         Return item
     End Function
 
+
+    ''' <summary>
+    ''' Forget all figures.
+    ''' </summary>
+    ''' <remarks>Reports the size (0).</remarks>
+    Public Sub Clear()
+        mStorage.Clear()
+        InterfaceMapper.GetImplementation(Of IMessageLog)().LogFigureCacheInfo(0)
+    End Sub
+
 #End Region
 
 End Class

@@ -393,6 +393,34 @@ Public Class AppConfiguration
 #End Region
 
 
+#Region " ShowStartWaitMilliseconds dependency property "
+
+    Public Shared ReadOnly ShowStartWaitMillisecondsProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(ShowStartWaitMilliseconds), GetType(Integer), GetType(AppConfiguration),
+        New PropertyMetadata(OutputDeviceHosts.DefaultShowStartWaitMilliseconds, AddressOf ShowStartWaitMillisecondsChanged))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("The longest the first sound of a show waits for the other output devices to open [ms]; 0: only for its own")>
+    Public Property ShowStartWaitMilliseconds As Integer
+        Get
+            Return CInt(GetValue(ShowStartWaitMillisecondsProperty))
+        End Get
+        Set(value As Integer)
+            SetValue(ShowStartWaitMillisecondsProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub ShowStartWaitMillisecondsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        OutputDeviceHosts.ShowStartWait = CInt(args.NewValue)
+        this.SaveIfNeeded(Function() this.ShowStartWaitMilliseconds)
+    End Sub
+
+#End Region
+
+
 #Region " Output device properties "
 
     ''' <summary>
@@ -975,6 +1003,7 @@ Public Class AppConfiguration
             StopFadeMilliseconds = .StopFadeMilliseconds
             KeepOutputsAwake = .KeepOutputsAwake
             ResamplingQuality = .ResamplingQuality
+            ShowStartWaitMilliseconds = .ShowStartWaitMilliseconds
             RecentPlaylistCount = .RecentPlaylistCount
 
             VoiceCommands.CopyFrom(.VoiceCommands)
@@ -1035,6 +1064,7 @@ Public Class AppConfiguration
             .StopFadeMilliseconds = StopFadeMilliseconds
             .KeepOutputsAwake = KeepOutputsAwake
             .ResamplingQuality = ResamplingQuality
+            .ShowStartWaitMilliseconds = ShowStartWaitMilliseconds
             .RecentPlaylistCount = RecentPlaylistCount
             .VoiceCommands = VoiceCommands
         End With

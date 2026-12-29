@@ -157,6 +157,7 @@
     <Compile Include="Audio interfaces\AsioAudioInterface.vb" />
     <Compile Include="Audio interfaces\AsioInterfaceInfo.vb" />
     <Compile Include="Audio interfaces\AudioChangedListener.vb" />
+    <Compile Include="Audio interfaces\AudioFileFormat.vb" />
     <Compile Include="Audio interfaces\AudioOutputInterfaceBase.vb" />
     <Compile Include="Audio interfaces\DirectSoundAudioInterface.vb" />
     <Compile Include="Audio interfaces\DirectSoundInterfaceInfo.vb" />
@@ -191,6 +192,7 @@
     <Compile Include="Sample providers\DeviceMixer.vb" />
     <Compile Include="Sample providers\ResamplingQualities.vb" />
     <Compile Include="Sample providers\SincResampler.vb" />
+    <Compile Include="Output hosts\ClippedOutput.vb" />
     <Compile Include="Output hosts\IOutputDeviceHosts.vb" />
     <Compile Include="Output hosts\OutputDeviceHost.vb" />
     <Compile Include="Output hosts\OutputDeviceHosts.vb" />

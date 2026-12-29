@@ -78,6 +78,25 @@ Public Class AudioSettingsTest
 
 
     <TestMethod>
+    Public Sub ShowStartWaitSetting_Default_1500()
+        Dim pi = GetSettingProperty(NameOf(AppConfiguration.ShowStartWaitMilliseconds))
+
+        Assert.IsNotNull(pi)
+        Assert.IsNotNull(pi.GetCustomAttribute(Of UserScopedSettingAttribute)())
+        Assert.AreEqual(GetType(Integer), pi.PropertyType)
+
+        Dim text = pi.GetCustomAttribute(Of DefaultSettingValueAttribute)().Value
+        Dim loaded As New SettingsPropertyValue(CreateSettingsProperty("ShowStartWaitMilliseconds", GetType(Integer))) With {
+            .SerializedValue = text
+        }
+
+        Assert.AreEqual("1500", text)
+        Assert.AreEqual(1500, CInt(loaded.PropertyValue))
+        Assert.AreEqual(OutputDeviceHosts.DefaultShowStartWaitMilliseconds, CInt(loaded.PropertyValue))
+    End Sub
+
+
+    <TestMethod>
     Public Sub KeepOutputsAwakeSetting_Default_False()
         Dim pi = GetSettingProperty(NameOf(AppConfiguration.KeepOutputsAwake))
 

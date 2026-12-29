@@ -1,4 +1,5 @@
 ﻿Imports System.IO
+Imports System.Threading
 Imports AudioChannelLibrary
 Imports NAudio.Wave
 
@@ -37,7 +38,35 @@ Public Class TestInputStreamProvider
 #End Region
 
 
+#Region " Properties "
+
+	''' <summary>
+	''' The rate <see cref="ReadFormat"/> tells (the streams themselves are always 44.1 kHz).
+	''' </summary>
+	Public Property SampleRate As Integer = 44100
+
+
+	''' <summary>
+	''' How long <see cref="ReadFormat"/> takes (ms).
+	''' </summary>
+	Public Property ReadFormatDelayMilliseconds As Integer
+
+#End Region
+
+
 #Region " API "
+
+	''' <returns>Nothing when the provider throws for streams</returns>
+	Public Function ReadFormat(fileName As String) As AudioFileFormat Implements IInputStreamProvider.ReadFormat
+		If ReadFormatDelayMilliseconds > 0 Then
+			Thread.Sleep(ReadFormatDelayMilliseconds)
+		End If
+
+		If mChannels = 0 Then Return Nothing
+
+		Return New AudioFileFormat(SampleRate, mChannels)
+	End Function
+
 
 	Public Function CreateStream(fileName As String) As WaveStream Implements IInputStreamProvider.CreateStream
 		If mChannels = 0 Then

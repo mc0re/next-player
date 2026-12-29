@@ -107,5 +107,8 @@
     <Setting Name="ResamplingQuality" Type="AudioChannelLibrary.ResamplingQualities" Scope="User">
       <Value Profile="(Default)">High</Value>
     </Setting>
+    <Setting Name="ShowStartWaitMilliseconds" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">1500</Value>
+    </Setting>
   </Settings>
 </SettingsFile>

@@ -553,32 +553,48 @@ Public Class PlayerActionFile
     ''' <remarks>
     ''' As the volume chain (<see cref="SetEffectiveVolume"/>): composed here from the own position through the
     ''' playing panning effects of the file's mode in list order, effectuated when the last of them reports or one that
-    ''' no longer plays reports. Without a playing effect the file returns to its own position. A value from an effect
-    ''' outside the chain is taken as it is. Runs on the tick's thread, or on the UI thread when an effect starts or stops.
+    ''' is not in the chain reports (a stop, another mode, no longer the file's effect). Without a playing effect the
+    ''' file returns to its own position. A value from another kind of effect is taken as it is. Runs on the tick's
+    ''' thread, or on the UI thread when an effect starts, stops or changes its mode.
     ''' </remarks>
     Public Sub SetEffectivePosition(sender As ISoundAutomation, position As SoundPosition?) Implements ISoundProducer.SetEffectivePosition
-        Dim members = Effects.ToList().
-                      OfType(Of PlayerActionPanningAutomation)().
-                      Where(Function(ef) Nullable.Equals(Of PositionAutomationModes)(ef.PositionMode, PositionMode)).
-                      ToList()
-        Dim chain = members.Where(Function(ef) ef.IsPlaying).ToList()
+        Dim chain = GetPanningChain()
 
-        If sender IsNot Nothing AndAlso members.Any(Function(ef) ef Is sender) Then
+        If TypeOf sender Is PlayerActionPanningAutomation Then
             ' A playing effect that is not the last one waits for it
             If chain.Any(Function(ef) ef Is sender) AndAlso chain.Last() IsNot sender Then Return
 
-            Dim own = OwnPosition
-            position = Nothing
-
-            If chain.Any() Then
-                position = chain.Aggregate(own, Function(previous, ef) ef.ChainPosition(previous, own))
-            End If
+            position = ComposePosition(chain)
         End If
 
         mEffectivePosition = position
         SetEffectivePlayerParameters(sender IsNot Nothing)
         RaisePropertyChanged(Function() EffectivePosition)
     End Sub
+
+
+    ''' <summary>
+    ''' The playing panning effects of the file's mode, in list order.
+    ''' </summary>
+    Private Function GetPanningChain() As List(Of PlayerActionPanningAutomation)
+        Return Effects.ToList().
+               OfType(Of PlayerActionPanningAutomation)().
+               Where(Function(ef) ef.IsPlaying AndAlso
+                                  Nullable.Equals(Of PositionAutomationModes)(ef.PositionMode, PositionMode)).
+               ToList()
+    End Function
+
+
+    ''' <summary>
+    ''' The position the chain makes of the own position; Nothing (the own position) without a playing effect.
+    ''' </summary>
+    Private Function ComposePosition(chain As List(Of PlayerActionPanningAutomation)) As SoundPosition?
+        If Not chain.Any() Then Return Nothing
+
+        Dim own = OwnPosition
+
+        Return chain.Aggregate(own, Function(previous, ef) ef.ChainPosition(previous, own))
+    End Function
 
 #End Region
 
@@ -590,7 +606,8 @@ Public Class PlayerActionFile
 
     ''' <remarks>
     ''' Set replaces the list as a whole: the playback worker, which reads it in a tick, sees the old list or the new
-    ''' one, never one cleared and half refilled.
+    ''' one, never one cleared and half refilled. A panning effect that leaves the list no longer moves the file: the
+    ''' position is composed again from the effects that stay.
     ''' </remarks>
     <XmlIgnore()>
     Public Property Effects As IList(Of ISoundAutomation) Implements ISoundProducer.Effects
@@ -598,7 +615,16 @@ Public Class PlayerActionFile
             Return mEffects
         End Get
         Set(value As IList(Of ISoundAutomation))
+            Dim previous = mEffects.ToList()
             mEffects = New ObservableCollection(Of ISoundAutomation)(If(value, New List(Of ISoundAutomation)()))
+
+            Dim leaving = previous.OfType(Of PlayerActionPanningAutomation)().
+                          FirstOrDefault(Function(ef) Not mEffects.Any(Function(kept) kept Is ef))
+
+            If mEffectivePosition.HasValue AndAlso leaving IsNot Nothing Then
+                SetEffectivePosition(leaving, Nothing)
+            End If
+
             RaisePropertyChanged(Function() Effects)
         End Set
     End Property
@@ -1177,12 +1203,13 @@ Public Class PlayerActionFile
 
             Select Case SoundPositionMode
                 Case SoundPositionModes.FixedToChannels
-                    ' The output still applies the panning value to the speaker positions: centre it
+                    ' The output ignores the balance in this mode
                     .Panning = 0
                     .PanningModel = PanningModels.Fixed
 
                 Case SoundPositionModes.Panning
-                    .Panning = CSng(Math.Max(-1, Math.Min(1, position.X)))
+                    ' NaN (only from a hand-edited file) plays at the centre
+                    .Panning = If(Double.IsNaN(position.X), 0, CSng(Math.Max(-1, Math.Min(1, position.X))))
                     .PanningModel = PanningModels.ConstantPower
 
                 Case SoundPositionModes.Coordinates

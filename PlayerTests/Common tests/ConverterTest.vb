@@ -487,7 +487,7 @@ Public Class ConverterTest
     <DataRow(1, 2, "Send the right channel of stereo files to this output")>
     <DataRow(2, 6, "Send channel 3 of 6-channel files to this output")>
     Public Sub MappingChannelToolTipConverter_Channel_Ok(channelIdx As Integer, channelCount As Integer, expected As String)
-        Dim mapping As New AudioChannelLinkMapping(channelCount, 0, 1)
+        Dim mapping As New AudioChannelLinkMapping(channelCount, 0)
         Dim target As New MappingChannelToolTipConverter()
 
         Dim actual = target.Convert(New Object() {mapping.MappingList(channelIdx), mapping}, GetType(Object), Nothing, CultureInfo.InvariantCulture)
@@ -498,7 +498,7 @@ Public Class ConverterTest
 
     <TestMethod(), TestCategory("Converters")>
     Public Sub MappingChannelToolTipConverter_MissingValue_NoToolTip()
-        Dim mapping As New AudioChannelLinkMapping(2, 0, 1)
+        Dim mapping As New AudioChannelLinkMapping(2, 0)
         Dim target As New MappingChannelToolTipConverter()
 
         Assert.IsNull(target.Convert(New Object() {DependencyProperty.UnsetValue, mapping}, GetType(Object), Nothing, CultureInfo.InvariantCulture))

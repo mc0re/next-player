@@ -423,6 +423,7 @@
     <Compile Include="ActionCollectionTest.vb" />
     <Compile Include="Audio tests\DelayedBufferTest.vb" />
     <Compile Include="Audio tests\NAudioPlayerTest.vb" />
+    <Compile Include="Audio tests\LinkPanningLawTest.vb" />
     <Compile Include="Audio tests\LinkPanningMarksTest.vb" />
     <Compile Include="Audio tests\PanningCoefTests.vb" />
     <Compile Include="Audio tests\AudioChannelLinkMappingTests.vb" />

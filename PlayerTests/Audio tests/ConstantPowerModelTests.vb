@@ -170,7 +170,7 @@ Public Class ConstantPowerModelTests
     <TestCategory("NAudio player")>
     Public Sub PlayConstantPower_TripleTo1x1_PanningZero_Ok()
         TestPlayback(New PlayerSetupConstantPower(),
-                     "0.7:0:+++", 3, "1,0.8,0.3 x 1000", 1, "0.6249 x 1000")
+                     "0.7:0:+++", 3, "1,0.8,0.3 x 1000", 1, "0.851 x 1000")
     End Sub
 
 

@@ -1,5 +1,5 @@
-Status: 2026-12-29 OPEN. Rene reviewed the multi-channel mapping and panning code (as of `b88d8a5`); nothing is fixed.
-Next: the user's decisions below; the clipping part goes with `output-mixer.md`.
+Status: 2026-12-29 findings 2, 3, 4, 6, 7, 10, 11, 12, 13 fixed (user's decisions on questions 1, 2, 3, 5), tested.
+Next: finding 1 (clipping) with `output-mixer.md`; finding 5 is documented in the manual rework; findings 8 and 9 open.
 
 # Multi-channel mapping and panning: review findings
 
@@ -10,8 +10,8 @@ file's balance and mode, and the 3D position; nothing clips unnoticed.
 
 ## Known
 
-Proved by console harnesses on the real classes (`C:\Temp\next-player\multichannel-panning-review\round1\`: `Pan.cs`
-with `Pan.out`, `Fx.cs`, `Extra.cs`) unless marked "read". All long-standing behaviour.
+Rene's findings were proved by console harnesses on the real classes
+(`C:\Temp\next-player\multichannel-panning-review\round1\`: `Pan.cs` with `Pan.out`, `Fx.cs`, `Extra.cs`).
 
 ### The law as it is
 
@@ -19,44 +19,58 @@ Gain of file channel c on output o = file volume x link volume x output volume x
 
 - L, the link: the row of the file's channel count applies (a file with more channels than "Maximum number of inputs"
   gets every channel ticked with the mono row's balance). With T ticks the ticked channels sit evenly from -1 to +1 in
-  tick order; d = |channel place - balance| / 2. T = 1: 1.0. T = 2: sqrt(1 - d) (balance 0: 0.707 / 0.707; -1:
-  1 / 0). T >= 3: sqrt(1 - d) / (0.642 T): three ticks at balance 0 give 0.367 / 0.519 / 0.367, at -1 they give
-  0.519 / 0.367 / 0; total power -2.7 to -6.9 dB against two ticks; no end isolates a channel.
-- P, the output in 2D: the X of the linked outputs is scaled to -1..+1; with file balance b (fixed to channels: b = 0)
-  P = sqrt(1 - |b|/2) x sqrt(1 - |x - b|/2). Left / right at b = 0: 0.707 each; an output between them up to 1.0.
-- 3D: 1/sqrt(file channels) per ticked channel x the distance gain of the channel's point; the link balance is unused.
+  tick order; d_i = |place_i - balance| / 2; g_i = sqrt(1 - d_i) / sqrt(sum_j (1 - d_j)): constant power for any T
+  (`SoundPositionUtility.CalculatePanningCoefficients` / `NormalizeCoefficients`; constant volume would divide by the
+  sum, no link uses it). T = 1: 1. T = 2: sqrt(1 - d), the sum is always 1 (balance 0: 0.707 / 0.707). T = 3 at
+  balance 0: 0.5 / 0.707 / 0.5, at -1: 0.816 / 0.577 / 0; the ends still do not isolate a channel for T >= 3.
+- P, the output in 2D: the X of the outputs that play the file (link and output enabled, at least one tick for the
+  file's channel count) is scaled to -0.5..0.5 (`GetOutputPlace`, 0 when all X are equal); with file balance b
+  P = sqrt(1 - |b|/2) x sqrt(1 - |x - b/2|). Left / right at b = 0: 0.707 each; an output between them up to 1.0.
+  "Fixed to channels": P = 1 on every output (neither the balance nor the place counts; ticks, link balance and link
+  volume do).
+- 3D: 1/sqrt(channels ticked on the link) per ticked channel x the distance gain of the channel's point; the link
+  balance is unused.
+- A new link (a click in the link matrix, or the default environment) takes the balance of its output's place:
+  `GetOutputPanning` (= 2 x `GetOutputPlace`) over the enabled outputs of the enabled links of its logical channel,
+  itself included, for every mapping row it creates (`AudioChannelLink.DefaultPanning`, not saved, set by
+  `AudioEnvironmentStorage.PrepareLinks` for a link without mappings after the load). Existing links, and links loaded
+  without mappings, are not changed; nothing is recomputed when outputs move.
+
+Level changes for existing shows (power, uncorrelated channels): 3 ticks +2.7 to +3.9 dB, 4 ticks +3.9 to +5.2 dB,
+6 ticks +5.5 to +6.9 dB (the coherent sum of 6 ticks at balance 0 rises from 1.29 to 2.43: more clipping, finding 1);
+"fixed to channels" end outputs +3 dB; 3D links with one of two channels ticked +3 dB; 2D shows with a disabled
+output or an unticked link at an end of the X range: the other outputs spread over the full range.
 
 ### Findings
 
 1. Summed channels clip hard and silently: two ticks near balance 0 on an output with P = 1 (one output, a centre
-   output, outputs never placed) sum to 1.414; three or more ticks 1.25 to 1.31; 3D up to 1.71. The level bar reads
-   after the clamp (`VolumeProvider.vb:470`, `:551`, `:638`) and shows a clean "0 dB". "Set the volume to the maximum
-   before clipping" (`PlayerWindow.xaml.vb:1671-1677`) ignores the route.
-2. A link made by a click (balance 0, all ticked; `ChannelLinkCell.vb:212`) and an output added by hand (X 0;
-   `AudioOutputEditorControl.vb:195`) play stereo files as mono on every such output.
-3. "Fixed to channels" still applies the output's X factor (`PanningCoefficientGenerator.vb:50-51`): end outputs
-   0.707, a centre output 1.0. `PanningModels.vb:10` documents "1/N", which is neither.
-4. Three or more ticks: the level steps down (`GetMaxModelValue`, `SoundPositionUtility.vb:113`) and the ends do not
-   isolate a channel.
+   output, outputs never placed) sum to 1.414; more ticks up to 2.43 (6 at balance 0); 3D up to 1.71. The level bar
+   reads after the clamp (`VolumeProvider.vb:470`, `:551`, `:638`) and shows a clean "0 dB". Open, with the mixer.
+2. Fixed: a link made by a click takes its output's place (question 1). An output added by hand still gets X 0
+   (`AudioOutputEditorControl.vb:195`); a link to it then plays at the place of X 0 among the others.
+3. Fixed: "fixed to channels" no longer applies the output's X factor (`PanningCoefficientGenerator`); the
+   `PanningModels.Fixed` description says so.
+4. Fixed: constant power for any number of ticks; the ends still do not isolate a channel for three or more ticks.
 5. Files with three or more channels are a row from left to right in file order: in WAV 5.1 order the right channel
-   is louder on the left speaker; also the 3D spread (`PositionCoefficientGenerator.vb:63`).
-6. 3D uses 1/sqrt(file channels) whatever is ticked (`PositionCoefficientGeneratorFactory.vb:88`): one tick of a
-   stereo file is 3 dB down, and L-only / R-only links lose a channel near the other side.
-7. A file keeps the position of a panning effect that leaves its chain while playing (mode switched or target
-   removed): `PlayerActionPanningAutomation.vb:52-55`, `PlayerActionFile.vb:559-576`; the existing test uses a double.
-8. The test tone ignores volume changes while it plays (`AudioPhysicalChannel.vb:429-442`).
+   is louder on the left speaker; also the 3D spread (`PositionCoefficientGenerator.vb:63`). No surround files are
+   played at the moment; the row rule goes into the manual rework.
+6. Fixed: the 3D share counts the channels ticked on the link (`PositionCoefficientGeneratorFactory`).
+7. Fixed: a panning effect that leaves a file's chain while playing (mode switched, target removed) no longer holds
+   the file's position: the file composes its chain again (`PlayerActionFile.SetEffectivePosition`, `Effects` setter;
+   `PlayerActionPanningAutomation.PositionMode`). The same flaw of the volume chain is in the Backlog.
+8. The test tone ignores volume changes while it plays (`AudioPhysicalChannel.vb:429-442`). Open.
 9. Lowering "Maximum number of inputs" deletes the mappings above it at once (`AudioChannelLink.vb:117-122`, read).
-10. `GetMappingOrDefault` copies the list while the UI may change it (`AudioChannelLink.vb:235`): a file start can
-    fail in that moment.
-11. NaN passes the balance clamp and the sample clamp (`PlayerActionFile.vb:1185`, `TrimSample`): only from a
-    hand-edited file, but with a mixer it would poison a device channel.
-12. A disabled output or a link without ticks still stretches the 2D X range
-    (`PanningCoefficientGeneratorFactory.vb:30`).
-13. `GetMaxModelValue` for ConstantVolume and Angular is unreachable and wrong.
+   Open.
+10. Fixed: `GetMappingOrDefault` reads a snapshot of the mappings taken after every change on the UI thread.
+11. Fixed: a NaN balance plays at the centre (`PlayerActionFile.SetPlaybackInfo`), `TrimSample` turns NaN into 0.
+12. Fixed: a disabled output or a link without ticks no longer stretches the 2D X range.
+13. Fixed: `GetMaxModelValue` is gone (`NormalizeCoefficients`).
 
-Tests: unpinned are four or more ticks, three ticks off centre, a file above "Maximum number of inputs", any 2D gain
-with outputs at different X, fixed mode on placed outputs, the 3D share with partial ticks. `PanningCoefTests` pins a
-file-side model production never sets.
+Tests: `LinkPanningLawTest` (the law for 1, 2, 3, 4, 6 ticks at balance -1, 0, 0.3, +1; a file above "Maximum number
+of inputs"; NaN; the 2D range and fixed mode on outputs at different X; the 3D share), `AudioEnvironmentTest`
+(clicked links, default links of a three-channel device), `PanningEffectFileTest` (effects leaving the chain, NaN
+balance). `FixedModelTests` pins the ignored balance in fixed mode. `PanningCoefTests` still pins a file-side model
+production never sets.
 
 ### For the output mixer
 
@@ -64,14 +78,13 @@ The per-provider clamp must go for hosted outputs (or the mixer's count misses t
 `VolumeProvider.Read` clears beyond `count` (`:430`): a scratch buffer per input; delays and blends count frames of the
 provider's rate: the resampler sits before it; the final clamp turns NaN into 0; the test tone needs a live generator.
 
-## Open questions
+## Decisions (user, 2026-12-29)
 
-1. Balance of a link made by a click: from the output's place among the linked outputs (as the default environment
-   does)? Rene: yes.
-2. "Fixed to channels" plays every ticked channel at the link's level regardless of X (existing fixed-mode shows get
-   3 dB louder on end outputs)? Rene: yes.
-3. Three or more ticks: constant power for any number of ticks (larger correlated sums, relies on the clip warning)?
-   Rene: yes.
-4. Are surround files (more than two channels) played in shows, and in which layouts? If not: document the row rule.
-5. 3D share by the channels ticked on the link (one tick = full level)? Rene: yes.
-6. "Max volume before clipping" true for the route? Rene: yes, with the mixer warning.
+1. A link made by a click takes its balance from its output's place among the linked outputs, by one general rule
+   shared with the default environment: yes.
+2. "Fixed to channels" plays every ticked channel at the link's level regardless of X: yes (end outputs +3 dB).
+3. Constant power for any number of ticks, one formula for all T: yes.
+4. Surround files: none are played at the moment; in 2D the remedy is ticking per output; the row rule is documented
+   in the manual rework.
+5. 3D share by the channels ticked on the link (one tick = full level): yes.
+6. "Max volume before clipping" stays as it is: the stereo routing is the most common case.

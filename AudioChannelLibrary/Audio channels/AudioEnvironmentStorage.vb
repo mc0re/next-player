@@ -51,10 +51,12 @@ Public Class AudioEnvironmentStorage
 
             Links.Clear()
 
-            Dim physCount = Physical.Count
-
             For Each ch In Physical
-                Links.CreateNewLink(1, ch.Channel, ch.Channel - 1, physCount)
+                Links.CreateNewLink(1, ch.Channel)
+            Next
+
+            For Each lnk In Links
+                lnk.DefaultPanning = GetDefaultPanning(lnk)
             Next
         End If
 
@@ -84,8 +86,16 @@ Public Class AudioEnvironmentStorage
     ''' <summary>
     ''' Give the links their default mappings (a new link has none).
     ''' </summary>
+    ''' <remarks>
+    ''' A link made after the load (by a click) takes its panning from its output's place
+    ''' (<see cref="GetDefaultPanning"/>), once; a link loaded without mappings keeps the centre.
+    ''' </remarks>
     Public Sub PrepareLinks()
         For Each lnk In Links.ToList()
+            If mIsLoaded AndAlso lnk.MappingCollection.Count = 0 Then
+                lnk.DefaultPanning = GetDefaultPanning(lnk)
+            End If
+
             lnk.AfterLoad()
         Next
     End Sub
@@ -153,6 +163,26 @@ Public Class AudioEnvironmentStorage
         End If
 
         Return res
+    End Function
+
+#End Region
+
+
+#Region " Utility "
+
+    ''' <summary>
+    ''' The panning of a new link: its output's place by X among the enabled outputs of the enabled links of its logical
+    ''' channel (<see cref="GetOutputPanning"/>), the scale of the 2D output factor.
+    ''' </summary>
+    Private Function GetDefaultPanning(link As AudioChannelLink) As Single
+        Dim output = Physical.Channel(link.Physical)
+        If output Is Nothing Then Return 0
+
+        Dim xList = (From lnk In GetLinks(link.Logical)
+                     Where lnk.Link.IsEnabled AndAlso lnk.Physical.IsEnabled
+                     Select lnk.Physical.X).ToList()
+
+        Return GetOutputPanning(output.X, xList)
     End Function
 
 #End Region

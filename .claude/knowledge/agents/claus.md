@@ -563,12 +563,19 @@
   `PropertyChangedEvent` field of `PropertyChangedHelper`.
 - `WaveStream.TotalTime` is rounded to milliseconds (`TimeSpan.FromSeconds`).
 - 2D output (`PanningCoefficientGenerator`): per output `model(PanningModel, |P|/2) * ConstantPower(|s - P/2|)`,
-  `s` = the output's X among the logical channel's enabled outputs scaled to -0.5..0.5 (0 when all X are equal);
-  `GetModelValue` is 0 outside 0..1. `Fixed` and `ConstantPower` give the same factor at P = 0, so "fixed to
-  channels" sounds like panning at balance 0. The source channels reach an output through the link's mapping
-  (`SourceToMono`; the default mapping pans the links -1..1, so stereo L/R stay apart). A first-start environment
-  creates links with index and count (`CreateNewLink`); links from `TestAudioEnvironmentStorage` have neither, so
-  their default mappings pan 0: give the mapping in the definition (`"1:0:+|-1,++|-1"`).
+  `s` = `SoundPositionUtility.GetOutputPlace`: the output's X among the outputs that play the file (link and output
+  enabled, a tick for the file's channel count) scaled to -0.5..0.5 (0 when all X are equal); `GetModelValue` is 0
+  outside 0..1. `Fixed` ("fixed to channels", user 2026-12-29) gives 1 on every output: only the links count. The
+  source channels reach an output through the link's mapping (`SourceToMono`). A new link (default environment, or a
+  click after the load) gets `AudioChannelLink.DefaultPanning` = `GetOutputPanning` (2 x place among the enabled
+  linked outputs) from `AudioEnvironmentStorage` (`AfterLoad` default branch, `PrepareLinks` for a link without
+  mappings while `mIsLoaded`); links of `TestAudioEnvironmentStorage` get none (its first `AfterLoad`), so their
+  default mappings pan 0: give the mapping in the definition (`"1:0:+|-1,++|-1"`). A storage's own outputs are at
+  X 0 until a test sets `Physical.Channel(n).X`.
+- Link law (user 2026-12-29): constant power for any number of ticks, `g_i = sqrt(1 - d_i) / sqrt(sum (1 - d_j))`
+  (`NormalizeCoefficients`; two ticks keep their values). `AudioChannelLink.GetMappingOrDefault` reads
+  `mMappingSnapshot`, refreshed on every `Reset` of the mapping list (each change ends with one after the sort) and
+  in `Clone`.
 - `New PlayerActionFile(fileName)` is the constructor of a new action (add dialog, drag and drop); the
   parameterless one is the serializer's. `SoundPositionMode` has no `DefaultValue`: always written to the `.tpl`.
 - The example's environment on the user's computer is "Default" / MC-ASPIRE (chosen by machine id and the name in
@@ -643,8 +650,8 @@
   `Room3D.GetAudienceCentre` in the audience area, from the source on or outside the floor-plan outline of the outputs
   (`DistancePanning.GetFloorOutline`, computed once in the factory), mixed by `GetSourceShare` between (at least 1 m);
   formulas and old/new table in the task file. `ProjectToAudience` and the layouters' triangles are no longer used by playback (only `GetLayouter(..).Room` and
-  the editor's division view). The factory ignores the link's mapping panning in 3D (share 1/sqrt(N) per channel)
-  but keeps its channel selection, volume, phase and delay (`SoundPositionUtility.GetOutputVolume`).
+  the editor's division view). The factory ignores the link's mapping panning in 3D (share 1/sqrt(ticked channels of the
+  link) per channel) but keeps its channel selection, volume, phase and delay (`SoundPositionUtility.GetOutputVolume`).
 - The fall-off is `Room3D.DistanceFalloff` (dB per doubling, default 12, clamped 3..18, rounded 0.1); the generator
   reads it per creation and passes it to `DistancePanning.GetGains` (exponent F / 6, so 6 dB reproduces the old k = 1
   numbers exactly). `GetOutsideFactor` stays the inverse distance law at any fall-off. A test that wants the old
@@ -774,9 +781,13 @@
   `DefaultValue` are not written, so set non-default ones.
 - Link mapping semantics (`SoundPositionUtility.CreatePanningInfo`): a mapping per source channel count; tick k = source
   channel k of such files feeds the output; none ticked = the link is silent for them. `Panning` -1..1 places a point
-  on the line of the ticked channels (-0.5..0.5): -1 only the first, +1 only the last, nearer channels louder; with one
-  ticked channel it plays fully; ignored in 3D (coordinates), the ticks still count. The editor's check box tool tips
-  come from `WpfResources.MappingChannelToolTipConverter` (item + mapping).
+  on the line of the ticked channels (-0.5..0.5): nearer channels louder, -1 / +1 isolate an end only with two ticks
+  (with more the far end is 0, the others share); with one ticked channel it plays fully; ignored in 3D
+  (coordinates), the ticks still count. The editor's check box tool tips come from
+  `WpfResources.MappingChannelToolTipConverter` (item + mapping).
+- The file composes its panning chain whenever any `PlayerActionPanningAutomation` reports (also one no longer in its
+  `Effects`: a stale tick), and again when one leaves `Effects` (setter) or switches its `PositionMode`. A test that
+  drives a real file must put the effect in `file.Effects` too (`PanningEffectFileTest.Attach`).
 - A test that a stereo 3D output has no comb: an impulse on both channels (`TestInputStream(2, "0,0 x 4500; 1,1;
   0,0 x 4500")`), read twice 4410 frames (the first read is the start blend of `TestConfig`), exactly one non-zero
   sample = sum of the channel coefficients (`PositionOutputTest.VolumeProvider_StereoAlikeOnBothChannels_...`).

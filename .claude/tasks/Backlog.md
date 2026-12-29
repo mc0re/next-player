@@ -39,6 +39,10 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
 
 ## Playback and triggers
 
+- A file keeps the VOLUME of a volume effect that leaves its effects while playing (target removed, effect
+  deleted): nothing recomposes its volume chain, as `PlayerActionFile.Effects`'s setter now does for the panning
+  chain (`PlayerActionFile.vb`, `Effects` setter and `SetEffectiveVolume`, which takes a value from an effect outside
+  the list as it is). Reading while fixing the panning case, Claus.
 - `BackgroundWorkerPool` keeps its duplicate list in a `ConcurrentBag` and removes with `TryTake(workItem)`, which
   takes any item (and overwrites the variable): a finished waveform request may stay "queued" for good and never be
   asked again, while another one is forgotten. `Common/NET Utility/BackgroundWorkerPool.vb` (`Worker`). Reading,

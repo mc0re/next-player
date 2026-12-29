@@ -7,7 +7,7 @@ Imports System.ComponentModel
 <CLSCompliant(True)>
 Public Enum PanningModels
 
-    <Description("No panning, each channel has a coefficient of 1/N")>
+    <Description("No panning: every ticked channel plays at the link's level, whatever the balance and the output's place")>
     Fixed
 
     <Description("Panning defines between-the-channels displacement, constant volume")>

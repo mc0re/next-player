@@ -173,7 +173,7 @@ Public Class ConstantVolumeModelTests
     <TestMethod>
     Public Sub PlayConstantVolume_TripleTo1x1_PanningZero_Ok()
         TestPlayback(New PlayerSetupConstantVolume(),
-                     "0.6:0:+++", 3, "1,0.8,0.3 x 1000", 1, "0.5356 x 1000")
+                     "0.6:0:+++", 3, "1,0.8,0.3 x 1000", 1, "0.7294 x 1000")
     End Sub
 
 

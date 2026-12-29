@@ -23,7 +23,7 @@ Public Class LinkPanningMarksTest
 #Region " Test utility "
 
     Private Shared Function CreateMapping(ticks As String) As AudioChannelLinkMapping
-        Dim map As New AudioChannelLinkMapping(ticks.Length, 0, 1)
+        Dim map As New AudioChannelLinkMapping(ticks.Length, 0)
 
         For idx = 0 To ticks.Length - 1
             map.MappingList(idx).IsSet = (ticks(idx) = "+"c)

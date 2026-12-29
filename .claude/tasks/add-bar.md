@@ -30,9 +30,8 @@ replace them), `C:\Temp\next-player\panning-effect\round2\add-bar-design.md` (th
   and becomes the default as anywhere else.
 - Several files go in as one block at the place, in the dialog's order; the last one is selected.
 - Dropping files or a text and Ctrl+drag keep their own drop position and do not touch the default.
-- The bar: three group buttons of 54 px, tool tips "Add media (audio, text, slide)", "Add effect (volume,
-  panning)", "Add comment" (the group word is "media"; "producer" stays out); the comment button opens a one-row
-  flyout. Every flyout row carries three place buttons (before, after, at end) with the default drawn pressed; a
+- The bar: one round button with a plus, tool tip "Add playlist item"; its flyout holds all six rows in three
+  groups separated by lines: audio files, text, slide / volume effect, panning effect / comment. Every flyout row carries three place buttons (before, after, at end) with the default drawn pressed; a
   click on the row left of them adds at the default.
 
 ## Built (engine)
@@ -54,9 +53,9 @@ replace them), `C:\Temp\next-player\panning-effect\round2\add-bar-design.md` (th
 ## Built (views)
 
 - The bar is the third row of the left pane in `PlayerWindow.xaml` (`DockPanel AddBar`), no longer in the
-  `PlaylistControl` template: three `res:AddFlyoutButton`s (`AddMediaButton`, `AddEffectButton`,
-  `AddCommentButton`; the automation name is the tool tip) and the up / down / remove buttons. 3 x 54 + 3 x 36 = 270
-  of the pane's minimum 288.
+  `PlaylistControl` template: one `res:AddFlyoutButton` (`AddItemButton`, image `AddItemButtonImage`; the
+  automation name is the tool tip) and the up / down / remove buttons, all round and 36 wide. The groups of the
+  flyout are separated by `Border`s in `AddFlyoutSeparatorStyle`; `GetRows` skips them.
 - `WpfResources/Controls/AddFlyoutButton.vb` (style `Skins/AddFlyoutButton.xaml`): a `Button` whose click opens
   or closes a pop-up above it (`FlyoutContent`: one `AddFlyoutRow` or a panel of them; 280 wide, left edge at the
   button's unless it would pass the right edge of `FlyoutBoundary`, `GetFlyoutLeft`). Opened by the pointer or UI

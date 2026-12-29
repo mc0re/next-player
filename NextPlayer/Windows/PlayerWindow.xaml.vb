@@ -1307,12 +1307,12 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' The group buttons of the add bar; empty before the window's content is created.
+    ''' The add button of the add bar; empty before the window's content is created.
     ''' </summary>
     Private Function GetAddFlyoutButtons() As IEnumerable(Of AddFlyoutButton)
-        If AddCommentButton Is Nothing Then Return Enumerable.Empty(Of AddFlyoutButton)()
+        If AddItemButton Is Nothing Then Return Enumerable.Empty(Of AddFlyoutButton)()
 
-        Return {AddMediaButton, AddEffectButton, AddCommentButton}
+        Return {AddItemButton}
     End Function
 
 

@@ -4,24 +4,15 @@
 	xmlns:themes="clr-namespace:Microsoft.Windows.Themes;assembly=PresentationFramework.Aero"
 	xmlns:res="http://nextplayer.nikitins.dk/Resources">
 
-	<!-- A group button of the add bar: the round button drawn as a pill with the group's image and an arrow pointing up.
-	     Its flyout opens above it (placed by the control) with the frame and shadow of a combo box drop-down. -->
+	<!-- The add button of the add bar: a round button with its image, like its round neighbours. Its flyout opens above
+	     it (placed by the control) with the frame and shadow of a combo box drop-down. -->
 	<ControlTemplate x:Key="AddFlyoutButtonTemplate" TargetType="{x:Type res:AddFlyoutButton}">
 		<Grid>
-			<Border Background="{TemplateBinding Background}"
-					BorderBrush="{TemplateBinding BorderBrush}"
-					BorderThickness="{TemplateBinding BorderThickness}"
-					CornerRadius="18"/>
+			<Ellipse Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="2"/>
 
 			<Grid x:Name="ContentArea">
-				<Image Width="16" Height="16" Margin="10,0,0,0"
-					   HorizontalAlignment="Left" VerticalAlignment="Center"
+				<Image Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"
 					   Source="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"/>
-
-				<Path Width="9" Height="6" Margin="0,0,11.5,0" Stretch="Fill"
-					  HorizontalAlignment="Right" VerticalAlignment="Center"
-					  Data="{DynamicResource UpDownIncreaseGeometry}"
-					  Fill="{TemplateBinding Foreground}"/>
 			</Grid>
 
 			<Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" StaysOpen="True"
@@ -55,7 +46,7 @@
 
 	<Style x:Key="AddFlyoutButtonStyle" TargetType="{x:Type res:AddFlyoutButton}">
 		<Setter Property="Template" Value="{DynamicResource AddFlyoutButtonTemplate}"/>
-		<Setter Property="Width" Value="54"/>
+		<Setter Property="Width" Value="36"/>
 		<Setter Property="Height" Value="36"/>
 		<Setter Property="BorderThickness" Value="2"/>
 		<Setter Property="BorderBrush" Value="{DynamicResource ButtonFrameBrush}"/>
@@ -71,6 +62,13 @@
 				<Setter Property="Background" Value="{DynamicResource ActionButtonPressedBackgroundBrush}"/>
 			</Trigger>
 		</Style.Triggers>
+	</Style>
+
+
+	<!-- The line between the groups of an add flyout -->
+	<Style x:Key="AddFlyoutSeparatorStyle" TargetType="{x:Type Border}">
+		<Setter Property="Height" Value="1"/>
+		<Setter Property="Background" Value="{DynamicResource FrameBrush}"/>
 	</Style>
 
 </ResourceDictionary>

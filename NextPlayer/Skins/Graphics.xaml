@@ -186,6 +186,22 @@
 	</DrawingImage>
 
 
+	<!-- "Add playlist item": a plus -->
+	<DrawingImage x:Key="AddItemButtonImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<DrawingGroup.Children>
+					<GeometryDrawing Pen="{DynamicResource RoundButtonImageRoundPen}">
+						<GeometryDrawing.Geometry>
+							<PathGeometry Figures="M 50,0 V 100  M 0,50 H 100"/>
+						</GeometryDrawing.Geometry>
+					</GeometryDrawing>
+				</DrawingGroup.Children>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
+
 	<!-- Where an added action goes (flyout place buttons): before the selected action, after it, at the end of the playlist -->
 	<DrawingImage x:Key="AddPlaceBeforeImage">
 		<DrawingImage.Drawing>

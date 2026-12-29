@@ -24,7 +24,7 @@ menus) are windows of their own and are missing. `shot-lib.ps1` in this folder c
      and during playback. It closes open pop-ups.
    - `Save-ShotWithPopups <file.png>`: no nudge; prints the main window and every other visible window of the
      process at its place (returns their number). Open the pop-up first through UI Automation (a flyout: `Invoke`
-     its button, for example `Find-Ui -Tip 'Add media (audio, text, slide)'`; the warning mark:
+     its button, for example `Find-Ui -Tip 'Add playlist item'`; the warning mark:
      `Find-Ui -Id 'UnaffectedTargetsMark'`). Worked on a locked desktop.
    - `Save-Crop <shot> <crop.png> x y w h`: a part in pixels of the shot (the Read tool scales down pictures wider
      or higher than about 2000 px; crop to look at details).

@@ -240,6 +240,14 @@
   `IsPlaying`; on the next and the selected row the row's text colour wins (font kept); a disabled item dims the
   whole row (`Opacity` 0.6, `PlaylistItemContainerStyle`). Reference icons of triggered parallels are at full
   strength; the play triangle of the status indicator is shown for main items only.
+- Row frame and fill (`PlaylistItemContainerStyle`): next = `NextBackgroundBrush` + `NextFrameBrush`, selected =
+  `SelectedBackgroundBrush` + `SelectedFrameBrush`, next and selected = the selection's fill and text with the next
+  frame (a `MultiTrigger` on `IsSelected` + `IsNextItem` after the selection trigger). One `Outline` border with
+  `NextBorder` thickness for every state (`BorderBrush` null on plain rows) lies over the content (ZIndex 1), so a
+  state change never resizes a row. Black and white has next frame = selected frame (white): there the combined row
+  looks selected only. Rows in every state, all selected, before/after with row rectangles and a per-row pixel diff:
+  `C:\Temp\next-player\next-selected-frame\scripts\render-rows.ps1` (Anna's, plus next+disabled, next+missing, drag
+  marks, CSV of rows), `compare-rows.ps1 -A -B`, `make-sheet.ps1 -Round`.
 - Add bar (`PlayerWindow.xaml`, left pane row 2; `.claude/tasks/add-bar.md`): `AddFlyoutButton` / `AddFlyoutRow` /
   `AddPlaceButton` (`WpfResources/Controls`). A flyout's rows are logical children of the window (property element
   `FlyoutContent`), so the window's bindings (`AddPlacement.DefaultPlace`) and routed commands reach them; they live

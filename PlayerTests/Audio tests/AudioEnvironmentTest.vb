@@ -425,6 +425,82 @@ Public Class AudioEnvironmentTest
 
 
     <TestMethod>
+    Public Sub Playlist_CopyCurrentEnvironment_EverythingCopiedAndCurrent()
+        Dim list = PlayerActionCollection.CreateEmpty()
+        Dim original = list.CurrentEnvironment
+        Dim st = original.AudioOutput
+        st.Physical.Channel(1).Description = "Stage left"
+        st.Physical.CreateNewChannel().Description = "Sub"
+        st.Links(0).Volume = 0.4F
+        st.Links(0).GetOrCreateMapping(2).MappingList(1).IsSet = False
+        st.Links(0).GetOrCreateMapping(2).Panning = -0.5F
+        original.Room.XLeft = 7
+        original.Room.StereoWidth = 1.5
+        original.Room.DistanceFalloff = 9
+        original.TextOutput.Physical.Channel(1).Description = "Screen"
+
+        list.CloneCurrentEnvironment("Default Copy")
+        CType(list, IPlaylist).EnvironmentName = "Default Copy"
+
+        Dim copy = list.CurrentEnvironment
+        Assert.AreNotSame(original, copy)
+        Assert.AreEqual("Default Copy", copy.Name)
+        Assert.AreEqual("Default", original.Name)
+        Assert.AreEqual("1 2 3", Outputs(copy.AudioOutput))
+        Assert.AreEqual("Stage left", copy.AudioOutput.Physical.Channel(1).Description)
+        Assert.AreEqual("1>1 1>2", Links(copy.AudioOutput))
+        Assert.AreEqual(0.4F, copy.AudioOutput.Links(0).Volume)
+        Assert.IsFalse(copy.AudioOutput.Links(0).GetOrCreateMapping(2).MappingList(1).IsSet)
+        Assert.AreEqual(-0.5F, copy.AudioOutput.Links(0).GetOrCreateMapping(2).Panning)
+        Assert.AreEqual(7.0, copy.Room.XLeft)
+        Assert.AreEqual(1.5, copy.Room.StereoWidth)
+        Assert.AreEqual(9.0, copy.Room.DistanceFalloff)
+        Assert.AreEqual("Screen", copy.TextOutput.Physical.Channel(1).Description)
+        Assert.AreEqual(Serialize(original), Serialize(copy).Replace("<Name>Default Copy</Name>", "<Name>Default</Name>"))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Playlist_CopyCurrentEnvironmentChanged_OriginalUntouched()
+        Dim list = PlayerActionCollection.CreateEmpty()
+        Dim original = list.CurrentEnvironment
+        Dim before = Serialize(original)
+        list.CloneCurrentEnvironment("Default Copy")
+        CType(list, IPlaylist).EnvironmentName = "Default Copy"
+        Dim copy = list.CurrentEnvironment
+
+        copy.AudioOutput.Physical.Channel(1).Description = "Changed"
+        copy.AudioOutput.Physical.Channel(1).AudioInterface.Channels = 7
+        copy.AudioOutput.Links(0).Volume = 0.1F
+        copy.AudioOutput.Links(0).GetOrCreateMapping(2).MappingList(0).IsSet = False
+        copy.AudioOutput.Links(0).GetOrCreateMapping(2).Panning = 0.5F
+        copy.AudioOutput.Physical.RemoveChannel(2)
+        copy.Room.XLeft = 3
+        copy.Room.StereoWidth = 2
+        copy.TextOutput.Physical.Channel(1).Description = "Changed"
+
+        Assert.AreEqual(before, Serialize(original))
+        Assert.AreEqual("1 2", Outputs(original.AudioOutput))
+        Assert.AreEqual("1>1 1>2", Links(original.AudioOutput))
+        Assert.AreEqual(2, list.EnvironmentList.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Playlist_CopyCurrentEnvironment_TestToneStopped()
+        Dim list = PlayerActionCollection.CreateEmpty()
+        Dim ph = list.CurrentEnvironment.AudioOutput.Physical.Channel(1)
+        ph.PlayTestSound()
+        Assert.IsTrue(ph.IsActive)
+
+        list.CloneCurrentEnvironment("Default Copy")
+        CType(list, IPlaylist).EnvironmentName = "Default Copy"
+
+        Assert.IsFalse(ph.IsActive)
+    End Sub
+
+
+    <TestMethod>
     Public Sub EnvironmentList_AddForOtherMachine_CopyForThatMachine()
         Dim envs As New PlaylistEnvironmentConfigurationCollection()
         Dim source = CreateEnvironment()

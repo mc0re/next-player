@@ -13,6 +13,8 @@ with a sound in 3D and lets the operator arrange the room on it:
   which still draws the triangles of the old model.
 - The default audience area of a new environment is not 0 x 0.
 - Outputs (speakers) can be moved with the mouse on the drawing, not only by typing coordinates.
+- An output can be selected in the 2D view, the 3D view or the table; the selected one stands out in all three, so
+  the operator sees which speaker a table row is and which row a drawn speaker is.
 
 ## Known
 
@@ -30,5 +32,7 @@ with a sound in 3D and lets the operator arrange the room on it:
 - What the default audience size is (a share of the room, centred?) and whether existing environments with 0 x 0
   are changed when loaded or only new ones.
 - Whether dragging an output snaps (grid, walls) and how it is undone.
+- How the selected output stands out (colour, size, a ring, its name shown) within the skin colours, and whether a
+  click on the table's number field already selects (the fields take the wheel only after a click).
 - Whether the test point also plays a test sound at that position (it would be sound from an editor).
 - Whether the levels are shown as numbers beside the outputs, as bars, or as a colouring of the floor.

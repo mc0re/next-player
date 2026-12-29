@@ -55,6 +55,19 @@ Public Class EnvironmentSettingsTest
 
 
     <TestMethod>
+    <DataRow("", "Default Copy")>
+    <DataRow("Default Copy", "Default Copy 2")>
+    <DataRow("Default Copy|Default Copy 2|Show", "Default Copy 3")>
+    Public Sub ConfigurationManager_CopyName_FirstFreeName(taken As String, expected As String)
+        Dim names = taken.Split("|"c)
+
+        Dim actual = NextPlayer.ConfigurationManager.GetCopyName("Default", Function(n) names.Contains(n))
+
+        Assert.AreEqual(expected, actual)
+    End Sub
+
+
+    <TestMethod>
     Public Sub EnvironmentSelector_ListEmptied_NameKept()
         RunOnSta(
             Sub()

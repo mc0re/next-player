@@ -82,6 +82,22 @@ Public Class ConfigurationManager
 
 
 	''' <summary>
+	''' The name for a copy of the given environment: "&lt;name&gt; Copy", numbered from 2 while the name is taken.
+	''' </summary>
+	Public Shared Function GetCopyName(envName As String, isTaken As Func(Of String, Boolean)) As String
+		Dim copyName = envName & " Copy"
+		Dim nr = 2
+
+		While isTaken(copyName)
+			copyName = $"{envName} Copy {nr}"
+			nr += 1
+		End While
+
+		Return copyName
+	End Function
+
+
+	''' <summary>
 	''' Add a configuration with the given name as a copy of the current one.
 	''' If the named configuration already exists, nothing happens.
 	''' </summary>

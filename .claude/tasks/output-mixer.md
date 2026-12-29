@@ -37,6 +37,8 @@ DirectSound, WASAPI, ASIO). Then:
 - While the playlist is stopped (reset, nothing playing, paused or pending) the devices are released, ASIO included,
   so other programs can use them. The stream is open while the show runs.
 - Clipping: a warning, no limiter.
+- No note in the output editor about outputs of one card that Windows presents as separate devices (synchronous
+  only inside one device).
 
 ## Open questions
 

@@ -727,6 +727,17 @@
   longer meet), never the RMS; with one delay per output peak = 0.7071 gL + 0.3536 gR again. The harness computes
   them from the waveform either way (`C:\Temp\next-player\stereo-centre-delays\round1\build-run.ps1` is the current
   copy of the delay harness).
+- "Make a copy" (settings window) = local `AppConfiguration.CloneCurrentEnvironment` + playlist
+  `PlayerActionCollection.CloneCurrentEnvironment` under one name from `ConfigurationManager.GetCopyName(name, Exists)`
+  (taken locally or in the playlist for any machine), then `EnvironmentName` switches both. The playlist clone keeps
+  `MachineId` and has `mIsLoaded` False: its `AfterLoad` adds no defaults (it has outputs). A full-copy test compares
+  the environment's XML (`AudioEnvironmentTest.Serialize`) with the name replaced; `Room3D` values at their
+  `DefaultValue` are not written, so set non-default ones.
+- Link mapping semantics (`SoundPositionUtility.CreatePanningInfo`): a mapping per source channel count; tick k = source
+  channel k of such files feeds the output; none ticked = the link is silent for them. `Panning` -1..1 places a point
+  on the line of the ticked channels (-0.5..0.5): -1 only the first, +1 only the last, nearer channels louder; with one
+  ticked channel it plays fully; ignored in 3D (coordinates), the ticks still count. The editor's check box tool tips
+  come from `WpfResources.MappingChannelToolTipConverter` (item + mapping).
 - A test that a stereo 3D output has no comb: an impulse on both channels (`TestInputStream(2, "0,0 x 4500; 1,1;
   0,0 x 4500")`), read twice 4410 frames (the first read is the start blend of `TestConfig`), exactly one non-zero
   sample = sum of the channel coefficients (`PositionOutputTest.VolumeProvider_StereoAlikeOnBothChannels_...`).

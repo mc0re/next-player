@@ -22,10 +22,15 @@ Partial Public Class SettingsWindow
     Public Property CopyEnvironmentCommand As New DelegateCommand(AddressOf CreateCopyOfCurrentExecuted)
 
 
+    ''' <summary>
+    ''' Copy the current environment under a free name, the local settings and the playlist's outputs, links and room,
+    ''' and make the copy current.
+    ''' </summary>
     Private Sub CreateCopyOfCurrentExecuted(param As Object)
         Dim curConf = CType(AppConfiguration.Instance.CurrentEnvironment, AppEnvironmentConfiguration)
-        Dim newName = curConf.Name & " Copy"
+        Dim newName = ConfigurationManager.GetCopyName(curConf.Name, AddressOf ConfigurationManager.Exists)
         AppConfiguration.Instance.CloneCurrentEnvironment(newName)
+        AppConfiguration.Instance.CurrentActionCollectionTyped?.CloneCurrentEnvironment(newName)
 
         AppConfiguration.Instance.EnvironmentName = newName
     End Sub

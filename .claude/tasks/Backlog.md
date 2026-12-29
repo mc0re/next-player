@@ -529,7 +529,6 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   - `WpfResources/Controls/ChannelLinkCell.vb`: two types in one file (`ShowLinkEditorCommandArgs`, `:8`); `And` on
     Booleans (`:83`); a leftover `Debug.Assert` (`:203`); the doc of `DeleteLinkCommandExecuted` says "Add a new
     logical channel" (`:198`).
-  - `NextPlayer/Windows/ChannelLinkEditorWindow.xaml:61,66`: "Delete" and "Close" have no tool tip.
   - `NextPlayer/Settings/AudioOutputEditorControl.xaml:216,225,231,333` and `ChannelEditorControlBase.xaml:160,167`:
     skin images and `MainTextStyle` by `StaticResource`; the editor templates live in `Settings/*.xaml` and
     `ManageEnvironmentsWindow.xaml:31-130`, not under `Skins/`.

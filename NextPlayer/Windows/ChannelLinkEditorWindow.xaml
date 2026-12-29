@@ -61,11 +61,15 @@
             <Button Style="{DynamicResource RectButtonStyle}"
                     DockPanel.Dock="Left"
 				    Height="30" HorizontalAlignment="Center"
+				    ToolTipService.ShowOnDisabled="True"
+				    ToolTip="Delete the link between these channels"
 				    Content="Delete" Click="DeleteLinkClick"/>
 
             <Button Style="{DynamicResource RectButtonStyle}"
                     DockPanel.Dock="Right"
 				    Height="30" HorizontalAlignment="Center"
+				    ToolTipService.ShowOnDisabled="True"
+				    ToolTip="Close the link editor"
 				    Content="Close" Click="CloseDialogClick"/>
         </DockPanel>
     </StackPanel>

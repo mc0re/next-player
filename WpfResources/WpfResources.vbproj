@@ -171,6 +171,7 @@
     <Compile Include="Value converters\DoubleToMarginConverter.vb" />
     <Compile Include="Value converters\GridLengthConverter.vb" />
     <Compile Include="Value converters\IconPathConverter.vb" />
+    <Compile Include="Value converters\MappingChannelToolTipConverter.vb" />
     <Compile Include="Value converters\MappingHasMoreThanOneSetConverter.vb" />
     <Compile Include="Value converters\MiddleTrimmedPathConverter.vb" />
     <Compile Include="Value converters\StringComparerConverter.vb" />

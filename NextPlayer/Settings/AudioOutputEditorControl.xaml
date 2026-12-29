@@ -15,6 +15,7 @@
     <res:PassThroughConverter x:Key="PassThroughConverter"/>
 	<res:IconPathConverter x:Key="IconPathConverter"/>
     <res:MappingHasMoreThanOneSetConverter x:Key="MappingHasMoreThanOneSetConverter"/>
+    <res:MappingChannelToolTipConverter x:Key="MappingChannelToolTipConverter"/>
 
 
     <!-- Interface type selector -->
@@ -305,7 +306,14 @@
     <DataTemplate x:Key="AudioMappingItemTemplate" DataType="{x:Type audioch:AudioChannelMappingItem}">
 		<CheckBox Style="{DynamicResource CheckBoxNoTextStyle}"
 				  Margin="2"
-				  IsChecked="{Binding IsSet}"/>
+				  IsChecked="{Binding IsSet}">
+			<CheckBox.ToolTip>
+				<MultiBinding Converter="{StaticResource MappingChannelToolTipConverter}">
+					<Binding/>
+					<Binding Path="DataContext" RelativeSource="{RelativeSource AncestorType={x:Type ItemsControl}}"/>
+				</MultiBinding>
+			</CheckBox.ToolTip>
+		</CheckBox>
     </DataTemplate>
 
 
@@ -333,7 +341,9 @@
 			<res:BalanceControl Grid.Column="2" Style="{DynamicResource BalanceControlStyle}"
 								Value="{Binding Panning}"
                                 IsEnabled="{Binding MappingList, Converter={StaticResource MappingHasMoreThanOneSetConverter}}"
-								IsIndicatorMoveable="True"/>
+								IsIndicatorMoveable="True"
+								ToolTipService.ShowOnDisabled="True"
+								ToolTip="Mix of the ticked channels for this output: at the left end only the first, at the right end only the last, between them the nearer channels louder. Needs two ticked channels; not used for sounds placed by coordinates."/>
 		</Grid>
 	</DataTemplate>
 	

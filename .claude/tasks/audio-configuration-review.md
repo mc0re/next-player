@@ -1,6 +1,7 @@
-Status: 2026-12-29 FIXED on `feature/audio-configuration-fixes` (worktree), all findings but 5 (decided: no change);
-11 partly (loaded links only). Not merged. Next: Wendy reviews the view changes (list below), a run with devices
-(Wave Out unplugging, WASAPI/ASIO boxes, layout import), the user's question on ASIO (see "End state", 8).
+Status: 2026-12-29 FIXED, all findings (5 on `feature/recent-playlists` after the user's decision of 2026-12-29, the
+others merged from `feature/audio-configuration-fixes`); 11 partly (loaded links only). Next: Wendy reviews the view
+changes (list below), a run with devices (Wave Out unplugging, WASAPI/ASIO boxes, layout import), the user's question
+on ASIO (see "End state", 8).
 
 # Audio configuration: review findings
 
@@ -76,7 +77,7 @@ and 10 probably apply).
 
 1. An environment without outputs and a logical channel without links are allowed, with a warning.
 2. Local environments: existing entries and settings kept, the playlist's missing names added, none removed.
-3. "Make a copy": no change (see "End state", 5).
+3. "Make a copy" copies everything: outputs, links and room (user, 2026-12-29; see "End state", 5).
 4. Cloned environments fully independent.
 5. Wave Out: the device name saved beside the number, resolved by name, a mismatch reported.
 6. Duplicate environments and orphan links cleaned at load; links deleted with their channel. The example playlist
@@ -102,14 +103,12 @@ characterise the text side as it was and stay green).
    (`AppEnvironmentConfiguration.AddMissing`), removes nothing, keeps the current one in the list;
    `EnvironmentSelector` writes nothing when the drop-down has no selection.
 4. One-way device boxes for WASAPI and ASIO, the choice written by `SelectDeviceCommand`.
-5. Not changed. Evidence: since the first commit (2023-04-06, no older history) "Make a copy" copies only the local
-   settings, and the playlist side gets a new default environment through `PlayerActionCollection.EnvironmentName`;
-   `PlayerActionCollection.CloneCurrentEnvironment` exists since then and was never called. The manual (section
-   Settings) says "For a new playlist, a Default environment is created. It can be then cloned and modified" and
-   "Each environment can have its own set of speakers, displays...". "Manage..." (`ConfigurationManager.CreatePlaylist`)
-   does copy outputs, links and room for another computer. Reading: the copy for the same computer was most
-   likely meant to copy everything (manual, the unused method); a deliberate "rebuild the physical side" is
-   possible but documented nowhere.
+5. "Make a copy" (`SettingsWindow.CreateCopyOfCurrentExecuted`) copies the local settings
+   (`AppConfiguration.CloneCurrentEnvironment`) and the playlist's current environment for this computer
+   (`PlayerActionCollection.CloneCurrentEnvironment`: a deep clone of outputs with their devices, delays and levels,
+   links with mappings, room, text outputs and links) under one free name (`ConfigurationManager.GetCopyName`: "<name>
+   Copy", then "Copy 2", ... while the name exists locally or in the playlist), then makes the copy current (test tones
+   stop with the switch). The original is untouched.
 6. `ConfigurationManager.CreatePlaylist` -> `PlaylistEnvironmentConfigurationCollection.AddFor` (copy set to the
    target computer, the existing one returned); machines matched by fingerprint (`IsOnMachine`, by name without one).
 7. `AudioChannelLink.Clone`, `AudioChannelLinkMapping.Clone`, `AudioPhysicalChannel.Clone`,
@@ -153,4 +152,5 @@ duplicates and invalid links removed.
 View changes for Wendy's review: `AudioOutputEditorControl.xaml` (WASAPI/ASIO boxes one way + `i:` trigger),
 `AudioOutputEditorControl.vb` (import, test tone stop on delete), `ChannelLinkCell.vb` (follows the links),
 `EnvironmentSelector.vb` (no write without selection), `ManageEnvironmentsWindow.xaml.vb`, `NamedEnvironmentInfo.vb`
-(rename refused silently: the box shows the old name; a message may be wanted).
+(rename refused silently: the box shows the old name; a message may be wanted), `SettingsWindow.xaml.vb` ("Make a
+copy").

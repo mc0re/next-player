@@ -343,7 +343,7 @@
                                 IsEnabled="{Binding MappingList, Converter={StaticResource MappingHasMoreThanOneSetConverter}}"
 								IsIndicatorMoveable="True"
 								ToolTipService.ShowOnDisabled="True"
-								ToolTip="Mix of the ticked channels for this output: at the left end only the first, at the right end only the last, between them the nearer channels louder. Needs two ticked channels; not used for sounds placed by coordinates."/>
+								ToolTip="Balance between the ticked channels (two or more); not used for 3D sounds"/>
 		</Grid>
 	</DataTemplate>
 	

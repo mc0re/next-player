@@ -208,6 +208,87 @@ Public Class TextChannelTest
     End Sub
 
 
+    <TestMethod>
+    Public Sub PlaylistEnvironment_Clone_OwnTextWindowSettings()
+        Dim env As New PlaylistEnvironmentConfiguration()
+        env.AfterLoad()
+        Dim original = CType(env.TextOutput.Physical.Channel(1).TextInterface, RenderTextInterface)
+
+        Dim cl = env.Clone()
+        Dim copy = CType(cl.TextOutput.Physical.Channel(1).TextInterface, RenderTextInterface)
+        copy.Left = 300
+
+        Assert.AreNotSame(original, copy)
+        Assert.AreEqual(0.0, original.Left)
+        env.TextOutput.Links.CreateNewLink(1, 1)
+        InterfaceMapper.SetInstance(Of ITextEnvironmentStorage)(env.TextOutput)
+        Dim logical As New TextLogicalChannel With {.Channel = 1}
+        logical.ShowText("Hello")
+        Assert.AreEqual("Hello", mRenderers.ShownText(1))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaylistEnvironment_DeleteLastTextOutput_NotRecreated()
+        Dim env As New PlaylistEnvironmentConfiguration()
+        env.AfterLoad()
+
+        env.TextOutput.Physical.RemoveChannel(1)
+
+        Assert.AreEqual("", Outputs(env.TextOutput))
+        Assert.AreEqual("", Links(env.TextOutput))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaylistEnvironment_DeleteLastTextLink_NotRecreated()
+        Dim env As New PlaylistEnvironmentConfiguration()
+        env.AfterLoad()
+
+        env.TextOutput.Links.DeleteLink(env.TextOutput.Links(0))
+
+        Assert.AreEqual("1", Outputs(env.TextOutput))
+        Assert.AreEqual("", Links(env.TextOutput))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TextEnvironmentStorage_DeleteOutput_ItsLinksGo()
+        Dim st = CreateStorage(2)
+        st.Links.CreateNewLink(1, 1)
+        st.Links.CreateNewLink(1, 2)
+
+        st.Physical.RemoveChannel(2)
+        st.Physical.CreateNewChannel()
+        Dim logical As New TextLogicalChannel With {.Channel = 1}
+        logical.ShowText("Hello")
+
+        Assert.AreEqual("1>1", Links(st))
+        Assert.IsNull(mRenderers.ShownText(2))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Playlist_DeleteTextLogicalChannel_LinksGo()
+        InterfaceMapper.SetInstance(Of IConfiguration)(New TestConfiguration())
+        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig())
+        Dim list = PlayerActionCollection.CreateEmpty()
+        Dim logical = list.TextLogicalChannels.CreateNewChannel()
+        list.CurrentEnvironment.TextOutput.Links.CreateNewLink(logical.Channel, 1)
+
+        list.TextLogicalChannels.RemoveChannel(logical.Channel)
+
+        Assert.AreEqual("1>1", Links(list.CurrentEnvironment.TextOutput))
+    End Sub
+
+
+    <TestCleanup>
+    Public Sub Cleanup()
+        ' Other tests expect no configuration (SkinEditorControlTest)
+        InterfaceMapper.SetInstance(Of IConfiguration)(Nothing)
+    End Sub
+
+
     Private Shared Function CreateStorage(outputs As Integer) As TextEnvironmentStorage
         Dim st As New TextEnvironmentStorage()
 

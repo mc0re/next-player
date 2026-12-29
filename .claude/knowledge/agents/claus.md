@@ -684,6 +684,27 @@
   program plays meanwhile. Only the next action can be started by `invoke 'Start next action "<name>"'`.
 - `Room3D` has no `Imports`: an attribute needs its namespace (`<ComponentModel.DefaultValue(...)>`).
 
+## NAudio internals and the devices of this machine (output mixer task)
+
+- No NAudio sources in `packages`, only XML docs (summaries mostly empty) and DLLs: disassemble with
+  `C:\Program Files (x86)\Microsoft SDKs\Windows\v10.0A\bin\NETFX 4.8 Tools\x64\ildasm.exe /out=<f>.il /nobar <dll>`;
+  dumps of 2.4.0 are in `C:\Temp\next-player\output-mixer\round1\il`. Read a method by its `ldstr` / `call` lines.
+- Verified in the IL: `AsioOut.Init` = channels of the stream, throws "SampleRate is not supported", sets the driver's
+  rate to the stream's, `CreateBuffers` with the driver's preferred size, `ChannelOffset` applied; the float
+  converters clamp (`clampToInt`). `WasapiOut.Init` shared = `AUTOCONVERTPCM | SRC_DEFAULT_QUALITY`. `WaveOutEvent`
+  default 300 ms / 2 buffers. `MixingSampleProvider` locks its list in `Read`, needs one format, drops short readers.
+  `WdlResamplingSampleProvider` = `SetMode(interp, 2 filters, no sinc)`, filter 0.693 / 0.707: poor highs.
+- Scratch C# against NAudio without the player: csc of VS 18 (`MSBuild\Current\Bin\Roslyn\csc.exe -platform:x86`),
+  references `NAudio.Core.dll` (copied from packages) and `Facades\netstandard.dll` of the 4.8 reference assemblies
+  (`output-mixer\round1\resampler`). In 32-bit Windows PowerShell, `NAudio.Asio` needs `Microsoft.Win32.Registry`
+  4.1.3: register an `AssemblyResolve` handler written in C# via `Add-Type` (a PowerShell script block as handler
+  overflows the stack); `probe-devices.ps1` there lists ASIO / WASAPI / DirectSound without opening a stream.
+- This machine: ASIO4ALL v2 (2 outputs, Int32LSB, 44100 current, 44.1/48/96 ok, buffer 64/512/2048, load ~0.4 s,
+  two instances init in one process); all WASAPI endpoints mix 48 kHz stereo float. ASIO4ALL bypasses the Windows
+  engine: WASAPI loopback cannot record it; prove ASIO timing from `ITestDataWriter` recordings instead.
+- Resampler figures (`resampler\result.txt`): WDL sinc 64 flat to 20 kHz, 4.4 % of a core per stereo file;
+  NAudio's default provider -8.8 dB at 15 kHz.
+
 ## Audio configuration (environments, channels, links)
 
 - Defaults come only from a storage's `AfterLoad` when it has no outputs; `PlaylistEnvironmentConfiguration.AfterLoad`

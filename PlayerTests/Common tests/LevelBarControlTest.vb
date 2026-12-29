@@ -21,7 +21,6 @@ Public Class LevelBarControlTest
             Sub()
                 Dim ctl = CreateStyledBar()
 
-                Assert.AreEqual(Visibility.Collapsed, PartVisibility(ctl, "ClipFrame"))
                 Assert.AreEqual(Visibility.Collapsed, PartVisibility(ctl, "ClipMark"))
             End Sub)
     End Sub
@@ -35,7 +34,6 @@ Public Class LevelBarControlTest
 
                 ctl.IsClipped = True
 
-                Assert.AreEqual(Visibility.Visible, PartVisibility(ctl, "ClipFrame"))
                 Assert.AreEqual(Visibility.Visible, PartVisibility(ctl, "ClipMark"))
             End Sub)
     End Sub
@@ -50,8 +48,18 @@ Public Class LevelBarControlTest
                 ctl.IsClipped = True
                 ctl.IsClipped = False
 
-                Assert.AreEqual(Visibility.Collapsed, PartVisibility(ctl, "ClipFrame"))
                 Assert.AreEqual(Visibility.Collapsed, PartVisibility(ctl, "ClipMark"))
+            End Sub)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LevelBarControl_Template_NoClipFrame()
+        RunOnSta(
+            Sub()
+                Dim ctl = CreateStyledBar()
+
+                Assert.IsNull(ctl.Template.FindName("ClipFrame", ctl))
             End Sub)
     End Sub
 

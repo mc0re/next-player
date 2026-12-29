@@ -8,9 +8,10 @@
 	<!-- Bar: a box with the level from the left (10 high) and the hold mark at the right end of PART_Hold; below it in
 	     the same box, with 1 px of the window colour above and below, a lane with the second figure (the device's) as a
 	     thin bar (4 high), its right end in the attention colour at full scale. Without a second figure the lane goes and
-	     the control keeps its height. Ticks every 10 dB under the box (-60 to 0). Clipped: a thick frame round the box and
-	     a post at the 0 dB end, in the attention colour; the shape tells it where that colour equals the bar's (Black and
-	     white). -->
+	     the control keeps its height. Ticks every 10 dB under the box (-60 to 0). Clipped: a post at the 0 dB end in the
+	     attention colour, from 2 above the box to the bottom of the control, set off from the bar by a 2 DIP gap in the
+	     window colour; its height and the gap tell it from the full-scale marks where the attention colour equals the
+	     bar's (Black and white). -->
 	<ControlTemplate x:Key="LevelBarTemplate" TargetType="{x:Type res:LevelBarControl}">
 		<Grid Height="21">
 			<Grid VerticalAlignment="Top">
@@ -41,9 +42,6 @@
 								</Grid>
 							</StackPanel>
 						</Border>
-
-						<Border x:Name="ClipFrame" Margin="-1" BorderThickness="2" SnapsToDevicePixels="True"
-								BorderBrush="{DynamicResource AttentionBrush}" Visibility="Collapsed"/>
 					</Grid>
 
 					<Grid Height="3" Margin="1,0" SnapsToDevicePixels="True">
@@ -64,11 +62,11 @@
 						<Border Grid.Column="5" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1,0,1,0"/>
 					</Grid>
 				</StackPanel>
-
-				<Border x:Name="ClipMark" HorizontalAlignment="Right" Width="6" Margin="0,-2,0,0" SnapsToDevicePixels="True"
-						BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BackgroundBrush}"
-						Background="{DynamicResource AttentionBrush}" Visibility="Collapsed"/>
 			</Grid>
+
+			<Border x:Name="ClipMark" HorizontalAlignment="Right" Width="8" Margin="0,-2,0,0" SnapsToDevicePixels="True"
+					BorderThickness="2,0,0,0" BorderBrush="{DynamicResource BackgroundBrush}"
+					Background="{DynamicResource AttentionBrush}" Visibility="Collapsed"/>
 		</Grid>
 
 		<ControlTemplate.Triggers>
@@ -86,7 +84,6 @@
 				<Setter TargetName="DeviceFullScaleMark" Property="Visibility" Value="Visible"/>
 			</Trigger>
 			<Trigger Property="IsClipped" Value="True">
-				<Setter TargetName="ClipFrame" Property="Visibility" Value="Visible"/>
 				<Setter TargetName="ClipMark" Property="Visibility" Value="Visible"/>
 			</Trigger>
 		</ControlTemplate.Triggers>

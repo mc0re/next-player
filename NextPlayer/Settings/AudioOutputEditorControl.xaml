@@ -2,6 +2,7 @@
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
+	xmlns:i="http://schemas.microsoft.com/expression/2010/interactivity"
 	xmlns:common="http://nextplayer.nikitins.dk/Common"
 	xmlns:audioch="clr-namespace:AudioChannelLibrary;assembly=AudioChannelLibrary"
 	xmlns:res="http://nextplayer.nikitins.dk/Resources"
@@ -83,12 +84,22 @@
 											  SelectedTemplate="{StaticResource WasapiDeviceSelectedTemplate}"/>
 		</DataTemplate.Resources>
 
-		<ComboBox Style="{DynamicResource ComboBoxStyle}"
+		<!-- One way: a device leaving the list must not clear the saved one; a choice goes through the command -->
+		<ComboBox Name="DeviceBox"
+				  Style="{DynamicResource ComboBoxStyle}"
 				  ItemsSource="{Binding DeviceList}"
 				  ItemTemplateSelector="{StaticResource WasapiAudioInterfaceSelector}"
-				  SelectedValue="{Binding DeviceId}"
+				  SelectedValue="{Binding DeviceId, Mode=OneWay}"
 				  SelectedValuePath="Id"
-				  ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}"/>
+				  ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}">
+
+			<i:Interaction.Triggers>
+				<i:EventTrigger EventName="SelectionChanged">
+					<i:InvokeCommandAction Command="{Binding SelectDeviceCommand}"
+										   CommandParameter="{Binding SelectedValue, ElementName=DeviceBox}"/>
+				</i:EventTrigger>
+			</i:Interaction.Triggers>
+		</ComboBox>
 	</DataTemplate>
 
 
@@ -105,12 +116,22 @@
 				<ColumnDefinition Width="Auto"/>
 			</Grid.ColumnDefinitions>
 			
-			<ComboBox Style="{DynamicResource ComboBoxStyle}"
+			<!-- One way: a driver leaving the list must not clear the saved one; a choice goes through the command -->
+			<ComboBox Name="DeviceBox"
+					  Style="{DynamicResource ComboBoxStyle}"
 					  ItemsSource="{Binding DeviceList}"
 					  ItemTemplate="{StaticResource AsioDeviceTemplate}"
-					  SelectedValue="{Binding DriverName}"
+					  SelectedValue="{Binding DriverName, Mode=OneWay}"
 					  SelectedValuePath="DriverName"
-					  ToolTip="{Binding DriverName}"/>
+					  ToolTip="{Binding DriverName}">
+
+				<i:Interaction.Triggers>
+					<i:EventTrigger EventName="SelectionChanged">
+						<i:InvokeCommandAction Command="{Binding SelectDeviceCommand}"
+											   CommandParameter="{Binding SelectedValue, ElementName=DeviceBox}"/>
+					</i:EventTrigger>
+				</i:Interaction.Triggers>
+			</ComboBox>
 
             <Button Grid.Column="1"
 					Style="{DynamicResource SquareImageButtonStyle}"

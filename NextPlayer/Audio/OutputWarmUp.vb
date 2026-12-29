@@ -154,14 +154,21 @@ Public NotInheritable Class OutputWarmUp
 #Region " Event listeners "
 
     ''' <summary>
-    ''' A device came, went or changed: every device is opened again.
+    ''' A device came, went or changed: every device is opened again, after the current environment has followed its
+    ''' devices.
     ''' </summary>
+    ''' <remarks>Runs on a thread pool thread.</remarks>
     Private Sub DevicesUpdatedHandler(sender As Object, args As EventArgs)
         SyncLock mRunLock
             mWarmDevices.Clear()
             mIsRenewNeeded = True
         End SyncLock
 
+        Application.Current?.Dispatcher.BeginInvoke(
+            Sub()
+                Dim storage = TryCast(InterfaceMapper.GetImplementation(Of IAudioEnvironmentStorage)(True), AudioEnvironmentStorage)
+                storage?.CheckDevices()
+            End Sub)
         Request()
     End Sub
 

@@ -338,6 +338,8 @@
     <Compile Include="Audio tests\FilePlaybackTest.vb" />
     <Compile Include="Audio tests\FixedModelTests.vb" />
     <Compile Include="Audio tests\AudioPhysicalChannelTests.vb" />
+    <Compile Include="Audio tests\AudioInterfaceTest.vb" />
+    <Compile Include="Audio tests\AudioEnvironmentTest.vb" />
     <Compile Include="Audio tests\ConstantPowerModelTests.vb" />
     <Compile Include="Audio tests\ConstantVolumeModelTests.vb" />
     <Compile Include="Audio tests\PlaybackTestUtility.vb" />
@@ -348,10 +350,16 @@
     <Compile Include="Common tests\EnvironmentConfigurationTest.vb" />
     <Compile Include="Common tests\WorkerErrorTest.vb" />
     <Compile Include="Common tests\TestStorageItem.vb" />
+    <Compile Include="Common tests\TextChannelTest.vb" />
+    <Compile Include="Common tests\LayoutConfigurationTest.vb" />
+    <Compile Include="Common tests\EnvironmentSettingsTest.vb" />
     <Compile Include="Utility\TestPlaylistUtility.vb" />
+    <Compile Include="Utility\TestTextRenderer.vb" />
+    <Compile Include="Utility\TestTextRendererFactory.vb" />
     <Compile Include="Utility\TestPowerRequest.vb" />
     <Compile Include="Utility\TestRecentPlaylistStore.vb" />
     <Compile Include="Utility\TestTimeService.vb" />
+    <Compile Include="Utility\TestEnvironmentSource.vb" />
     <Compile Include="Utility\TestUnexpectedErrorReport.vb" />
     <Compile Include="AudioLib helpers\TestAudioEnvironmentStorage.vb" />
     <Compile Include="AudioLib helpers\TestConfig.vb" />
@@ -466,6 +474,7 @@
     <Compile Include="Audio tests\DistancePanningTest.vb" />
     <Compile Include="AudioLib helpers\TestCoefficientGenerator.vb" />
     <Compile Include="Geometry tests\Room3DStereoWidthTest.vb" />
+    <Compile Include="Geometry tests\Room3DTest.vb" />
     <Compile Include="Audio tests\WaveOutDeviceListTest.vb" />
     <Compile Include="AudioLib helpers\TestFailingOutputInterface.vb" />
     <Compile Include="AudioLib helpers\TestFailingWavePlayer.vb" />

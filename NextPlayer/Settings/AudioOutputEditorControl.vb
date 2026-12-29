@@ -89,7 +89,7 @@ Public Class AudioOutputEditorControl
 #Region " ImportLayout command "
 
     ''' <summary>
-    ''' Import the physical layout from a file, overwriting the existing one.
+    ''' Import the physical layout from a file, overwriting the existing one, after a confirmation.
     ''' </summary>
     Public Property ImportLayoutCommand As New DelegateCommand(AddressOf ImportLayoutCommandExecuted)
 
@@ -103,10 +103,32 @@ Public Class AudioOutputEditorControl
 
         If Not fd.ShowDialog() Then Return
 
-        Dim chList = CType(param, ChannelCollection(Of AudioPhysicalChannel))
+        Dim layout As LayoutConfiguration
+
+        Try
+            layout = LayoutConfiguration.Import(fd.FileName)
+
+        Catch ex As Exception
+            MessageBox.Show(String.Format("Error when importing from file '{1}'.{0}{2}",
+                                          vbCrLf, fd.FileName, ex.Message),
+                            AppConfiguration.AppName,
+                            MessageBoxButton.OK, MessageBoxImage.Error)
+            Return
+        End Try
 
         ' A hack of a sort, but only the current configuration can be imported
-        Dim room = AppConfiguration.Instance.CurrentActionCollectionTyped.CurrentEnvironment.Room
+        Dim env = AppConfiguration.Instance.CurrentActionCollectionTyped.CurrentEnvironment
+        Dim answer = MessageBox.Show(
+            String.Format("Replace the {0} outputs and the room of environment '{1}' with the {2} outputs and the room " &
+                          "of '{3}'?{4}{4}Links to outputs whose numbers are not in the file are deleted. " &
+                          "This cannot be undone.",
+                          env.AudioOutput.Physical.Count, env.Name, layout.Channels.Count,
+                          IO.Path.GetFileName(fd.FileName), vbCrLf),
+            AppConfiguration.AppName,
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+        If answer <> MessageBoxResult.Yes Then Return
+
+        layout.ApplyTo(env.AudioOutput, env.Room)
     End Sub
 
 #End Region
@@ -145,6 +167,7 @@ Public Class AudioOutputEditorControl
     ''' </summary>
     Protected Overrides Sub DeleteLogicalCommandOverride(logChannel As ILogicalChannel)
         Dim audioConfig = InterfaceMapper.GetImplementation(Of IAudioChannelStorage)()
+        CType(logChannel, AudioLogicalChannel).StopTestSound()
         audioConfig.Logical.RemoveChannel(logChannel.Channel)
     End Sub
 
@@ -175,6 +198,7 @@ Public Class AudioOutputEditorControl
 
     Protected Overrides Sub DeletePhysicalCommandOverride(physChannel As IPhysicalChannel)
         Dim audioConfig = InterfaceMapper.GetImplementation(Of IAudioEnvironmentStorage)()
+        CType(physChannel, AudioPhysicalChannel).StopTestSound()
         audioConfig.Physical.RemoveChannel(physChannel.Channel)
     End Sub
 

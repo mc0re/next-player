@@ -1,5 +1,6 @@
 ﻿Imports System.Collections.Specialized
 Imports System.ComponentModel
+Imports System.Threading
 
 
 <Serializable>
@@ -19,15 +20,31 @@ Public NotInheritable Class ChannelLinkCollection(Of TLink As IChannelLink)
 
 
 	Private Sub HandleCollectionChanged() Handles MyBase.ListChanged
+		Volatile.Write(mSnapshot, Items.ToArray())
 		RaiseCollectionChanged()
 	End Sub
 
 #End Region
 
 
+#Region " Fields "
+
+	''' <summary>
+	''' The links after the last change: other threads read this copy, the list may change on the UI thread meanwhile.
+	''' </summary>
+	<NonSerialized>
+	Private mSnapshot As TLink() = {}
+
+#End Region
+
+
 #Region " IChannelLinkCollectionBase implementation "
 
+	''' <remarks>The channels are linked once: an existing link between them is returned.</remarks>
 	Public Function CreateNewLink(logChannel As Integer, physChannel As Integer, ParamArray args() As Object) As IChannelLink Implements IChannelLinkCollectionBase.CreateNewLink
+		Dim existing = GetLink(logChannel, physChannel)
+		If existing IsNot Nothing Then Return existing
+
 		Dim newLink = DirectCast(Activator.CreateInstance(GetType(TLink), args), TLink)
 
 		newLink.Logical = logChannel
@@ -52,8 +69,9 @@ Public NotInheritable Class ChannelLinkCollection(Of TLink As IChannelLink)
 
 #Region " IChannelLinkCollection implementation "
 
+	''' <remarks>Any thread.</remarks>
 	Public Function GetForLogical(logicalNr As Integer) As IEnumerable(Of TLink) Implements IChannelLinkCollection(Of TLink).GetForLogical
-		Return Where(Function(lnk) lnk.Logical = logicalNr).ToList()
+		Return Volatile.Read(mSnapshot).Where(Function(lnk) lnk.Logical = logicalNr).ToList()
 	End Function
 
 #End Region

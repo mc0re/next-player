@@ -19,7 +19,13 @@ Public Class NamedEnvironmentInfo
 			Return mName
 		End Get
 		Set(value As String)
-			If String.IsNullOrWhiteSpace(value) Then Return
+			If String.IsNullOrWhiteSpace(value) OrElse value = mName Then Return
+
+			' Another environment's name would merge the two: the box shows the old name again
+			If ConfigurationManager.Exists(value) Then
+				RaisePropertyChanged(Function() Name)
+				Return
+			End If
 
 			ConfigurationManager.Rename(mName, value)
 			SetField(mName, value, Function() Name)

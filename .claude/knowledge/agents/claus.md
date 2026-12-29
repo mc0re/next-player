@@ -683,6 +683,30 @@
   frames between and after sounds; on = continuous from the open (5 s after start) through the sounds, another
   program plays meanwhile. Only the next action can be started by `invoke 'Start next action "<name>"'`.
 - `Room3D` has no `Imports`: an attribute needs its namespace (`<ComponentModel.DefaultValue(...)>`).
+
+## Audio configuration (environments, channels, links)
+
+- Defaults come only from a storage's `AfterLoad` when it has no outputs; `PlaylistEnvironmentConfiguration.AfterLoad`
+  runs the storages' `AfterLoad` once per instance (it is called each time the environment becomes current). The
+  change handlers only `PrepareLinks` (new links need `AfterLoad` for their mono/stereo mappings) and `SetRoom`.
+- `ChannelEnvironmentStorage` removes links of missing outputs on every `Physical` change; `PlayerActionCollection`
+  removes links of missing logical channels in every environment (after `mIsLoaded`) and cleans all environments
+  and duplicates at load. `CreateNewLink` returns an existing link. Text links share all of it.
+- `PropertyChangedHelper.Clone` is Overridable; classes holding objects override it (link, mapping, outputs, text
+  output, `AppEnvironmentConfiguration`). VB `Shadows` hides by NAME: a base `Clone(Of T)` declared `Shadows` hides the
+  non-generic `Clone()` from an override in a subclass; use `Overloads`.
+- `ChannelCollection` / `ChannelLinkCollection` keep a snapshot array refreshed in their own `ListChanged` handler
+  (the first subscriber, so later handlers see it fresh): `Channel(n)` and `GetForLogical` read it on any thread.
+- The playlist serializer knows the real output interfaces only: a saved test playlist needs `WaveOutAudioInterface`
+  outputs (works without devices; `DeviceNumber` 50 is "absent" anywhere). An environment XML test can use its own
+  `XmlSerializer(GetType(PlaylistEnvironmentConfiguration), {RenderTextInterface, TestStereoOutputInterface})`.
+- `SetType(Of IAudioOutputInterface, TestStereoOutputInterface)` after `SetupTestIo` gives a new environment two
+  outputs with links panned -1 / +1, as the user's stereo Wave Out device does. `PlayTestSound` works in tests with
+  it (a `TestWavePlayer` reads on a task until stopped: stop the tones in `TestCleanup`).
+- A fresh worktree: `MSBuild NextPlayer.sln -t:restore -p:RestorePackagesConfig=true` before the first build
+  (DrawingLibrary's Helix package; the `packages` junction alone is not enough).
+- Proving tests catch a fix: comment the fix line with a `'MUTATION` marker, build, run the category, restore,
+  `grep MUTATION` before committing. Several independent mutations fit into one build.
 - Gains harness without a build of the app: `C:\Temp\next-player\distance-panning\round2\build-run.ps1` (runs
   `DistGains.exe <falloff>` for 3, 6, 12, 18 into `gains-<F>.txt`; round1 is the 6 dB original) copies
   `PlayerTests\bin\Debug\*.dll`, compiles `DistGains.cs` with the VS 18 csc (x86) and writes `gains.txt` (per output

@@ -1,4 +1,5 @@
 ﻿Imports System.ComponentModel
+Imports System.Threading
 Imports System.Windows
 Imports Common
 Imports NAudio.CoreAudioApi
@@ -9,6 +10,35 @@ Imports NAudio.Wave
 <Serializable>
 Public Class WasapiAudioInterface
     Inherits AudioOutputInterfaceBase
+
+#Region " SelectDevice command "
+
+    <NonSerialized>
+    Private ReadOnly mSelectDeviceCommand As New DelegateCommand(AddressOf SelectDeviceCommandExecuted)
+
+
+    ''' <summary>
+    ''' Take the device the user chose (parameter: its ID).
+    ''' </summary>
+    ''' <remarks>
+    ''' The device box binds one way and calls this: a device that leaves the list clears the box, not the saved ID.
+    ''' </remarks>
+    Public ReadOnly Property SelectDeviceCommand As DelegateCommand
+        Get
+            Return mSelectDeviceCommand
+        End Get
+    End Property
+
+
+    Private Sub SelectDeviceCommandExecuted(param As Object)
+        Dim id = TryCast(param, String)
+        If String.IsNullOrEmpty(id) Then Return
+
+        DeviceId = id
+    End Sub
+
+#End Region
+
 
 #Region " Latency property "
 
@@ -40,12 +70,18 @@ Public Class WasapiAudioInterface
 #End Region
 
 
-#Region " DeviceList read-only notifying property "
+#Region " DeviceList read-only property "
 
     ''' <summary>
-    ''' List of WASAPI devices.
+    ''' List of WASAPI devices; updated on the UI thread.
     ''' </summary>
-    Private Shared sDeviceList As BindingList(Of WasapiInterfaceInfo)
+    Private Shared ReadOnly sDeviceList As New BindingList(Of WasapiInterfaceInfo)()
+
+
+    ''' <summary>
+    ''' 1 while an update of <see cref="sDeviceList"/> is queued and has not started.
+    ''' </summary>
+    Private Shared sIsUpdateQueued As Integer
 
 
     ''' <summary>
@@ -112,7 +148,27 @@ Public Class WasapiAudioInterface
     End Sub
 
 
-    Private Sub UpdateDeviceInfo()
+    ''' <summary>
+    ''' Queue one update of the device list on the UI thread, whichever interface asks.
+    ''' </summary>
+    ''' <remarks>Any thread; without a WPF application (tests, tools) the list stays as it is.</remarks>
+    Private Shared Sub UpdateDeviceInfo()
+        Dim dispatcher = Application.Current?.Dispatcher
+        If dispatcher Is Nothing OrElse Interlocked.Exchange(sIsUpdateQueued, 1) = 1 Then Return
+
+        dispatcher.BeginInvoke(
+            Sub()
+                Interlocked.Exchange(sIsUpdateQueued, 0)
+                ReadDevices()
+            End Sub)
+    End Sub
+
+
+    ''' <summary>
+    ''' Read the devices into the list.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread, which owns the list.</remarks>
+    Private Shared Sub ReadDevices()
         Try
             Dim wasapiList As List(Of WasapiInterfaceInfo)
 
@@ -132,16 +188,11 @@ Public Class WasapiAudioInterface
             End Using
 
             ' The same devices: nothing to update
-            Dim isListCurrent = sDeviceList IsNot Nothing AndAlso
-                wasapiList.Select(Function(d) $"{d.Id}|{d.Name}|{d.IsDefault}").SequenceEqual(
-                    sDeviceList.ToList().Select(Function(d) $"{d.Id}|{d.Name}|{d.IsDefault}"))
+            Dim isListCurrent = wasapiList.Select(Function(d) $"{d.Id}|{d.Name}|{d.IsDefault}").SequenceEqual(
+                sDeviceList.Select(Function(d) $"{d.Id}|{d.Name}|{d.IsDefault}"))
             If isListCurrent Then Return
 
-            Application.Current?.Dispatcher.BeginInvoke(
-                Sub()
-                    UpdateDeviceInfoUnsafe(wasapiList)
-                    RaisePropertyChanged(Function() DeviceList)
-                End Sub)
+            UpdateDeviceInfoUnsafe(wasapiList)
 
         Catch ex As Exception
             InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
@@ -154,10 +205,6 @@ Public Class WasapiAudioInterface
     ''' Creation and updating of the list shall happen on the same thread.
     ''' </summary>
     Private Shared Sub UpdateDeviceInfoUnsafe(devList As IList(Of WasapiInterfaceInfo))
-        If sDeviceList Is Nothing Then
-            sDeviceList = New BindingList(Of WasapiInterfaceInfo)()
-        End If
-
         ' Just empty the list
         If devList.Count = 0 Then
             sDeviceList.Clear()

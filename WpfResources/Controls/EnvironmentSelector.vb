@@ -10,13 +10,19 @@ Public Class EnvironmentSelector
 	Public Property CommandSelectedCommand As New DelegateCommand(AddressOf ManageEnvironmentCommandExecuted)
 
 
+	''' <summary>
+	''' An environment chosen is written to the binding's source, a command executed; no selection (the list was
+	''' refilled) writes nothing.
+	''' </summary>
 	Private Sub ManageEnvironmentCommandExecuted(param As Object)
 		Dim elem = CType(param, ComboBox)
 		Dim bnd = elem.GetBindingExpression(Selector.SelectedValueProperty)
 
 		Dim item = TryCast(elem.SelectedItem, NamedCommand)
 
-		If item Is Nothing Then
+		If elem.SelectedItem Is Nothing Then
+			bnd.UpdateTarget()
+		ElseIf item Is Nothing Then
 			bnd.UpdateSource()
 		Else
 			item.Command.Execute(Me)

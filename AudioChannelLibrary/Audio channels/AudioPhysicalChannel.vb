@@ -96,6 +96,8 @@ Public Class AudioPhysicalChannel
             Return mAudioInterface
         End Get
         Set(value As AudioOutputInterfaceBase)
+            If value Is Nothing Then Throw New ArgumentNullException(NameOf(value), "An output needs an audio interface.")
+
             ' SetField is not sufficient here, as the property is not updated upon its RaisePropertyChanged
             If value.Equals(mAudioInterface) Then Return
             mAudioInterface = value
@@ -298,7 +300,7 @@ Public Class AudioPhysicalChannel
             Function(info) info.ImplementingType = defAudioType)
 
         If ifType Is Nothing Then
-            Throw New ArgumentException($"Interface type '{defAudioType.Name}' is not found in the list of available implementations.")
+            Throw New ArgumentException($"Interface type '{defAudioType?.Name}' is not found in the list of available implementations.")
         End If
 
         AudioInterfaceType = ifType
@@ -307,12 +309,44 @@ Public Class AudioPhysicalChannel
 #End Region
 
 
+#Region " ICloneable implementation "
+
+    ''' <summary>
+    ''' A copy with an audio interface of its own.
+    ''' </summary>
+    Public Overrides Function Clone() As Object
+        Dim copy = CType(MyBase.Clone(), AudioPhysicalChannel)
+        copy.AudioInterface = CType(AudioInterface.Clone(), AudioOutputInterfaceBase)
+
+        Return copy
+    End Function
+
+#End Region
+
+
 #Region " API "
+
+    ''' <summary>
+    ''' The outputs playing a test tone, of any environment.
+    ''' </summary>
+    Private Shared ReadOnly sTestToneChannels As New List(Of AudioPhysicalChannel)()
+
 
     Private mTestPlayer As IWavePlayer
 
 
     Private mTestProvider As VolumeProvider
+
+
+    ''' <summary>
+    ''' Stop the test tones of all outputs, also of deleted ones and of other environments.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread.</remarks>
+    Public Shared Sub StopAllTestSounds()
+        For Each ch In sTestToneChannels.ToList()
+            ch.StopTestSound()
+        Next
+    End Sub
 
 
     ''' <summary>
@@ -339,6 +373,7 @@ Public Class AudioPhysicalChannel
             mTestPlayer.Init(mTestProvider)
             mTestPlayer.Play()
 
+            sTestToneChannels.Add(Me)
             IsActive = True
 
         Catch ex As Exception
@@ -369,6 +404,7 @@ Public Class AudioPhysicalChannel
 
         mTestProvider?.Detach()
         mTestProvider = Nothing
+        sTestToneChannels.RemoveAll(Function(ch) ch Is Me)
         IsActive = False
     End Sub
 

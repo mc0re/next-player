@@ -178,6 +178,20 @@ Public Class PlayerActionCollection
     <NonSerialized>
     Private ReadOnly mMachineId As MachineFingerPrint
 
+
+    ''' <summary>
+    ''' Set when the playlist is loaded or new: from then on a deleted logical channel takes its links along.
+    ''' </summary>
+    <NonSerialized>
+    Private mIsLoaded As Boolean
+
+
+    ''' <summary>
+    ''' The logical audio channels reported as not heard in the current environment (environment name and channel).
+    ''' </summary>
+    <NonSerialized>
+    Private ReadOnly mSilentChannels As New HashSet(Of String)()
+
 #End Region
 
 
@@ -312,8 +326,20 @@ Public Class PlayerActionCollection
     End Property
 
 
+    ''' <summary>
+    ''' The links of a deleted logical channel go with it, in every environment.
+    ''' </summary>
     Private Sub AudioLogicalChannelsChangedHandler() Handles mAudioLogicalChannels.CollectionChanged
         RaisePropertyChanged(NameOf(AudioLogicalChannels))
+        If Not mIsLoaded Then Return
+
+        Dim logicalNrs = AudioLogicalChannels.Select(Function(ch) ch.Channel).ToList()
+
+        For Each env In EnvironmentList
+            env.AudioOutput.RemoveLinksOfOtherLogical(logicalNrs)
+        Next
+
+        ReportSilentChannels()
     End Sub
 
 #End Region
@@ -339,8 +365,18 @@ Public Class PlayerActionCollection
     End Property
 
 
+    ''' <summary>
+    ''' The links of a deleted logical channel go with it, in every environment.
+    ''' </summary>
     Private Sub TextLogicalChannelsChangedHandler() Handles mTextLogicalChannels.CollectionChanged
         RaisePropertyChanged(NameOf(TextLogicalChannels))
+        If Not mIsLoaded Then Return
+
+        Dim logicalNrs = TextLogicalChannels.Select(Function(ch) ch.Channel).ToList()
+
+        For Each env In EnvironmentList
+            env.TextOutput.RemoveLinksOfOtherLogical(logicalNrs)
+        Next
     End Sub
 
 #End Region
@@ -414,12 +450,13 @@ Public Class PlayerActionCollection
 
 #Region " CurrentEnvironment property "
 
-    Private mCurrentEnvironment As PlaylistEnvironmentConfiguration
+    Private WithEvents mCurrentEnvironment As PlaylistEnvironmentConfiguration
 
 
     ''' <summary>
     ''' This references the currently set environment.
     ''' </summary>
+    ''' <remarks>A change stops the test tones: they play on the outputs of the environment left.</remarks>
     <XmlIgnore>
     <IgnoreForReport>
     Public Property CurrentEnvironment As PlaylistEnvironmentConfiguration
@@ -427,12 +464,21 @@ Public Class PlayerActionCollection
             Return mCurrentEnvironment
         End Get
         Private Set(value As PlaylistEnvironmentConfiguration)
+            AudioPhysicalChannel.StopAllTestSounds()
             mCurrentEnvironment = value
             InterfaceMapper.SetInstance(Of IAudioEnvironmentStorage)(value.AudioOutput)
             InterfaceMapper.SetInstance(Of ITextEnvironmentStorage)(value.TextOutput)
             RaisePropertyChanged(NameOf(CurrentEnvironment))
+            ReportSilentChannels()
         End Set
     End Property
+
+
+    Private Sub CurrentEnvironmentChangedHandler(sender As Object, args As PropertyChangedEventArgs) Handles mCurrentEnvironment.PropertyChanged
+        If args.PropertyName <> NameOf(PlaylistEnvironmentConfiguration.AudioOutput) Then Return
+
+        ReportSilentChannels()
+    End Sub
 
 
     ''' <summary>
@@ -791,6 +837,78 @@ Public Class PlayerActionCollection
         EnvironmentList.Add(newEnv)
     End Sub
 
+
+    ''' <summary>
+    ''' Keep the first of the environments with the same name for the same computer.
+    ''' </summary>
+    Private Sub RemoveDuplicateEnvironments()
+        For idx = EnvironmentList.Count - 1 To 1 Step -1
+            Dim env = EnvironmentList(idx)
+            Dim isDuplicate = EnvironmentList.Take(idx).Any(
+                Function(e) e.Name = env.Name AndAlso e.IsOnMachine(env.MachineId, env.MachineName))
+
+            If isDuplicate Then
+                EnvironmentList.RemoveAt(idx)
+            End If
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' Delete in every environment the links to outputs or logical channels that do not exist, and second links
+    ''' between the same channels.
+    ''' </summary>
+    Private Sub RemoveInvalidLinks()
+        Dim audioNrs = AudioLogicalChannels.Select(Function(ch) ch.Channel).ToList()
+        Dim textNrs = TextLogicalChannels.Select(Function(ch) ch.Channel).ToList()
+
+        For Each env In EnvironmentList
+            env.AudioOutput.RemoveInvalidLinks()
+            env.AudioOutput.RemoveLinksOfOtherLogical(audioNrs)
+            env.TextOutput.RemoveInvalidLinks()
+            env.TextOutput.RemoveLinksOfOtherLogical(textNrs)
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' Warn in the message list about the logical audio channels the current environment cannot play: it has no
+    ''' outputs, or the channel is linked to none. Each is reported once, until it can be heard again.
+    ''' </summary>
+    ''' <remarks>Such a setup is allowed; the warning keeps a show from going silent unseen.</remarks>
+    Private Sub ReportSilentChannels()
+        Dim env = mCurrentEnvironment
+        If Not mIsLoaded OrElse env Is Nothing Then Return
+
+        Dim log = InterfaceMapper.GetImplementation(Of IMessageLog)(True)
+        Dim silent As New HashSet(Of String)()
+
+        If env.AudioOutput.Physical.Count = 0 Then
+            Dim key = $"{env.Name}|"
+            silent.Add(key)
+
+            If Not mSilentChannels.Contains(key) Then
+                log?.LogAudioError("Environment '{0}' has no audio outputs: nothing can be heard.", env.Name)
+            End If
+        Else
+            For Each logCh In AudioLogicalChannels
+                If env.AudioOutput.GetLinks(logCh.Channel).Count > 0 Then Continue For
+
+                Dim key = $"{env.Name}|{logCh.Channel}"
+                silent.Add(key)
+
+                If Not mSilentChannels.Contains(key) Then
+                    log?.LogAudioError(
+                        "Logical channel {0} '{1}' is linked to no output in environment '{2}': it cannot be heard.",
+                        logCh.Channel, logCh.Description, env.Name)
+                End If
+            Next
+        End If
+
+        mSilentChannels.Clear()
+        mSilentChannels.UnionWith(silent)
+    End Sub
+
 #End Region
 
 
@@ -875,6 +993,11 @@ Public Class PlayerActionCollection
         ' Ensure default channels
         AudioLogicalChannels.AfterLoad()
         TextLogicalChannels.AfterLoad()
+
+        ' Clean what older versions left: the file changes at the next save
+        RemoveDuplicateEnvironments()
+        RemoveInvalidLinks()
+        mIsLoaded = True
 
         ' Adjust environments
         Dim config = InterfaceMapper.GetImplementation(Of IConfiguration)()

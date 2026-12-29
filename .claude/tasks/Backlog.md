@@ -201,6 +201,23 @@ three entries below are design notes that stay, by design, not changed:
   panning effect outside the audience area moves delays, and a moving delay reads two frames (once per output: a
   multi-channel file in 3D is one modifier per output since its channels share the delays). No dropout seen (nothing
   measured); a loop over the buffers and a reused transition would remove it. Reading, Claus.
+- An environment saved without outputs loads with the default outputs again: the file cannot tell it from a new
+  environment (no marker, by the "no other format change" rule). `AudioEnvironmentStorage.vb` `AfterLoad`. Reading,
+  Claus, 2026-12-29.
+- A Wave Out output whose named device is missing plays on whatever device has its number now (reported once in the
+  message list); silence instead is a user decision. `WaveOutAudioInterface.vb` `CheckDevice`. Claus.
+- ASIO: every output on one driver, and every file playing at once, opens the driver again (`NAudioPlayer.vb`
+  `CreateOutput`); probably only the first plays. Question to the user in `audio-configuration-review.md` (8).
+- No warning for a text channel without outputs or links (audio only, by decision 1's wording). Claus.
+- `ChannelCollection.Channel` uses `SingleOrDefault`: two outputs with one number (an imported layout file, a hand
+  edit) throw, also on the player thread. `ChannelCollection.vb` `Channel`. Reading, Claus.
+- `PlayerActionCollection.Clone` (export, printing) sets `EnvironmentName` on the clone, whose `CurrentEnvironment`
+  setter maps the clone's storages in `InterfaceMapper` (and stops the test tones): after an export the player may
+  use the clone's outputs. `PlayerActionCollection.vb` `Clone`, `CurrentEnvironment`. Reading, Claus.
+- Renaming an environment to an existing name in "Manage environments" is refused without a word (the box shows the
+  old name). `NamedEnvironmentInfo.vb`. Wendy / Donald: a message or a validation mark.
+- The text characterisation tests and the audio configuration tests set `InterfaceMapper` globals per test class;
+  `PlayerActionCollection.CreateEmpty` in a test maps itself as `IPlaylist`. Harmless today (tests run one at a time).
 
 
 ## Threading
@@ -537,8 +554,8 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   - `NextPlayer/My Project/DesignTimeResources.xaml` is not listed in its project.
 - `PlayerActionCollection.LoadFromFile`: `newList.IsLoadingFailed = False` after the `Return` is unreachable.
   `PlayerActions/Collections/PlayerActionCollection.vb:947`. Reading, Claus.
-- The correctness findings of the audio configuration path (Rene, 2026-12-28), small ones included, are in
-  `.claude/tasks/audio-configuration-review.md`.
+- The correctness findings of the audio configuration path (Rene, 2026-12-28) are fixed on
+  `feature/audio-configuration-fixes`; what is left is in `.claude/tasks/audio-configuration-review.md`.
 - Manual gaps: the skin editor (drag a colour to another box, "Set default skin" restores the built-in skin, the
   save question on load and restore), the Light skin. Wendy, Anna.
 - A voice command whose routed command cannot execute answers "No item is selected in the playlist, command
@@ -551,3 +568,6 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   name, only the `.bak`. `NextPlayer/Windows/PlayerWindow.xaml.vb` (`SavePlaylist`). Reading, Claus.
 - The printed voice command list (`Reports/Templates/Action list for voice.rdlc:1831`) appends the range only for
   parallel and item numbers: "Load a recent playlist by its number" shows no "1-N". Reading, Claus.
+- Flaky test: `Matches_ButtonFocused_True` failed once in a full run and passed three times alone; it depends on the
+  keyboard focus, which another test run or the user at the machine can take. Probably the unidentified single
+  failure of 2026-12-28. `PlayerTests/Common tests/OutsideTextKeyGestureTest.vb:43`. Full run of the merged tree.

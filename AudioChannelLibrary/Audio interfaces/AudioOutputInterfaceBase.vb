@@ -70,6 +70,16 @@ Public MustInherit Class AudioOutputInterfaceBase
         Return Nothing
     End Function
 
+
+    ''' <summary>
+    ''' Find the saved device among the present ones.
+    ''' </summary>
+    ''' <returns>A problem to report in the message list; Nothing when there is none or it was returned already</returns>
+    ''' <remarks>Runs on the UI thread.</remarks>
+    Public Overridable Function CheckDevice() As String
+        Return Nothing
+    End Function
+
 #End Region
 
 End Class

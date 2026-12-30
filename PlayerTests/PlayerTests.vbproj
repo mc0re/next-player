@@ -348,6 +348,8 @@
     <Compile Include="AudioLib helpers\TestActionEffect.vb" />
     <Compile Include="Common tests\BucketListTest.vb" />
     <Compile Include="Common tests\ChannelLinkTextTest.vb" />
+    <Compile Include="Common tests\ChannelNumberToolTipConverterTest.vb" />
+    <Compile Include="Common tests\ChannelViewRulesTest.vb" />
     <Compile Include="Common tests\ClippedOutputsTextTest.vb" />
     <Compile Include="Common tests\SampleRateTextTest.vb" />
     <Compile Include="Common tests\EnvironmentConfigurationTest.vb" />

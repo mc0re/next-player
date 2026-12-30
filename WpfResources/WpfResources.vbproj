@@ -90,6 +90,10 @@
     <Compile Include="Controls\BooleanStatusIndicator.vb" />
     <Compile Include="Controls\ChannelEditorControlBase.vb" />
     <Compile Include="Controls\ChannelLinkCell.vb" />
+    <Compile Include="Controls\ChannelLinkLanes.vb" />
+    <Compile Include="Controls\ChannelTableWidths.vb" />
+    <Compile Include="Controls\ChannelViewParts.vb" />
+    <Compile Include="Controls\ChannelViewRules.vb" />
     <Compile Include="Controls\CoordinateAxes.vb" />
     <Compile Include="Controls\CoordinateAxisSelector.vb" />
     <Compile Include="Controls\CoordinatesEditorControl.vb" />
@@ -182,6 +186,7 @@
     <Compile Include="Value converters\BrushToStringConverter.vb" />
     <Compile Include="Value converters\CapsCentringConverter.vb" />
     <Compile Include="Value converters\ChannelLinkToolTipConverter.vb" />
+    <Compile Include="Value converters\ChannelNumberToolTipConverter.vb" />
     <Compile Include="Value converters\ChannelTextConverter.vb" />
     <Compile Include="Value converters\ClipRectConverter.vb" />
     <Compile Include="Value converters\ClippedOutputsTextConverter.vb" />

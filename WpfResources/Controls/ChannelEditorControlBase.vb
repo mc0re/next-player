@@ -1,4 +1,6 @@
 ﻿Imports System.ComponentModel
+Imports System.Windows.Controls.Primitives
+Imports System.Windows.Media
 Imports Common
 
 
@@ -7,6 +9,29 @@ Imports Common
 ''' </summary>
 Public MustInherit Class ChannelEditorControlBase
 	Inherits Control
+
+#Region " Constants "
+
+	''' <summary>
+	''' The header of the physical table in the template: the switches lie over it, the lanes end at it.
+	''' </summary>
+	Private Const PhysicalHeaderPartName = "PART_PhysicalHeader"
+
+
+	''' <summary>
+	''' The list of physical rows in the template.
+	''' </summary>
+	Private Const PhysicalRowsPartName = "PART_PhysicalRows"
+
+#End Region
+
+
+#Region " Fields "
+
+	Private mIsFollowingLayout As Boolean
+
+#End Region
+
 
 #Region " IsReadOnly attached dependency property "
 
@@ -243,6 +268,125 @@ Public MustInherit Class ChannelEditorControlBase
 #End Region
 
 
+#Region " ShowLinks dependency property "
+
+	Public Shared ReadOnly ShowLinksProperty As DependencyProperty = DependencyProperty.Register(
+		NameOf(ShowLinks), GetType(Boolean), GetType(ChannelEditorControlBase),
+		New FrameworkPropertyMetadata(True, New PropertyChangedCallback(AddressOf OnShownPartsChanged)))
+
+
+	''' <summary>
+	''' Hide the columns of the hidden parts.
+	''' </summary>
+	Private Shared Sub OnShownPartsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+		Dim this = DirectCast(obj, ChannelEditorControlBase)
+		CustomizableGrid.SetHiddenColumnTags(this, ChannelViewRules.GetHiddenTags(this.ShowLinks, this.ShowDevices))
+	End Sub
+
+
+	<Category("Common Properties"), Description("Whether the link cells and the lines to them are shown")>
+	Public Property ShowLinks As Boolean
+		Get
+			Return CBool(GetValue(ShowLinksProperty))
+		End Get
+		Set(value As Boolean)
+			SetValue(ShowLinksProperty, value)
+		End Set
+	End Property
+
+#End Region
+
+
+#Region " ShowDevices dependency property "
+
+	Public Shared ReadOnly ShowDevicesProperty As DependencyProperty = DependencyProperty.Register(
+		NameOf(ShowDevices), GetType(Boolean), GetType(ChannelEditorControlBase),
+		New FrameworkPropertyMetadata(True, New PropertyChangedCallback(AddressOf OnShownPartsChanged)))
+
+
+	<Category("Common Properties"), Description("Whether the device columns of the physical rows are shown")>
+	Public Property ShowDevices As Boolean
+		Get
+			Return CBool(GetValue(ShowDevicesProperty))
+		End Get
+		Set(value As Boolean)
+			SetValue(ShowDevicesProperty, value)
+		End Set
+	End Property
+
+#End Region
+
+
+#Region " CanHideDevices dependency property "
+
+	Public Shared ReadOnly CanHideDevicesProperty As DependencyProperty = DependencyProperty.Register(
+		NameOf(CanHideDevices), GetType(Boolean), GetType(ChannelEditorControlBase),
+		New FrameworkPropertyMetadata(False))
+
+
+	''' <summary>
+	''' Whether the physical rows have device columns: then the switches "Show links" and "Show devices" are shown, and
+	''' the devices go when there is no room for both.
+	''' </summary>
+	<Category("Common Properties"), Description("Whether the physical rows have device columns to hide")>
+	Public Property CanHideDevices As Boolean
+		Get
+			Return CBool(GetValue(CanHideDevicesProperty))
+		End Get
+		Set(value As Boolean)
+			SetValue(CanHideDevicesProperty, value)
+		End Set
+	End Property
+
+#End Region
+
+
+#Region " ShowLinksToolTip read-only dependency property "
+
+	Private Shared ReadOnly ShowLinksToolTipPropertyKey As DependencyPropertyKey = DependencyProperty.RegisterReadOnly(
+		NameOf(ShowLinksToolTip), GetType(String), GetType(ChannelEditorControlBase),
+		New FrameworkPropertyMetadata("Show links"))
+
+
+	Public Shared ReadOnly ShowLinksToolTipProperty As DependencyProperty = ShowLinksToolTipPropertyKey.DependencyProperty
+
+
+	<Category("Common Properties"), Description("Tool tip of the switch ""Show links"": what a click does")>
+	Public Property ShowLinksToolTip As String
+		Get
+			Return CStr(GetValue(ShowLinksToolTipProperty))
+		End Get
+		Private Set(value As String)
+			SetValue(ShowLinksToolTipPropertyKey, value)
+		End Set
+	End Property
+
+#End Region
+
+
+#Region " ShowDevicesToolTip read-only dependency property "
+
+	Private Shared ReadOnly ShowDevicesToolTipPropertyKey As DependencyPropertyKey = DependencyProperty.RegisterReadOnly(
+		NameOf(ShowDevicesToolTip), GetType(String), GetType(ChannelEditorControlBase),
+		New FrameworkPropertyMetadata("Show devices"))
+
+
+	Public Shared ReadOnly ShowDevicesToolTipProperty As DependencyProperty = ShowDevicesToolTipPropertyKey.DependencyProperty
+
+
+	<Category("Common Properties"), Description("Tool tip of the switch ""Show devices"": what a click does")>
+	Public Property ShowDevicesToolTip As String
+		Get
+			Return CStr(GetValue(ShowDevicesToolTipProperty))
+		End Get
+		Private Set(value As String)
+			SetValue(ShowDevicesToolTipPropertyKey, value)
+		End Set
+	End Property
+
+#End Region
+
+
 #Region " Commands "
 
 	Public Property AddLogicalCommand As New DelegateCommand(AddressOf AddLogicalCommandExecuted, AddressOf AddLogicalCommandCanExecute)
@@ -261,6 +405,41 @@ Public MustInherit Class ChannelEditorControlBase
 
 
 	Public Property TestPhysicalCommand As New DelegateCommand(AddressOf TestPhysicalCommandExecuted)
+
+
+	''' <summary>
+	''' The switch "Show links": show or hide the link cells; showing them hides the devices when both do not fit.
+	''' </summary>
+	Public Property ToggleLinksCommand As New DelegateCommand(AddressOf ToggleLinksCommandExecuted)
+
+
+	''' <summary>
+	''' The switch "Show devices": show or hide the device columns; showing them hides the links when both do not fit.
+	''' </summary>
+	Public Property ToggleDevicesCommand As New DelegateCommand(AddressOf ToggleDevicesCommandExecuted)
+
+#End Region
+
+
+#Region " Init and clean-up "
+
+	''' <summary>
+	''' Check the room after every layout: the window's width, the scroll bar and the number of channels change it.
+	''' </summary>
+	Private Sub LoadedHandler() Handles Me.Loaded
+		If mIsFollowingLayout Then Return
+
+		mIsFollowingLayout = True
+		AddHandler LayoutUpdated, AddressOf LayoutUpdatedHandler
+	End Sub
+
+
+	Private Sub UnloadedHandler() Handles Me.Unloaded
+		If Not mIsFollowingLayout Then Return
+
+		mIsFollowingLayout = False
+		RemoveHandler LayoutUpdated, AddressOf LayoutUpdatedHandler
+	End Sub
 
 #End Region
 
@@ -367,6 +546,164 @@ Public MustInherit Class ChannelEditorControlBase
 		Dim physChannel = CType(param, IPhysicalChannel)
 		TestPhysicalCommandOverride(physChannel)
 	End Sub
+
+
+	Private Sub ToggleLinksCommandExecuted(param As Object)
+		TogglePart(ChannelViewParts.Links)
+	End Sub
+
+
+	Private Sub ToggleDevicesCommandExecuted(param As Object)
+		TogglePart(ChannelViewParts.Devices)
+	End Sub
+
+#End Region
+
+
+#Region " Event listeners "
+
+	''' <summary>
+	''' With both parts shown and no room for both, hide the devices; tell the switches what a click does now.
+	''' </summary>
+	Private Sub LayoutUpdatedHandler(sender As Object, args As EventArgs)
+		If Not CanHideDevices OrElse Not IsVisible Then Return
+
+		Dim fitsBoth = CheckFitsBoth()
+		If fitsBoth Is Nothing Then Return
+
+		Dim shown = ChannelViewRules.Resolve(ShowLinks, ShowDevices, fitsBoth.Value, ChannelViewParts.None)
+		ShowParts(shown.ShowLinks, shown.ShowDevices)
+		ShowLinksToolTip = ChannelViewRules.GetSwitchToolTip(ChannelViewParts.Links, ShowLinks, ShowDevices, fitsBoth.Value)
+		ShowDevicesToolTip = ChannelViewRules.GetSwitchToolTip(ChannelViewParts.Devices, ShowLinks, ShowDevices, fitsBoth.Value)
+	End Sub
+
+#End Region
+
+
+#Region " Utility "
+
+	''' <summary>
+	''' A click on the switch of <paramref name="part"/>.
+	''' </summary>
+	Private Sub TogglePart(part As ChannelViewParts)
+		Dim shown = ChannelViewRules.Toggle(part, ShowLinks, ShowDevices, If(CheckFitsBoth(), True))
+		ShowParts(shown.ShowLinks, shown.ShowDevices)
+	End Sub
+
+
+	''' <summary>
+	''' Set the shown parts, keeping the bindings to the settings.
+	''' </summary>
+	Private Sub ShowParts(links As Boolean, devices As Boolean)
+		If links <> ShowLinks Then
+			SetCurrentValue(ShowLinksProperty, links)
+		End If
+
+		If devices <> ShowDevices Then
+			SetCurrentValue(ShowDevicesProperty, devices)
+		End If
+	End Sub
+
+
+	''' <summary>
+	''' Whether the physical table has room for the links and the devices together.
+	''' </summary>
+	''' <returns>Nothing before the table is laid out</returns>
+	''' <remarks>
+	''' The cells of hidden columns are measured all the same (<see cref="CustomizableGrid.HiddenColumnTags"/>), so the
+	''' answer does not depend on what is shown.
+	''' </remarks>
+	Private Function CheckFitsBoth() As Boolean?
+		Dim header = TryCast(GetTemplateChild(PhysicalHeaderPartName), FrameworkElement)
+		Dim headerGrid = If(header Is Nothing, Nothing, FindVisualChild(Of CustomizableGrid)(header))
+		If headerGrid?.ColumnDefList Is Nothing OrElse headerGrid.ActualWidth <= 0 Then Return Nothing
+
+		Dim available = GetAvailableWidth(headerGrid)
+		If Double.IsNaN(available) Then Return Nothing
+
+		Dim cells = GetRowGrids().Prepend(headerGrid).SelectMany(Function(g) g.Children.OfType(Of UIElement)()).ToList()
+		Dim columns = headerGrid.ColumnDefList.Select(
+			Function(def, idx) (
+				Tag:=TryCast(def.Tag, String),
+				IsStar:=def.Width.IsStar,
+				MinWidth:=def.MinWidth,
+				ContentWidth:=cells.Where(Function(c) Grid.GetColumn(c) = idx).Select(Function(c) c.DesiredSize.Width).DefaultIfEmpty(0).Max()))
+		Dim widths = ChannelTableWidths.FromColumns(columns)
+
+		Return ChannelViewRules.Fits(widths.GetRequiredWidth(True, True), available)
+	End Function
+
+
+	''' <summary>
+	''' The grids of the physical rows.
+	''' </summary>
+	Private Function GetRowGrids() As IEnumerable(Of CustomizableGrid)
+		Dim rows = TryCast(GetTemplateChild(PhysicalRowsPartName), ItemsControl)
+		If rows Is Nothing Then Return Enumerable.Empty(Of CustomizableGrid)()
+
+		Return Enumerable.Range(0, rows.Items.Count).
+			Select(Function(idx) rows.ItemContainerGenerator.ContainerFromIndex(idx)).
+			Where(Function(container) container IsNot Nothing).
+			Select(Function(container) FindVisualChild(Of CustomizableGrid)(container)).
+			Where(Function(rowGrid) rowGrid IsNot Nothing).
+			ToList()
+	End Function
+
+
+	''' <summary>
+	''' The width the header grid may take without being cut at the right: up to the viewport of the scroll viewer the
+	''' editor is in, or else up to the room the editor was given.
+	''' </summary>
+	''' <returns>NaN when it cannot be told</returns>
+	''' <remarks>
+	''' The grid's own width does not tell: a table too wide for its room is laid out wider and cut.
+	''' </remarks>
+	Private Function GetAvailableWidth(headerGrid As FrameworkElement) As Double
+		Dim viewer = FindVisualParent(Of ScrollViewer)(Me)
+		Dim outer As FrameworkElement
+		Dim outerWidth As Double
+
+		If viewer IsNot Nothing Then
+			outer = TryCast(viewer.Template?.FindName("PART_ScrollContentPresenter", viewer), FrameworkElement)
+			outerWidth = viewer.ViewportWidth
+		Else
+			outer = Me
+			outerWidth = LayoutInformation.GetLayoutSlot(Me).Width - Margin.Left - Margin.Right
+		End If
+
+		If outer Is Nothing OrElse outerWidth <= 0 Then Return Double.NaN
+
+		Dim left = headerGrid.TranslatePoint(New Point(0, 0), outer).X
+		Return outerWidth - left - GetRightInset(headerGrid, outer)
+	End Function
+
+
+	''' <summary>
+	''' The margins, paddings and borders between the right edge of <paramref name="element"/> and the right edge of
+	''' its ancestor <paramref name="outer"/>.
+	''' </summary>
+	Private Shared Function GetRightInset(element As DependencyObject, outer As DependencyObject) As Double
+		Dim inset = 0.0
+		Dim node = element
+
+		While node IsNot Nothing AndAlso node IsNot outer
+			Dim fe = TryCast(node, FrameworkElement)
+
+			If fe IsNot Nothing Then
+				inset += fe.Margin.Right
+			End If
+
+			Dim frame = TryCast(node, Border)
+
+			If frame IsNot Nothing Then
+				inset += frame.Padding.Right + frame.BorderThickness.Right
+			End If
+
+			node = VisualTreeHelper.GetParent(node)
+		End While
+
+		Return inset
+	End Function
 
 #End Region
 

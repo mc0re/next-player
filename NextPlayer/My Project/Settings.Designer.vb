@@ -519,6 +519,30 @@ Partial Friend NotInheritable Class MySettings
             Me("IsVoiceFeedbackGeneral") = value
         End Set
     End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("True")>  _
+    Public Property AudioOutputShowLinks() As Boolean
+        Get
+            Return CType(Me("AudioOutputShowLinks"),Boolean)
+        End Get
+        Set
+            Me("AudioOutputShowLinks") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("True")>  _
+    Public Property AudioOutputShowDevices() As Boolean
+        Get
+            Return CType(Me("AudioOutputShowDevices"),Boolean)
+        End Get
+        Set
+            Me("AudioOutputShowDevices") = value
+        End Set
+    End Property
 End Class
 
 Namespace My

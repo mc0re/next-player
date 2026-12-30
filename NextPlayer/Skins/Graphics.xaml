@@ -1215,9 +1215,53 @@
         </DrawingImage.Drawing>
     </DrawingImage>
 
+
+	<!-- "Show links" switch of the channel tables: two chain links in the colour of the switches -->
+	<DrawingImage x:Key="ShowLinksImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<GeometryDrawing>
+					<GeometryDrawing.Pen>
+						<Pen Brush="{DynamicResource SwitchBrush}" Thickness="14" LineJoin="Round"/>
+					</GeometryDrawing.Pen>
+					<GeometryDrawing.Geometry>
+						<PathGeometry Figures="M 6.5,66.6 L 30.6,42.5 A 19,19 0 0 1 57.5,69.4 L 33.4,93.5 A 19,19 0 0 1 6.5,66.6 Z M 42.5,30.6 L 66.6,6.5 A 19,19 0 0 1 93.5,33.4 L 69.4,57.5 A 19,19 0 0 1 42.5,30.6 Z"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
+
+	<!-- "Show devices" switch of the channel tables: a loudspeaker cabinet with tweeter and driver -->
+	<DrawingImage x:Key="ShowDevicesImage">
+		<DrawingImage.Drawing>
+			<DrawingGroup>
+				<GeometryDrawing>
+					<GeometryDrawing.Pen>
+						<Pen Brush="{DynamicResource SwitchBrush}" Thickness="16" LineJoin="Round"/>
+					</GeometryDrawing.Pen>
+					<GeometryDrawing.Geometry>
+						<PathGeometry Figures="M 12,0 H 88 V 100 H 12 Z"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+				<GeometryDrawing Brush="{DynamicResource SwitchBrush}">
+					<GeometryDrawing.Geometry>
+						<EllipseGeometry Center="50,63" RadiusX="19" RadiusY="19"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+				<GeometryDrawing Brush="{DynamicResource SwitchBrush}">
+					<GeometryDrawing.Geometry>
+						<EllipseGeometry Center="50,23" RadiusX="8" RadiusY="8"/>
+					</GeometryDrawing.Geometry>
+				</GeometryDrawing>
+			</DrawingGroup>
+		</DrawingImage.Drawing>
+	</DrawingImage>
+
     <!--#endregion-->
 
-    
+
     <!--#region File operations -->
 
 	<DrawingImage x:Key="MuteImage">

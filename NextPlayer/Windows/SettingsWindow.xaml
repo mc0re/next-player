@@ -226,7 +226,9 @@
 								IsChecked="{res:ConfigBinding KeepOutputsAwake}"/>
 
                         <local:AudioOutputEditorControl Style="{DynamicResource AudioOutputEditorStyle}"
-													ShowLinkEditorCommand="{StaticResource ShowLinkEditorCommand}"/>
+													ShowLinkEditorCommand="{StaticResource ShowLinkEditorCommand}"
+													ShowLinks="{local:SettingBinding AudioOutputShowLinks}"
+													ShowDevices="{local:SettingBinding AudioOutputShowDevices}"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

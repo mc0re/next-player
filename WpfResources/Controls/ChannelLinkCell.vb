@@ -229,7 +229,7 @@ Public Class ChannelLinkCell
 		Dim cparam As New ShowLinkEditorCommandArgs() With {
 			.Link = Link,
 			.LogicalChannel = FindLogicalChannel(),
-			.PhysicalChannel = TryCast(DataContext, IChannel),
+			.PhysicalChannel = FindPhysicalChannel(),
 			.Template = editorTemplate,
 			.DeleteCommand = DeleteLinkCommand
 		}
@@ -283,6 +283,14 @@ Public Class ChannelLinkCell
 		If editor?.LogicalChannels Is Nothing Then Return Nothing
 
 		Return editor.LogicalChannels.OfType(Of IChannel)().FirstOrDefault(Function(c) c.Channel = LogicalChannel)
+	End Function
+
+
+	''' <summary>
+	''' The physical channel of the cell's row: the data of the list of cells the cell is in.
+	''' </summary>
+	Private Function FindPhysicalChannel() As IChannel
+		Return TryCast(FindVisualParent(Of ItemsControl)(Me)?.DataContext, IChannel)
 	End Function
 
 #End Region

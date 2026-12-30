@@ -16,36 +16,20 @@
     </DataTemplate>
 
 
-    <!-- Logical channel, table header -->
-	<DataTemplate x:Key="TextLogicalHeaderTemplate">
-		<Grid>
-			<Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" SharedSizeGroup="ChannelNumber"/>
-                <ColumnDefinition Width="Auto" SharedSizeGroup="EnabledFlag"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto" SharedSizeGroup="ButtonShow"/>
-                <ColumnDefinition Width="Auto" SharedSizeGroup="ButtonDelete"/>
-            </Grid.ColumnDefinitions>
-
-			<TextBlock Grid.Column="0" Style="{DynamicResource ColumnHeaderStyle}" Text="Ch #"/>
-			<TextBlock Grid.Column="1" Style="{DynamicResource ColumnHeaderStyle}" Text="Use"/>
-			<TextBlock Grid.Column="2" Style="{DynamicResource ColumnHeaderStyle}" Text="Description"/>
-		</Grid>
-	</DataTemplate>
-
-
-    <!-- Physical channel, table header -->
+    <!-- Physical channel, columns: the link cells, the channel, the buttons (no switches: nothing to hide but the
+         links, which are always shown) -->
     <Style x:Key="TextPhysicalChannelRowStyle" TargetType="{x:Type res:CustomizableGrid}">
         <Setter Property="Padding" Value="2,0"/>
         <Setter Property="ColumnDefList">
             <Setter.Value>
                 <res:ColumnDefinitionList>
+					<ColumnDefinition Width="Auto" SharedSizeGroup="LinkLanes" Tag="Links"/>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="ChannelNumber"/>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="EnabledFlag"/>
                     <ColumnDefinition Width="*" MinWidth="80"/>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="InterfaceType"/>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="ButtonSettings"/>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="ButtonShow"/>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="ButtonTest"/>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="ButtonDelete"/>
                 </res:ColumnDefinitionList>
             </Setter.Value>
@@ -53,13 +37,21 @@
     </Style>
 
 
-    <!-- Physical channel, table header -->
+    <!-- Physical channel, table header; the lanes end over the first column, "+" stands over the numbers -->
     <DataTemplate x:Key="TextPhysicalHeaderTemplate">
         <res:CustomizableGrid Style="{DynamicResource TextPhysicalChannelRowStyle}">
-            <TextBlock Grid.Column="0" Style="{DynamicResource ColumnHeaderStyle}" Text="Ch #"/>
-            <TextBlock Grid.Column="1" Style="{DynamicResource ColumnHeaderStyle}" Text="Use"/>
-            <TextBlock Grid.Column="2" Style="{DynamicResource ColumnHeaderStyle}" Text="Description"/>
-            <TextBlock Grid.Column="3" Style="{DynamicResource ColumnHeaderStyle}" Text="Type"/>
+			<Border Grid.Column="0"/>
+
+            <Button Grid.Column="1"
+					Style="{DynamicResource SquareImageButtonStyle}"
+					Content="{DynamicResource AddButtonImage}"
+					Command="{Binding AddPhysicalCommand, RelativeSource={RelativeSource AncestorType={x:Type res:ChannelEditorControlBase}}}"
+					ToolTipService.ShowOnDisabled="True"
+					ToolTip="Add a new physical channel"/>
+
+            <TextBlock Grid.Column="2" Style="{DynamicResource ColumnHeaderStyle}" VerticalAlignment="Center" Text="Use"/>
+            <TextBlock Grid.Column="3" Style="{DynamicResource ColumnHeaderStyle}" VerticalAlignment="Center" Text="Description"/>
+            <TextBlock Grid.Column="4" Style="{DynamicResource ColumnHeaderStyle}" VerticalAlignment="Center" Text="Type"/>
         </res:CustomizableGrid>
     </DataTemplate>
 
@@ -67,40 +59,53 @@
     <!-- Physical channel, table row -->
     <DataTemplate DataType="{x:Type txtch:TextPhysicalChannel}">
         <res:CustomizableGrid Style="{DynamicResource TextPhysicalChannelRowStyle}">
-            <TextBlock Style="{DynamicResource MainTextStyle}"
+			<!-- Links of this window, one cell per logical channel -->
+			<ItemsControl Grid.Column="0" Style="{DynamicResource LinkCellListStyle}"/>
+
+            <TextBlock Grid.Column="1" Style="{DynamicResource MainTextStyle}"
 					   VerticalAlignment="Center" HorizontalAlignment="Center"
-					   Text="{Binding Channel}"/>
-			<CheckBox Grid.Column="1" Style="{DynamicResource CheckBoxNoTextStyle}" IsChecked="{Binding IsEnabled}"/>
-            <TextBox Grid.Column="2" Style="{DynamicResource TextBoxStyle}"
+					   Text="{Binding Channel}">
+
+				<TextBlock.ToolTip>
+					<MultiBinding Converter="{StaticResource ChannelNumberToolTipConverter}" ConverterParameter="Physical">
+						<Binding Path="Channel"/>
+					</MultiBinding>
+				</TextBlock.ToolTip>
+			</TextBlock>
+
+			<CheckBox Grid.Column="2" Style="{DynamicResource CheckBoxNoTextStyle}" IsChecked="{Binding IsEnabled}"/>
+            <TextBox Grid.Column="3" Style="{DynamicResource TextBoxStyle}"
                      Background="{Binding TextInterface.Background, Converter={StaticResource ColorToWpfColorConverter}}"
                      Foreground="{Binding TextInterface.Foreground, Converter={StaticResource ColorToWpfColorConverter}}"
                      Text="{Binding Description}"/>
 
             <!-- Interface type selector -->
-            <ComboBox Grid.Column="3" Style="{DynamicResource ComboBoxStyle}"
+            <ComboBox Grid.Column="4" Style="{DynamicResource ComboBoxStyle}"
 					  SelectedItem="{Binding TextInterfaceType}"
 					  ItemTemplate="{StaticResource TextInterfaceInfoTemplate}"
 					  ItemsSource="{Binding TextInterfaceTypeList, Mode=OneWay}"/>
 
             <!-- Common actions -->
-            <Button Grid.Column="4" Style="{DynamicResource SquareImageButtonStyle}"
+            <Button Grid.Column="5" Style="{DynamicResource SquareImageButtonStyle}"
 					Command="{Binding SetupPhysicalCommand, RelativeSource={RelativeSource AncestorType={x:Type local:TextOutputEditorControl}}}"
 					CommandParameter="{Binding}"
 					Content="{StaticResource SettingsImage}"
 					ToolTipService.ShowOnDisabled="True"
 					ToolTip="Setup channel"/>
 
-            <ToggleButton Grid.Column="5" Style="{DynamicResource ToggleImageButtonStyle}"
+            <ToggleButton Grid.Column="6" Style="{DynamicResource ToggleImageButtonStyle}"
 						  Command="{Binding TestPhysicalCommand, RelativeSource={RelativeSource AncestorType={x:Type res:ChannelEditorControlBase}}}"
 						  CommandParameter="{Binding}"
 						  IsChecked="{Binding IsActive, Mode=OneWay}"
 						  Content="{StaticResource PreviewImage}"
+						  ToolTipService.ShowOnDisabled="True"
 						  ToolTip="Show or hide window"/>
 
-            <Button Grid.Column="6" Style="{DynamicResource SquareImageButtonStyle}"
+            <Button Grid.Column="7" Style="{DynamicResource SquareImageButtonStyle}"
 					Command="{Binding DeletePhysicalCommand, RelativeSource={RelativeSource AncestorType={x:Type res:ChannelEditorControlBase}}}"
 					CommandParameter="{Binding}"
 					Content="{StaticResource DeleteWindowImage}"
+					ToolTipService.ShowOnDisabled="True"
 					ToolTip="Delete window definition"/>
         </res:CustomizableGrid>
     </DataTemplate>

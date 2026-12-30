@@ -146,19 +146,20 @@
     </DataTemplate>
 
 	
-    <!-- Physical channel, table header -->
+    <!-- Physical channel, columns: the link cells ("Show links"), the channel, the device ("Show devices"), the buttons -->
     <Style x:Key="AudioPhysicalChannelRowStyle" TargetType="{x:Type res:CustomizableGrid}">
         <Setter Property="Padding" Value="2,0"/>
         <Setter Property="ColumnDefList">
             <Setter.Value>
                 <res:ColumnDefinitionList>
+					<ColumnDefinition Width="Auto" SharedSizeGroup="LinkLanes" Tag="Links"/>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="ChannelNumber"/>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="EnabledFlag"/>
                     <ColumnDefinition Width="*" MinWidth="80"/>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="InterfaceType"/>
-                    <ColumnDefinition Width="*" MinWidth="60"/>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceChannel"/>
-					<ColumnDefinition Width="Auto" SharedSizeGroup="ButtonSettings"/>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="InterfaceType" Tag="Devices"/>
+                    <ColumnDefinition Width="*" MinWidth="60" Tag="Devices"/>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceChannel" Tag="Devices"/>
+					<ColumnDefinition Width="Auto" SharedSizeGroup="ButtonSettings" Tag="Devices"/>
 					<ColumnDefinition Width="Auto" SharedSizeGroup="ButtonTest"/>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="ButtonDelete"/>
                 </res:ColumnDefinitionList>
@@ -166,16 +167,25 @@
         </Setter>
     </Style>
 
-    
-	<!-- DataContext is ChannelCollection(Of AudioPhysicalChannel) -->
+
+	<!-- DataContext is ChannelCollection(Of AudioPhysicalChannel); the lanes end over the first column, "+" stands over
+	     the numbers -->
 	<DataTemplate x:Key="AudioPhysicalHeaderTemplate">
         <res:CustomizableGrid Style="{DynamicResource AudioPhysicalChannelRowStyle}">
-            <TextBlock Grid.Column="0" Style="{DynamicResource ColumnHeaderStyle}" Text="Ch #"/>
-            <TextBlock Grid.Column="1" Style="{DynamicResource ColumnHeaderStyle}" Text="Use"/>
-            <TextBlock Grid.Column="2" Style="{DynamicResource ColumnHeaderStyle}" Text="Description"/>
-            <TextBlock Grid.Column="3" Style="{DynamicResource ColumnHeaderStyle}" Text="Interface"/>
-            <TextBlock Grid.Column="4" Style="{DynamicResource ColumnHeaderStyle}" Text="Device"/>
-            <TextBlock Grid.Column="5" Style="{DynamicResource ColumnHeaderStyle}" Text="Out ch"/>
+			<Border Grid.Column="0"/>
+
+            <Button Grid.Column="1"
+					Style="{DynamicResource SquareImageButtonStyle}"
+					Content="{DynamicResource AddButtonImage}"
+					Command="{Binding AddPhysicalCommand, RelativeSource={RelativeSource AncestorType={x:Type res:ChannelEditorControlBase}}}"
+					ToolTipService.ShowOnDisabled="True"
+					ToolTip="Add a new physical channel"/>
+
+            <TextBlock Grid.Column="2" Style="{DynamicResource ColumnHeaderStyle}" VerticalAlignment="Center" Text="Use"/>
+            <TextBlock Grid.Column="3" Style="{DynamicResource ColumnHeaderStyle}" VerticalAlignment="Center" Text="Description"/>
+            <TextBlock Grid.Column="4" Style="{DynamicResource ColumnHeaderStyle}" VerticalAlignment="Center" Text="Interface"/>
+            <TextBlock Grid.Column="5" Style="{DynamicResource ColumnHeaderStyle}" VerticalAlignment="Center" Text="Device"/>
+            <TextBlock Grid.Column="6" Style="{DynamicResource ColumnHeaderStyle}" VerticalAlignment="Center" Text="Out ch"/>
         </res:CustomizableGrid>
     </DataTemplate>
 
@@ -207,56 +217,108 @@
     </DataTemplate>
 
 
-    <!-- Physical channel, table row -->
+    <!-- Physical channel, table row: one line; an empty description shows the device as a faded stand-in -->
     <DataTemplate DataType="{x:Type audioch:AudioPhysicalChannel}">
         <res:CustomizableGrid Style="{DynamicResource AudioPhysicalChannelRowStyle}">
-			<!-- Base properties -->
-            <TextBlock Style="{DynamicResource MainTextStyle}"
-					   VerticalAlignment="Center" HorizontalAlignment="Center"
-					   Text="{Binding Channel}"/>
-			<CheckBox Grid.Column="1" Style="{DynamicResource CheckBoxNoTextStyle}" IsChecked="{Binding IsEnabled}"/>
+			<!-- Links of this output, one cell per logical channel -->
+			<ItemsControl Grid.Column="0" Style="{DynamicResource LinkCellListStyle}"/>
 
-            <TextBox Grid.Column="2" Style="{DynamicResource TextBoxStyle}"
-					 Text="{Binding Description}"/>
+			<!-- Base properties -->
+            <TextBlock Grid.Column="1" Style="{DynamicResource MainTextStyle}"
+					   VerticalAlignment="Center" HorizontalAlignment="Center"
+					   Text="{Binding Channel}">
+
+				<TextBlock.ToolTip>
+					<MultiBinding Converter="{StaticResource ChannelNumberToolTipConverter}" ConverterParameter="Physical">
+						<Binding Path="Channel"/>
+						<Binding Path="AudioInterfaceType.Name"/>
+						<Binding Path="AudioInterface.DeviceDisplayName"/>
+						<Binding Path="DeviceChannel"/>
+					</MultiBinding>
+				</TextBlock.ToolTip>
+			</TextBlock>
+
+			<CheckBox Grid.Column="2" Style="{DynamicResource CheckBoxNoTextStyle}" IsChecked="{Binding IsEnabled}"/>
+
+			<!-- The stand-in lies behind the box, whose background is transparent; it is no text of the box -->
+			<Grid Grid.Column="3">
+				<Grid x:Name="StandIn" Margin="3,0" IsHitTestVisible="False" Visibility="Collapsed">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="*"/>
+						<ColumnDefinition Width="Auto"/>
+					</Grid.ColumnDefinitions>
+
+					<TextBlock Style="{DynamicResource PlaceholderTextStyle}" VerticalAlignment="Center"
+							   TextTrimming="CharacterEllipsis"
+							   Text="{Binding AudioInterface.DeviceDisplayName}"/>
+
+					<TextBlock Grid.Column="1" Style="{DynamicResource PlaceholderTextStyle}" VerticalAlignment="Center"
+							   Margin="4,0,0,0"
+							   Text="{Binding DeviceChannel}"/>
+				</Grid>
+
+				<TextBox x:Name="DescriptionBox" Style="{DynamicResource TextBoxStyle}"
+						 Text="{Binding Description}"/>
+			</Grid>
 
 			<!-- Interface type selector -->
-            <ComboBox Grid.Column="3" Style="{DynamicResource ComboBoxStyle}"
+            <ComboBox Grid.Column="4" Style="{DynamicResource ComboBoxStyle}"
 					  SelectedItem="{Binding AudioInterfaceType}"
 					  ItemTemplate="{StaticResource AudioInterfaceInfoTemplate}"
 					  ItemsSource="{Binding AudioInterfaceTypeList, Mode=OneWay}"/>
-			
+
 			<!-- Interface presentation -->
-            <ContentPresenter Grid.Column="4" Content="{Binding AudioInterface}"/>
-			
+            <ContentPresenter Grid.Column="5" Content="{Binding AudioInterface}"/>
+
 			<!-- Device channel -->
-            <xctk:IntegerUpDown Grid.Column="5"
+            <xctk:IntegerUpDown Grid.Column="6"
 								Style="{DynamicResource IntegerUpDownStyle}"
 								ParsingNumberStyle="Integer"
 								Value="{Binding DeviceChannel}"
                                 Maximum="{Binding AudioInterface.Channels}"/>
 
-            <Button Grid.Column="6" Style="{DynamicResource SquareImageButtonStyle}"
+            <Button Grid.Column="7" Style="{DynamicResource SquareImageButtonStyle}"
 					Command="{Binding SetupPhysicalCommand, RelativeSource={RelativeSource AncestorType={x:Type local:AudioOutputEditorControl}}}"
 					CommandParameter="{Binding}"
 					Content="{StaticResource SettingsImage}"
 					ToolTipService.ShowOnDisabled="True"
 					ToolTip="Setup channel"/>
-			
+
             <!-- Common actions -->
-            <ToggleButton Grid.Column="7" Style="{DynamicResource ToggleImageButtonStyle}"
+            <ToggleButton Grid.Column="8" Style="{DynamicResource ToggleImageButtonStyle}"
 						  Command="{Binding TestPhysicalCommand, RelativeSource={RelativeSource AncestorType={x:Type res:ChannelEditorControlBase}}}"
 						  CommandParameter="{Binding}"
 						  IsChecked="{Binding IsActive, Mode=OneWay}"
 						  Content="{StaticResource PreviewImage}"
+						  ToolTipService.ShowOnDisabled="True"
 						  ToolTip="Test channel"/>
 
-            <Button Grid.Column="8" Style="{DynamicResource SquareImageButtonStyle}"
+            <Button Grid.Column="9" Style="{DynamicResource SquareImageButtonStyle}"
 					Command="{Binding DeletePhysicalCommand, RelativeSource={RelativeSource AncestorType={x:Type res:ChannelEditorControlBase}}}"
 					CommandParameter="{Binding}"
 					Content="{StaticResource DeleteWindowImage}"
 					ToolTipService.ShowOnDisabled="True"
 					ToolTip="Delete channel"/>
         </res:CustomizableGrid>
+
+		<DataTemplate.Triggers>
+			<!-- Empty description, not being typed into: show the device -->
+			<MultiDataTrigger>
+				<MultiDataTrigger.Conditions>
+					<Condition Binding="{Binding Text, ElementName=DescriptionBox}" Value=""/>
+					<Condition Binding="{Binding IsKeyboardFocused, ElementName=DescriptionBox}" Value="False"/>
+				</MultiDataTrigger.Conditions>
+
+				<Setter TargetName="StandIn" Property="Visibility" Value="Visible"/>
+				<Setter TargetName="DescriptionBox" Property="ToolTip" Value="No description: showing the device"/>
+			</MultiDataTrigger>
+
+			<!-- No device: nothing to show -->
+			<DataTrigger Binding="{Binding AudioInterface.DeviceDisplayName}" Value="{x:Null}">
+				<Setter TargetName="StandIn" Property="Visibility" Value="Collapsed"/>
+				<Setter TargetName="DescriptionBox" Property="ToolTip" Value="{x:Null}"/>
+			</DataTrigger>
+		</DataTemplate.Triggers>
     </DataTemplate>
 
 	
@@ -428,6 +490,7 @@
 		<Setter Property="PhysicalFooterTemplate" Value="{StaticResource AudioPhysicalFooterTemplate}"/>
         <Setter Property="LinkCellTemplate" Value="{StaticResource AudioLinkCellTemplate}"/>
         <Setter Property="LinkEditorTemplate" Value="{StaticResource AudioLinkEditorTemplate}"/>
+		<Setter Property="CanHideDevices" Value="True"/>
     </Style>
 
 </ResourceDictionary>

@@ -282,6 +282,10 @@ built.
 
 ## UI
 
+- "Devices only" in the Audio output table needs about 1 DIP more than a 480 window gives while the vertical scroll
+  bar shows (six outputs, a "Default windows device" name; the number column is squeezed from 31 to 29). The switch
+  rule only decides between links and devices, so nothing hides it. Off-screen render
+  (`C:\Temp\next-player\channel-link-matrix\round5\renders\scroll-devices-480.png`), Wendy.
 - A right click on a playing waveform sets the control's `Value` to 0 without seeking
   (`PositionedRangeBase.RightButtonPressed`, overridable now; `PlayPositionControl` does not override it). Reading,
   Anna.

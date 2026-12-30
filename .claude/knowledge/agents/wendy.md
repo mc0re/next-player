@@ -802,5 +802,39 @@
   puts the channel dots under the thumb centres.
 - Link window: `LogicalChannel` / `PhysicalChannel` DPs come from `ShowLinkEditorCommandArgs` (the cell finds the
   logical channel through its `ChannelEditorControlBase.LogicalChannels`); text by `ChannelTextConverter.Format`.
-  Link cell tool tip: `ChannelLinkToolTipConverter` over the row `ItemsControl`'s `DataContext` (logical channel), the
-  cell's (physical), its `Link` and its `IsMouseOver` (refresh on every hover).
+  Link cell tool tip: `ChannelLinkToolTipConverter` over the cell's `DataContext` (logical channel), the cells list's
+  `DataContext` (physical channel: the cells stand in the physical rows), its `Link` and its `IsMouseOver` (refresh on
+  every hover).
+
+
+## Channel tables (Settings, Audio output / Text output)
+
+- Layout: logical rows on top, the physical table in the `EnvironmentSelector` frame; every row grid has column 0
+  `SharedSizeGroup="LinkLanes" Tag="Links"`: in a physical row it holds the cells (`LinkCellListStyle`, one per logical
+  channel, square to the row), in the logical rows and the logical header it is empty, in the physical header a bare
+  `Border` (the lane area). `ChannelLinkLanes` (laid over the template, not hit-testable) draws one lane per logical
+  row over that `Border`: lane k at left + (k + 0.5) * width / n, which matches the cells because both get the grid's
+  2 DIP padding margin. "+" of each table stands in the header's number column.
+- Hiding columns: `CustomizableGrid.HiddenColumnTags` (inherited attached, set on the editor from `ShowLinks` /
+  `ShowDevices`): a tagged column gets Min/MaxWidth 0 and no shared size group, its cells `Visibility.Hidden`
+  (`SetCurrentValue`). Hidden, not Collapsed: Grid still measures cells of Auto columns with infinite width, so their
+  `DesiredSize` gives the width the column would need (tested in `ChannelViewRulesTest`).
+- Fit rule (`ChannelViewRules`, `ChannelTableWidths`; the editor's `LayoutUpdated` while loaded): required = Auto
+  columns' widest `DesiredSize` + star columns' `MinWidth` (grid measured equal to the sum in renders). Available:
+  NOT the grid's or the editor's `ActualWidth` (an element too wide for its slot is arranged at its unclipped desired
+  width) but the ancestor `ScrollViewer.ViewportWidth` minus the header's left offset in `PART_ScrollContentPresenter`
+  and the right margins / border paddings up the tree; without a scroll viewer `LayoutInformation.GetLayoutSlot`.
+  `SetCurrentValue` keeps the `SettingBinding`s (`AudioOutputShowLinks` / `AudioOutputShowDevices`) and writes them.
+- A `ContentPresenter`'s own `DataContext` is its `Content`: bindings on the presenter itself (`ContentTemplate`,
+  `Content`) need `RelativeSource TemplatedParent` (the header rendered "(Collection)" without it).
+- Off-screen with Loaded / LayoutUpdated: host the element in a never-shown `HwndSource` (`WindowStyle` WS_POPUP,
+  `SizeToContent = WidthAndHeight` - the parameters' Width is in device pixels, a root wider than the window is clipped
+  in the render) and pump `Dispatcher.Invoke(..., ApplicationIdle)`; `IsLoaded` and `IsVisible` are then true.
+  Script: `C:\Temp\next-player\channel-link-matrix\round5\scripts\render-editor.ps1 -Bin <copy> -Out <dir> [-Probe]`
+  (real data: `InterfaceMapper.SetType` for `IAudioOutputInterface` / `ITextOutputInterface` first, links via
+  `Links.CreateNewLink` + `PrepareLinks`; `-Probe` hosts it in a ScrollViewer and dumps column widths). PowerShell:
+  shared members only through the type (`[AudioPhysicalChannel]::AudioInterfaceTypeList`), and `$logical` /
+  `$Logical` are one variable.
+- Stand-in of an empty physical description: a not hit-testable grid behind the `TextBox` (transparent background),
+  `PlaceholderTextStyle` (skin entry "Placeholder text"), shown by a `MultiDataTrigger` on the box's `Text` = "" and
+  not `IsKeyboardFocused`, hidden while `AudioInterface.DeviceDisplayName` is Nothing.

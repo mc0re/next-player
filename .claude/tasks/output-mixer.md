@@ -1,7 +1,8 @@
 Status: 2026-12-30 OPEN, stages 1 to 4 built (1 and 2 merged; 3 and 4 on `feature/output-mixer-stage3`): every output
 type plays through one device host per device, one reader per file per device, no allocation on the audio thread,
 `VolumeProvider` gone (unit-tested; checked silently on ASIO4ALL, Wave Out, DirectSound and WASAPI; played and measured
-on ASIO4ALL; not yet judged by ear); device threads raised to MMCSS "Pro Audio". Next: review and merge of stage 3/4;
+on ASIO4ALL; not yet judged by ear); device threads raised to MMCSS "Pro Audio"; the "Clipped" mark by the clock has a
+clear button. Next: review and merge of stage 3/4;
 the user's listening checks (below); the user's word on the Wave Out latency and on the resampling overs (below).
 
 # One stream per output device, with a mixer in front
@@ -243,8 +244,9 @@ Stage 1's fallback setting "One stream per sound" was removed in stage 2 (decisi
   meter the input array of that read (no strings on the audio thread), the registry's 500 ms timer turns it into the
   inputs' names (`DeviceInput.Name` = the playlist item, "Test tone", "Voice feedback").
 - Clipped outputs of the show: `IOutputDeviceHosts.ClippedOutputs` (`ReadOnlyCollection(Of ClippedOutput)`, notifying,
-  replaced at each change, emptied at show start / end): `Output` (`AudioPhysicalChannel`: `Channel`, `Description`),
-  `ItemNames`, `ItemText` (as in the message).
+  replaced at each change, emptied at show start / end and by `ClearClipping`, which also restarts the meters' clip
+  counts and the once-per-output message, so an output that clips again is listed and reported again): `Output`
+  (`AudioPhysicalChannel`: `Channel`, `Description`), `ItemNames`, `ItemText` (as in the message).
 - Sample rates for the user (to resample files outside when needed): `AudioOutputInterfaceBase.DeviceSampleRate`
   (notifying, not saved, 0 = unknown or missing): the open host's rate (also after a reopen), else
   `ReadDeviceSampleRate()` read by `IOutputDeviceHosts.Refresh` (shared outputs: the endpoint's mix format; ASIO: the
@@ -267,7 +269,13 @@ Stage 1's fallback setting "One stream per sound" was removed in stage 2 (decisi
   `EffectTargetsWarningImage` and "Clipped: 2 Left, 4 Sub" in `FailedTextStyle` (at most 3 outputs, then "...";
   descriptions over 12 characters cut; number and description kept on one line), wrapped and trimmed within the
   clock's height at the pane's minimum width. The tool tip (also the automation help text) lists every output with
-  what played on it. `ClippedOutputsTextConverter`.
+  what played on it. `ClippedOutputsTextConverter`. At its right end a 17 DIP clear button (`ClearClippingButton`,
+  `SquareImageButtonStyle` with `ClearImage`, the cross of the message list's clear button; tool tip "Clear the clipping
+  indicator"; not focusable, always enabled; routed `ClearClippingCommand` -> `IOutputDeviceHosts.ClearClipping`); it
+  goes with the mark. At the window's minimum the text gets 22 DIP less and wraps sooner; the clock never moves.
+  Checked live (pause, clear: gone and stays gone; resume: back within the 0.5 s check; reset: gone; the playlist row
+  kept the focus). The message list drops a repeated warning equal to its last line, so a clip after a clear may show
+  only in the mark.
 - Sample rates: "Device sample rate" row in the physical channel window ("General"; "unknown" for 0); the file
   editor shows "44100 Hz, 2 channels" beside the file name, hidden while not read. `SampleRateTextConverter`. No
   mismatch warning.

@@ -273,16 +273,10 @@ Public NotInheritable Class OutputDeviceHosts
 
                 mIsShowRunning = value
                 mReportedFailures.Clear()
-                mReportedClips.Clear()
-                isClipListCleared = mClippedOutputs.Count > 0
-                mClippedOutputs = NoOutputs
+                isClipListCleared = ForgetClipping(channels)
                 mReportedResampling.Clear()
                 mFailedDevices.Clear()
                 UpdateSharedDevices(channels)
-
-                For Each ph In channels
-                    ph.LevelMeter.ResetClipping()
-                Next
 
                 If value Then
                     ' A sound of the show may have opened them already
@@ -298,6 +292,25 @@ Public NotInheritable Class OutputDeviceHosts
             End If
         End Set
     End Property
+
+
+    ''' <summary>
+    ''' Forget the clipping found so far (the operator cleared the indicator): <see cref="ClippedOutputs"/> empties and the
+    ''' outputs' clip counts restart, so an output that clips again is listed and reported again.
+    ''' </summary>
+    ''' <remarks>Any thread; raises <see cref="PropertyChanged"/> on it when the list was not empty.</remarks>
+    Public Sub ClearClipping() Implements IOutputDeviceHosts.ClearClipping
+        Dim channels = GetPhysicalChannels()
+        Dim isClipListCleared As Boolean
+
+        SyncLock mLock
+            isClipListCleared = ForgetClipping(channels)
+        End SyncLock
+
+        If isClipListCleared Then
+            RaisePropertyChanged(Function() ClippedOutputs)
+        End If
+    End Sub
 
 
     ''' <summary>
@@ -700,6 +713,25 @@ Public NotInheritable Class OutputDeviceHosts
             End If
         Next
     End Sub
+
+
+    ''' <summary>
+    ''' Forget the outputs that clipped and restart the clip counts of the channels.
+    ''' </summary>
+    ''' <returns>Whether <see cref="ClippedOutputs"/> listed any</returns>
+    ''' <remarks>Under <see cref="mLock"/>.</remarks>
+    Private Function ForgetClipping(channels As IEnumerable(Of AudioPhysicalChannel)) As Boolean
+        Dim wasListed = mClippedOutputs.Count > 0
+
+        mReportedClips.Clear()
+        mClippedOutputs = NoOutputs
+
+        For Each ph In channels
+            ph.LevelMeter.ResetClipping()
+        Next
+
+        Return wasListed
+    End Function
 
 
     ''' <remarks>Under <see cref="mLock"/>.</remarks>

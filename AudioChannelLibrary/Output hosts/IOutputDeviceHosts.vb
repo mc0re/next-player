@@ -34,9 +34,17 @@ Public Interface IOutputDeviceHosts
     ''' </summary>
     ''' <remarks>
     ''' A new list at each change, never changed afterwards: a view binds it on the UI thread while it is replaced on
-    ''' another. Emptied when the show starts or ends.
+    ''' another. Emptied when the show starts or ends, and by <see cref="ClearClipping"/>.
     ''' </remarks>
     ReadOnly Property ClippedOutputs As ReadOnlyCollection(Of ClippedOutput)
+
+
+    ''' <summary>
+    ''' Forget the clipping found so far: <see cref="ClippedOutputs"/> empties and the outputs' clip counts restart, so an
+    ''' output that clips again is listed and reported again.
+    ''' </summary>
+    ''' <remarks>Any thread; the operator clears the indicator of the main window with it.</remarks>
+    Sub ClearClipping()
 
 
     ''' <summary>

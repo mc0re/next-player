@@ -2640,6 +2640,15 @@ Class PlayerWindow
         Playlist.BringItemToView(NextAction)
     End Sub
 
+
+    ''' <summary>
+    ''' Clear the clipping indicator beside the clock: the outputs that clipped so far are forgotten, so a new clip shows
+    ''' again.
+    ''' </summary>
+    Private Sub ClearClippingCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        InterfaceMapper.GetImplementation(Of IOutputDeviceHosts)(True)?.ClearClipping()
+    End Sub
+
 #End Region
 
 

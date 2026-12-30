@@ -301,6 +301,20 @@
   at all can send the user's keys into it. With the user at the keyboard, prefer off-screen checks.
 - A transport button whose colour shows a state: style based on `RoundImageButtonStyle` with an `IsEnabled`
   trigger (`RemoveAllMarksButtonStyle` in `Skins/Buttons.xaml`).
+- The "clear" family: `SquareImageButtonStyle` + `ClearImage` (message list 17 DIP, recent playlists, the clipped
+  mark's `ClearClippingButton`); the tool bar buttons are focusable, the flyout and mark buttons set `Focusable` /
+  `IsTabStop` False. A Button with a routed `Command` and no `CommandTarget` targets itself, so a non-focusable button
+  still reaches the window's `CommandBinding`.
+- Clipping live without the user's files: a copy of the example under `C:\Temp\next-player\output-mixer\round23\live`
+  with every file a 30 s 48 kHz full-scale square (`scripts\make-live.ps1`, `make-long.ps1`): "Flute music" plus the
+  "Big Ben" trigger at 5 s clip on the 44.1 kHz default device. `scripts\live-pause.ps1` (pause, clear, resume,
+  reset, by automation id / tool tip with `FindFirst`) and `live-narrow.ps1` (resize below `MinWidth` via
+  `TransformPattern`, rectangles). During that playback `player.ps1 tree` / `invoke` (`FindAll`) timed out (95 s);
+  `FindFirst` by one property answered in about a second. In PowerShell `R` is the alias of `Invoke-History`.
+- The clock row off-screen in every skin, with a before side from `git show HEAD:...PlayerWindow.xaml` passed as
+  `-Xaml` (same build): `C:\Temp\next-player\output-mixer\round23\scripts\render-clock.ps1` (the skill's
+  `render-window-parts.ps1` cut to the clock, widths 375 / 450 / 600, button rectangle in the report). The skill's
+  `app-load.ps1` `FakeConfig` breaks whenever `IConfiguration` changes (last: `SetEnvironments(list, name)`).
 
 ## Window frame and start-up
 

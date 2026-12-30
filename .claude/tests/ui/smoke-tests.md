@@ -60,10 +60,11 @@ to `round<N>\no-wasapi\`) for such a build.
 ## Scenarios
 
 Each scenario lists what the runner does with plain `player.ps1` where possible, so that a step can be repeated
-by hand. "Tip" is the tool tip `player.ps1 invoke` matches. Times are from the run of 2026-12-23
-(`C:\Temp\next-player\update-nuget-packages\round1\baseline.md`); the baseline of all thirty is
-`C:\Temp\next-player\distance-panning-smoke\round3\results.md` (2026-12-27, HEAD b012538: 3D at the room's default
-fall-off of 12 dB, effects gliding between updates; all pass). The helpers the
+by hand. "Tip" is the tool tip `player.ps1 invoke` matches. Times are from the run of 2026-12-23. The baselines
+are kept in `.claude/skills/ui-smoke/baselines/` (the skill `ui-smoke` names them): S1 to S16 `output-mixer-round8`
+and `output-mixer-round9` (2026-12-30, output mixer stage 2; all pass), all thirty `distance-panning-smoke-round5`
+(2026-12-28) and `distance-panning-smoke-round3` (2026-12-27, HEAD b012538: 3D at the room's default fall-off of
+12 dB, effects gliding between updates; all pass). The helpers the
 runner needs beyond `player.ps1` are in `smoke-lib.ps1` (dot-source it to drive the player by hand: `Get-NowName`,
 `Get-MessageList`, `Select-PlaylistRow`, `Get-LogSince`, ...).
 
@@ -545,7 +546,7 @@ playlist's environment (scratch harness on the `PlayerTests` doubles, 2026-12-27
 tone; for the stereo file 0.7071 x (gain of its left channel) + 0.3536 x (gain of its right channel) on an output that
 takes both (the crests of 441 and 882 Hz fall on the same samples), RMS = the root of the sum of the two squared
 RMS values. Rules found there (3D: distance-based panning, `.claude/tasks/distance-based-panning.md`, harness
-`C:\Temp\next-player\distance-panning\round2\`, `gains-12.txt`, section "Smoke expectations"):
+`.claude\skills\ui-smoke\expected-gains\`, `gains-12.txt`, section "Smoke expectations"):
 
 - "Fixed to channels" sets the panning to 0 and the model to "Fixed": the gains are those of balance 0 (0.7071 per
   output with two outputs); the stored balance, the coordinates and a panning effect are ignored.

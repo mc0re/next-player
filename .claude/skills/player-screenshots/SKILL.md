@@ -1,6 +1,6 @@
 ---
 name: player-screenshots
-description: Take screenshots of the running NexT Player that are right even on a locked desktop, with pop-ups, flyouts and tool tips laid into the picture, crop them, and switch skins between shots - for a UI review, a before/after comparison or a picture of the manual. Use when `player.ps1 shot` gives a black, white or stale picture, or when a shot must show a pop-up or flyout.
+description: Take screenshots of the running NexT Player that are right even on a locked desktop, with pop-ups, flyouts and tool tips laid into the picture, crop them, switch skins between shots, and shoot the tabs of the Settings dialog from a copy player without taking the focus - for a UI review, a before/after comparison or a picture of the manual. Use when `player.ps1 shot` gives a black, white or stale picture, when a shot must show a pop-up or flyout, or when the Settings tabs must be shown.
 ---
 
 # Screenshots of the player
@@ -32,8 +32,35 @@ menus) are windows of their own and are missing. `shot-lib.ps1` in this folder c
      `WM_SETTEXT`. The copy keeps the skin in its own settings: end on `'default'`.
    - Each shot taken while locked adds a line to `<Out>\run.txt`; look at every picture anyway.
 5. Drive the player only through UI Automation (select rows with `SelectionItemPattern`, expanders with
-   `ExpandCollapsePattern`, toggles with `TogglePattern`, buttons by exact tool tip); never press a transport button
+   `ExpandCollapsePattern`, toggles with `TogglePattern`, buttons by exact tool tip; `TogglePattern.Toggle` on a
+   `ToggleButton` only flips `IsChecked` and runs no `Command`, so a toggle whose action is its command does nothing
+   but change its look); never press a transport button
    unless the scenario plays sound on purpose. After the run read `Get-LogErrors` and the message list.
+
+## Tabs of the Settings dialog
+
+`settings-tabs.ps1` in this folder (PowerShell 7; uses `smoke-lib.ps1` only, not `shot-lib.ps1`):
+
+```powershell
+pwsh -NoProfile -File .claude\skills\player-screenshots\settings-tabs.ps1 -Out C:\Temp\next-player\<task>\round<N> `
+  -Owner <name> [-Tabs 'Playlist settings','Voice control','Audio output']
+```
+
+It copies `Examples\` into `<Out>` with the example playlist as committed in HEAD, starts a `-Copy` player, opens the
+dialog by Invoke, selects each tab by `SelectionItemPattern` and saves `<Out>\<Tab-name>.png` through
+`player.ps1 shot -Window Settings`, then closes the dialog and stops the player. No focus, no key, no transport
+button: it may run while the user types. A fresh copy has default settings (the Audio output tab at the default
+width shows links, not devices); switch a view first through UI Automation if the shot needs it. On a locked desktop
+look at every picture: the dialog gets no `Save-FreshShot` nudge.
+
+## A shot during a playlist load
+
+The load is synchronous on the UI thread. `PrintWindow` (`player.ps1 shot`, `Save-Shot`) blocks until the UI thread
+pumps again and then returns the frame presented last, i.e. the busy look painted before the blocking step (commands
+disabled, wait cursor). So a shot started during a load shows the loading look, taken when the load is over; the
+time of the picture is not the time of the call. For a slow load to look at: a copy of the example with a file action
+on an unreachable share (`\\192.0.2.1\share\x.mp3`, inserted after `<Items>`): since `Common.FileTimestampCheck` each
+place waits at most 5 s before the file counts as missing.
 
 ## Pictures for the manual (Donald's use)
 

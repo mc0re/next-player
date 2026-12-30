@@ -1,6 +1,6 @@
 ---
 name: offscreen-style-check
-description: Check a NexT Player style, template or trigger without the player - what a property becomes for a given state of the data (a fake data context), or how a control looks in every skin and state (rendered to PNG, compared pixel by pixel before and after a change). Use when a XAML change of `NextPlayer/Skins` must be judged for states a run cannot reach (paused, disabled, a skin not loaded), or when a before/after picture must prove that nothing else changed.
+description: Check a NexT Player style, template or trigger without the player - what a property becomes for a given state of the data (a fake data context), or how a control, a part of a window or a whole window looks in every skin and state (rendered to PNG, also with its Loaded and layout events running, compared pixel by pixel before and after a change). Use when a XAML change of `NextPlayer/Skins` or a window must be judged for states a run cannot reach (paused, disabled, a skin not loaded, a narrow window), or when a before/after picture must prove that nothing else changed.
 ---
 
 # Check a style or template off-screen
@@ -27,8 +27,9 @@ Scripts in this folder (all for `powershell.exe -NoProfile -STA -File ...`, afte
   measures the ink of each button's content against its box (each button is rendered again without content, the ink
   is the difference, so gradients do not disturb it): `metrics.csv` with the margins and the off-centre `dH` / `dV`
   in px.
-- `compare-cells.ps1 -A <out1> -B <out2>` - per cell PNG the number of differing pixels ("identical" when none);
-  works on the `cells\` of either render script.
+- `compare-cells.ps1 -A <out1> -B <out2> [-Flat]` - per cell PNG the number of differing pixels ("identical" when
+  none); works on the `cells\` of either render script, with `-Flat` on the PNGs of any two render folders (the
+  before/after check of every script below).
 
 ## With the player's own compiled dictionaries
 
@@ -61,6 +62,52 @@ Pitfalls:
   `-Order after`.
 - Template parts: read them after a layout pass (`$ctl.Template.FindName('Part', $ctl)`); item containers exist only
   after a layout pass too (`ItemContainerGenerator.ContainerFromIndex`).
+
+## Controls that need Loaded and layout events
+
+`Render` above only measures and arranges: `Loaded` never comes, `IsLoaded` and `IsVisible` stay False, and a control
+that works in its `Loaded` or `LayoutUpdated` handler (the channel tables' lanes and fit rule) renders unfinished.
+Host it in a window that is never shown instead:
+
+- `render-channel-tables.ps1 -Bin <copy> -Out <dir> [-Skins DarkSkin] [-Probe]` - the example: the Audio output and
+  Text output channel tables with real data in a `HwndSource` (`WindowStyle` 0x80000000 = WS_POPUP, never shown,
+  `SizeToContent = WidthAndHeight`), the dispatcher pumped at `ApplicationIdle` a few times, then
+  `RenderTargetBitmap` of the root at 120 DPI. Renders the view modes at two widths, empty descriptions, a click on
+  each switch, three more logical channels; prints switch states, tool tips and sizes per render (compare them with
+  an earlier run's output, then the PNGs with `compare-cells.ps1 -Flat`). `-Probe` hosts the table in a
+  `ScrollViewer` as the Settings window does and dumps the column widths. Copy it for another control.
+- Real data instead of a fake: register the output interface types first
+  (`InterfaceMapper.SetType(Of IAudioOutputInterface, WaveOutAudioInterface)` by reflection; the text interface is
+  looked up by name), make links with `Links.CreateNewLink` and call `PrepareLinks`.
+- What UI Automation's Toggle does (`TogglePattern.Toggle`, the smoke scripts): only the toggle's non-public
+  `OnToggle` runs, no click and no `Command`. Invoke `OnToggle` by reflection (`Toggle-Switch` in the script) to see
+  that path off-screen; a rule hung on the command is not run there.
+
+Traps:
+
+- The `HwndSourceParameters` width is in device pixels; a root wider than the window is clipped in the render.
+  Render wide enough for the element plus its margins.
+- `-File` hands `-Skins A,B` over as one string: the script splits it. `$logical` and `$Logical` are one variable;
+  shared members only through the type (`[AudioPhysicalChannel]::AudioInterfaceTypeList`).
+- One `HwndSource` per render, disposed afterwards (`RootVisual = $null`, `Dispose()`), as the script does.
+- Off-screen `IsMouseOver` is False even when hosted: hover looks cannot be judged this way.
+
+## Parts of a window, or a whole window, in every skin
+
+A window with `x:Class` cannot be parsed whole, and a compiled one runs its own start-up. Cut the parts out instead:
+
+- `render-window-parts.ps1 -Bin <copy> -Out <dir> [-Xaml <file>] [-Skins dark,light,rainbow,bw]` - the example on
+  `PlayerWindow.xaml`: reads the window's XAML, removes event attributes (`Click`, `MouseDoubleClick`, ...), replaces
+  `{res:ConfigBinding ...}` that has no source off-screen by a plain `{Binding ...}` on a C# fake (`FakeMainWindow`,
+  `Add-Type`), takes the elements by `x:Name` with the window's own resources, wraps them in a `Grid` with the
+  namespaces and renders each in a `BackgroundBrush` border with `CommandBinding`s that always say CanExecute (else
+  every command button renders disabled). Pop-up content is taken out of `PART_Popup` (`$popup.Child = $null`) and
+  hosted beside. Prints texts, tool tips and positions (the clock must not move); copy it for another window.
+- A compiled window (`ChannelLinkEditorWindow`, a window with real helper objects): create it, move its `Content`
+  into a `Border` whose `DataContext` is the window and render the border; never `Show` it.
+- Before / after: render with a copy of the old build (`-Bin` of a copy kept before the change, or the build of a
+  scratch worktree, skill `scratch-worktree`) and the new one into two folders, then `compare-cells.ps1 -Flat`.
+  Every changed pixel outside the changed part is a finding.
 
 
 ## Rules that made the loading work

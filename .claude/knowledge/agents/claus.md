@@ -450,6 +450,16 @@
   Background priority: to paint a disabled look before a blocking step, yield at ContextIdle (after Background and
   Render), or bind `IsEnabled` directly. The recent load awaits `BoundedFileCheck` (UI free meanwhile).
   `WpfResources.WaitCursor` (Using) exists; only the export uses it.
+- Loading look (task `loading-look.md`): `IsPlaylistLoading` (counter `mLoadingCount`, `Begin/EndPlaylistLoading`, the
+  end posted at Background after the render), `IsPlaylistLocked` = show running or loading. `LoadPlaylistAsync` yields
+  at Background after queuing the requery: Render outranks Background, so the disabled look is painted first
+  (ContextIdle measured no different). VB allows no `Await` in `Finally`: post the end instead. Log: "Loading
+  playlist" -> "Loaded playlist" -> "Playlist loading ended" (Debug). The example's start-up load took 5.1-5.8 s
+  between the first two lines in the smoke runs, 3-4 s more until the end (voice start, rows, waveforms).
+- A frame painted before a blocking load can be captured: `player.ps1 shot` (PrintWindow) blocks until the UI thread
+  pumps again and then returns the frame presented last, i.e. the busy look. Slow load for a test: a file action on
+  `\\192.0.2.1\share\x.mp3` inserted after `<Items>` of a copy of the example, started with `-Copy -Owner claus`
+  (`File.GetLastWriteTime` blocks ~45 s, then throws: the whole load fails, Backlog).
 - The player is not single-instance (no mutex): a double-click on a `.tpl` (installer's file type, `"%1"`) starts a
   second process. A `.tpl` dropped on the playlist becomes a file action, it is not opened. The command line's
   first argument replaces the last playlist at start-up (`LoadStartPlaylist`), unnormalized.

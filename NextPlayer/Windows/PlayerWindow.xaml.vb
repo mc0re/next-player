@@ -94,9 +94,9 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Whether a recent playlist is being looked for and loaded.
+    ''' The loading steps under way (<see cref="BeginPlaylistLoading"/>); <see cref="IsPlaylistLoading"/> while above 0.
     ''' </summary>
-    Private mIsRecentLoading As Boolean
+    Private mLoadingCount As Integer
 
 
     ''' <summary>
@@ -488,6 +488,71 @@ Class PlayerWindow
         Dim this = CType(obj, PlayerWindow)
         this.PlaybackLockNote = If(CBool(args.NewValue), " (not during playback)", String.Empty)
         this.CoerceValue(IsRecentPlaylistsOpenProperty)
+        this.UpdatePlaylistLocked()
+    End Sub
+
+#End Region
+
+
+#Region " IsPlaylistLoading read-only dependency property "
+
+    Private Shared ReadOnly IsPlaylistLoadingPropertyKey As DependencyPropertyKey = DependencyProperty.RegisterReadOnly(
+        NameOf(IsPlaylistLoading), GetType(Boolean), GetType(PlayerWindow),
+        New PropertyMetadata(False, New PropertyChangedCallback(AddressOf IsPlaylistLoadingChanged)))
+
+
+    Public Shared ReadOnly IsPlaylistLoadingProperty As DependencyProperty = IsPlaylistLoadingPropertyKey.DependencyProperty
+
+
+    ''' <summary>
+    ''' Whether a playlist is being loaded: from the command (or the start) until its rows are shown. The playlist,
+    ''' editing and settings commands are disabled meanwhile.
+    ''' </summary>
+    <Category("Common Properties"), Description("Whether a playlist is being loaded")>
+    Public Property IsPlaylistLoading As Boolean
+        Get
+            Return CBool(GetValue(IsPlaylistLoadingProperty))
+        End Get
+        Private Set(value As Boolean)
+            SetValue(IsPlaylistLoadingPropertyKey, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub IsPlaylistLoadingChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        CType(obj, PlayerWindow).UpdatePlaylistLocked()
+    End Sub
+
+#End Region
+
+
+#Region " IsPlaylistLocked read-only dependency property "
+
+    Private Shared ReadOnly IsPlaylistLockedPropertyKey As DependencyPropertyKey = DependencyProperty.RegisterReadOnly(
+        NameOf(IsPlaylistLocked), GetType(Boolean), GetType(PlayerWindow),
+        New PropertyMetadata(False))
+
+
+    Public Shared ReadOnly IsPlaylistLockedProperty As DependencyProperty = IsPlaylistLockedPropertyKey.DependencyProperty
+
+
+    ''' <summary>
+    ''' Whether the playlist cannot be replaced: the show runs (<see cref="IsShowRunning"/>) or a playlist is being
+    ''' loaded (<see cref="IsPlaylistLoading"/>).
+    ''' </summary>
+    <Category("Common Properties"), Description("Whether the playlist cannot be replaced now")>
+    Public Property IsPlaylistLocked As Boolean
+        Get
+            Return CBool(GetValue(IsPlaylistLockedProperty))
+        End Get
+        Private Set(value As Boolean)
+            SetValue(IsPlaylistLockedPropertyKey, value)
+        End Set
+    End Property
+
+
+    Private Sub UpdatePlaylistLocked()
+        IsPlaylistLocked = IsShowRunning OrElse IsPlaylistLoading
     End Sub
 
 #End Region
@@ -656,12 +721,15 @@ Class PlayerWindow
     ''' <remarks>
     ''' <c>Loaded</c> is raised before the first frame is rendered. At Background priority the loading follows the
     ''' rendering and <c>ContentRendered</c> (<c>WindowFrame</c> shows the window there), and it also runs when the
-    ''' window starts minimized and renders nothing.
+    ''' window starts minimized and renders nothing. The first frame already shows the loading look (commands disabled,
+    ''' wait cursor).
     ''' </remarks>
     Private Sub LoadedHandler() Handles Me.Loaded
         Thread.CurrentThread.CurrentCulture = mVoiceRecognitionCulture
         Thread.CurrentThread.CurrentUICulture = mVoiceRecognitionCulture
 
+        BeginPlaylistLoading()
+        Mouse.OverrideCursor = Cursors.Wait
         Dispatcher.BeginInvoke(DispatcherPriority.Background, New Action(AddressOf LoadStartPlaylist))
     End Sub
 
@@ -672,34 +740,41 @@ Class PlayerWindow
     ''' </summary>
     ''' <remarks>
     ''' A start playlist that cannot be loaded is forgotten as the last playlist, but stays in the recent playlists.
+    ''' Ends the loading step that <see cref="LoadedHandler"/> began.
     ''' </remarks>
-    Private Sub LoadStartPlaylist()
-        Dim fileToOpen = AppConfiguration.Instance.LastPlaylistFile
-        RecentPlaylists.Load(fileToOpen)
-
-        Dim cmdArgs = Environment.GetCommandLineArgs().Skip(1).ToList()
-        If cmdArgs.Any() Then
-            fileToOpen = cmdArgs.First()
-        End If
-
+    Private Async Sub LoadStartPlaylist()
         Try
-            If Not String.IsNullOrWhiteSpace(fileToOpen) AndAlso Not LoadPlaylist(fileToOpen) Then
-                AppConfiguration.Instance.LastPlaylistFile = String.Empty
+            Dim fileToOpen = AppConfiguration.Instance.LastPlaylistFile
+            RecentPlaylists.Load(fileToOpen)
+
+            Dim cmdArgs = Environment.GetCommandLineArgs().Skip(1).ToList()
+            If cmdArgs.Any() Then
+                fileToOpen = cmdArgs.First()
             End If
 
-        Catch ex As Exception
-            MessageBox.Show(String.Format("Error when loading file '{1}'.{0}{2}",
-                                          vbCrLf, fileToOpen, ex.Message),
-                            AppConfiguration.AppName,
-                            MessageBoxButton.OK, MessageBoxImage.Error)
+            Try
+                If Not String.IsNullOrWhiteSpace(fileToOpen) AndAlso Not Await LoadPlaylistAsync(fileToOpen) Then
+                    AppConfiguration.Instance.LastPlaylistFile = String.Empty
+                End If
+
+            Catch ex As Exception
+                Mouse.OverrideCursor = Nothing
+                MessageBox.Show(String.Format("Error when loading file '{1}'.{0}{2}",
+                                              vbCrLf, fileToOpen, ex.Message),
+                                AppConfiguration.AppName,
+                                MessageBoxButton.OK, MessageBoxImage.Error)
+            End Try
+
+            SetPlaylistInFocus()
+
+            Dim vc = InterfaceMapper.GetImplementation(Of IVoiceConfiguration)()
+            If vc.IsVoiceControlEnabled Then
+                mVoiceControl.StartListening(ActionList.MaxParallels, ActionList.Items.Count)
+            End If
+
+        Finally
+            EndPlaylistLoading()
         End Try
-
-        SetPlaylistInFocus()
-
-        Dim vc = InterfaceMapper.GetImplementation(Of IVoiceConfiguration)()
-        If vc.IsVoiceControlEnabled Then
-            mVoiceControl.StartListening(ActionList.MaxParallels, ActionList.Items.Count)
-        End If
     End Sub
 
 
@@ -867,6 +942,59 @@ Class PlayerWindow
 
 
     ''' <summary>
+    ''' A loading step begins: the playlist, editing and settings commands are disabled until every step has ended.
+    ''' </summary>
+    ''' <remarks>UI thread. Each call needs one <see cref="EndPlaylistLoading"/>.</remarks>
+    Private Sub BeginPlaylistLoading()
+        mLoadingCount += 1
+        IsPlaylistLoading = True
+        CommandManager.InvalidateRequerySuggested()
+    End Sub
+
+
+    ''' <summary>
+    ''' A loading step has ended: after the window has drawn its result (the rows of a new playlist), the commands come
+    ''' back with the last step and the wait cursor goes.
+    ''' </summary>
+    ''' <remarks>UI thread; the release runs at Background priority, after the layout and the rendering.</remarks>
+    Private Sub EndPlaylistLoading()
+        Dispatcher.BeginInvoke(
+            DispatcherPriority.Background,
+            New Action(
+                Sub()
+                    mLoadingCount -= 1
+                    If mLoadingCount > 0 Then Return
+
+                    IsPlaylistLoading = False
+                    Mouse.OverrideCursor = Nothing
+                    CommandManager.InvalidateRequerySuggested()
+                    mLogger.Debug("Playlist loading ended, the commands are enabled again.")
+                End Sub))
+    End Sub
+
+
+    ''' <summary>
+    ''' Load the given playlist with the loading look: the commands disabled, the wait cursor and the message drawn
+    ''' first, then the file read on the UI thread; the look ends once the rows are shown.
+    ''' </summary>
+    ''' <returns>The result of <see cref="LoadPlaylist"/>.</returns>
+    Private Async Function LoadPlaylistAsync(fileName As String) As Task(Of Boolean)
+        BeginPlaylistLoading()
+        Mouse.OverrideCursor = Cursors.Wait
+        MessageLog.ClearLog("Loading " & fileName, "Loading playlist")
+
+        Try
+            ' The requery queued before (Background priority) and the render pass it causes come first
+            Await Dispatcher.Yield(DispatcherPriority.Background)
+
+            Return LoadPlaylist(fileName)
+        Finally
+            EndPlaylistLoading()
+        End Try
+    End Function
+
+
+    ''' <summary>
     ''' Load the given playlist; an empty one counts as loaded. The open playlist is replaced only when the file was
     ''' read. The caches of the open playlist are emptied only when the file was read.
     ''' </summary>
@@ -874,8 +1002,9 @@ Class PlayerWindow
     ''' File name to load. If loaded, the name is written into the configuration file and the recent playlists.
     ''' </param>
     ''' <returns>False if the file is missing or cannot be read; the open playlist then stays.</returns>
+    ''' <remarks>Blocks the UI thread; call it through <see cref="LoadPlaylistAsync"/>.</remarks>
     Private Function LoadPlaylist(fileName As String) As Boolean
-        MessageLog.ClearLog("Loading " & fileName, "Loading playlist")
+        mLogger.Information($"Loading playlist '{fileName}'.")
 
         Dim loaded = PlayerActionCollection.LoadFromFile(fileName)
 
@@ -919,22 +1048,22 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Returns False if loading failed or was cancelled.
+    ''' Ask for a playlist file and load it.
     ''' </summary>
-    Private Sub LoadPlaylistInteractive()
+    Private Async Function LoadPlaylistInteractiveAsync() As Task
         Dim dlg As New Microsoft.Win32.OpenFileDialog() With {
             .DefaultExt = PlayerActionCollection.PlaylistDefaultExtension,
             .Filter = PlaylistExtensionFilter
         }
 
-        ' Show open file dialog box 
+        ' Show open file dialog box
         Dim result? As Boolean = dlg.ShowDialog()
 
         ' Process open file dialog box results; the show may have been started (by voice) meanwhile
         If result <> True OrElse IsShowRunning Then Return
 
-        LoadPlaylist(dlg.FileName)
-    End Sub
+        Await LoadPlaylistAsync(dlg.FileName)
+    End Function
 
 
     ''' <summary>
@@ -1000,23 +1129,44 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' Whether the playlist may be replaced (load, new, recent playlists): not while the show runs.
+    ''' Whether the playlist may be replaced (load, new, recent playlists): not while the show runs or a playlist is
+    ''' being loaded.
     ''' </summary>
     Private Sub PlaylistReplacementCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = Not IsShowRunning
+        args.CanExecute = Not IsPlaylistLocked
     End Sub
 
 
-    Private Sub LoadPlaylistCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        If IsShowRunning OrElse Not CanProceedWithReplacement() Then Return
+    ''' <summary>
+    ''' The commands of the tool bar that need no other condition: not while a playlist is being loaded.
+    ''' </summary>
+    Private Sub NotLoadingCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
+        args.CanExecute = Not IsPlaylistLoading
+    End Sub
 
-        LoadPlaylistInteractive()
-        SetPlaylistInFocus()
+
+    ''' <summary>
+    ''' The save question, the file dialog and the load; the commands stay disabled from the press until the rows are
+    ''' shown.
+    ''' </summary>
+    Private Async Sub LoadPlaylistCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        If IsPlaylistLocked Then Return
+
+        BeginPlaylistLoading()
+
+        Try
+            If Not CanProceedWithReplacement() Then Return
+
+            Await LoadPlaylistInteractiveAsync()
+            SetPlaylistInFocus()
+        Finally
+            EndPlaylistLoading()
+        End Try
     End Sub
 
 
     Private Sub SavePlaylistCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = True
+        args.CanExecute = Not IsPlaylistLoading
     End Sub
 
 
@@ -1045,7 +1195,7 @@ Class PlayerWindow
     ''' </summary>
     Private Sub LoadRecentPlaylistCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
         Dim item = GetRecentPlaylist(args.Parameter)
-        args.CanExecute = Not IsShowRunning AndAlso item IsNot Nothing AndAlso Not item.IsCurrent
+        args.CanExecute = Not IsPlaylistLocked AndAlso item IsNot Nothing AndAlso Not item.IsCurrent
     End Sub
 
 
@@ -1053,13 +1203,16 @@ Class PlayerWindow
     ''' Load a recent playlist: the file is looked for (away from the UI thread, for a limited time), then the save
     ''' question, then the load. A file not found is told in the message list and marked; nothing is replaced.
     ''' </summary>
-    ''' <remarks>The parameter is the <see cref="RecentPlaylist"/> or its number.</remarks>
+    ''' <remarks>
+    ''' The parameter is the <see cref="RecentPlaylist"/> or its number. The commands stay disabled from the click until
+    ''' the rows are shown.
+    ''' </remarks>
     Private Async Sub LoadRecentPlaylistCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim item = GetRecentPlaylist(args.Parameter)
-        If item Is Nothing OrElse item.IsCurrent OrElse IsShowRunning OrElse mIsRecentLoading Then Return
+        If item Is Nothing OrElse item.IsCurrent OrElse IsPlaylistLocked Then Return
 
         IsRecentPlaylistsOpen = False
-        mIsRecentLoading = True
+        BeginPlaylistLoading()
 
         Try
             Dim fileName = item.Path
@@ -1077,10 +1230,10 @@ Class PlayerWindow
             item.IsAvailable = True
             If Not CanProceedWithReplacement() OrElse IsShowRunning Then Return
 
-            LoadPlaylist(fileName)
+            Await LoadPlaylistAsync(fileName)
             SetPlaylistInFocus()
         Finally
-            mIsRecentLoading = False
+            EndPlaylistLoading()
         End Try
     End Sub
 
@@ -1339,10 +1492,12 @@ Class PlayerWindow
 
 
     ''' <summary>
-    ''' An add command can execute unless it names "before" or "after" while nothing is selected.
+    ''' An add command can execute unless it names "before" or "after" while nothing is selected, or a playlist is
+    ''' being loaded.
     ''' </summary>
     Private Sub AddCommandCanExecute(args As CanExecuteRoutedEventArgs)
-        args.CanExecute = AddPlacement.CanAdd(args.Parameter, Playlist.SelectedIndex, ActionList.Items.Count)
+        args.CanExecute = Not IsPlaylistLoading AndAlso
+            AddPlacement.CanAdd(args.Parameter, Playlist.SelectedIndex, ActionList.Items.Count)
     End Sub
 
 
@@ -1367,11 +1522,11 @@ Class PlayerWindow
 #Region " Playlist modification commands: move, remove, change elements "
 
     ''' <summary>
-    ''' List modifications cannot be executed,
-    ''' if there is no selection, or no license.
+    ''' List modifications cannot be executed without a selection or while a playlist is being loaded.
     ''' </summary>
     Private Sub ListModificationCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
         HasSelectionCommandCanExecute(args)
+        args.CanExecute = args.CanExecute AndAlso Not IsPlaylistLoading
     End Sub
 
 
@@ -1438,7 +1593,7 @@ Class PlayerWindow
 
 
     Private Sub ReplaceFileCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = True
+        args.CanExecute = Not IsPlaylistLoading
     End Sub
 
 
@@ -1864,7 +2019,7 @@ Class PlayerWindow
     ''' Replace the playlist by a new one without a file, after the save question for unsaved changes.
     ''' </summary>
     Private Sub NewPlaylistCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        If IsShowRunning OrElse Not CanProceedWithReplacement() OrElse IsShowRunning Then Return
+        If IsPlaylistLocked OrElse Not CanProceedWithReplacement() OrElse IsShowRunning Then Return
 
         ActionList = New PlayerActionCollection()
         AppConfiguration.Instance.LastPlaylistFile = String.Empty
@@ -2359,6 +2514,8 @@ Class PlayerWindow
     ''' Show Settings dialog
     ''' </summary>
     Private Sub ShowSettingsCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        If IsPlaylistLoading Then Return
+
         Dim wnd As New SettingsWindow() With {
             .Owner = Me,
             .VoiceCommands = mVoiceControl.VoiceOperationList,
@@ -2375,7 +2532,7 @@ Class PlayerWindow
     ''' Whether may show Print dialog
     ''' </summary>
     Private Sub PrintCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
-        args.CanExecute = True
+        args.CanExecute = Not IsPlaylistLoading
     End Sub
 
 

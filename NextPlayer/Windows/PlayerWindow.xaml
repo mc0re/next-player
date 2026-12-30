@@ -95,9 +95,9 @@
 		<CommandBinding Command="{StaticResource CoordinateZUpCommand}" Executed="CoordinateZUpCommandExecuted" CanExecute="CoordinateCommandCanExecute"/>
 
 		<!-- Other commands -->
-		<CommandBinding Command="{StaticResource ShowSettingsCommand}" Executed="ShowSettingsCommandExecuted"/>
+		<CommandBinding Command="{StaticResource ShowSettingsCommand}" Executed="ShowSettingsCommandExecuted" CanExecute="NotLoadingCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource PrintCommand}" Executed="PrintCommandExecuted" CanExecute="PrintCommandCanExecute"/>
-		<CommandBinding Command="{StaticResource ExportCommand}" Executed="ExportCommandExecuted"/>
+		<CommandBinding Command="{StaticResource ExportCommand}" Executed="ExportCommandExecuted" CanExecute="NotLoadingCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource ShowAboutCommand}" Executed="ShowAboutCommandExecuted"/>
 		<CommandBinding Command="{StaticResource CloseWindowCommand}" Executed="CloseWindowCommandExecuted"/>
 		<CommandBinding Command="{StaticResource CancelWindowCommand}" Executed="CloseWindowCommandExecuted"/>
@@ -161,14 +161,14 @@
 						Command="{StaticResource NewPlaylistCommand}"/>
 				
 				<!-- Opens "Browse..." and the recent playlists below the tool bar, as wide as the pane; locked while the
-					 show runs -->
+					 show runs or a playlist is being loaded -->
 				<res:RecentPlaylistsButton x:Name="LoadPlaylistButton" Grid.Column="1"
 										   Style="{DynamicResource RecentPlaylistsButtonStyle}"
 										   Content="{DynamicResource OpenFileImage}"
 										   FlyoutBoundary="{Binding ElementName=LeftPane}"
 										   ItemsSource="{Binding RecentPlaylists.Items}"
 										   IsFlyoutOpen="{Binding IsRecentPlaylistsOpen, Mode=TwoWay}"
-										   IsEnabled="{Binding IsShowRunning, Converter={StaticResource BooleanNotConverter}}"
+										   IsEnabled="{Binding IsPlaylistLocked, Converter={StaticResource BooleanNotConverter}}"
 										   ToolTipService.ShowOnDisabled="True" ToolTip="{Binding PlaybackLockNote, Converter={StaticResource StringFormatConverter}, ConverterParameter='Load a playlist{0}'}"
 										   AutomationProperties.AutomationId="RecentPlaylistsButton"/>
 				
@@ -213,7 +213,8 @@
 				<res:AddFlyoutButton x:Name="AddItemButton" Style="{DynamicResource AddFlyoutButtonStyle}"
 									 Content="{DynamicResource AddItemButtonImage}"
 									 FlyoutBoundary="{Binding ElementName=AddBar}"
-									 ToolTip="Add playlist item"
+									 IsEnabled="{Binding IsPlaylistLoading, Converter={StaticResource BooleanNotConverter}}"
+									 ToolTipService.ShowOnDisabled="True" ToolTip="Add playlist item"
 									 AutomationProperties.Name="Add playlist item">
 
 					<res:AddFlyoutButton.FlyoutContent>

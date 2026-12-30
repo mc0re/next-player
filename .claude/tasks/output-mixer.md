@@ -307,6 +307,44 @@ real player (`round7\B`, a `-Copy` run of the smoke's block 1 on two ASIO output
 - Unplugging a device during a show: its sounds end with one message, the others go on.
 - The test tone and the voice feedback on each type.
 
+## Stage 3 design (one reader per file per device)
+
+Where the plan's text and the code differ: the plan names a ring buffer and an allocation check through
+`AppDomain.MonitoringTotalAllocatedMemorySize`; the history is a sliding linear buffer (no modulo in the inner loop, zeros
+before the stream start for free) and the check uses `GC.GetAllocatedBytesForCurrentThread` (in the 4.8 runtime: exact
+per thread, blind to the other threads of the test run).
+
+- `DeviceInput` gets its source at construction (`New DeviceInput(format, name, reader As WaveStream)` for a file,
+  `New DeviceInput(format, name, source As ISampleProvider)` for the test tone) and one `AddLink(info, physical, link,
+  isReporting)` per link, which returns the link's `LinkWriter`. `NAudioPlayer` creates one reader per device (the
+  duration probe keeps its own short-lived stream), the input owns it (`DeviceInput.Reader`: position, dispose after
+  the detach).
+- `InputSource` (Friend): reader -> `ToSampleProvider` -> `SincResampler` when the rates differ, read once per device
+  read into the history; the pause / resume / stop fade (one gain per frame for all links), the hold after a fade, the
+  delayed rest after the end (the longest delay of all links), the seek (reader and resampler; the history is kept, as
+  before). History: frames of the source channels, `MaxDelayMilliseconds` of zeros before the first frame, the current
+  read written after the history; when the next read does not fit, the last second slides to the front (`Array.Copy`).
+  It grows only when a device read is larger than any before (the buffers are sized for the mixer's largest read at
+  `Prepare`).
+- `LinkWriter` (Public; what `VolumeProvider` was per link): listens to the link, the output and the playback
+  information, takes new coefficients under its lock as before, blends and glides with preallocated coefficient sets
+  (`CoefficientSet`: delays, source counts, volumes in flat arrays; the per-frame transition computed in place with the
+  same arithmetic as `ChannelModifierCollection.Transition`), reads the history at its delays (whole frames, or two
+  frames while a blend moves a delay) and adds its output channel straight into the mix, times the source's fade gain.
+- Outputs of one file on one device are sample-synchronous by construction: one read position, one fade, one seek, one
+  end. The arithmetic per sample is that of `VolumeProvider` (same order of the operations), so the samples equal the
+  stage 2 chains.
+- No allocation on the audio thread after the first reads: no LINQ, closures, boxing, list growth or new arrays in
+  `DeviceMixer.Read` -> `DeviceInput.Read` -> source and writers; left: an input that ends queues one pool work item
+  (as before), a reader that fails logs, NAudio's MP3 decoder allocates per frame (outside the player's code).
+- Stage 4 falls out: `VolumeProvider`, `DelayedBuffer`, `DelayedBufferItem` and `DeviceInputPart` are removed; the
+  stand-alone provider of the `AudioOutputTest` suite becomes the test helper `TestLinkProvider` (one `DeviceInput` with
+  one link, read like a device of the output's channels: clamp, level and test data as the old stand-alone mode), so the
+  old suite runs on the new code unchanged in its assertions; the `DelayedBuffer` tests become tests of the history.
+  The constants (`DefaultBlendMilliseconds`, `DefaultFadeMilliseconds`, `MaxBlendMilliseconds`, `MaxDelayMilliseconds`)
+  move to `DeviceInput`.
+- Behaviour kept on purpose: a reader that fails ends the input (now one message per input, before one per link).
+
 ## Plan
 
 1. ASIO through the host; other types as today. Host, registry, mixer, `DeviceInput` wrapping today's

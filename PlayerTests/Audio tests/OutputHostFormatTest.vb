@@ -158,8 +158,8 @@ Public Class OutputHostFormatTest
         storage.Physical(0).DeviceChannel = 5
         Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
         info.CoefficientGenerator = New TestCoefficientGenerator(New ChannelModifier(0F, {1.0F}))
-        Dim mixInput As New DeviceInput(format, "Test")
-        mixInput.AddLink(New TestInputStream(1, "0.5 x 10000"), info, storage.Physical(0), storage.Links(0))
+        Dim mixInput As New DeviceInput(format, "Test", New TestInputStream(1, "0.5 x 10000"))
+        mixInput.AddLink(info, storage.Physical(0), storage.Links(0))
         Dim mixer = CreateMixer(format)
         mixInput.Prepare(4410)
         mixer.Add(mixInput)

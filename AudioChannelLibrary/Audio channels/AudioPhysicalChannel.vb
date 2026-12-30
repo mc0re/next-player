@@ -494,13 +494,12 @@ Public Class AudioPhysicalChannel
                     Return
                 End Try
 
-                Dim input As New DeviceInput(host.WaveFormat, "Test tone")
-
                 ' Generated at the device's rate: no resampler
-                input.AddSource(New SignalGenerator(host.WaveFormat.SampleRate, 1), CreateTestSoundInfo(link), Me, link)
+                Dim input As New DeviceInput(host.WaveFormat, "Test tone", New SignalGenerator(host.WaveFormat.SampleRate, 1))
+                input.AddLink(CreateTestSoundInfo(link), Me, link)
                 AddHandler input.Ended,
                     Sub(sender, errorMessage)
-                        sender.DetachProviders()
+                        sender.DetachWriters()
 
                         ' The device failed while the tone played
                         If errorMessage IsNot Nothing Then
@@ -510,7 +509,7 @@ Public Class AudioPhysicalChannel
 
                 SyncLock mTestToneLock
                     If number <> mTestToneNumber Then
-                        input.DetachProviders()
+                        input.DetachWriters()
                         hosts.Release(host)
                         Return
                     End If
@@ -521,7 +520,7 @@ Public Class AudioPhysicalChannel
                         mTestInput = input
 
                     Catch ex As Exception
-                        input.DetachProviders()
+                        input.DetachWriters()
                         hosts.Release(host)
                         InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
                             "Physical channel '{0}' cannot play the test tone: {1}", Description, ex.Message)

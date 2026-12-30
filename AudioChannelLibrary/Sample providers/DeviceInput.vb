@@ -1,19 +1,20 @@
 ﻿Imports System.Threading
+Imports Common
 Imports NAudio.Wave
 
 
 ''' <summary>
-''' What one sound (a file, the test tone, the voice feedback) plays on one output device: its links on that device,
-''' read together by the device's mixer (<see cref="DeviceMixer"/>), so all its channels start in the same read and
-''' stay sample-exact.
+''' What one sound (a file, the test tone, the voice feedback) plays on one output device: one reader of its source and
+''' its links on that device, read by the device's mixer (<see cref="DeviceMixer"/>). All its channels come from one
+''' read position, so they start in the same frame and stay sample-exact.
 ''' </summary>
 ''' <remarks>
-''' Built with <see cref="AddLink"/> / <see cref="AddSource"/> on the caller's thread, then attached to a host
+''' Built with its source and <see cref="AddLink"/> on the caller's thread, then attached to a host
 ''' (<see cref="OutputDeviceHost.Attach"/>). <see cref="Play"/>, <see cref="Pause"/>, <see cref="[Stop]"/> and
 ''' <see cref="Seek"/> are requests from one thread at a time (the player thread); the audio thread takes them at the
-''' start of its next read, for all links at once. After a stop has faded out, or when every link has played its source
-''' and its delayed rest, the mixer drops the input and the host detaches it; <see cref="Ended"/> follows on a pool
-''' thread. Only then may the readers be disposed.
+''' start of its next read, for all links at once. After a stop has faded out, or when the source and the longest delay
+''' have played out, the mixer drops the input and the host detaches it; <see cref="Ended"/> follows on a pool thread.
+''' Only then may the reader be disposed.
 ''' </remarks>
 Public NotInheritable Class DeviceInput
 
@@ -30,6 +31,31 @@ Public NotInheritable Class DeviceInput
 
 
 #Region " Constants "
+
+    ''' <summary>
+    ''' The longest delay of a link (ms); longer ones are limited to it.
+    ''' </summary>
+    Public Const MaxDelayMilliseconds As Single = 1000
+
+
+    ''' <summary>
+    ''' The blend of a start and of a change of volume, panning or mute (ms) without a configuration.
+    ''' </summary>
+    Public Const DefaultBlendMilliseconds As Integer = 30
+
+
+    ''' <summary>
+    ''' The fade of a pause, a resume and a stop (ms) without a configuration: long enough that a cut in the middle of
+    ''' a wave does not click, short enough to be heard as immediate.
+    ''' </summary>
+    Public Const DefaultFadeMilliseconds As Integer = 20
+
+
+    ''' <summary>
+    ''' The longest blend or fade taken from the configuration (ms).
+    ''' </summary>
+    Public Const MaxBlendMilliseconds As Integer = 2000
+
 
     ''' <summary>
     ''' Attached, not yet played: the mixer leaves it alone.
@@ -66,15 +92,21 @@ Public NotInheritable Class DeviceInput
 
 
     ''' <summary>
+    ''' The reader (or generated source), the history and the fade.
+    ''' </summary>
+    Private ReadOnly mSource As InputSource
+
+
+    ''' <summary>
     ''' The links while the input is built.
     ''' </summary>
-    Private ReadOnly mPartList As New List(Of DeviceInputPart)()
+    Private ReadOnly mWriterList As New List(Of LinkWriter)()
 
 
     ''' <summary>
     ''' The links, fixed when the input is attached; Nothing before.
     ''' </summary>
-    Private mParts As DeviceInputPart()
+    Private mWriters As LinkWriter()
 
 
     ''' <summary>
@@ -99,13 +131,6 @@ Public NotInheritable Class DeviceInput
 
 
     Private mEndError As String
-
-
-    ''' <summary>
-    ''' Where one link is read before its device channel is added to the mix: a provider clears its whole buffer.
-    ''' </summary>
-    ''' <remarks>Audio thread; grows only.</remarks>
-    Private mScratch As Single()
 
 #End Region
 
@@ -163,10 +188,21 @@ Public NotInheritable Class DeviceInput
 
 
     ''' <summary>
-    ''' Whether the message list hears of the input (its resampling); not for the voice feedback, whose messages would
-    ''' be spoken through it again.
+    ''' Whether the message list hears of the input (its resampling, a failing reader, its links' problems); not for the
+    ''' voice feedback, whose messages would be spoken through it again.
     ''' </summary>
-    Public Property IsReporting As Boolean = True
+    Public ReadOnly Property IsReporting As Boolean
+
+
+    ''' <summary>
+    ''' The reader of the file; Nothing for a generated source. Moved by <see cref="Seek"/>, read by the audio thread.
+    ''' </summary>
+    ''' <remarks>The caller disposes it after <see cref="Ended"/> or after detaching the input.</remarks>
+    Public ReadOnly Property Reader As WaveStream
+        Get
+            Return mSource.Reader
+        End Get
+    End Property
 
 
     ''' <summary>
@@ -204,18 +240,17 @@ Public NotInheritable Class DeviceInput
     ''' </summary>
     Public ReadOnly Property LinkCount As Integer
         Get
-            Return If(mParts?.Length, mPartList.Count)
+            Return If(mWriters?.Length, mWriterList.Count)
         End Get
     End Property
 
 
     ''' <summary>
-    ''' The sample rate of a source converted to the device's rate; 0 when no link is resampled.
+    ''' The sample rate of the source when it is converted to the device's rate; 0 when it is not resampled.
     ''' </summary>
     Public ReadOnly Property ResampledRate As Integer
         Get
-            Dim resampled = If(mParts, mPartList.ToArray()).FirstOrDefault(Function(p) p.Resampler IsNot Nothing)
-            Return If(resampled Is Nothing, 0, resampled.SourceRate)
+            Return If(mSource.Resampler Is Nothing, 0, mSource.SourceRate)
         End Get
     End Property
 
@@ -241,12 +276,23 @@ Public NotInheritable Class DeviceInput
 
 
     ''' <summary>
-    ''' The filter length of the resampler of the first resampled link; 0 when no link is resampled.
+    ''' The filter length of the resampler; 0 when the source is not resampled.
     ''' </summary>
     Friend ReadOnly Property ResamplerTaps As Integer
         Get
-            Dim resampled = If(mParts, mPartList.ToArray()).FirstOrDefault(Function(p) p.Resampler IsNot Nothing)
-            Return If(resampled Is Nothing, 0, resampled.Resampler.Taps)
+            Return If(mSource.Resampler?.Taps, 0)
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' Whether nothing of the input is left to hear: never read, or paused or stopped and faded out, and then the device
+    ''' has read twice its largest read in silence.
+    ''' </summary>
+    ''' <remarks>Any thread.</remarks>
+    Friend ReadOnly Property IsFadedOut As Boolean
+        Get
+            Return mSource.IsFadedOut(Volatile.Read(mRequest) <> PlayRequest)
         End Get
     End Property
 
@@ -256,13 +302,34 @@ Public NotInheritable Class DeviceInput
 #Region " Init and clean-up "
 
     ''' <summary>
-    ''' An input for a device of the given format.
+    ''' An input that plays a file for a device of the given format.
     ''' </summary>
-    Public Sub New(deviceFormat As WaveFormat, name As String)
+    ''' <param name="reader">The file's reader: moved by <see cref="Seek"/>; the caller disposes it</param>
+    ''' <param name="isReporting">Whether problems are shown in the message list (<see cref="IsReporting"/>)</param>
+    Public Sub New(deviceFormat As WaveFormat, name As String, reader As WaveStream, Optional isReporting As Boolean = True)
+        Me.New(deviceFormat, name, reader, reader?.ToSampleProvider(), isReporting)
+    End Sub
+
+
+    ''' <summary>
+    ''' An input that plays a generated source (no reader, no seek) for a device of the given format.
+    ''' </summary>
+    ''' <param name="isReporting">Whether problems are shown in the message list (<see cref="IsReporting"/>)</param>
+    Public Sub New(deviceFormat As WaveFormat, name As String, source As ISampleProvider, Optional isReporting As Boolean = True)
+        Me.New(deviceFormat, name, Nothing, source, isReporting)
+    End Sub
+
+
+    Private Sub New(
+        deviceFormat As WaveFormat, name As String, reader As WaveStream, source As ISampleProvider, isReporting As Boolean
+    )
         If deviceFormat Is Nothing Then Throw New ArgumentNullException(NameOf(deviceFormat))
+        If source Is Nothing Then Throw New ArgumentNullException(NameOf(source))
 
         mFormat = deviceFormat
         Me.Name = name
+        Me.IsReporting = isReporting
+        mSource = New InputSource(reader, source, deviceFormat.SampleRate, name, isReporting)
     End Sub
 
 #End Region
@@ -271,28 +338,17 @@ Public NotInheritable Class DeviceInput
 #Region " API "
 
     ''' <summary>
-    ''' Add a link that plays the file read by <paramref name="reader"/> on <paramref name="physical"/>.
+    ''' Add a link that plays the source on <paramref name="physical"/>.
     ''' </summary>
-    ''' <returns>The provider of the link: it follows the playback information, the link and the output.</returns>
-    ''' <remarks>Before the input is attached. The reader is moved by <see cref="Seek"/>; the caller disposes it after
-    ''' <see cref="Ended"/> or after detaching the input.</remarks>
-    Public Function AddLink(
-        reader As WaveStream, info As AudioPlaybackInfo, physical As AudioPhysicalChannel, link As AudioChannelLink,
-        Optional isReporting As Boolean = True
-    ) As VolumeProvider
-        Return AddPart(reader, reader.ToSampleProvider(), info, physical, link, isReporting)
-    End Function
-
-
-    ''' <summary>
-    ''' Add a link that plays a generated source (no reader, no seek) on <paramref name="physical"/>.
-    ''' </summary>
+    ''' <returns>The writer of the link: it follows the playback information, the link and the output.</returns>
     ''' <remarks>Before the input is attached.</remarks>
-    Public Function AddSource(
-        source As ISampleProvider, info As AudioPlaybackInfo, physical As AudioPhysicalChannel, link As AudioChannelLink,
-        Optional isReporting As Boolean = True
-    ) As VolumeProvider
-        Return AddPart(Nothing, source, info, physical, link, isReporting)
+    Public Function AddLink(info As AudioPlaybackInfo, physical As AudioPhysicalChannel, link As AudioChannelLink) As LinkWriter
+        If mWriters IsNot Nothing Then Throw New InvalidOperationException("The input is attached already.")
+
+        Dim writer As New LinkWriter(info, physical, link, mSource.Rate, mSource.Channels, IsReporting)
+        mWriterList.Add(writer)
+
+        Return writer
     End Function
 
 
@@ -326,13 +382,13 @@ Public NotInheritable Class DeviceInput
 
 
     ''' <summary>
-    ''' Move every link's source to the position: at once while the input is not yet read, else at the start of the
-    ''' next read (<see cref="PendingSeekTicks"/> until then).
+    ''' Move the source to the position: at once while the input is not yet read, else at the start of the next read
+    ''' (<see cref="PendingSeekTicks"/> until then).
     ''' </summary>
     ''' <remarks>Call it on the thread that calls <see cref="Play"/>.</remarks>
     Public Sub Seek(position As TimeSpan)
         If Volatile.Read(mRequest) = IdleRequest Then
-            SeekParts(position)
+            mSource.Seek(position)
             Return
         End If
 
@@ -341,12 +397,12 @@ Public NotInheritable Class DeviceInput
 
 
     ''' <summary>
-    ''' Stop the providers listening to the links, the outputs and the playback information.
+    ''' Stop the writers listening to the links, the outputs and the playback information.
     ''' </summary>
     ''' <remarks>Call it once the input has ended or is detached.</remarks>
-    Public Sub DetachProviders()
-        For Each part In If(mParts, mPartList.ToArray())
-            part.Provider.Detach()
+    Public Sub DetachWriters()
+        For Each writer In If(mWriters, mWriterList.ToArray())
+            writer.Detach()
         Next
     End Sub
 
@@ -360,23 +416,25 @@ Public NotInheritable Class DeviceInput
     ''' </summary>
     ''' <remarks>Called by the host when the input is attached, before the audio thread can see it.</remarks>
     Friend Sub Prepare(maxFrames As Integer)
-        If mPartList.Count = 0 Then Throw New InvalidOperationException("The input has no link.")
+        If mWriterList.Count = 0 Then Throw New InvalidOperationException("The input has no link.")
 
-        mParts = mPartList.ToArray()
-
-        Dim widest = mParts.Max(Function(p) p.Channels)
-        mScratch = New Single(Math.Max(maxFrames, DefaultReadFrames) * widest - 1) {}
+        mWriters = mWriterList.ToArray()
+        mSource.Prepare(Math.Max(maxFrames, DefaultReadFrames))
     End Sub
 
 
     ''' <summary>
-    ''' Add the input's links to the mix: each link's device channel goes to the same column of
+    ''' Read the source once and add every link to the mix: each link's device channel goes to the same column of
     ''' <paramref name="mix"/>.
     ''' </summary>
     ''' <param name="mix">The mix, <paramref name="mixChannels"/> interleaved, from index 0</param>
-    ''' <param name="producedFrames">The frames a link wrote, from the first; 0 while the input is not played</param>
-    ''' <returns>Whether the input has ended: stopped and faded out, or every link played to its end</returns>
-    ''' <remarks>Audio thread; allocates nothing once the scratch buffer is large enough.</remarks>
+    ''' <param name="producedFrames">The frames the input wrote, from the first; 0 while it is not played</param>
+    ''' <returns>Whether the input has ended: stopped and faded out, its source and longest delay played out, or its
+    ''' reader failed</returns>
+    ''' <remarks>
+    ''' Audio thread; allocates nothing once the buffers have the size of the device's reads. The request is taken for all
+    ''' links at once: one read position, one fade.
+    ''' </remarks>
     Friend Function Read(mix As Single(), frames As Integer, mixChannels As Integer, ByRef producedFrames As Integer) As Boolean
         producedFrames = 0
 
@@ -385,42 +443,26 @@ Public NotInheritable Class DeviceInput
 
         ApplySeek()
 
-        ' The request is taken for all links at once: their fades run in step
-        For Each part In mParts
-            If request = PlayRequest Then
-                part.Provider.Resume()
-            Else
-                part.Provider.Pause()
-            End If
-        Next
+        Dim isFadeOut = request <> PlayRequest
+        Dim framesRead = mSource.Read(frames, isFadeOut, mWriters)
 
-        Dim isAllEnded = True
+        If mSource.IsFailed Then Return True
 
-        For Each part In mParts
-            If part.IsEnded Then Continue For
+        If mSource.IsHeldSilent Then
+            producedFrames = frames
+        Else
+            For Each writer In mWriters
+                writer.Write(mSource, framesRead, mix, mixChannels)
+            Next
 
-            Dim samplesWanted = frames * part.Channels
-            EnsureScratch(samplesWanted)
+            ' During a fade-out the rest of the read is silence, and the source may have ended
+            producedFrames = If(isFadeOut, frames, framesRead)
+        End If
 
-            Dim samplesRead = part.Provider.Read(mScratch, 0, samplesWanted)
-            AddToMix(part, mix, samplesRead \ part.Channels, mixChannels)
-            producedFrames = Math.Max(producedFrames, samplesRead \ part.Channels)
-
-            If samplesRead < samplesWanted Then
-                part.IsEnded = True
-            Else
-                isAllEnded = False
-            End If
-        Next
-
-        If isAllEnded Then Return True
+        If producedFrames < frames Then Return True
         If request <> StopRequest Then Return False
 
-        For Each part In mParts
-            If Not part.IsEnded AndAlso Not part.Provider.IsFadedOut Then Return False
-        Next
-
-        Return True
+        Return mSource.IsFadedOut(True)
     End Function
 
 
@@ -429,7 +471,7 @@ Public NotInheritable Class DeviceInput
     ''' </summary>
     ''' <remarks>After <see cref="Prepare"/>; any thread.</remarks>
     Friend Function GetMeters() As IEnumerable(Of (Meter As OutputLevelMeter, Channel As Integer))
-        Return mParts.Select(Function(p) (p.Meter, p.Provider.DeviceChannelIndex))
+        Return mWriters.Select(Function(w) (w.Meter, w.DeviceChannelIndex))
     End Function
 
 
@@ -456,73 +498,48 @@ Public NotInheritable Class DeviceInput
 #End Region
 
 
-#Region " Utility "
+#Region " Friend utility "
 
-    Private Function AddPart(
-        reader As WaveStream, source As ISampleProvider, info As AudioPlaybackInfo, physical As AudioPhysicalChannel,
-        link As AudioChannelLink, isReporting As Boolean
-    ) As VolumeProvider
-        If mParts IsNot Nothing Then Throw New InvalidOperationException("The input is attached already.")
+    ''' <summary>
+    ''' A delay in samples of a history with <paramref name="channels"/> channels at <paramref name="rate"/>: whole frames.
+    ''' </summary>
+    Friend Shared Function DelayToSamples(delay As Single, rate As Integer, channels As Integer) As Integer
+        Dim samples = CInt(delay * rate * channels / MillisecondsInSecond)
 
-        ' Delays and blends count frames of the device: the rate is converted before the provider
-        Dim resampler = If(source.WaveFormat.SampleRate = mFormat.SampleRate, Nothing,
-            New SincResampler(source, mFormat.SampleRate, OutputDeviceHosts.ResamplingQuality))
-        Dim provider As New VolumeProvider(
-            If(CType(resampler, ISampleProvider), source), info, physical, link, isReporting, isMixed:=True)
-
-        mPartList.Add(New DeviceInputPart With {
-            .Reader = reader,
-            .Resampler = resampler,
-            .SourceRate = source.WaveFormat.SampleRate,
-            .Provider = provider,
-            .Meter = physical.LevelMeter,
-            .Channels = provider.WaveFormat.Channels
-        })
-
-        Return provider
+        Return samples - samples Mod channels
     End Function
 
 
     ''' <summary>
-    ''' Add the provider's device channel from the scratch buffer to the same column of the mix.
+    ''' A time in frames at <paramref name="rate"/>.
     ''' </summary>
-    Private Sub AddToMix(part As DeviceInputPart, mix As Single(), frames As Integer, mixChannels As Integer)
-        Dim idx = part.Provider.DeviceChannelIndex
-        If idx < 0 OrElse idx >= part.Channels OrElse idx >= mixChannels Then Return
-
-        For frameIdx = 0 To frames - 1
-            mix(frameIdx * mixChannels + idx) += mScratch(frameIdx * part.Channels + idx)
-        Next
-    End Sub
+    Friend Shared Function MillisecondsToFrames(milliseconds As Integer, rate As Integer) As Integer
+        Return CInt(CLng(milliseconds) * rate \ MillisecondsInSecond)
+    End Function
 
 
     ''' <summary>
-    ''' Move the sources to a position set while the input was read.
+    ''' A blend or fade length from the configuration, limited to 0 to <see cref="MaxBlendMilliseconds"/>.
+    ''' </summary>
+    Friend Shared Function LimitMilliseconds(value As Integer) As Integer
+        Return Math.Max(0, Math.Min(value, MaxBlendMilliseconds))
+    End Function
+
+#End Region
+
+
+#Region " Utility "
+
+    ''' <summary>
+    ''' Move the source to a position set while the input was read.
     ''' </summary>
     ''' <remarks>Audio thread. A later seek set meanwhile stays pending.</remarks>
     Private Sub ApplySeek()
         Dim ticks = Interlocked.Read(mPendingSeekTicks)
         If ticks < 0 Then Return
 
-        SeekParts(TimeSpan.FromTicks(ticks))
+        mSource.Seek(TimeSpan.FromTicks(ticks))
         Interlocked.CompareExchange(mPendingSeekTicks, -1, ticks)
-    End Sub
-
-
-    Private Sub SeekParts(position As TimeSpan)
-        For Each part In If(mParts, mPartList.ToArray())
-            If part.Reader Is Nothing Then Continue For
-
-            part.Reader.CurrentTime = position
-            part.Resampler?.Reset()
-        Next
-    End Sub
-
-
-    Private Sub EnsureScratch(samples As Integer)
-        If mScratch.Length >= samples Then Return
-
-        mScratch = New Single(samples - 1) {}
     End Sub
 
 #End Region

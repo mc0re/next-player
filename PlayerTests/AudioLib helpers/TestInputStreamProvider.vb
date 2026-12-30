@@ -14,6 +14,9 @@ Public Class TestInputStreamProvider
 
 	Private ReadOnly mSampleDef As String
 
+
+	Private mCreatedCount As Integer
+
 #End Region
 
 
@@ -51,6 +54,16 @@ Public Class TestInputStreamProvider
 	''' </summary>
 	Public Property ReadFormatDelayMilliseconds As Integer
 
+
+	''' <summary>
+	''' The number of streams created so far.
+	''' </summary>
+	Public ReadOnly Property CreatedCount As Integer
+		Get
+			Return Volatile.Read(mCreatedCount)
+		End Get
+	End Property
+
 #End Region
 
 
@@ -73,6 +86,7 @@ Public Class TestInputStreamProvider
 			Throw New FileNotFoundException()
 		End If
 
+		Interlocked.Increment(mCreatedCount)
 		Return New TestInputStream(mChannels, mSampleDef)
 	End Function
 

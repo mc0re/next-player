@@ -523,6 +523,51 @@ Public Class NAudioPlayerOutputTest
         Assert.IsTrue(device.IsStopped)
     End Sub
 
+
+    <TestMethod>
+    Public Sub NAudioPlayer_FileOnTwoDevices_OneReaderPerDevice()
+        Dim outputA1 As New TestFailingOutputInterface With {.DeviceKey = "A", .Channels = 2}
+        Dim outputA2 As New TestFailingOutputInterface With {.DeviceKey = "A", .Channels = 2}
+        Dim outputB As New TestFailingOutputInterface With {.DeviceKey = "B", .Channels = 2}
+        Dim storage = CreateStorage(outputA1, outputA2, outputB)
+        storage.Physical(1).DeviceChannel = 2
+        Dim streams As New TestInputStreamProvider(1, "0.1 x 44100; 0.4 x 44100")
+        InterfaceMapper.SetInstance(Of IInputStreamProvider)(streams)
+        Dim pl As New NAudioPlayer()
+        Dim events As New PlayerEvents(pl)
+
+        pl.Open("Any name.wav", 1)
+        Assert.IsTrue(events.WaitOpen(), events.Reason)
+        pl.Play()
+        Assert.IsTrue(SpinWait.SpinUntil(Function() IsInputStarted(outputA1) AndAlso IsInputStarted(outputB), 5000), "Not playing.")
+
+        ' The duration probe and one reader per device
+        Assert.AreEqual(3, streams.CreatedCount)
+        Assert.AreEqual(2, GetMixer(outputA1).Inputs.Single().LinkCount)
+        Assert.AreEqual(1, GetMixer(outputB).Inputs.Single().LinkCount)
+
+        ReadDevice(outputA1, 4410)
+        ReadDevice(outputB, 4410)
+        Dim beforeA = ReadDevice(outputA1, 441)
+        ReadDevice(outputB, 441)
+        pl.Position = TimeSpan.FromSeconds(1)
+        Assert.IsTrue(SpinWait.SpinUntil(
+            Function() GetMixer(outputA1).Inputs.Single().PendingSeekTicks >= 0 AndAlso
+                GetMixer(outputB).Inputs.Single().PendingSeekTicks >= 0, 5000), "The seek did not reach both devices.")
+
+        Dim samplesA = ReadDevice(outputA1, 441)
+        Dim samplesB = ReadDevice(outputB, 441)
+
+        For frameIdx = 0 To 440
+            Assert.AreEqual(samplesA(frameIdx * 2), samplesA(frameIdx * 2 + 1), $"Device A, frame {frameIdx}")
+            Assert.AreEqual(samplesA(frameIdx * 2), samplesB(frameIdx * 2), $"Devices A and B, frame {frameIdx}")
+        Next
+
+        ' The second part of the file is four times as loud
+        Assert.AreEqual(4 * beforeA(0), samplesA(0), 0.001, "Not at the second part.")
+        pl.Dispose()
+    End Sub
+
 #End Region
 
 End Class

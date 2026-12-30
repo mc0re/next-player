@@ -33,7 +33,7 @@ Anna, `C:\Temp\next-player\channel-link-matrix\round4\design.md` (renders beside
 - A switch is pressed exactly when its part is shown. The switches are bound two way to `ShowLinks` / `ShowDevices`
   and the rule runs in their change callback, so a click, the keyboard and UI Automation's Toggle (which only calls
   `OnToggle`: no click, no command) take the same path.
-- Not built: the row/column highlight on hover (one picture of round 4 shows it, the hand-off does not list it).
+- Not built, by the user's decision of 2026-12-30: the row/column highlight on hover.
 
 ## What is built
 

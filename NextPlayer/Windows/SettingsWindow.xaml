@@ -46,7 +46,7 @@
         <TabControl Style="{DynamicResource TabControlStyle}">
             <TabItem Style="{DynamicResource TabItemStyle}" Header="Playlist settings">
                 <ScrollViewer Style="{DynamicResource ScrollViewerAutoStyle}">
-                    <StackPanel>
+                    <StackPanel Grid.IsSharedSizeScope="True">
                         <DockPanel Style="{DynamicResource SettingRowStyle}">
                             <TextBlock Style="{DynamicResource ItemHeaderStyle}" VerticalAlignment="Center"
 									Text="Presentation file:"/>
@@ -76,8 +76,8 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="PlaylistValue"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="PlaylistUnit"/>
                             </Grid.ColumnDefinitions>
 
                             <CheckBox x:Name="RefreshSlideCheckBox" Style="{DynamicResource CheckBoxWithTextStyle}"
@@ -108,8 +108,8 @@
 							  ToolTip="How many recent playlists are kept in the list of &quot;Load a playlist&quot;; pinned ones are not counted">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="PlaylistValue"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="PlaylistUnit"/>
                             </Grid.ColumnDefinitions>
 
                             <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"

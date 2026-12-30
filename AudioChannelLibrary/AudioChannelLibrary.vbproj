@@ -183,10 +183,7 @@
       <DependentUpon>Settings.settings</DependentUpon>
       <DesignTimeSharedInput>True</DesignTimeSharedInput>
     </Compile>
-    <Compile Include="Sample providers\DelayedBuffer.vb" />
-    <Compile Include="Sample providers\DelayedBufferItem.vb" />
     <Compile Include="Sound utility\SoundPositionUtility.vb" />
-    <Compile Include="Sample providers\VolumeProvider.vb" />
     <Compile Include="Sample providers\CoefficientSet.vb" />
     <Compile Include="Sample providers\DeviceInput.vb" />
     <Compile Include="Sample providers\DeviceMixer.vb" />

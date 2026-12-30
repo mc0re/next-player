@@ -466,13 +466,13 @@ Public Class AppConfiguration
 
     Public Shared ReadOnly VolumeBlendMillisecondsProperty As DependencyProperty = DependencyProperty.Register(
         NameOf(VolumeBlendMilliseconds), GetType(Integer), GetType(AppConfiguration),
-        New PropertyMetadata(VolumeProvider.DefaultBlendMilliseconds, AddressOf VolumeBlendMillisecondsChanged))
+        New PropertyMetadata(DeviceInput.DefaultBlendMilliseconds, AddressOf VolumeBlendMillisecondsChanged))
 
 
     ''' <summary>
     ''' The value for the player threads, which cannot read the dependency property.
     ''' </summary>
-    Private mVolumeBlendMilliseconds As Integer = VolumeProvider.DefaultBlendMilliseconds
+    Private mVolumeBlendMilliseconds As Integer = DeviceInput.DefaultBlendMilliseconds
 
 
     Private Shared Sub VolumeBlendMillisecondsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
@@ -499,13 +499,13 @@ Public Class AppConfiguration
 
     Public Shared ReadOnly StopFadeMillisecondsProperty As DependencyProperty = DependencyProperty.Register(
         NameOf(StopFadeMilliseconds), GetType(Integer), GetType(AppConfiguration),
-        New PropertyMetadata(VolumeProvider.DefaultFadeMilliseconds, AddressOf StopFadeMillisecondsChanged))
+        New PropertyMetadata(DeviceInput.DefaultFadeMilliseconds, AddressOf StopFadeMillisecondsChanged))
 
 
     ''' <summary>
     ''' The value for the player threads, which cannot read the dependency property.
     ''' </summary>
-    Private mStopFadeMilliseconds As Integer = VolumeProvider.DefaultFadeMilliseconds
+    Private mStopFadeMilliseconds As Integer = DeviceInput.DefaultFadeMilliseconds
 
 
     Private Shared Sub StopFadeMillisecondsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)

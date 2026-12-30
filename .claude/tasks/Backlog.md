@@ -73,10 +73,6 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   Claus.
 - A `System.Timers.Timer` swallows every exception of its `Elapsed` handler without a trace: the PowerPoint refresh
   (`PlayerActionPowerPoint.RefreshTimerElapsed`, COM calls, no Try) can fail unnoticed. Reading, Claus.
-- With ASIO outputs an exception in the sample chain after `VolumeProvider.Read`'s own try block (for example its
-  "Read samples must be a multiple of channels") reaches NAudio's `AsioOut` buffer callback on the driver's thread;
-  whether NAudio catches it there (WaveOut, WASAPI and DirectSound do, and stop with `PlaybackStopped`) is not
-  verified: it may end the process. `AudioChannelLibrary/Sample providers/VolumeProvider.vb:279-282`. Reading, Claus.
 - Every start opens its output devices first, and the first start of the process opens them slowly: sound and play
   position both begin late by the open. `NAudioPlayer.OpenUnsafe` creates a new device player per link and `Init`s
   them one after the other on the player thread (`NextPlayer/Audio/NAudioPlayer.vb:674`, `waveOutOpen` for Wave
@@ -143,9 +139,10 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
 - When the track whose parallels are on offer is deleted and "Next" becomes an effect row (now attached to the track
   above), only the global parallels are offered until the next main start: the offer reads the parallels of "Next",
   and an effect row owns none. `AudioPlaybackLibrary.OfferParallels`. Reading, Claus.
-- The two outputs of one source may take a volume step one buffer apart: each physical channel's `VolumeProvider`
-  takes its coefficients at its own `Read` (`AudioChannelLibrary/Sample providers/VolumeProvider.vb:296-301`), so an
-  effect tick between the left and the right read reaches one side a buffer later. Seen once in four runs of smoke
+- The two outputs of one source may take a volume step one buffer apart: each link's `LinkWriter` takes its
+  coefficients under its own lock at its own `Write` (`AudioChannelLibrary/Sample providers/LinkWriter.vb`, since the
+  output mixer one read for all links, but the writers still latch one after the other, and the change thread updates
+  them one after the other), so an effect tick between them reaches one side a buffer later. Seen once in four runs of smoke
   S12 (rising volume ramp on a centred main): `tB + 7.78 L 0.4344/0.2922 R 0.4062/0.2870`, next line equal peaks
   0.4906, RMS 0.3275 and 0.3128 (`C:\Temp\next-player\output-smoke\round2\full\levels.txt`). One effect step
   (about 0.6 dB) on one side for part of a second: probably inaudible; whether the panning effect shows the same is
@@ -184,8 +181,7 @@ three entries below are design notes that stay, by design, not changed:
   input ends after the fade; no caller does it, `PlayerActionFile` disposes after `Stop`); a seek of a hosted file
   jumps without a fade, as on the old path (`DeviceInput.ApplySeek`);
   `IsDeviceInUse` is set only on the outputs of the environment current when the host opens or closes
-  (`OutputDeviceHosts.SetDeviceInUse`); the audio path still allocates in `VolumeProvider` / `DelayedBuffer`
-  (stage 3).
+  (`OutputDeviceHosts.SetDeviceInUse`).
 - Stereo to one output at centre sums to 1.414 (constant-power panning of both channels into one speaker). By
   design, not changed; pinned by the panning tests. `SoundPositionUtility.vb`. Rene.
 - The 2D panning law loses level away from the centre: a mono file on one output gets 1.0 at balance 0 and 0.5
@@ -210,8 +206,6 @@ three entries below are design notes that stay, by design, not changed:
 - Whether an edit of the room in the position editor (stereo width, distance fall-off, walls) reaches a file that is
   playing at once depends on the environment raising `PropertyChanged` for it (`NAudioPlayer.AudioConfigChangedHandler`
   rebuilds the factory); not checked. At the latest the file's next start or position change uses it. Reading, Claus.
-- `VolumeProvider.HeadSize` (0.215 m) is declared and used nowhere. `AudioChannelLibrary/Sample providers/
-  VolumeProvider.vb:24`. Reading, Claus.
 - Resume during a cross-fade stalled once: after `Playback resumed: 4 action(s).` (12:26:31.384) the right output
   read a few samples (peak 0.1425 in the line at + 0.04 s), then neither output read anything for 1.06 s, then both
   went on from about where they stood (left 0.3875 before the pause, 0.365 at + 1.36 s). The "Resume playback"
@@ -239,13 +233,6 @@ three entries below are design notes that stay, by design, not changed:
   rest stays paused, and "Resume" does not resume it again (`PlayStopParallelCommandExecuted`; pinned by
   `PlayParallel_PausedParallel_StartsAgainPauseKept`). By design, not changed (user, 2026-12-27: restarting is
   fine). Wendy.
-- The audio thread allocates per sample while it mixes: `DelayedBuffer.Read` with a delay enumerates
-  `mBufferList.Skip(1)` (an enumerator per read, `AudioChannelLibrary/Sample providers/DelayedBuffer.vb:74`), and a
-  blend builds a new `ChannelModifierCollection` per frame (`VolumeProvider.ProcessAndWriteSamples`, through
-  `Transition`: a collection, a modifier and a coefficient array per frame). With the automatic 3D delays every
-  panning effect outside the audience area moves delays, and a moving delay reads two frames (once per output: a
-  multi-channel file in 3D is one modifier per output since its channels share the delays). No dropout seen (nothing
-  measured); a loop over the buffers and a reused transition would remove it. Reading, Claus.
 - An environment saved without outputs loads with the default outputs again: the file cannot tell it from a new
   environment (no marker, by the "no other format change" rule). `AudioEnvironmentStorage.vb` `AfterLoad`. Reading,
   Claus, 2026-12-29.
@@ -652,3 +639,12 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - Flaky test: `Matches_ButtonFocused_True` failed once in a full run and passed three times alone; it depends on the
   keyboard focus, which another test run or the user at the machine can take. Probably the unidentified single
   failure of 2026-12-28. `PlayerTests/Common tests/OutsideTextKeyGestureTest.vb:43`. Full run of the merged tree.
+- Flaky tests: `Duration_OneFile_Error` and `Duration_TwoFile_ErrorOk` failed once in a full run on a busy machine
+  (2026-12-30) and passed in the runs before and after: they wait 500 ms for an outcome their test player signals after
+  100 ms on a thread of its own, and passed at 375 to 484 ms. That thread also indexes `mOutcomeList(mItemIndex)` after
+  its test has moved on: every full run (master too) prints an `Unhandled Exception: ArgumentOutOfRangeException` from
+  `TestDurationPlayer` (`PlayerTests/Audio tests/DurationLibraryTest.vb:67`). Full runs of output mixer stage 3, Claus.
+- The examples of a test filter and a test name in `.claude/CLAUDE.md` (`FullyQualifiedName~DelayedBuffer`,
+  `DelayedBuffer_MaxZero_ReuseBuffers`), `.claude/agents/telma.md:49` and the header of `.claude/scripts/player.ps1`
+  name the `DelayedBuffer` tests, which went with the class in output mixer stage 3 (the history tests are
+  `InputSource_*`). Claus.

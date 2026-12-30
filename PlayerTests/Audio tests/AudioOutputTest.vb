@@ -102,13 +102,13 @@ Public Class AudioOutputTest
     Private Shared Function CreateProvider(
         storage As TestAudioEnvironmentStorage, linkIdx As Integer, source As ISampleProvider,
         Optional info As AudioPlaybackInfo = Nothing
-    ) As VolumeProvider
+    ) As TestLinkProvider
         info = If(info, New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed})
         Dim factory As New PanningCoefficientGeneratorFactory(storage.LastLogicalChannel, storage, source.WaveFormat.Channels)
         info.CoefficientGenerator = factory.Create(info)
         Dim lnk = storage.GetLinks(storage.LastLogicalChannel).ElementAt(linkIdx)
 
-        Return New VolumeProvider(source, info, lnk.Physical, lnk.Link)
+        Return New TestLinkProvider(source, info, lnk.Physical, lnk.Link)
     End Function
 
 
@@ -117,19 +117,19 @@ Public Class AudioOutputTest
     ''' </summary>
     Private Shared Function CreateMixProvider(
         storage As TestAudioEnvironmentStorage, source As ISampleProvider, generator As ICoefficientGenerator
-    ) As VolumeProvider
+    ) As TestLinkProvider
         Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
         info.CoefficientGenerator = generator
         Dim lnk = storage.GetLinks(storage.LastLogicalChannel).ElementAt(0)
 
-        Return New VolumeProvider(source, info, lnk.Physical, lnk.Link)
+        Return New TestLinkProvider(source, info, lnk.Physical, lnk.Link)
     End Function
 
 
     ''' <summary>
     ''' One read of <see cref="ReadFrames"/> frames.
     ''' </summary>
-    Private Shared Function ReadOnce(provider As VolumeProvider) As Single()
+    Private Shared Function ReadOnce(provider As TestLinkProvider) As Single()
         Dim buf = New Single(ReadFrames * provider.WaveFormat.Channels - 1) {}
         Dim cnt = provider.Read(buf, 0, buf.Length)
 
@@ -140,7 +140,7 @@ Public Class AudioOutputTest
     ''' <summary>
     ''' Read the provider to its end.
     ''' </summary>
-    Private Shared Function ReadAll(provider As VolumeProvider) As List(Of Single)
+    Private Shared Function ReadAll(provider As TestLinkProvider) As List(Of Single)
         Dim res As New List(Of Single)()
         Dim chunk = ReadOnce(provider)
 
@@ -204,7 +204,7 @@ Public Class AudioOutputTest
     ''' </summary>
     Private Shared Function CreateStartedProvider(
         storage As TestAudioEnvironmentStorage, stream As TestInputStream
-    ) As VolumeProvider
+    ) As TestLinkProvider
         Dim provider = CreateProvider(storage, 0, stream.ToSampleProvider())
         ReadOnce(provider)
         ReadOnce(provider)
@@ -971,7 +971,7 @@ Public Class AudioOutputTest
         Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
         info.CoefficientGenerator = New TestCoefficientGenerator(New ChannelModifier(10, {1.0F}))
         Dim lnk = storage.GetLinks(storage.LastLogicalChannel).ElementAt(0)
-        Dim provider As New VolumeProvider(source, info, lnk.Physical, lnk.Link)
+        Dim provider As New TestLinkProvider(source, info, lnk.Physical, lnk.Link)
         ReadOnce(provider)
 
         Dim all As New List(Of Single)()

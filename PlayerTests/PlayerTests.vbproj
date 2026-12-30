@@ -380,6 +380,7 @@
     <Compile Include="AudioLib helpers\TestDataBuffer.vb" />
     <Compile Include="AudioLib helpers\TestInputStream.vb" />
     <Compile Include="AudioLib helpers\TestInputStreamProvider.vb" />
+    <Compile Include="AudioLib helpers\TestLinkProvider.vb" />
     <Compile Include="AudioLib helpers\TestStereoOutputInterface.vb" />
     <Compile Include="AudioLib helpers\TestTripleOutputInterface.vb" />
     <Compile Include="AudioLib helpers\TestUtilities.vb" />
@@ -431,7 +432,7 @@
     <Compile Include="AudioLib helpers\TestLogger.vb" />
     <Compile Include="AudioLib helpers\TestMessageLog.vb" />
     <Compile Include="ActionCollectionTest.vb" />
-    <Compile Include="Audio tests\DelayedBufferTest.vb" />
+    <Compile Include="Audio tests\InputSourceTest.vb" />
     <Compile Include="Audio tests\NAudioPlayerTest.vb" />
     <Compile Include="Audio tests\LinkPanningLawTest.vb" />
     <Compile Include="Audio tests\LinkPanningMarksTest.vb" />

@@ -108,7 +108,7 @@
 
 					<xctk:SingleUpDown Grid.Column="1" Style="{DynamicResource SingleUpDownStyle}" VerticalAlignment="Center"
 									   Value="{Binding Delay}"
-									   Maximum="{x:Static audioch:VolumeProvider.MaxDelayMilliseconds}"
+									   Maximum="{x:Static audioch:DeviceInput.MaxDelayMilliseconds}"
 									   Increment="0.1"
 									   AutomationProperties.Name="Delay in milliseconds"/>
 

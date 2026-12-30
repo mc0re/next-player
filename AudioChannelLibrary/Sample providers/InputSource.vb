@@ -260,7 +260,9 @@ Friend NotInheritable Class InputSource
         _IsFading = False
 
         ' Paused before anything was heard: no fade needed
-        If isFadeOut AndAlso Not mHasOutput Then mFadeLevel = 0
+        If isFadeOut AndAlso Not mHasOutput Then
+            mFadeLevel = 0
+        End If
 
         If isFadeOut AndAlso mFadeLevel <= 0 Then
             _IsHeldSilent = True
@@ -337,7 +339,9 @@ Friend NotInheritable Class InputSource
     ''' than any before, take a larger buffer.
     ''' </summary>
     Private Sub EnsureRoom(frames As Integer)
-        If History.Length = 0 Then Prepare(frames)
+        If History.Length = 0 Then
+            Prepare(frames)
+        End If
 
         Dim capacity = History.Length \ Channels
         If mWriteFrame + frames <= capacity Then Return
@@ -392,9 +396,7 @@ Friend NotInheritable Class InputSource
             Loop
         End If
 
-        If samplesRead Mod Channels <> 0 Then
-            Throw New InvalidOperationException("The source read a part of a frame.")
-        End If
+        If samplesRead Mod Channels <> 0 Then Throw New InvalidOperationException("The source read a part of a frame.")
 
         Dim framesRead = samplesRead \ Channels
 

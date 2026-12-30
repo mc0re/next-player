@@ -265,7 +265,8 @@ Public NotInheritable Class LinkWriter
 
         ' The blend is a time: the same on every output, whatever its reads
         Dim config = InterfaceMapper.GetImplementation(Of IVolumeConfiguration)(True)
-        Dim blendMs = DeviceInput.LimitMilliseconds(If(config?.VolumeBlendMilliseconds, DeviceInput.DefaultBlendMilliseconds))
+        Dim blendMs = DeviceInput.LimitMilliseconds(
+            If(config?.VolumeBlendMilliseconds, DeviceInput.DefaultBlendMilliseconds))
         mBlendFrames = DeviceInput.MillisecondsToFrames(blendMs, mRate)
 
         UpdateCoefficients()
@@ -304,7 +305,7 @@ Public NotInheritable Class LinkWriter
 #End Region
 
 
-#Region " Friend API "
+#Region " API "
 
     ''' <summary>
     ''' Add this link's samples of the current read of <paramref name="source"/> to its column of the mix.
@@ -390,7 +391,7 @@ Public NotInheritable Class LinkWriter
 
         For frameIdx = 0 To framesRead - 1
             Dim frame = readFrame + frameIdx
-            Dim outputSample As Single = 0
+            Dim outputSample = 0F
 
             If Not mIsBlending Then
                 For modIdx = 0 To mTargetSet.Count - 1
@@ -433,7 +434,7 @@ Public NotInheritable Class LinkWriter
     Private Function ReadDelayed(
         history As Single(), coef As CoefficientSet, modIdx As Integer, frame As Integer, share As Single
     ) As Single
-        Dim res As Single = 0
+        Dim res = 0F
         Dim start = frame * mChannels
 
         For srcIdx = 0 To mChannels - 1
@@ -458,7 +459,8 @@ Public NotInheritable Class LinkWriter
         End If
 
         For modIdx = 0 To mTargetSet.Count - 1
-            mDelayFrames(modIdx) = LimitDelay(DeviceInput.DelayToSamples(mTargetSet.Delay(modIdx), mRate, mChannels)) \ mChannels
+            Dim samples = DeviceInput.DelayToSamples(mTargetSet.Delay(modIdx), mRate, mChannels)
+            mDelayFrames(modIdx) = LimitDelay(samples) \ mChannels
         Next
     End Sub
 

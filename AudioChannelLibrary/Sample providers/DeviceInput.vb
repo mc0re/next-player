@@ -435,7 +435,9 @@ Public NotInheritable Class DeviceInput
     ''' Audio thread; allocates nothing once the buffers have the size of the device's reads. The request is taken for all
     ''' links at once: one read position, one fade.
     ''' </remarks>
-    Friend Function Read(mix As Single(), frames As Integer, mixChannels As Integer, ByRef producedFrames As Integer) As Boolean
+    Friend Function Read(
+        mix As Single(), frames As Integer, mixChannels As Integer, ByRef producedFrames As Integer
+    ) As Boolean
         producedFrames = 0
 
         Dim request = Volatile.Read(mRequest)

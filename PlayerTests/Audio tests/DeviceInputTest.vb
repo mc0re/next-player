@@ -439,7 +439,7 @@ Public Class DeviceInputTest
 
 
     <TestMethod>
-    Public Sub DeviceMixer_SteadyReads_AllocateNothing()
+    Public Sub DeviceInput_SteadyMixerReads_AllocateNothing()
         InterfaceMapper.SetType(Of IAudioOutputInterface, TestStereoOutputInterface)()
         Dim storage As New TestAudioEnvironmentStorage("1;1:10")
         storage.Physical(1).DeviceChannel = 2

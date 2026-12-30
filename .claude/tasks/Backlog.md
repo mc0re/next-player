@@ -695,9 +695,11 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   6 s in round17 / round18; round19's 10 s cross-fade (S22) and S25's fall ran at 50 to 75 %. A level line at full
   RMS every 0.26 s does not prove gapless sound: a line averages whatever was read in its window. Since stage 2 a
   Wave Out output buffers 100 ms in 3 buffers (`WaveOutAudioInterface.Latency` / `NumberOfBuffers`, commit
-  7598c50; NAudio's default before: 300 ms in 2), which tolerates a starved device thread (NAudio's playback thread,
-  normal priority) far less; not proven by an A/B under load. Decision for the user: raise the Wave Out latency
-  (saved per output since stage 2, not in the UI: a new default reaches only older files), raise the priority of the
-  device threads (MMCSS "Pro Audio" or `ThreadPriority.Highest` at their first read), or leave it.
-  `LateTickPlaybackTest` pins that late ticks lose no trigger and that effects follow the target. Reading of the
-  runs, Claus.
+  7598c50; NAudio's default before: 300 ms in 2). The user chose the priority: the device threads are raised to
+  MMCSS "Pro Audio" since 2026-12-30 (`DeviceThreadPriority`). A/B under 64 busy threads on 16 processors
+  (`C:\Temp\next-player\output-mixer\round22\starve`, audio read per wall time): WASAPI 50 ms 91 -> 98 %, Wave Out
+  100 ms / 3 66 -> 79 % (spread 52 to 96 %), Wave Out 300 ms / 2 95 % plain and 101 % raised. Wave Out's buffer
+  completions come through winmm's own threads, which stay at normal priority: the raise alone does not make a
+  100 ms Wave Out output sturdy. Open for the user: Wave Out back to 300 ms in 2 buffers (saved per output: a new
+  default reaches only files without `Latency`), or WASAPI for shows. `LateTickPlaybackTest` pins that late ticks
+  lose no trigger and that effects follow the target. Claus.

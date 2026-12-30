@@ -761,6 +761,24 @@
   frames between and after sounds; on = continuous from the open (5 s after start) through the sounds, another
   program plays meanwhile. Only the next action can be started by `invoke 'Start next action "<name>"'`.
 - `Room3D` has no `Imports`: an attribute needs its namespace (`<ComponentModel.DefaultValue(...)>`).
+- Device threads (IL of NAudio 2.4): `WaveOutEvent.Play` runs its playback loop on a THREAD POOL thread
+  (`QueueUserWorkItem`), `DirectSoundOut` and `WasapiOut` start a thread of their own (normal priority), ASIO calls on
+  the driver's thread (ASIO4ALL's is at 15, time critical); NAudio never calls avrt. `AvRevertMmThreadCharacteristics`
+  works from another thread (`round22\mmcss\MmcssProbe.cs`: 15 -> 0; the thread's own revert then fails, error 6), and
+  `GetThreadPriority` shows an MMCSS thread as 15. `DeviceThreadPriority` raises at the first read, the host reverts
+  after the device is disposed.
+- CPU starvation A/B without the player: `C:\Temp\next-player\output-mixer\round22\starve\Starve.cs` (`burn <threads>
+  <s>` busy loops that end by themselves; `play <waveout|wasapi> <plain|raised> <s> <out> [latency buffers]`: zeros
+  through a real NAudio player, counts audio read per wall time and lateness), `run-ab2.ps1`. Results vary a lot between
+  runs under load: interleave A and B and repeat. Wave Out's buffer completions go through winmm's threads, so raising
+  the reading thread helps Wave Out little; WASAPI clearly.
+- Measuring a file's true peak and the mix of one item silently: `round22\clip\ClipCheck.cs` (Mp3FileReader as the
+  player's `FileCache`, the real `DeviceInput` / `DeviceMixer` at a volume x0.5 so the peak before the clamp is
+  measured / 0.5; the chain is linear). A master at full scale resampled 44.1 -> 48 kHz overshoots by its true peak.
+- `PlayerActionCollection.AfterLoad` chooses the environment (`ChooseEnvironmentName`) and passes it to
+  `IConfiguration.SetEnvironments(list, name)`; `AppConfiguration` switches with `mIsPlaylistLoading` set, so the
+  playlist still open is not touched (`EnvironmentNameChanged` would otherwise set the name on it and add a default
+  environment there). `AppConfiguration.EnvironmentName` is not written by `SaveSettings` (every start is "Default").
 
 ## NAudio internals and the devices of this machine (output mixer task)
 

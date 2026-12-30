@@ -1,7 +1,8 @@
 Status: 2026-12-30 OPEN, stages 1 to 4 built (1 and 2 merged; 3 and 4 on `feature/output-mixer-stage3`): every output
 type plays through one device host per device, one reader per file per device, no allocation on the audio thread,
 `VolumeProvider` gone (unit-tested; checked silently on ASIO4ALL, Wave Out, DirectSound and WASAPI; played and measured
-on ASIO4ALL; not yet judged by ear). Next: review and merge of stage 3/4; the user's listening checks (below).
+on ASIO4ALL; not yet judged by ear); device threads raised to MMCSS "Pro Audio". Next: review and merge of stage 3/4;
+the user's listening checks (below); the user's word on the Wave Out latency and on the resampling overs (below).
 
 # One stream per output device, with a mixer in front
 
@@ -362,6 +363,25 @@ per thread, blind to the other threads of the test run).
   (front left + back left = 0.5 + 0.25 = 0.75; front right and the 500 ms delayed back right cancel the 441 Hz tone to
   0). The expectations of those scenarios are to be redone (Backlog).
 
+## Device threads raised (user decision, 2026-12-30)
+
+- `DeviceThreadPriority` (AudioChannelLibrary, `Output hosts`): what NAudio's device players read (`OutputDeviceHost.
+  StartDevice` wraps the mixer for `WaveOutEvent`, `DirectSoundOut`, `WasapiOut`, `AsioOut`; test players read the
+  mixer directly). The first read of a thread registers it with MMCSS "Pro Audio" (`AvSetMmThreadCharacteristics`; on
+  refusal `ThreadPriority.Highest`); a thread found at Highest or above is left alone; then a read only compares the
+  thread id (no allocation). `ReleaseDevice` reverts after the device is disposed (`Restore`: MMCSS accepts the revert
+  from another thread, probed in `round22\mmcss`; a managed priority is set back through the `Thread`). One log line
+  per device open ("Output device of 'X' (WaveOutEvent): pool thread raised to MMCSS 'Pro Audio' (priority 0 -> 15)").
+- Found per type (silent device checks, `round22\devices`): Wave Out reads on a thread pool thread (NAudio queues its
+  playback loop), raised and restored; DirectSound and WASAPI (shared) on NAudio's own normal-priority threads, raised;
+  ASIO4ALL calls on its driver's thread, already at 15 (time critical): left alone. NAudio registers no thread with MMCSS
+  itself (IL of 2.4). All four still play (link delay exact, 480 frames) and release the device.
+- A/B under 64 busy threads on 16 processors (`round22\starve`, `Starve.cs`: zeros through a real `WaveOutEvent` /
+  `WasapiOut`, audio read per wall time): WASAPI 50 ms 91 -> 98 % (worst lateness 520-700 -> 125-150 ms); Wave Out
+  100 ms / 3 66 -> 79 % on average, spread 52 to 96 %; Wave Out 300 ms / 2 95 % plain, 101 % raised. Wave Out's buffer
+  completions pass through winmm's own threads, which stay at normal priority, so the raise alone does not make the
+  100 ms Wave Out output sturdy: the latency question stays open (Open questions).
+
 ## A loud file clipped after resampling (user report, 2026-12-30)
 
 "НГ 2019.tpl", item 20 "Жёлтые - let it snow - plus" (parallel, `let it snow - plus.mp3`, volume 1.00003052, fixed to
@@ -455,4 +475,7 @@ runs (decided).
 - A starved machine (processor queue 300 to 490, 2026-12-30 smoke rounds 17 to 19) stretched the sound, and the
   playlist clock, the triggers and the effects with it, since they follow the reader (as before the mixer). The
   100 ms / 3-buffer Wave Out output of decision 6 tolerates a starved device thread less than the 300 ms before.
-  Raise the latency, raise the device threads' priority, or leave it? Details in the Backlog.
+  The device threads are raised now (user, 2026-12-30); for Wave Out that helps little under load (above). Wave Out
+  back to 300 ms in 2 buffers as well? Details in the Backlog.
+- A loud master resampled to the device rate clips by inter-sample peaks (above): leave it, or let the clipping
+  message name the cause?

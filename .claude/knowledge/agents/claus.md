@@ -732,6 +732,30 @@
   `PlayerTests\bin\Debug`, csc x86, reference also WindowsBase; config copied from round2). WASAPI endpoint id =
   `{0.0.0.00000000}.{<DirectSound GUID>}`: Realtek `30d47451-...`, Jabra `b7b69658-...`. `round4\probe\FormatProbe.cs`
   lists mix formats and opens each API with silence in both float formats.
+- Audible ASIO4ALL harness: `C:\Temp\next-player\output-mixer\round7\harness\Round7.cs` (`build.ps1` copies
+  `PlayerTests\bin\Debug`, compiles x86). Modes `gen <dir>` (test WAVs), `analyze <wav>`, `item1`..`item6 <out> <wavdir>`
+  (real `NAudioPlayer` -> hosts -> mixer -> `AsioOut`), `probe`, and offline `tonecsv` / `regcsv` / `blockcsv` on the
+  saved recordings. Its `ITestDataWriter` records the mix (after the clamp, before the driver) and then clamps anything
+  above 0.1 (-20 dBFS) as a safety net, with an optional attenuation (`Scale`) after the mixer's clip count. It sets
+  the invariant culture: `TestAudioEnvironmentStorage` and `ParseLinkMapping` parse "0.2" with the current culture.
+- Mimic the window in a host harness: a file opened while `IsShowRunning` is False holds every device until
+  `IsShowRunning` is set (True or False); without that the driver is never released.
+- Measuring recordings: fit a sine at the nominal frequency (least squares; the zero-crossing estimate is biased near
+  Nyquist and its phase drift shows as residual); a seek before `Play` lands exactly on the frame, so align a steady
+  multi-tone section near the seek only (correlation finds wrong lags on periodic signals); keep the 30 ms start blend
+  and the 20 ms stop fade out of fit windows. The first play of a process on ASIO4ALL loses about 0.7 s of a timed play.
+- ASIO4ALL measured (round 7, audible): 44.1 kHz, 512-frame reads; Open -> MediaOpened 0.49 s and Play -> first read
+  0.74 s in a fresh process, 0.19 s + 0.50 s after a reset, 13 ms when the show start opened it 2 s before; released
+  94-334 ms after `IsShowRunning = False`. 48 -> 44.1 kHz: High flat (-0.006 dB at 16 kHz, residual -76 dB), Fast
+  -0.32 dB at 16 kHz, aliases -45 dB, overshoot +0.09 dB.
+- Real player on ASIO without touching the user: `round7\B\run-b.ps1` copies `Output levels.tpl`, swaps the two Wave
+  Out interfaces for `<AudioInterface xsi:type="AsioAudioInterface"><Channels>2</Channels><DriverName>ASIO4ALL
+  v2</DriverName>`, writes the tones at 1/8 (`make-tones.ps1` with the amplitudes replaced), dot-sources `smoke-lib.ps1`
+  and `output-levels.ps1`, sets `$script:Owner`, calls the smoke's `Invoke-OutputPass` and judges at the scaled levels
+  (wraps `Save-Shot` to look for `ClippedOutputsMark`). A `-Copy` player picks the playlist's environment "Default".
+  Settings -> tab "Audio output" -> first "Setup channel" opens `Audio 1`, id `DeviceSampleRateText`.
+- Since stage 2 the level meters read the MIX: two sources on one output give the mix's peak and RMS, not the larger
+  source's (the smoke's S11 still expects the old figure; Backlog).
 - `sed -i` on a tracked file strips CRLF (it happened once: restore with `git checkout --` and redo with Edit).
 - VB: a loop variable named `input` binds to `Microsoft.VisualBasic.FileSystem.Input` (BC30516 "no accessible
   'Input'"): name it `mixInput` / `hostedInput`.

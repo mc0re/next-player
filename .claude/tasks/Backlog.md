@@ -599,6 +599,14 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   name, only the `.bak`. `NextPlayer/Windows/PlayerWindow.xaml.vb` (`SavePlaylist`). Reading, Claus.
 - The printed voice command list (`Reports/Templates/Action list for voice.rdlc:1831`) appends the range only for
   parallel and item numbers: "Load a recent playlist by its number" shows no "1-N". Reading, Claus.
+- Smoke S11 is stale since the output mixer's stage 2: it expects the left output's peak 0.5 while "A main" (0.25,
+  441 Hz) and "A parallel" (0.5, 882 Hz) both play there, but the meters now read the mix: its peak is 0.684 to 0.75
+  by the phase between the tones (0.6985 measured on ASIO4ALL), its RMS exactly 0.3953 (measured 0.3952). Judge the
+  RMS, or the peak within that range. `.claude/tests/ui/output/output-levels.ps1:870`, `smoke-tests.md` S11. Round 7
+  of the output mixer, Claus.
+- `TestAudioEnvironmentStorage` / `ParseLinkMapping` parse volumes, delays and pannings with the current culture: on a
+  comma culture "0.8" reads as 8. `PlayerTests/AudioLib helpers/TestAudioEnvironmentStorage.vb:82`,
+  `TestUtilities.vb:40`. Reading, Claus.
 - Flaky test: `Matches_ButtonFocused_True` failed once in a full run and passed three times alone; it depends on the
   keyboard focus, which another test run or the user at the machine can take. Probably the unidentified single
   failure of 2026-12-28. `PlayerTests/Common tests/OutsideTextKeyGestureTest.vb:43`. Full run of the merged tree.

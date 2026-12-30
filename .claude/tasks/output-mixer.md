@@ -1,6 +1,7 @@
 Status: 2026-12-30 OPEN, stages 1 and 2 built on `feature/output-mixer`, with the follow-ups of the user's decisions 9
 and 10 (below): every output type plays through one device host per device. Unit-tested, checked silently on ASIO4ALL
-(stage 1) and on the Wave Out, DirectSound and WASAPI devices of the development machine (stage 2); not heard. The
+(stage 1) and on the Wave Out, DirectSound and WASAPI devices of the development machine (stage 2); played and
+measured on ASIO4ALL (round 7, below), not yet judged by ear. The
 sample rates and the clipped outputs are on screen ("On screen"; rendered off-screen, not seen in a show). Next: the
 user's listening checks (below), then stage 3.
 
@@ -272,11 +273,33 @@ Stage 1's fallback setting "One stream per sound" was removed in stage 2 (decisi
   editor shows "44100 Hz, 2 channels" beside the file name, hidden while not read. `SampleRateTextConverter`. No
   mismatch warning.
 
+### Checked audibly on ASIO4ALL (2026-12-30, `C:\Temp\next-player\output-mixer\round7`)
+
+Tones at or below -20 dBFS through the driver (44.1 kHz, 512-frame reads); the evidence is the `ITestDataWriter`
+recording of what the mixer handed the driver (harness `round7\harness\Round7.cs` on the real classes), and in the
+real player (`round7\B`, a `-Copy` run of the smoke's block 1 on two ASIO outputs, tones at 1/8) the level log.
+
+- Two players on the two channels: same start frame, levels exact (0.100000 / 0.050000), no other tone in either
+  channel; the same for one stereo file through two links.
+- A 48 kHz file resampled to 44.1 kHz: frequencies exact; High -0.000 / -0.001 / -0.006 dB at 1 / 10 / 16 kHz,
+  residual 120 / 84 / 76 dB below; Fast +0.003 / +0.051 / -0.318 dB, aliases 45 dB below.
+- Start, pause, resume, stop of a cosine starting at its crest: the largest sample step at each transition 0.999 x
+  the tone's own; fades 29 ms (blend) and 15-16 ms (stop fade, 5 to 95 %); the pause is exact silence.
+- `Channels 3.wav` / `Channels 4.wav` with ticks per output: every gain per file channel and output equals the link
+  law to 5 digits (residual about 149 dB below the signal), alone and with all tones at once.
+- Two loud tones on one channel: 4619 samples counted above full scale, the warning names both items,
+  `ClippedOutputs` lists the output and empties at the show end; the driver got the mix attenuated after the count.
+- First sound: 1.23 s after the open in a fresh process (open 0.49 s, then the driver's first buffer 0.74 s), 0.69 s
+  after a reset, 15 ms when the show start had opened the driver; released 0.1-0.3 s after the show end.
+- Real player: all plateaus of A to E as the smoke expects (x 1/8), no clipped mark, "Device sample rate" 44100 Hz,
+  no log error, no crash, the reset silent 0.5 s after the call; the first show sound came 1.03 s after its start
+  (ASIO's first open, held, not cut). No resampling line (the tones are 44.1 kHz like the driver).
+
 ### Listening checks left for the user
 
-- A show on each output type (Wave Out, DirectSound, WASAPI, ASIO4ALL): sounds start, pause, resume, stop without
-  clicks; two outputs of one device in time; a 44.1 kHz file on a 48 kHz device sounds unchanged at High, and the
-  highest notes slightly duller at Fast.
+- A show on each output type (Wave Out, DirectSound, WASAPI; ASIO4ALL is measured above, not judged by ear): sounds
+  start, pause, resume, stop without clicks; two outputs of one device in time; a 44.1 kHz file on a 48 kHz device
+  sounds unchanged at High, and the highest notes slightly duller at Fast.
 - The first sound of a show: how long after "Next" it starts (opens all devices; up to the setting, 1.5 s, for a slow
   other device).
 - ASIO4ALL: the control panel opened while a show runs; a rate changed there (the sounds on it end, the next ones play

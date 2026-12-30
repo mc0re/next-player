@@ -444,12 +444,13 @@
 - Playlist load (`PlayerWindow.LoadPlaylist`) is fully synchronous on the UI thread, nothing pumps inside it:
   `LoadFromFile` (XML, then `AfterLoad`: environments, `env.AfterLoad` of the outputs, `File.GetLastWriteTime` per
   file action, duration and format requests queued), `ActionList` setter (`SetPlaylist`, grammar rebuild, warm-up
-  request), `ResetPlayer`. The old list stays painted, no wait cursor; the new rows appear at the next layout pass,
-  whose waveform converter calls `File.GetLastWriteTime` per visible row. `LoadStartPlaylist` runs at Background
+  request), `ResetPlayer`. The old list stays painted (with the loading look below: commands disabled,
+  `Mouse.OverrideCursor` wait); the new rows appear at the next layout pass, whose waveform converter reads the file
+  time per visible row. `LoadStartPlaylist` runs at Background
   priority after the first frame (Input outranks it). `CommandManager.InvalidateRequerySuggested` requeries at
   Background priority: to paint a disabled look before a blocking step, yield at ContextIdle (after Background and
   Render), or bind `IsEnabled` directly. The recent load awaits `BoundedFileCheck` (UI free meanwhile).
-  `WpfResources.WaitCursor` (Using) exists; only the export uses it.
+  `WpfResources.WaitCursor` (Using) exists; only the export uses it (the load sets `Mouse.OverrideCursor` itself).
 - Loading look (task `loading-look.md`): `IsPlaylistLoading` (counter `mLoadingCount`, `Begin/EndPlaylistLoading`, the
   end posted at Background after the render), `IsPlaylistLocked` = show running or loading. `LoadPlaylistAsync` yields
   at Background after queuing the requery: Render outranks Background, so the disabled look is painted first
@@ -493,8 +494,9 @@
   interface only when the type differs from the current interface's, so the instance the `XmlSerializer` loads is
   kept (`AudioPhysicalChannelTests`). The constructor first creates the default type, which the load then replaces.
 - A device missing at load is only found at playback: WASAPI and Wave Out (a saved number above the device count,
-  kept as saved) `CreatePlayer` return `Nothing`, ASIO logs and returns `Nothing` (`NAudioPlayer` reports "Output
-  ... is not available" and leaves it out), DirectSound fails in NAudio's playback thread.
+  kept as saved) `CreatePlayer` return `Nothing`, ASIO logs and returns `Nothing` (the `OutputDeviceHost` throws "The
+  device of '...' is not available.", reported as an audio error, the output left out), DirectSound fails in NAudio's
+  playback thread.
 - The real interfaces need `Application.Current` (their constructors post to the dispatcher) and WaveOut queries the
   devices: unit tests use `TestMono/Stereo/TripleOutputInterface` (`SetupTestIo`) and an `XmlSerializer` with those
   as extra types.
@@ -508,10 +510,11 @@
 
 ## Audio output (`NextPlayer/Audio/NAudioPlayer.vb`, `AudioChannelLibrary/Sample providers/VolumeProvider.vb`)
 
-- `NAudioPlayer` creates fresh device players on every open (`CloseUnsafe(False)` stops and disposes them): WASAPI
-  and ASIO accept one `Init` only. `Open(file, 0)` reads the duration from the stream and opens no output (the
-  duration probe). No usable output = `MediaFailed`; a failing output's Play/Pause/Stop is released and counts as
-  stopped (`RunOnOutputs`); `mDispatcher` is `WithEvents` and its `UnhandledException` keeps the thread alive.
+- `NAudioPlayer` opens no device itself: every open attaches its inputs to the device hosts (`IOutputDeviceHosts`,
+  one `OutputDeviceHost` per device, which owns the device player; WASAPI and ASIO accept one `Init` only), and
+  `CloseUnsafe(False)` detaches them and releases the readers. `Open(file, 0)` reads the duration from the stream and
+  opens no output (the duration probe). No usable output = `MediaFailed`; `mDispatcher` is `WithEvents` and its
+  `UnhandledException` keeps the thread alive.
 - `Dispatcher.Invoke` (`Execute`) runs at Send priority, ahead of queued `BeginExecute` operations: it is no barrier
   for a test. Wait with `SpinWait.SpinUntil` on an observable state instead.
 - Errors of the voice-feedback player must not go to the message list: `LogAudioError` is also spoken through that
@@ -538,7 +541,8 @@
 - A short source read at the end used to return a short read: the device pads its buffer with zeros, a gap in the
   delayed rest of an output with a delay (50 ms hole on the 500 ms delayed output of smoke section P). `ReadSource`
   now fills the read with the source and then the tail.
-- Start latency (measured 2026-12-27, `C:\Temp\next-player\start-delay\round1`): a start opens every link's device
+- Start latency (measured 2026-12-27 before the device hosts, `C:\Temp\next-player\start-delay\round1`; today each
+  host opens its device on its own thread, see "NAudio internals"): a start opened every link's device
   (`Init` = `waveOutOpen`) one after the other on the player thread; library start to first buffer read 0.3-0.6 s on
   the first start of a process, 0.1-0.3 s later (also after a reset or load: nothing is held). Fresh process's first
   `waveOutOpen` 140-925 ms; then the first output of a start 110-170 ms, others 12-40 ms, 11-60 ms while any output of
@@ -780,7 +784,7 @@
   (wraps `Save-Shot` to look for `ClippedOutputsMark`). A `-Copy` player picks the playlist's environment "Default".
   Settings -> tab "Audio output" -> first "Setup channel" opens `Audio 1`, id `DeviceSampleRateText`.
 - Since stage 2 the level meters read the MIX: two sources on one output give the mix's peak and RMS, not the larger
-  source's (the smoke's S11 still expects the old figure; Backlog).
+  source's (the smoke's S11 judges the mix).
 - `sed -i` on a tracked file strips CRLF (it happened once: restore with `git checkout --` and redo with Edit).
 - VB: a loop variable named `input` binds to `Microsoft.VisualBasic.FileSystem.Input` (BC30516 "no accessible
   'Input'"): name it `mixInput` / `hostedInput`.

@@ -463,7 +463,8 @@
 - Effect graph points in Black and white: `Outline` disc of `BackgroundBrush` behind the ring when point and graph
   colours are alike (`PointControlTemplate`).
 - Settings, tab "Voice control": template in `VoiceControlLibrary/Skins/VoiceConfiguration.xaml`. "Allow voice control"
-  is per environment (off in every user's settings here); the command list is global and stays enabled. Off-screen
+  is per environment (off in every user's settings here, inside the `EnvironmentSelector`); "Feedback channel" and
+  "Feedback voice" are general settings in the rows above that frame; the command list is global and stays enabled. Off-screen
   render of the tab with a `FakeVoice : IVoiceConfiguration` registered in `$PreLoad` (VoiceConfigBinding captures its
   source while the dictionary is parsed): `C:\Temp\next-player\voice-tab\round1\scripts\render-voice.ps1` (lists every
   text's foreground). Grey text in a settings tab = `DisabledTextBrush` from `MainTextStyle`'s `IsEnabled` trigger.
@@ -560,8 +561,11 @@
 - Number row of a settings tab or editor: Grid `*` / Auto / Auto, label `LabelForTextBoxStyle` + `TextWrapping="Wrap"`,
   field `VerticalAlignment="Center"` with `AutomationProperties.Name` "... in milliseconds", unit
   `<ContentControl Style="{DynamicResource NumberUnitStyle}" Content="ms"/>` (`Skins/NumericUpDown.xaml`: a hidden "min"
-  sizes the cell, so every field ends at content width - 25.3 DIP on every tab; a shared size group cannot span tabs:
-  the TabControl keeps only the selected tab's content in the tree). Off-screen `IsVisible` is always False: filter by
+  sizes the cell, so every field ends at content width - 25.3 DIP on every tab). Within a tab the rows share their
+  value and unit columns (`Grid.IsSharedSizeScope` on the tab's `StackPanel`, groups `PlaylistValue` / `PlaylistUnit`,
+  `AudioValue` / `AudioUnit`), so fields of different widths and combos line up on both edges; a unit-less row keeps
+  an empty `NumberUnitStyle` cell. A shared size group cannot span tabs: the TabControl keeps only the selected tab's
+  content in the tree. Off-screen `IsVisible` is always False: filter by
   `Visibility`. Render of every tab (TabControl cut from the window XAML, channel tables as placeholders, fake voice
   configuration, skin editor by template), plus the channel / link editor's Delay rows, with rows, gaps, fields, units
   and scroll extents: `C:\Temp\next-player\position-editor-fields\round8\scripts\render-tabs.ps1` (`-Override` a loose

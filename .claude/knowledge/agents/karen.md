@@ -14,5 +14,6 @@
   `PlaylistEnvironmentDescription.vb`, `ModelReference.vb`; not a finding of a diff that only touches them.
 - The audio configuration path: `Common/Channel-based config`, `AudioChannelLibrary/Audio channels` and
   `Audio interfaces`, `PlayerActions/Configuration/PlaylistEnvironmentConfiguration.vb` (the serialised environment),
-  `NextPlayer/Configuration`, `AppConfig`, `Environment editor`, `Settings`, `Audio/OutputWarmUp` and
-  `OutputKeepAwake`, the matrix in `WpfResources/Controls/ChannelLinkCell.vb` and `ChannelEditorControlBase.vb`.
+  `NextPlayer/Configuration`, `AppConfig`, `Environment editor`, `Settings`, `Audio/OutputWarmUp`, the device hosts in
+  `AudioChannelLibrary/Output hosts`, the matrix in `WpfResources/Controls/ChannelLinkCell.vb`, `ChannelLinkLanes.vb`,
+  `ChannelEditorControlBase.vb`, `ChannelViewRules.vb` and `NextPlayer/Settings/ChannelEditorControlBase.xaml`.

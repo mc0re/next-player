@@ -51,7 +51,9 @@ tool.
 
 ## Audio output
 
-- One `NAudioPlayer` (thread + dispatcher) per file start; one `IWavePlayer` + reader + `VolumeProvider` per link.
+- One `NAudioPlayer` (thread + dispatcher) per file start; one reader + `VolumeProvider` per link. The device
+  players belong to the device hosts (`IOutputDeviceHosts`, one `OutputDeviceHost` with its own thread and mixer per
+  device, for every output type): a file's links on one device form one input of that device's mixer.
   `mInfoList` is built at the first open and cleared only on dispose. The duration player
   (`PlayerWindow.xaml.vb:454`) and the voice player are long-lived and open the real outputs of logical channel 1.
 - `PlayerActionFile` changes `PlaybackInfo` only inside `Execute`, so `CreateGenerator` runs on the player thread.

@@ -450,9 +450,11 @@
 - A playlist's name is its file name without the extension (`PlayerActionCollection.AfterLoad`); the folder is
   shown nowhere in the window. The manual: the playlist "is saved automatically upon any modification".
 - Load asks first (`CanProceedWithReplacement`: `ContentModifiedWindow` "Playlist was modified." - "Save...",
-  "Don't save", "Cancel"), then opens the file dialog. New never asks. Neither has a `CanExecute`: both work during
-  playback. A failed load leaves an empty playlist (`LoadFromFile` returns `Nothing`, the property makes a new
-  collection of it).
+  "Don't save", "Cancel"), then opens the file dialog. New never asks. Load, New and the recent playlists are
+  disabled while `IsPlaylistLocked` (the show runs or a playlist is loading, `IsPlaylistLoading`); the loading also
+  disables the other tool bar commands, the add bar and list edits, and shows the wait cursor from the press until
+  the rows are shown. A failed load leaves an empty playlist (`LoadFromFile` returns `Nothing`, the property makes a
+  new collection of it).
 - `IAudioManager.IsActive` = playing or paused; `IsPlaying`, `IsManuallyPaused`, `IsSounding` beside it.
 - A checked check box is drawn as a cross; there is no check mark image. The cross is also `ClearImage` ("Clear
   message log", a square button); "remove a row" in the add bar is a minus on a round button. A clock image exists
@@ -563,13 +565,15 @@
   row of physical numbers -, the physical header, rows and footer). The physical rows and their headers are per tab
   (`AudioOutputEditorControl.xaml`, `TextOutputEditorControl.xaml`). A change of the base shows in both tabs.
 - The logical channels belong to the playlist (`PlaylistBinding AudioLogicalChannels`); the physical channels and
-  the links belong to the environment (`ChannelStorage`). The matrix is drawn in the logical rows, outside the
-  environment's frame, although its columns and cells change with the environment.
+  the links belong to the environment (`ChannelStorage`). As built, the link cells stand in the physical rows (one
+  per logical channel, left of the number), the lines run from the logical rows down to them; switches "Show links"
+  (automation id `ShowLinksSwitch`) and "Show devices" (`ShowDevicesSwitch`) hide the lanes or the device columns, and "Setup
+  channel" stays in every view (the user adjusts the volume there).
 - A link cell is `res:ChannelLinkCell` (a `Button`, no tool tip while empty, no focus look): `LogicalChannel` is an
   inherited attached property, `PhysicalChannel` a plain one; cells are squares of the row height
   (`HorizontalSquareList`). The audio cell image comes from `AudioChannelLinkCellConverter` (one band per file
   channel count, most channels on top). The link window (`Windows/ChannelLinkEditorWindow.xaml`, 250 wide, title
-  "Link l-p", not modal) gets only the link: it knows the two numbers, not the descriptions.
+  "Link l-p", not modal) gets the link and both channels: it shows the numbers with their descriptions.
 - Measures (DIP, from a 125 % screenshot): row pitch 27, cell 26.4, "Ch #" 29, "Use" 27, a button slot 30 (26 x 25
   with margins), interface combo 84, "Out ch" 44; text box 19 high, combo 25. Fixed part of a physical row 274, the
   two star columns have minimums of 80 and 60: the physical table needs 414 and has no spare width at the default
@@ -640,7 +644,8 @@
   locations", speaker cone = mute.
 - A new output is created with the description "Audio device" ("Text output" for a text window): an empty
   description exists only when the user clears it. `ChannelTextConverter.Format` writes "number description",
-  the number alone when empty. The output interfaces have no common device name property (each has its own).
+  the number alone when empty. The output interfaces share `DeviceDisplayName` (the device name for display, not
+  saved; Nothing when unknown).
 - `ShowDelayReferenceIcons` is the precedent of a per-computer view setting (`My.Settings`, `local:SettingBinding`).
 - In a mock-up page a crop of a window is a nested `<svg x y width height viewBox>` around the window's markup: it
   enlarges, cuts and makes thumbnails, and the fit and trim scripts still work inside it.

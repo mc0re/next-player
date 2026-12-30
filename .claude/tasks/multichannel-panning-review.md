@@ -1,5 +1,5 @@
-Status: 2026-12-29 findings 2, 3, 4, 6, 7, 10, 11, 12, 13 fixed (user's decisions on questions 1, 2, 3, 5), tested.
-Next: finding 1 (clipping) with `output-mixer.md`; finding 5 is documented in the manual rework; findings 8 and 9 open.
+Status: 2026-12-30 OPEN, every decision answered; findings 2, 3, 4, 6, 7, 10 to 13 fixed and tested, 1 (clip warning)
+and 8 (live test tone) done with `output-mixer.md`. Open: finding 5 (the row rule, for the manual rework) and finding 9.
 
 # Multi-channel mapping and panning: review findings
 
@@ -45,7 +45,8 @@ output or an unticked link at an end of the X range: the other outputs spread ov
 
 1. Summed channels clip hard and silently: two ticks near balance 0 on an output with P = 1 (one output, a centre
    output, outputs never placed) sum to 1.414; more ticks up to 2.43 (6 at balance 0); 3D up to 1.71. The level bar
-   reads after the clamp (`VolumeProvider.vb:470`, `:551`, `:638`) and shows a clean "0 dB". Open, with the mixer.
+   reads after the clamp (`VolumeProvider.vb:470`, `:551`, `:638`) and shows a clean "0 dB". Done with the output
+   mixer: the mix is counted before the clamp, a warning and the clipped mark (no limiter, the user's decision).
 2. Fixed: a link made by a click takes its output's place (question 1). An output added by hand still gets X 0
    (`AudioOutputEditorControl.vb:195`); a link to it then plays at the place of X 0 among the others.
 3. Fixed: "fixed to channels" no longer applies the output's X factor (`PanningCoefficientGenerator`); the
@@ -58,7 +59,7 @@ output or an unticked link at an end of the X range: the other outputs spread ov
 7. Fixed: a panning effect that leaves a file's chain while playing (mode switched, target removed) no longer holds
    the file's position: the file composes its chain again (`PlayerActionFile.SetEffectivePosition`, `Effects` setter;
    `PlayerActionPanningAutomation.PositionMode`). The same flaw of the volume chain is in the Backlog.
-8. The test tone ignores volume changes while it plays (`AudioPhysicalChannel.vb:429-442`). Open.
+8. Fixed with the output mixer: the test tone uses a live coefficient generator (`TestSoundCoefficientGenerator`).
 9. Lowering "Maximum number of inputs" deletes the mappings above it at once (`AudioChannelLink.vb:117-122`, read).
    Open.
 10. Fixed: `GetMappingOrDefault` reads a snapshot of the mappings taken after every change on the UI thread.

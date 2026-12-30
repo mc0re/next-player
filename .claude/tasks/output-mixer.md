@@ -1,9 +1,8 @@
-Status: 2026-12-30 OPEN, stages 1 and 2 built on `feature/output-mixer`, with the follow-ups of the user's decisions 9
-and 10 (below): every output type plays through one device host per device. Unit-tested, checked silently on ASIO4ALL
-(stage 1) and on the Wave Out, DirectSound and WASAPI devices of the development machine (stage 2); played and
-measured on ASIO4ALL (round 7, below), not yet judged by ear. The
-sample rates and the clipped outputs are on screen ("On screen"; rendered off-screen, not seen in a show). Next: the
-user's listening checks (below), then stage 3.
+Status: 2026-12-30 OPEN, stages 1 and 2 built on `feature/output-mixer` with the follow-ups of the user's decisions 9
+and 10: every output type plays through one device host per device (unit-tested; checked silently on ASIO4ALL, Wave
+Out, DirectSound and WASAPI; played and measured on ASIO4ALL, round 7; not yet judged by ear). Next: stage 3, one
+reader per file per device and an allocation-free audio path (Plan, 3); then stage 4, `VolumeProvider`'s stand-alone
+mode removed (Plan, 4). The user's listening checks (below) stay open beside them.
 
 # One stream per output device, with a mixer in front
 
@@ -331,8 +330,8 @@ real player (`round7\B`, a `-Copy` run of the smoke's block 1 on two ASIO output
    seek) and a writer per link; allocation-free audio path (ring buffer for `DelayedBuffer`, blends into
    preallocated modifiers). Tests: the `VolumeProvider` suites moved over, an allocation check
    (`AppDomain.MonitoringTotalAllocatedMemorySize`) over a long read with blends and delays.
-4. Remove the fallback switch and the per-link path: done in stage 2 (decision 8), except `VolumeProvider`'s stand-alone
-   mode, which stage 3 splits anyway.
+4. Remove the fallback switch and the per-link path: done in stage 2 (decision 8). Left: `VolumeProvider`'s
+   stand-alone mode (`isMixed` False), used only by the `AudioOutputTest` suite; it goes after stage 3's split.
 
 Risks for a live show: all files of a device are read on one device thread (ASIO: about 10 ms per buffer, with
 decoding and resampling inside); a garbage collection suspends that thread (stage 3, and the GC latency mode during

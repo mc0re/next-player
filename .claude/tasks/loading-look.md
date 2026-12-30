@@ -1,6 +1,5 @@
-Status: 2026-12-30 - built (PlayerWindow), the busy frame seen in a live start-up load; files on an unreachable share
-no longer stop a load (2193 tests pass, live load 9.3 s with two such files). Next: the user looks at it; the open
-questions below.
+Status: DONE 2026-12-30, busy look from the press of Load until the rows are shown; unreachable files load as missing.
+The open points and questions below are in `Backlog.md`.
 
 # Playlist loading look
 

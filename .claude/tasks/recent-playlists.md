@@ -1,6 +1,6 @@
-Status: 2026-12-29 IN PROGRESS. Designed (Anna, `C:\Temp\next-player\recent-playlists\round1\design.md`) and decided
-by the user. Next: Claus builds the list, its storage, the playlist fixes, the voice commands and the jump list;
-then Wendy the flyout and the setting; then a smoke scenario for "New" and the list.
+Status: DONE 2026-12-30, the list with pinning in a locked file of its own (`RecentPlaylistFileStore`), the flyout of
+"Load a playlist", keys, voice, the jump list and the playlist fixes. The smoke scenario for "New" and the list is in
+`Backlog.md`.
 
 # Recent playlists
 
@@ -39,6 +39,5 @@ The operator loads one of the playlists used lately without going through the fi
 
 ## Open questions
 
-- SQLite or a locked file of its own for the list (the top-level agent recommends the locked file: no native
-  library in the installer, the same protection).
-- A smoke scenario: load a playlist, then "New"; the list after two loads and a restart.
+- SQLite or a locked file of its own for the list: built as the locked file (no native library in the installer).
+- A smoke scenario: load a playlist, then "New"; the list after two loads and a restart (moved to `Backlog.md`).

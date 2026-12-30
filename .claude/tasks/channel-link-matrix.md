@@ -1,7 +1,5 @@
-Status: 2026-12-30 - round 5 built, switches fixed for UI Automation, "Setup channel" kept with the devices hidden (Anna's round 4 design with the user's answers): link cells in the physical rows,
-lines from the logical rows, "+" in the headers, switches "Show links" / "Show devices", stand-in for an empty
-description, number tool tips. Checked by unit tests and off-screen renders; next: a run in the Settings window
-(Vibeke's checks below), the user's look at the renders.
+Status: DONE 2026-12-30, link cells in the physical rows with the switches "Show links" / "Show devices"; the hover
+highlight dropped by the user. What is not verified (below) and the 1 DIP overflow of "Devices only" are in `Backlog.md`.
 
 # Channel link matrix: links in the physical rows, two view switches
 

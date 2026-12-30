@@ -1,10 +1,8 @@
-# Update the NuGet packages
+Status: DONE 2026-12-24, all packages at the newest version usable on .NET Framework 4.8 except the three held back
+below; on `master`, CI and the installer green (`ci-pipeline.md`). The HelixToolkit 3 decision and the orphan packages
+are in `Backlog.md`.
 
-Status: DONE 2026-12-24 on `feature/update-nuget-packages` (not pushed, not merged). All packages are at the newest
-version usable on .NET Framework 4.8 except the three held back below. Debug build 0 warnings, 623 of 623 unit
-tests, UI smoke 8 of 8 with the same values as the baseline. Next: a CI run on GitHub with
-`/Settings:Tests.runsettings` (see "CI"), a `devenv.com` build of the installer, and the user's decision on
-HelixToolkit 3.
+# Update the NuGet packages
 
 
 ## Goal

@@ -1,6 +1,5 @@
-Status: 2026-12-25 engine and views DONE (bar, flyouts, place buttons, mark, keyboard, automation, tests; checked
-through UI Automation in DarkSkin and "Black and white", run `C:\Temp\next-player\add-bar\round3\`). Next: Vibeke's
-checks with a real mouse and keyboard (round 2, section 8); the manual (3.3) with its rework.
+Status: DONE 2026-12-30, one round "Add playlist item" button with all six rows and three places each. The real mouse
+and keyboard checks, the mark out of view and the manual (3.3) are in `Backlog.md`.
 
 # Add bar: add every item before, after or at the end
 

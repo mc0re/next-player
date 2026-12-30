@@ -1,6 +1,5 @@
-Status: 2026-12-26 DONE on `feature/window-frame`; the pressed disabled framed toggles are not committed yet. Verified off-screen and in
-the player in all three skins: dark and Rainbow unchanged pixel for pixel, Black and white readable. Open: the
-playing state of the round parallel buttons in Black and white (Backlog, needs a design).
+Status: DONE 2026-12-26, every toggle readable in "Black and white", the other skins unchanged pixel for pixel. The
+playing round parallel buttons in that skin, the known limits and the hover look are in `Backlog.md`.
 
 # "Black and white" skin: a pressed toggle button looks like an unpressed one
 

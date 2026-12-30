@@ -1,9 +1,7 @@
-# CI pipeline (GitHub Actions)
+Status: DONE 2026-12-25, both matrix legs green on GitHub, the installer included
+(https://github.com/mc0re/next-player/actions/runs/51585096409). What no run has shown yet (Open) is in `Backlog.md`.
 
-Status: 2026-12-25, done (Steve). Both matrix legs are green on GitHub
-(https://github.com/mc0re/next-player/actions/runs/51585096409), the installer included. The Release leg now runs the
-panning model tests as well; no GitHub run has shown that yet. Next: merge to `master`; see Open for what no run has
-shown yet.
+# CI pipeline (GitHub Actions)
 
 
 ## Goal

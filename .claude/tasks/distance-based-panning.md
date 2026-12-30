@@ -1,11 +1,6 @@
-Status: 2026-12-28 - built: distance-based gains, stereo as two points with the width in the environment, summing
-mixer, the distance fall-off as a setting of the environment's room (default 12 dB, 3 to 18 dB, info notes in the
-position editor), the automatic delay mode (aligned at the audience centre inside the audience area, from the source
-on or outside the outline of the outputs, a mix between), one set of delays per file from its centre (the channel
-points keep their own levels; one modifier per output) and delays that glide between frames while they move; tests
-(full run 1616 pass, 0 warnings). Not heard on real outputs; the position editor not looked at in a run. The smoke
-expectations are those of the smoke files again (K3, K4, P4 back at their values before the delay mode). Next: a
-smoke run; by ear on real outputs.
+Status: DONE 2026-12-28, distance-based gains, stereo as points, the fall-off setting and the automatic delays built
+and tested; the smoke expectations hold. Listening on real outputs and a look at the position editor in a run are in
+`Backlog.md`.
 
 # Distance-based panning in 3D
 

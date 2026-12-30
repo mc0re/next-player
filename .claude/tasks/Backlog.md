@@ -21,20 +21,44 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
 - Rene has not reviewed the commits after `7f0a56c` (fixes of his second review, relative volume, the live-run
   fixes, the start-position fix, pause for parallels, the level measurement). Only on the user's word.
 - The rest of threading step 3 (`playback-threading.md`, Rene's narrower plan). Not urgent.
-- Merging `feature/review-fixes` and `feature/window-frame` into `master`: waits for the user.
 - Wording still open: "Out ch" or "device channel"; the position editor's list "Outputs" or "Physical channels".
-- A point table or keyboard access for the effect graphs; the HelixToolkit version; the numbers on disabled
-  parallel buttons (hide them?).
-- Level meter in the "Physical channel" editor: the measurement exists (`output-smoke-test.md`); Anna designs,
-  Wendy builds. The smoke test on the output: Vibeke (playlist with tones, scenarios; `player.ps1 start -Copy
-  -Levels` and `Get-OutputLevels` exist).
-- Task files not started: `recent-playlists.md` (Anna first), `sound-outside-room.md`.
-- `.claude/worktrees/` and the `worktree-agent-*` branches are left-overs of agent runs: remove.
-- Never verified by anyone: the sound by ear (cross-fade, fades, pan, stacked shifts, a start at a mark); a real
-  mouse or touch (window drag / resize / snap, seek on a paused waveform, flyout hover, the landing mark at "end",
-  the balance bar and its number field, the file dialog); voice commands; PowerPoint and text windows; an
-  unreachable network share; a deleted logical channel; the closing box after a worker failure; a survived
-  UI-thread error in a live player; daylight saving; a real double key press of "Next" (decided: left as it is).
+- A point table or keyboard access for the effect graphs; the HelixToolkit version (3 held back,
+  `update-nuget-packages.md`); the numbers on disabled parallel buttons (hide them?).
+- Task files not started: `position-editor-test-point.md` (Anna first), `sound-outside-room.md`.
+- Never verified by anyone: the sound by ear (cross-fade, fades, pan, stacked shifts, a start at a mark, a seek over
+  a trigger, an edit or seek while a cross-fade item is pending, deleting the playing file, typing a delay while its
+  reference plays); a real mouse or touch (window drag / resize / snap, seek on a paused waveform, flyout hover and the
+  add mark following the pointer, the landing mark at "end", the balance bar and its number field, the file dialog,
+  dragging effect graph points, the "play from here" lane and its keys and tool tips, the hover look of the inverted
+  "Black and white" toggles, the channel table switches by click and keyboard); voice commands; PowerPoint and text
+  windows; an unreachable network share; a deleted logical channel; the closing box after a worker failure; a
+  survived UI-thread error in a live player; daylight saving; a real double key press of "Next" (decided: left as it
+  is). Tasks `add-bar.md`, `panning-effect.md`, `play-from-here-mark.md`, `start-offset-after-seek.md`,
+  `triggers-survive-edits.md`, `black-and-white-toggle-buttons.md`, `channel-link-matrix.md`.
+- Playlist loading look (`loading-look.md`), questions to the user: grey the whole left pane (the old list too)
+  instead of the buttons only? A "Loading..." text in the playlist area? Should a load close or refresh an open
+  settings window? Meanwhile only the tool bar and the add bar are disabled, "New" has no look, an open settings
+  window is left alone.
+- `Common.FileTimestampCheck` gives a network place 5 s: a guess (a NAS waking from sleep may take longer; its files
+  are then shown missing until the next load or a replace). The waveform of a file whose share comes back during the
+  session stays empty until the next load (playback finds the file: `CheckCanStart` asks again).
+  `PowerPointReference` still reads slide file times directly (only with PowerPoint open). Claus, `loading-look.md`.
+- "Play from here" mark in the example: with a mark at 00:30 on "Love letters" the catch-up lets the cross-fade
+  "Undiscovered creature" (7 s after the start) play from 23 s in, and "Love letters" is not heard at all ("by the
+  mark at 00:30 it has already ended"). To be confirmed by the user, or the mark wins over a cross-fade of the marked
+  file (the successor waits for its end or for "Next"). `play-from-here-mark.md` (Open).
+- Seek catch-up, decisions taken as "assumed" and not confirmed by the user: offset only above one tick; an item whose
+  offset passes its end is not started but its end effects apply; a seek back changes nothing; no message-list line;
+  playlist-clock items passed by a seek are caught up; a parallel's seek catches up its dependants.
+  `start-offset-after-seek.md` (Decisions).
+- "Next" after an edit is the item after the main item started last (before: after the first main item started); a
+  manual start of a disabled item still plays it (only triggers check `IsEnabled`). To be confirmed by the user.
+  `triggers-survive-edits.md` (Open).
+- Keep-awake: a start by a trigger or a parallel during a manual pause keeps the pause, so the computer may sleep while
+  that item plays, until "Resume" or a main start (`PlaybackKeepAwake.IsAwakeNeeded`: the playlist clock runs).
+  `keep-awake-during-playback.md`, Claus.
+- Output smoke test: is a loopback capture of the device wanted as well (proves what the device received, but
+  depends on the device and its volume)? `output-smoke-test.md` (Open questions).
 
 
 ## Playback and triggers
@@ -156,8 +180,7 @@ three entries below are design notes that stay, by design, not changed:
   Telma). WASAPI and DirectSound outputs take the endpoint's channel count at load: an output whose `DeviceChannel` is
   above it (a playlist from a machine with more channels) plays nothing and no message says why
   (`DeviceInput.AddToMix`); `CheckDevice` could report it (Telma, reading).
-- Output mixer stage 1, left open (Claus, 2026-12-29): the level bar does not show `OutputLevelReader.IsClipped` yet
-  (Wendy; `AudioChannelEditorWindow.xaml:26`); a hosted file cannot be played again after `NAudioPlayer.Stop` (the
+- Output mixer stage 1, left open (Claus, 2026-12-29): a hosted file cannot be played again after `NAudioPlayer.Stop` (the
   input ends after the fade; no caller does it, `PlayerActionFile` disposes after `Stop`); a seek of a hosted file
   jumps without a fade, as on the old path (`DeviceInput.ApplySeek`);
   `IsDeviceInUse` is set only on the outputs of the environment current when the host opens or closes
@@ -228,8 +251,12 @@ three entries below are design notes that stay, by design, not changed:
   Claus, 2026-12-29.
 - A Wave Out output whose named device is missing plays on whatever device has its number now (reported once in the
   message list); silence instead is a user decision. `WaveOutAudioInterface.vb` `CheckDevice`. Claus.
-- ASIO: every output on one driver, and every file playing at once, opens the driver again (`NAudioPlayer.vb`
-  `CreateOutput`); probably only the first plays. Question to the user in `audio-configuration-review.md` (8).
+- Runs with real devices, never done: a Wave Out device unplugged or switched while the player runs (lists follow,
+  the device name resolves), the WASAPI and ASIO device boxes, layout import, a WASAPI, DirectSound or ASIO output
+  playing on a saved device, a released Windows build (this machine is an Insider build). `audio-configuration-review.md`,
+  `wasapi-crash.md` (Verification); the output mixer's listening checks are in `output-mixer.md`.
+- 3D distance panning not heard on real outputs: the 12 dB default fall-off, the 0.2 blur, the 1 m transition and the
+  delays from the source; the position editor's new rows not looked at in a run. `distance-based-panning.md`.
 - No warning for a text channel without outputs or links (audio only, by decision 1's wording). Claus.
 - `ChannelCollection.Channel` uses `SingleOrDefault`: two outputs with one number (an imported layout file, a hand
   edit) throw, also on the player thread. `ChannelCollection.vb` `Channel`. Reading, Claus.
@@ -292,7 +319,7 @@ built.
 - `PositionedRangeBase` captures the mouse only when a subclass asks for it (`CapturesMouseOnDrag`, the "play from
   here" lane): on the waveforms, the volume and the balance bars a drag still ends when the pointer leaves the
   control. Reading, Anna and Wendy.
-- `PositionedRangeBase.ShowElementTooltip` (`WpfResources/Controls/PositionedRangeBase.vb:311`) throws a
+- `PositionedRangeBase.ShowElementTooltip` (`WpfResources/Controls/PositionedRangeBase.vb:349`) throws a
   `NullReferenceException` when the event's `OriginalSource` is not a `FrameworkElement` (a `ContentElement`).
   Reading, Wendy.
 - The waveform tool tip (`PlayPositionWaveformStyle`, `NextPlayer/Skins/PlayPositionControl.xaml:145`) formats the
@@ -418,6 +445,13 @@ built.
   peer, `WpfResources/Controls/LevelBarControl.vb:8`): its `AutomationProperties.Name` "Output level" and the
   `ItemStatus` "Player silent; device ..." (`AudioChannelEditorWindow.xaml:26-28`) reach neither scripts nor screen
   readers. Idle, the two read-outs are empty text: nothing says "silent". Run 2026-12-27, Vibeke.
+- The add mark (the line where an add lands) is not scrolled into view when its gap is out of view, and its heads are
+  half clipped at the very top and bottom of the list. `PlaylistControl.AddMarkIndex`, `PART_AddMarkHost`
+  (`NextPlayer/Skins/PlaylistControl.xaml`). `add-bar.md` (Known), Wendy.
+- "Black and white": an inverted toggle decides its look when it is toggled or laid out, not when the skin colours
+  change in place: after loading a skin or editing a colour, a toggle shown at that moment keeps its look until it is
+  toggled or the editor is rebuilt (`ColorsAlikeConverter` binding on `InvertedContent.Tag`, `Skins/Buttons.xaml`).
+  `black-and-white-toggle-buttons.md` (Known limits), Wendy.
 - Skin editor: the swatches have no captions any more (Back / Frame / Colour): a row with three swatches is read by
   position only, its tool tip sits on the grid around the swatch. The colour pop-up does not name what it edits, and
   for the lower rows it opens upwards over the row names. The frame of "Secondary buttons" also frames the mark
@@ -431,8 +465,6 @@ built.
 - UI Automation names show type names: rows `PanningAutomation 'Pan effect'`, `PowerPoint '...' SetByIndex 2`, device
   items `AudioChannelLibrary.WaveOutInterfaceInfo`, image buttons `System.Windows.Media.DrawingImage`; the skin
   editor's samples are exposed as working buttons ("1", "Press to start / stop"). Run 2026-12-27, Vibeke.
-- Settings, "Audio output" at the default width: the physical channel's description and device are cut ("Default
-  devic", "Default wi"). Run 2026-12-27 (`rainbow-G-audio-tab.png`), Vibeke.
 
 
 - A file dropped on the middle band of a playlist row, before either drop mark appears, is inserted before that row
@@ -502,6 +534,8 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - The window overview in section 2 (pic006) shows the message list's "Loading ..." line with the path of the
   playlist copy the picture was taken from (`C:\Temp\next-player\manual-panning\...`), not an installation path.
   Donald.
+- The pictures pic006, pic109 and pic111 show the old system window frame (the windows have the skin's own frame
+  since `window-frame-and-startup.md`). Donald.
 
 
 ## Tests and code hygiene
@@ -531,11 +565,9 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   to the output. `NuGet.Frameworks` in both test projects is an orphan too (Microsoft.TestPlatform.ObjectModel
   stopped depending on it). Removing them needs a build and test run of their own. Dependency resolution of the
   package upgrade 2026-12-24, Steve.
-- `player.ps1 invoke` fails with "Unable to find type [System.Windows.Automation.AutomationElement]" when the script
-  is started as `pwsh -NoProfile -File` or from `powershell.exe -Command` (it works from an interactive PowerShell 7
-  session, where the type is loaded already). `player.ps1 shot` of a window resized by UI Automation on a monitor
-  with scaling returns a cropped picture (800 x 752 of a 1000 x 940 window): the size is read DPI-unaware, the
-  window is printed in physical pixels. `.claude/scripts/player.ps1` (`invoke`, `shot`). Run 2026-12-25, Donald.
+- `player.ps1 shot` of a window resized by UI Automation on a monitor with scaling returns a cropped picture (800 x
+  752 of a 1000 x 940 window): the size is read DPI-unaware, the window is printed in physical pixels.
+  `.claude/scripts/player.ps1` (`shot`). Run 2026-12-25, Donald.
 - The four `*InterfaceInfo.vb` classes (`AudioChannelLibrary/Audio interfaces/`) still pass the property name as
   `NameOf(...)` to `SetField` instead of the lambda form `Function() X` the conventions ask for. Reading, Karen and
   Claus.
@@ -589,8 +621,19 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   - `NextPlayer/My Project/DesignTimeResources.xaml` is not listed in its project.
 - `PlayerActionCollection.LoadFromFile`: `newList.IsLoadingFailed = False` after the `Return` is unreachable.
   `PlayerActions/Collections/PlayerActionCollection.vb:947`. Reading, Claus.
-- The correctness findings of the audio configuration path (Rene, 2026-12-28) are fixed on
-  `feature/audio-configuration-fixes`; what is left is in `.claude/tasks/audio-configuration-review.md`.
+- The view changes of the audio configuration fixes were never reviewed by Wendy: `AudioOutputEditorControl.xaml`
+  (WASAPI / ASIO boxes one way + `i:` trigger), `AudioOutputEditorControl.vb` (import, test tone stop on delete),
+  `EnvironmentSelector.vb`, `ManageEnvironmentsWindow.xaml.vb`, `NamedEnvironmentInfo.vb`, `SettingsWindow.xaml.vb`
+  ("Make a copy"). `audio-configuration-review.md` (end of file).
+- CI, not shown by any run: a `pull_request` run, `workflow_dispatch`, a run on `master`; the `.msi` artifact was never
+  downloaded or installed; the installer's bootstrapper asks for the .NET Framework 4.6 prerequisite, which is not in
+  the runner's `ClickOnce Bootstrapper\Packages` (what devenv said about it is only in the log, which needs a login).
+  `ci-pipeline.md` (Open), Steve.
+- No smoke scenario for "Create a new playlist" and the recent playlists: load a playlist, then "New"; the list after
+  two loads and a restart. `recent-playlists.md`, Vibeke.
+- `shot-lib.ps1` `New-PlaylistCopy` copies the working copy of `All features example.tpl`, which may hold the user's
+  edits, not the version in HEAD as the smoke test and `settings-tabs.ps1` do (`git show HEAD:...`).
+  `.claude/skills/player-screenshots/shot-lib.ps1:74`. Reading, 2026-12-30, Steve.
 - Manual gaps: the skin editor (drag a colour to another box, "Set default skin" restores the built-in skin, the
   save question on load and restore), the Light skin. Wendy, Anna.
 - A voice command whose routed command cannot execute answers "No item is selected in the playlist, command

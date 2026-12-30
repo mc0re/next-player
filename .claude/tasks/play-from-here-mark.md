@@ -1,7 +1,10 @@
+Status: DONE 2026-12-26, the mark with its catch-up, skin colour, keys, voice and manual (5.3), on `master`. The
+user's confirmation of the example's outcome (Open) and the real mouse and key checks are in `Backlog.md`.
+
 # "Play from here" mark on a file
 
-Status: 2026-12-24. The first version is on `master` (UI by Wendy, model by Claus). On `feature/mark-catch-up`
-(not committed) the library catches up what the mark skipped, "Next" no longer uses the mark (Claus), the mark has
+State of 2026-12-24: the first version is on `master` (UI by Wendy, model by Claus). On `feature/mark-catch-up`
+(since committed) the library catches up what the mark skipped, "Next" no longer uses the mark (Claus), the mark has
 its own skin colour and one look (Wendy; 81 tests in "Play from mark", 6 in "Skins"), and a marked file that the
 catch-up cuts at once is reported as ended (Claus). Donald's wording pass is done and the manual has section 5.3
 "Play from here" mark (see "Manual"). Next: the user's confirmation of the catch-up outcome in the example (see

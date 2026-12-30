@@ -1,10 +1,8 @@
-# Triggers survive playlist edits
+Status: DONE 2026-12-23, one reconcile of the pending triggers after every edit, seek and resume, on `master`. The
+seek offset came with `start-offset-after-seek.md`, the threading findings belong to `playback-threading.md`; the
+rest of Open is in `Backlog.md`.
 
-Status: FIXED 2026-12-23, branch `feature/triggers-survive-edits`, committed together with `play-from-here-mark`.
-The reconcile is built, with the follow-ups of Rene's second review (his findings 1 to 4 and step 0 of
-`playback-threading.md`); the full suite (583 tests) and the UI smoke suite (8 scenarios, the example without its
-WASAPI environment) pass. Not done: a check by ear. Next: the pull request. Rene's findings 5 to 9 belong to
-`playback-threading.md` and `Backlog.md`.
+# Triggers survive playlist edits
 
 
 ## Goal

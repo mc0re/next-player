@@ -1,8 +1,7 @@
-Status: 2026-12-30 OPEN, stages 1 and 2 built on `feature/output-mixer` with the follow-ups of the user's decisions 9
-and 10: every output type plays through one device host per device (unit-tested; checked silently on ASIO4ALL, Wave
-Out, DirectSound and WASAPI; played and measured on ASIO4ALL, round 7; not yet judged by ear). Next: stage 3, one
-reader per file per device and an allocation-free audio path (Plan, 3); then stage 4, `VolumeProvider`'s stand-alone
-mode removed (Plan, 4). The user's listening checks (below) stay open beside them.
+Status: 2026-12-30 OPEN, stages 1 to 4 built (1 and 2 merged; 3 and 4 on `feature/output-mixer-stage3`): every output
+type plays through one device host per device, one reader per file per device, no allocation on the audio thread,
+`VolumeProvider` gone (unit-tested; checked silently on ASIO4ALL, Wave Out, DirectSound and WASAPI; played and measured
+on ASIO4ALL; not yet judged by ear). Next: review and merge of stage 3/4; the user's listening checks (below).
 
 # One stream per output device, with a mixer in front
 
@@ -307,7 +306,7 @@ real player (`round7\B`, a `-Copy` run of the smoke's block 1 on two ASIO output
 - Unplugging a device during a show: its sounds end with one message, the others go on.
 - The test tone and the voice feedback on each type.
 
-## Stage 3 design (one reader per file per device)
+## Stages 3 and 4 as built (one reader per file per device)
 
 Where the plan's text and the code differ: the plan names a ring buffer and an allocation check through
 `AppDomain.MonitoringTotalAllocatedMemorySize`; the history is a sliding linear buffer (no modulo in the inner loop, zeros
@@ -344,6 +343,24 @@ per thread, blind to the other threads of the test run).
   The constants (`DefaultBlendMilliseconds`, `DefaultFadeMilliseconds`, `MaxBlendMilliseconds`, `MaxDelayMilliseconds`)
   move to `DeviceInput`.
 - Behaviour kept on purpose: a reader that fails ends the input (now one message per input, before one per link).
+- Measured (`C:\Temp\next-player\output-mixer\round10`): the mix of a show-like load (8 stereo 16-bit files on the 4
+  channels of one 48 kHz device, link delays 0 / 3 / 7.5 / 12 ms, one file at 44.1 kHz, one with a gliding effect) is
+  bit-identical to stage 2's for the first 10 s (`cpu\build-run.ps1`); its cost fell from 68-75 % to 12.4-14 % of one
+  core (30 s of audio in 20.4-22.6 s before, 3.7-4.2 s after; x86 Debug build), the allocation from 1.16 MB per 10 ms
+  read (660 gen-0 collections in 30 s) to none after the first reads. Silent device checks (Wave Out, DirectSound,
+  WASAPI shared, ASIO4ALL; `devices\`): the second link's 10 ms delay starts exactly 480 frames later on every shared
+  type, ASIO's two channels in the same frame with the exact sum, read sizes as in stage 2 (34 ms, 10-50 ms, 10 ms,
+  512 frames), the ASIO reset reopens, every device released after the show's end. Audible ASIO4ALL harness (all six
+  items of `Round7.cs`, `audible\audible.txt`): the figures of round 7 to the digit (levels 0.100000 / 0.050000 with
+  no crosstalk, gains per file channel equal to the link law, High -0.006 dB / Fast -0.318 dB at 16 kHz, fades 29 ms
+  and 15-16 ms, 4619 clipped samples named, first sound 0.79 s fresh / 12 ms after a show start, release 80-280 ms).
+  UI smoke (`round10` to `round13`; UI Automation on the desktop was 10 to 50 times slower than in the baselines, so
+  several scenarios timed out and were rerun): S1 to S6 pass (S2, S6 in a rerun; cache size and devices as in the
+  baseline), S8 to S20, S22 and S30 pass, S7 and S23 to S25 lost their presses to timeouts. S21 and S26 to S29 fail on
+  their numbers, as stage 2 would: S21's expectations predate "fixed to channels" = 1 per output (12-29), and the four
+  outputs of `Output levels 3.tpl` share the two channels of one device, whose meters read the mix since stage 2
+  (front left + back left = 0.5 + 0.25 = 0.75; front right and the 500 ms delayed back right cancel the 441 Hz tone to
+  0). The expectations of those scenarios are to be redone (Backlog).
 
 ## Plan
 
@@ -364,12 +381,9 @@ per thread, blind to the other threads of the test run).
    WASAPI and DirectSound from the endpoint, keep-awake as host holding, `OutputKeepAwake` removed. Tests: format
    selection, holding rules; smoke suite; loopback capture of two channels with different link delays (offset equals
    the delay difference, exact to the sample).
-3. One reader per file per device: `VolumeProvider` split into the input's source part (reader, history, fade,
-   seek) and a writer per link; allocation-free audio path (ring buffer for `DelayedBuffer`, blends into
-   preallocated modifiers). Tests: the `VolumeProvider` suites moved over, an allocation check
-   (`AppDomain.MonitoringTotalAllocatedMemorySize`) over a long read with blends and delays.
-4. Remove the fallback switch and the per-link path: done in stage 2 (decision 8). Left: `VolumeProvider`'s
-   stand-alone mode (`isMixed` False), used only by the `AudioOutputTest` suite; it goes after stage 3's split.
+3. One reader per file per device: done (see "Stages 3 and 4 as built").
+4. Remove the fallback switch and the per-link path: done in stage 2 (decision 8); `VolumeProvider`'s stand-alone mode
+   removed with stage 3 (the test helper `TestLinkProvider` keeps its suite).
 
 Risks for a live show: all files of a device are read on one device thread (ASIO: about 10 ms per buffer, with
 decoding and resampling inside); a garbage collection suspends that thread (stage 3, and the GC latency mode during

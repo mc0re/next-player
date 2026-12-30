@@ -508,7 +508,30 @@
   the file only in the root's namespace order and `Metadata` player name / version.
 - A playback start sends about 13 property notifications to every endpoint client.
 
-## Audio output (`NextPlayer/Audio/NAudioPlayer.vb`, `AudioChannelLibrary/Sample providers/VolumeProvider.vb`)
+## Audio output (`NextPlayer/Audio/NAudioPlayer.vb`, `AudioChannelLibrary/Sample providers`)
+
+- Since output mixer stage 3 (2026-12-30) `VolumeProvider` and `DelayedBuffer` are gone. Per device and sound one
+  `DeviceInput` (source given at construction: `New DeviceInput(format, name, reader As WaveStream [, isReporting])`
+  or `(..., source As ISampleProvider)`), one `InputSource` (Friend: reader -> `ToSampleProvider` -> `SincResampler`
+  when the rate differs; sliding linear history with `MaxDelayFrames` of zeros before the first frame; pause / resume
+  / stop fade as one gain array per read; tail = longest delay of all writers; seek = reader + resampler reset, history
+  kept) and one `LinkWriter` per link (`AddLink(info, physical, link)`: coefficient latch under its lock, blends in
+  `CoefficientSet`s, adds its column straight into the mix). In the lines below "provider" means that pair; its
+  methods moved: `Pause`/`Resume` are the input's requests, `IsFadedOut` is `DeviceInput.IsFadedOut` (Friend),
+  `Detach` is `LinkWriter.Detach` / `DeviceInput.DetachWriters`, the constants are on `DeviceInput`. The input owns
+  the reader (`DeviceInput.Reader`; `NAudioPlayer` disposes it after the detach).
+- The old stand-alone provider is the test helper `TestLinkProvider` (PlayerTests/AudioLib helpers): one input with
+  one link read like a device of the output's channels (clamp, level, `ITestDataWriter`); `AudioOutputTest` uses it.
+- Same arithmetic as the old chains: the writer keeps the order of the operations (sum of modifiers, `* share`, then
+  `* fade gain`), and the stage 2 build gives bit-identical mixes (`C:\Temp\next-player\output-mixer\round10\cpu\
+  build-run.ps1`: `MixCost.cs` compiled against `before-bin` (master's build) and with `-define:NEW` against the
+  current build, 8 stereo files on 4 outputs; also the CPU and allocation per read).
+- Allocation checks: `GC.GetAllocatedBytesForCurrentThread()` exists in the 4.8 reference assemblies and is exact per
+  thread. NAudio's `WdlResampler` allocates a new input buffer after every `Reset` (about 2 KB: `ResamplePrepare`
+  `newarr` when `m_samples_in_rsinbuf` is 0), i.e. on each seek of a resampled input; NAudio's MP3 decoder allocates
+  per frame. Measure only around `mixer.Read`: coefficient changes allocate on the change thread.
+- `git hash-object --no-filters` of a CRLF working copy stores CRLF in the index (whole-file diffs of the LF-stored
+  `.vbproj` files): hash `tr -d '\r' < file | git hash-object -w --stdin --no-filters` instead.
 
 - `NAudioPlayer` opens no device itself: every open attaches its inputs to the device hosts (`IOutputDeviceHosts`,
   one `OutputDeviceHost` per device, which owns the device player; WASAPI and ASIO accept one `Init` only), and
@@ -578,15 +601,23 @@
   `-Copy`: that would overwrite `run\Debug`) and put `outputLevels:logIntervalMs` into wt's `NextPlayer.exe.config`
   by hand. Remove the junction (`cmd /c rmdir`) BEFORE `git worktree remove --force`, or it may delete the repo's
   packages. Press items with `player.ps1 invoke 'Start next action "<name>"'` (the tip carries the name).
-- Levels: every `VolumeProvider.Read` adds what it wrote for its device channel (peak, sum of squares, frames) to
+- Levels: the `DeviceMixer` adds what each device channel got (peak, sum of squares, frames) to
   `AudioPhysicalChannel.LevelMeter` (`OutputLevelMeter`, CAS on Doubles, no lock, no allocation; NaN left out);
   `ReadAndReset()` is for one reader. `NextPlayer/Audio/OutputLevelLog.vb` logs all meters (Debug, "Output levels:
   1 'Left' 0.5000/0.3536; ...") when the app setting `outputLevels:logIntervalMs` is set (test copies only).
   `PanningCoefficientGenerator` bakes volume and panning in at construction: a volume change of an
   `AudioPlaybackInfo` reaches the provider only with a new `CoefficientGenerator` (the player sets one).
-- `VolumeProvider.Detach` must be called when a provider is dropped (link, output and info outlive it). The test
+- `LinkWriter.Detach` must be called when a writer is dropped (link, output and info outlive it). The test
   data writer (`ITestDataWriter`) is used whenever one is registered (Debug and Release); `TestAudioWriter` zeroes
   what it records, so tests that read a provider's output set `ITestDataWriter` to `Nothing` first.
+- The skill's silent harnesses (`real-device-check`, `SharedHost.cs`, `AsioHost.cs`) report "device released False"
+  unless they set `IsShowRunning` True and False after the files (a file opened while no show runs holds the devices):
+  fixed in the skill copies 2026-12-30.
+- VB: a member or local named `Single` (any case) is the type keyword: compile error.
+- Smoke S26 to S29 (`Output levels 3.tpl`): its four outputs sit on the two channels of one Wave Out device, so since
+  the mixer each pair reads the same mix (sums; the 500 ms delay cancels the 441 Hz tone). Judge them by the sums, not
+  by the per-output values of the playlist's description. When UI Automation is slow (FindAll timeouts), only the
+  output blocks whose presses came in time give levels; rerun the others.
 - Tests: `TestFailingOutputInterface` / `TestFailingWavePlayer` (throw on Play/Stop, unavailable device, one Init
   only); `AudioOutputTest.CreateProvider` builds a provider without a player; handler leaks are counted through the
   `PropertyChangedEvent` field of `PropertyChangedHelper`.

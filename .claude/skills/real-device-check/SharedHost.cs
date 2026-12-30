@@ -149,6 +149,8 @@ static class Program
         var pl2 = OpenAndPlay("File B.wav", storage.LastLogicalChannel, out ended2);
         if (!ended1.Wait(10000) || !ended2.Wait(10000)) sSay("files did not end");
         pl1.Dispose(); pl2.Dispose();
+        // As the window reports the show's end: a file opened while no show ran holds the devices until then
+        hosts.IsShowRunning = true; hosts.IsShowRunning = false;
         bool released = SpinWait.SpinUntil(() => !output.IsDeviceInUse, 5000);
         sSay(string.Format("Files ended, show not running: device released {0} at {1} ms", released, sClock.ElapsedMilliseconds));
 

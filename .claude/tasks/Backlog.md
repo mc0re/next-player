@@ -648,3 +648,13 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   `DelayedBuffer_MaxZero_ReuseBuffers`), `.claude/agents/telma.md:49` and the header of `.claude/scripts/player.ps1`
   name the `DelayedBuffer` tests, which went with the class in output mixer stage 3 (the history tests are
   `InputSource_*`). Claus.
+- Smoke expectations out of date since output mixer stage 2: S21 still expects 0.5 for "fixed to channels" (the
+  decision of 2026-12-29 gives 1 per output: 0.7071 measured), and S26 to S29 judge four outputs that share the two
+  channels of one Wave Out device in `.claude/tests/ui/output/Output levels 3.tpl`; their meters read the mix of the
+  device channel (front left = back left = 0.75 for 0.5 + 0.25; front right + back right delayed 500 ms cancel the
+  441 Hz tone to 0). Either four device channels (a 4-channel device or two devices) or expectations of the sums.
+  `.claude/tests/ui/output-levels.ps1`, smoke run 2026-12-30 (`C:\Temp\next-player\output-mixer\round13`). Claus.
+- The smoke runner's UI Automation calls time out ("FindAll ... Operation timed out") when the desktop is slow:
+  2026-12-30 afternoon S3 took 51 s instead of 3.4 s and presses came up to 94 s late (S7, S23 to S25 lost); a desktop-wide
+  `RootElement.FindAll(Children)` took 3.6 s, Visual Studio's windows 0.4-1.6 s each. Nothing in the player was busy
+  (0 CPU). Claus.

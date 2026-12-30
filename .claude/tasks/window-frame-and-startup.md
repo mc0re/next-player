@@ -1,6 +1,5 @@
-Status: 2026-12-25 BUILT, not committed. Own frame on all application windows (WindowChrome), no white window at
-start-up; build 0 warnings, 739 tests pass (9 new), frame checked by UI Automation on both monitors, smoke S1-S8
-pass. Next: commit; the manual's pictures pic006, pic109 and pic111 show the old frame.
+Status: DONE 2026-12-25, own frame in the skin colour on all application windows, no white window at start-up; on
+`master`. The manual's pictures with the old frame are in `Backlog.md`.
 
 # Window frame in the skin colour, no white flash at start-up
 

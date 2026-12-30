@@ -867,8 +867,10 @@ function Add-OutputScenarios($Scenarios) {
             $delay = ($d.T.Ap - $d.Press.Ap).TotalSeconds
             Assert-True ($delay -le $script:PressWait) "log: Started parallel action 'A parallel' $(Format-Seconds $delay) s after the press (at most $script:PressWait), tA + $(Format-Seconds $late) s"
             if ($late + 2.75 -ge 14.5) { Set-NotValid "button 1 pressed too late (tAp = tA + $(Format-Seconds $late) s)"; return }
-            Test-Level $d.T.Ap 0.75 1.5 1 0.5 $null 'A parallel plays'
-            Test-Level $d.T.Ap 0.75 1.5 2 0.25 $null 'A parallel plays'
+            # The left output carries the mix of "A main" (0.25, 441 Hz) and "A parallel" (0.5, 882 Hz): its peak is
+            # 0.684 to 0.75 by the phase between the tones, its RMS sqrt(0.1768^2 + 0.3536^2).
+            Test-Level $d.T.Ap 0.75 1.5 1 0.717 0.3953 'A parallel plays'
+            Test-Level $d.T.Ap 0.75 1.5 2 0.25 0.1768 'A parallel plays'
             Test-Level $d.T.Ap 2.75 (14.5 - $late) 1 0.25 0.1768 'A parallel ended'
             Test-Level $d.T.Ap 2.75 (14.5 - $late) 2 0.25 0.1768 'A parallel ended'
             Test-SectionEnd $d.T.A 15 $d.T.B 'end of A'

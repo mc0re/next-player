@@ -15,7 +15,10 @@ Friend Class AudioPlayerInfo
 
 	Public Property Link As AudioChannelLink
 
-	Public Property Player As IWavePlayer
+	''' <summary>
+	''' The input of the file on the device host the output plays through.
+	''' </summary>
+	Public Property Input As DeviceInput
 
 	Public Property Reader As WaveStream
 

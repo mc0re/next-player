@@ -104,6 +104,49 @@ Public Class OutputLevelMeterTest
 
 
     <TestMethod>
+    Public Sub OutputLevelMeter_NothingClipped_NotClipped()
+        Assert.IsFalse(New OutputLevelMeter().IsClipped)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputLevelMeter_Clipped_ClippedOnlyWithinHold()
+        Dim meter As New OutputLevelMeter()
+        meter.AddClipped(3)
+        Dim now = Stopwatch.GetTimestamp()
+        Dim hold = Stopwatch.Frequency * OutputLevelMeter.ClipHoldMilliseconds \ 1000
+        Dim margin = Stopwatch.Frequency \ 10
+
+        Assert.IsTrue(meter.IsClipped)
+        Assert.IsTrue(meter.IsClippedAt(now + hold - margin))
+        Assert.IsFalse(meter.IsClippedAt(now + hold + margin))
+        Assert.AreEqual(3L, meter.ClippedSamples)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputLevelMeter_ResetClipping_NotClipped()
+        Dim meter As New OutputLevelMeter()
+        meter.AddClipped(5)
+
+        meter.ResetClipping()
+
+        Assert.IsFalse(meter.IsClipped)
+        Assert.AreEqual(0L, meter.ClippedSamples)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputLevelMeter_AddClippedZero_NotClipped()
+        Dim meter As New OutputLevelMeter()
+
+        meter.AddClipped(0)
+
+        Assert.IsFalse(meter.IsClipped)
+    End Sub
+
+
+    <TestMethod>
     Public Sub OutputLevel_ToString_PeakSlashRms()
         Assert.AreEqual("0.5000/0.2500", New OutputLevel(0.5F, 0.25F).ToString())
     End Sub

@@ -265,6 +265,102 @@ Public Class AudioEnvironmentTest
 
 
     <TestMethod>
+    Public Sub Environment_ClickedLinkOneOutput_Centre()
+        Dim env = CreateEnvironment()
+        DeleteLinks(env.AudioOutput)
+
+        Dim clicked = CType(env.AudioOutput.Links.CreateNewLink(1, 2), AudioChannelLink)
+
+        Assert.AreEqual(0F, clicked.GetOrCreateMapping(1).Panning, 0.0001F)
+        Assert.AreEqual(0F, clicked.GetOrCreateMapping(2).Panning, 0.0001F)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Environment_ClickedLinkTwoOutputs_OutputPlace()
+        Dim env = CreateEnvironment()
+        env.AudioOutput.Links.DeleteLink(env.AudioOutput.Links.GetLink(1, 2))
+
+        Dim clicked = CType(env.AudioOutput.Links.CreateNewLink(1, 2), AudioChannelLink)
+
+        Assert.AreEqual(1F, clicked.GetOrCreateMapping(1).Panning, 0.0001F)
+        Assert.AreEqual(1F, clicked.GetOrCreateMapping(2).Panning, 0.0001F)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Environment_ClickedLinkTwoOutputsLeft_OutputPlace()
+        Dim env = CreateEnvironment()
+        env.AudioOutput.Links.DeleteLink(env.AudioOutput.Links.GetLink(1, 1))
+
+        Dim clicked = CType(env.AudioOutput.Links.CreateNewLink(1, 1), AudioChannelLink)
+
+        Assert.AreEqual(-1F, clicked.GetOrCreateMapping(1).Panning, 0.0001F)
+        Assert.AreEqual(-1F, clicked.GetOrCreateMapping(2).Panning, 0.0001F)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Environment_ClickedLinkThreeOutputs_OutputPlace()
+        Dim env = CreateEnvironment()
+        Dim third = env.AudioOutput.Physical.CreateNewChannel()
+        third.X = 0.5
+
+        Dim clicked = CType(env.AudioOutput.Links.CreateNewLink(1, 3), AudioChannelLink)
+
+        Assert.AreEqual(0.5F, clicked.GetOrCreateMapping(1).Panning, 0.0001F)
+        Assert.AreEqual(0.5F, clicked.GetOrCreateMapping(2).Panning, 0.0001F)
+        Assert.AreEqual(-1F, env.AudioOutput.Links(0).GetOrCreateMapping(1).Panning, 0.0001F)
+        Assert.AreEqual(1F, env.AudioOutput.Links(1).GetOrCreateMapping(2).Panning, 0.0001F)
+
+        third.X = -1
+
+        Assert.AreEqual(0.5F, clicked.GetOrCreateMapping(1).Panning, 0.0001F)
+        Assert.AreEqual(0.5F, clicked.GetOrCreateMapping(2).Panning, 0.0001F)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Environment_ClickedLinkEqualX_Centre()
+        Dim env = CreateEnvironment()
+        env.AudioOutput.Physical.Channel(1).X = 0.3
+        env.AudioOutput.Physical.Channel(2).X = 0.3
+        env.AudioOutput.Physical.CreateNewChannel().X = 0.3
+
+        Dim clicked = CType(env.AudioOutput.Links.CreateNewLink(1, 3), AudioChannelLink)
+
+        Assert.AreEqual(0F, clicked.GetOrCreateMapping(1).Panning, 0.0001F)
+        Assert.AreEqual(0F, clicked.GetOrCreateMapping(2).Panning, 0.0001F)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Environment_ClickedLinkDisabledOutput_NotCounted()
+        Dim env = CreateEnvironment()
+        env.AudioOutput.Physical.Channel(2).IsEnabled = False
+        env.AudioOutput.Physical.CreateNewChannel().X = 0
+
+        Dim clicked = CType(env.AudioOutput.Links.CreateNewLink(1, 3), AudioChannelLink)
+
+        Assert.AreEqual(1F, clicked.GetOrCreateMapping(1).Panning, 0.0001F)
+        Assert.AreEqual(1F, clicked.GetOrCreateMapping(2).Panning, 0.0001F)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Environment_NewThreeChannelDevice_LinksSpread()
+        InterfaceMapper.SetType(Of IAudioOutputInterface, TestTripleOutputInterface)()
+
+        Dim env = CreateEnvironment()
+
+        Assert.AreEqual("1>1 1>2 1>3", Links(env.AudioOutput))
+        Assert.AreEqual(-1F, env.AudioOutput.Links(0).GetOrCreateMapping(2).Panning, 0.0001F)
+        Assert.AreEqual(0F, env.AudioOutput.Links(1).GetOrCreateMapping(2).Panning, 0.0001F)
+        Assert.AreEqual(1F, env.AudioOutput.Links(2).GetOrCreateMapping(2).Panning, 0.0001F)
+    End Sub
+
+
+    <TestMethod>
     Public Sub Environment_Clone_IndependentOutputsAndLinks()
         Dim env = CreateEnvironment()
         Dim cl = env.Clone()
@@ -397,30 +493,48 @@ Public Class AudioEnvironmentTest
 
     <TestMethod>
     Public Sub TestTone_OutputDeleted_StoppedWithTheOthers()
-        Dim env = CreateEnvironment()
-        Dim st = env.AudioOutput
-        Dim ph = st.Physical.Channel(1)
-        ph.PlayTestSound()
-        Assert.IsTrue(ph.IsActive)
+        Dim hosts As New OutputDeviceHosts()
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(hosts)
 
-        st.Physical.RemoveChannel(1)
-        st.StopAllTests()
+        Try
+            Dim env = CreateEnvironment()
+            Dim st = env.AudioOutput
+            Dim ph = st.Physical.Channel(1)
+            ph.PlayTestSound()
+            Assert.IsTrue(ph.IsActive)
 
-        Assert.IsFalse(ph.IsActive)
+            st.Physical.RemoveChannel(1)
+            st.StopAllTests()
+
+            Assert.IsFalse(ph.IsActive)
+        Finally
+            AudioPhysicalChannel.StopAllTestSounds()
+            hosts.CloseAll()
+            InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(Nothing)
+        End Try
     End Sub
 
 
     <TestMethod>
     Public Sub TestTone_EnvironmentSwitched_Stopped()
-        Dim list = PlayerActionCollection.CreateEmpty()
-        Dim ph = list.CurrentEnvironment.AudioOutput.Physical.Channel(1)
-        ph.PlayTestSound()
-        Assert.IsTrue(ph.IsActive)
+        Dim hosts As New OutputDeviceHosts()
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(hosts)
 
-        CType(list, IPlaylist).EnvironmentName = "Show"
+        Try
+            Dim list = PlayerActionCollection.CreateEmpty()
+            Dim ph = list.CurrentEnvironment.AudioOutput.Physical.Channel(1)
+            ph.PlayTestSound()
+            Assert.IsTrue(ph.IsActive)
 
-        Assert.AreEqual("Show", list.EnvironmentName)
-        Assert.IsFalse(ph.IsActive)
+            CType(list, IPlaylist).EnvironmentName = "Show"
+
+            Assert.AreEqual("Show", list.EnvironmentName)
+            Assert.IsFalse(ph.IsActive)
+        Finally
+            AudioPhysicalChannel.StopAllTestSounds()
+            hosts.CloseAll()
+            InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(Nothing)
+        End Try
     End Sub
 
 
@@ -488,15 +602,24 @@ Public Class AudioEnvironmentTest
 
     <TestMethod>
     Public Sub Playlist_CopyCurrentEnvironment_TestToneStopped()
-        Dim list = PlayerActionCollection.CreateEmpty()
-        Dim ph = list.CurrentEnvironment.AudioOutput.Physical.Channel(1)
-        ph.PlayTestSound()
-        Assert.IsTrue(ph.IsActive)
+        Dim hosts As New OutputDeviceHosts()
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(hosts)
 
-        list.CloneCurrentEnvironment("Default Copy")
-        CType(list, IPlaylist).EnvironmentName = "Default Copy"
+        Try
+            Dim list = PlayerActionCollection.CreateEmpty()
+            Dim ph = list.CurrentEnvironment.AudioOutput.Physical.Channel(1)
+            ph.PlayTestSound()
+            Assert.IsTrue(ph.IsActive)
 
-        Assert.IsFalse(ph.IsActive)
+            list.CloneCurrentEnvironment("Default Copy")
+            CType(list, IPlaylist).EnvironmentName = "Default Copy"
+
+            Assert.IsFalse(ph.IsActive)
+        Finally
+            AudioPhysicalChannel.StopAllTestSounds()
+            hosts.CloseAll()
+            InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(Nothing)
+        End Try
     End Sub
 
 
@@ -550,6 +673,13 @@ Public Class AudioEnvironmentTest
 
         Return env
     End Function
+
+
+    Private Shared Sub DeleteLinks(st As AudioEnvironmentStorage)
+        For Each lnk In st.Links.ToList()
+            st.Links.DeleteLink(lnk)
+        Next
+    End Sub
 
 
     Private Shared Function Outputs(st As AudioEnvironmentStorage) As String

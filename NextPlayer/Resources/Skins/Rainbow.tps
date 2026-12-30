@@ -62,5 +62,8 @@
 	MarkButtonColor="#FF1C1C3A"
 	SecondaryButtonFrameColor="#FFFCFCFC"
 	PlayingTextColor="#FFFFFFFF"
+	PlaceholderTextColor="#FFA3A3A3"
+	PlaceholderFontWeight="Normal"
+	PlaceholderFontStyle="Italic"
 	xmlns="http://nextplayer.nikitins.dk/Resources"
 	/>

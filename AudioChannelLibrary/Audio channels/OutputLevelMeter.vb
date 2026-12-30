@@ -8,11 +8,23 @@
 ''' The sample providers of everything that plays on the channel (files, the test tone, the voice feedback) add to it
 ''' on their playback threads, several at once, without locks and without allocation. With several sources at once
 ''' the peak is the largest of their samples and the RMS that of all their samples together, not of the mix the
-''' device makes; with one source both are exact.
+''' device makes; with one source both are exact. An output on a device mixer (<see cref="DeviceMixer"/>) gets the
+''' level of the mix of its device channel instead, after the clamp, and the count of the clamped samples.
 ''' </remarks>
 <Serializable>
 <CLSCompliant(True)>
 Public Class OutputLevelMeter
+
+#Region " Constants "
+
+    ''' <summary>
+    ''' How long <see cref="IsClipped"/> stays True after the last clipped sample (ms): as long as the level bar holds its
+    ''' peak mark (LevelBarBallistics.HoldSeconds), so one clipped buffer is seen.
+    ''' </summary>
+    Public Const ClipHoldMilliseconds As Integer = 1500
+
+#End Region
+
 
 #Region " Fields "
 
@@ -38,6 +50,57 @@ Public Class OutputLevelMeter
     ''' The largest magnitude of a sample since the last read of the display peak.
     ''' </summary>
     Private mDisplayPeak As Double
+
+
+    ''' <summary>
+    ''' The number of samples above full scale since the last <see cref="ResetClipping"/>.
+    ''' </summary>
+    Private mClippedSamples As Long
+
+
+    ''' <summary>
+    ''' When samples above full scale were counted last (<see cref="Stopwatch.GetTimestamp"/>); 0: not since the last
+    ''' <see cref="ResetClipping"/>.
+    ''' </summary>
+    Private mLastClipTimestamp As Long
+
+
+    ''' <summary>
+    ''' The inputs of the device's mix at the last read that clipped; Nothing: none since the last
+    ''' <see cref="ResetClipping"/>.
+    ''' </summary>
+    <NonSerialized>
+    Private mLastClipInputs As DeviceInput()
+
+#End Region
+
+
+#Region " Properties "
+
+    ''' <summary>
+    ''' The number of samples the device mixer had to clamp to full scale since the last <see cref="ResetClipping"/>.
+    ''' </summary>
+    ''' <remarks>
+    ''' Any thread. Counted only for outputs that play through a device mixer (<see cref="DeviceMixer"/>); an output
+    ''' on a stream of its own clamps without counting. The message list warns once per output and show from it.
+    ''' </remarks>
+    Public ReadOnly Property ClippedSamples As Long
+        Get
+            Return Interlocked.Read(mClippedSamples)
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' Whether samples above full scale were counted within the last <see cref="ClipHoldMilliseconds"/>: True while the
+    ''' output clips, False again by itself.
+    ''' </summary>
+    ''' <remarks>Any thread.</remarks>
+    Public ReadOnly Property IsClipped As Boolean
+        Get
+            Return IsClippedAt(Stopwatch.GetTimestamp())
+        End Get
+    End Property
 
 #End Region
 
@@ -100,6 +163,65 @@ Public Class OutputLevelMeter
     ''' </remarks>
     Public Function ReadDisplayPeak() As Single
         Return CSng(Interlocked.Exchange(mDisplayPeak, 0))
+    End Function
+
+
+#Disable Warning BC40028 ' Parameter type is not CLS-compliant
+    ''' <summary>
+    ''' Count samples that were above full scale before the clamp.
+    ''' </summary>
+    ''' <param name="inputs">
+    ''' The inputs of the mix of the read that clipped, for the names of what was playing; Nothing: not known
+    ''' </param>
+    ''' <remarks>Any thread, usually the audio thread of a device mixer. Allocates nothing.</remarks>
+    Public Sub AddClipped(count As Integer, Optional inputs As DeviceInput() = Nothing)
+        If count <= 0 Then Return
+
+        Interlocked.Add(mClippedSamples, count)
+        Interlocked.Exchange(mLastClipTimestamp, Stopwatch.GetTimestamp())
+
+        If inputs IsNot Nothing Then
+            Volatile.Write(mLastClipInputs, inputs)
+        End If
+    End Sub
+#Enable Warning BC40028 ' Parameter type is not CLS-compliant
+
+
+    ''' <summary>
+    ''' Forget the clipped samples counted so far.
+    ''' </summary>
+    ''' <remarks>Any thread; called when a show starts or ends.</remarks>
+    Public Sub ResetClipping()
+        Interlocked.Exchange(mClippedSamples, 0)
+        Interlocked.Exchange(mLastClipTimestamp, 0)
+        Volatile.Write(mLastClipInputs, Nothing)
+    End Sub
+
+
+    ''' <summary>
+    ''' The names of what played on this output in the last read that clipped, in the order they joined the mix.
+    ''' </summary>
+    ''' <remarks>Any thread but the audio thread; allocates.</remarks>
+    Friend Function GetClipSourceNames() As List(Of String)
+        Dim inputs = Volatile.Read(mLastClipInputs)
+        If inputs Is Nothing Then Return New List(Of String)()
+
+        Return inputs.Where(Function(i) i.IsStarted AndAlso i.GetMeters().Any(Function(m) m.Meter Is Me)).
+                      Select(Function(i) i.Name).
+                      Distinct().
+                      ToList()
+    End Function
+
+
+    ''' <summary>
+    ''' Whether samples above full scale were counted within <see cref="ClipHoldMilliseconds"/> before the time.
+    ''' </summary>
+    ''' <param name="timestamp">A time of <see cref="Stopwatch.GetTimestamp"/></param>
+    Friend Function IsClippedAt(timestamp As Long) As Boolean
+        Dim last = Interlocked.Read(mLastClipTimestamp)
+        If last = 0 Then Return False
+
+        Return timestamp - last < Stopwatch.Frequency * ClipHoldMilliseconds \ 1000
     End Function
 
 #End Region

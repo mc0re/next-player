@@ -18,6 +18,16 @@ End Class
 Public Class CustomizableGrid
 	Inherits Grid
 
+#Region " Fields "
+
+	''' <summary>
+	''' The cells this grid has hidden for <see cref="HiddenColumnTags"/>, to be shown again.
+	''' </summary>
+	Private ReadOnly mHiddenCells As New HashSet(Of UIElement)()
+
+#End Region
+
+
 #Region " ColumnDefList dependency property "
 
 	Public Shared ReadOnly Property ColumnDefListProperty As DependencyProperty = DependencyProperty.Register(
@@ -47,9 +57,56 @@ Public Class CustomizableGrid
 				New ColumnDefinition With {
 					.Width = def.Width,
 					.MaxWidth = def.MaxWidth, .MinWidth = def.MinWidth,
-					.SharedSizeGroup = def.SharedSizeGroup
+					.SharedSizeGroup = def.SharedSizeGroup,
+					.Tag = def.Tag
 				})
 		Next
+
+		this.ApplyHiddenColumns()
+	End Sub
+
+#End Region
+
+
+#Region " HiddenColumnTags attached dependency property "
+
+	Public Shared ReadOnly HiddenColumnTagsProperty As DependencyProperty = DependencyProperty.RegisterAttached(
+		NameOf(HiddenColumnTags), GetType(String), GetType(CustomizableGrid),
+		New FrameworkPropertyMetadata(Nothing, FrameworkPropertyMetadataOptions.Inherits,
+									  New PropertyChangedCallback(AddressOf OnHiddenColumnTagsChanged)))
+
+
+	''' <summary>
+	''' The tags of the columns to hide, separated by commas: a column of <see cref="ColumnDefList"/> whose Tag is one
+	''' of them gets no width and its cells are hidden.
+	''' </summary>
+	''' <remarks>
+	''' Inherited: set it on a control and every grid in its template follows. The hidden cells are still measured, so
+	''' their <see cref="UIElement.DesiredSize"/> tells the width the column would need.
+	''' </remarks>
+	<Category("Layout"), Description("Tags of the columns to hide, separated by commas")>
+	Public Property HiddenColumnTags As String
+		Get
+			Return CStr(GetValue(HiddenColumnTagsProperty))
+		End Get
+		Set(value As String)
+			SetValue(HiddenColumnTagsProperty, value)
+		End Set
+	End Property
+
+
+	Public Shared Sub SetHiddenColumnTags(element As DependencyObject, value As String)
+		element.SetValue(HiddenColumnTagsProperty, value)
+	End Sub
+
+
+	Public Shared Function GetHiddenColumnTags(element As DependencyObject) As String
+		Return CStr(element.GetValue(HiddenColumnTagsProperty))
+	End Function
+
+
+	Private Shared Sub OnHiddenColumnTagsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+		TryCast(obj, CustomizableGrid)?.ApplyHiddenColumns()
 	End Sub
 
 #End Region
@@ -84,6 +141,52 @@ Public Class CustomizableGrid
 
 	Public Sub OnLoaded() Handles Me.Loaded
 		BindMarginToPadding()
+		ApplyHiddenColumns()
+	End Sub
+
+#End Region
+
+
+#Region " Hiding columns "
+
+	''' <summary>
+	''' Give the columns tagged in <see cref="HiddenColumnTags"/> no width and hide their cells; show the others as
+	''' <see cref="ColumnDefList"/> defines them.
+	''' </summary>
+	''' <remarks>
+	''' A hidden column keeps its Width (Auto or star) and loses its shared size group, so the grid still measures its
+	''' cells. Cells are hidden, not collapsed: a collapsed cell would not be measured.
+	''' </remarks>
+	Private Sub ApplyHiddenColumns()
+		Dim defs = ColumnDefList
+		If defs Is Nothing OrElse defs.Count <> ColumnDefinitions.Count Then Return
+
+		Dim tags = If(HiddenColumnTags, String.Empty).Split(","c).Select(Function(tag) tag.Trim()).ToList()
+		Dim hiddenColumns As New HashSet(Of Integer)()
+
+		For idx = 0 To defs.Count - 1
+			Dim def = defs(idx)
+			Dim col = ColumnDefinitions(idx)
+			Dim tag = TryCast(def.Tag, String)
+			Dim isHidden = Not String.IsNullOrEmpty(tag) AndAlso tags.Contains(tag)
+
+			If isHidden Then
+				hiddenColumns.Add(idx)
+			End If
+
+			col.MinWidth = If(isHidden, 0, def.MinWidth)
+			col.MaxWidth = If(isHidden, 0, def.MaxWidth)
+			col.SharedSizeGroup = If(isHidden, Nothing, def.SharedSizeGroup)
+		Next
+
+		For Each cell In Children.OfType(Of UIElement)()
+			If hiddenColumns.Contains(GetColumn(cell)) Then
+				mHiddenCells.Add(cell)
+				cell.SetCurrentValue(VisibilityProperty, Visibility.Hidden)
+			ElseIf mHiddenCells.Remove(cell) Then
+				cell.SetCurrentValue(VisibilityProperty, Visibility.Visible)
+			End If
+		Next
 	End Sub
 
 #End Region

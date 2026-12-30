@@ -7,6 +7,8 @@
 
     <res:ObjectToVisibilityConverter x:Key="ObjectToVisibilityConverter"/>
 	<res:BooleanToVisibilityConverter x:Key="BooleanToVisibleCollapsedConverter"/>
+    <res:ChannelLinkToolTipConverter x:Key="ChannelLinkToolTipConverter"/>
+	<res:ChannelNumberToolTipConverter x:Key="ChannelNumberToolTipConverter"/>
 
 
 	<!-- General styles -->
@@ -50,106 +52,103 @@
 	</ControlTemplate>
 	
 	
+    <!-- A cell's tool tip names the two channels and the link's state (the physical channel is the data of the row's
+         list of cells); read again whenever the pointer enters the cell: descriptions, volume and state may have
+         changed in the meantime -->
     <Style x:Key="ChannelLinkCellStyle" TargetType="{x:Type res:ChannelLinkCell}">
         <Setter Property="Template" Value="{StaticResource ChannelLinkCellTemplate}"/>
 		<Setter Property="Command" Value="{Binding ClickCommand, RelativeSource={RelativeSource Self}}"/>
+		<Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+		<Setter Property="ToolTip">
+			<Setter.Value>
+				<MultiBinding Converter="{StaticResource ChannelLinkToolTipConverter}">
+					<Binding/>
+					<Binding Path="DataContext" RelativeSource="{RelativeSource AncestorType={x:Type ItemsControl}}"/>
+					<Binding Path="Link" RelativeSource="{RelativeSource Self}"/>
+					<Binding Path="IsMouseOver" RelativeSource="{RelativeSource Self}"/>
+				</MultiBinding>
+			</Setter.Value>
+		</Setter>
 	</Style>
-	
-	
-	<!-- Link cell template; bound object is physical channel.
-	     Logical channel is passed on in an attached property LogicalChannel.
-	-->
+
+
+	<!-- Link cell in a physical row; bound object is the logical channel of the cell's column, the physical channel is
+	     the data of the row's list of cells -->
     <DataTemplate x:Key="LinkCellTemplate" DataType="{x:Type common:ChannelBase}">
         <res:ChannelLinkCell Style="{DynamicResource ChannelLinkCellStyle}"
-							 PhysicalChannel="{Binding Channel}"/>
+							 LogicalChannel="{Binding Channel}"
+							 PhysicalChannel="{Binding DataContext.Channel, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}"/>
     </DataTemplate>
-	
-
-	<!-- Single number representing a physical channel -->
-    <DataTemplate x:Key="ChannelNumberTemplate" DataType="{x:Type common:ChannelBase}">
-		<TextBlock Style="{DynamicResource MainTextStyle}" VerticalAlignment="Center"
-				   Text="{Binding Channel}"
-				   IsEnabled="{Binding IsEnabled}"
-				   TextAlignment="Center"
-				   ToolTipService.ShowOnDisabled="True"
-				   ToolTip="{Binding Description}"/>
-	</DataTemplate>
 
 
-	<!-- Logical channels, column definitions -->
+	<!-- The cells of a physical row, one per logical channel, in front of its number (column tagged "Links") -->
+	<Style x:Key="LinkCellListStyle" TargetType="{x:Type ItemsControl}" BasedOn="{StaticResource HorizontalSquareList}">
+		<Setter Property="ItemsSource" Value="{Binding LogicalChannels, Mode=OneWay, RelativeSource={RelativeSource AncestorType={x:Type res:ChannelEditorControlBase}}}"/>
+		<Setter Property="ItemTemplate" Value="{StaticResource LinkCellTemplate}"/>
+	</Style>
+
+
+	<!-- Logical channels, column definitions; the first column takes the lanes of the lines to the link cells -->
     <Style x:Key="LogicalChannelRowStyle" TargetType="{x:Type res:CustomizableGrid}">
 		<Setter Property="Padding" Value="2,0"/>
         <Setter Property="ColumnDefList">
             <Setter.Value>
                 <res:ColumnDefinitionList>
+					<ColumnDefinition Width="Auto" SharedSizeGroup="LinkLanes" Tag="Links"/>
 					<ColumnDefinition Width="Auto" SharedSizeGroup="ChannelNumber"/>
 					<ColumnDefinition Width="Auto" SharedSizeGroup="EnabledFlag"/>
 					<ColumnDefinition Width="*" MinWidth="80"/> <!-- Description -->
                     <ColumnDefinition Width="Auto" SharedSizeGroup="AdditionalSetup"/>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="LinkList"/>
 					<ColumnDefinition Width="Auto" SharedSizeGroup="ButtonTest"/>
 					<ColumnDefinition Width="Auto" SharedSizeGroup="ButtonDelete"/>
                 </res:ColumnDefinitionList>
             </Setter.Value>
 		</Setter>
 	</Style>
-	
-	
-    <!-- Logical channel, table header (only first 3 columns) -->
+
+
+    <!-- Logical channel, table header: "+" over the numbers -->
     <DataTemplate x:Key="LogicalHeaderTemplate" DataType="{x:Type res:ChannelEditorControlBase}">
         <res:CustomizableGrid Style="{DynamicResource LogicalChannelRowStyle}">
-            <TextBlock Grid.Column="0" Style="{DynamicResource ColumnHeaderStyle}" Text="Ch #"/>
-            <TextBlock Grid.Column="1" Style="{DynamicResource ColumnHeaderStyle}" Text="Use"/>
-            <TextBlock Grid.Column="2" Style="{DynamicResource ColumnHeaderStyle}" Text="Description"/>
-			<TextBlock Grid.Column="4" Style="{DynamicResource ColumnHeaderStyle}" Text="Physical"/>
+            <Button Grid.Column="1"
+					Style="{DynamicResource SquareImageButtonStyle}"
+					Content="{DynamicResource AddButtonImage}"
+					Command="{Binding AddLogicalCommand}"
+					ToolTipService.ShowOnDisabled="True"
+					ToolTip="Add a new logical channel"/>
+
+            <TextBlock Grid.Column="2" Style="{DynamicResource ColumnHeaderStyle}" VerticalAlignment="Center" Text="Use"/>
+            <TextBlock Grid.Column="3" Style="{DynamicResource ColumnHeaderStyle}" VerticalAlignment="Center" Text="Description"/>
 		</res:CustomizableGrid>
     </DataTemplate>
 
-	
-	<!-- Logical channel, table footer: [Add] button and list of channel numbers -->
-    <DataTemplate x:Key="LogicalFooterTemplate" DataType="{x:Type res:ChannelEditorControlBase}">
-        <res:CustomizableGrid Style="{DynamicResource LogicalChannelRowStyle}">
-            <Button Grid.Column="0"
-					Style="{DynamicResource SquareImageButtonStyle}"
-					Content="{DynamicResource AddButtonImage}"
-					Command="{Binding AddPhysicalCommand}"
-					ToolTipService.ShowOnDisabled="True"
-					ToolTip="Add a new physical channel"/>
 
-			<!-- Physical channel list -->
-            <ItemsControl Grid.Column="4"
-						  Style="{DynamicResource HorizontalSquareList}"
-						  ItemsSource="{Binding ChannelStorage.Physical, Mode=OneWay}"
-						  ItemTemplate="{DynamicResource ChannelNumberTemplate}"/>
-        </res:CustomizableGrid>
-    </DataTemplate>
-
-
-    <!-- Logical channel, table row with channel link list -->
+    <!-- Logical channel, table row; the lines to its link cells start left of the number -->
     <DataTemplate x:Key="LogicalItemTemplate" DataType="{x:Type common:ChannelBase}">
         <res:CustomizableGrid Style="{DynamicResource LogicalChannelRowStyle}">
-			<!-- Common data -->	
-            <TextBlock Style="{DynamicResource MainTextStyle}"
+			<!-- Common data -->
+            <TextBlock Grid.Column="1" Style="{DynamicResource MainTextStyle}"
 					   VerticalAlignment="Center" HorizontalAlignment="Center"
-					   Text="{Binding Channel}"/>
-			<CheckBox Grid.Column="1" Style="{DynamicResource CheckBoxNoTextStyle}" IsChecked="{Binding IsEnabled}"/>
-			
-            <TextBox Grid.Column="2" Style="{DynamicResource TextBoxInEditorStyle}"
+					   Text="{Binding Channel}">
+
+				<TextBlock.ToolTip>
+					<MultiBinding Converter="{StaticResource ChannelNumberToolTipConverter}" ConverterParameter="Logical">
+						<Binding Path="Channel"/>
+					</MultiBinding>
+				</TextBlock.ToolTip>
+			</TextBlock>
+
+			<CheckBox Grid.Column="2" Style="{DynamicResource CheckBoxNoTextStyle}" IsChecked="{Binding IsEnabled}"/>
+
+            <TextBox Grid.Column="3" Style="{DynamicResource TextBoxInEditorStyle}"
 					 Text="{Binding Description}"/>
 
 			<!-- Extra data -->
-            <ContentControl Grid.Column="3"
+            <ContentControl Grid.Column="4"
 							Visibility="{Binding LogicalItemSetupTemplate, RelativeSource={RelativeSource AncestorType={x:Type res:ChannelEditorControlBase}},
 										Converter={StaticResource ObjectToVisibilityConverter}}"
 							Content="{Binding}"
 							ContentTemplate="{Binding LogicalItemSetupTemplate, RelativeSource={RelativeSource AncestorType={x:Type res:ChannelEditorControlBase}}}"/>
-			
-            <!-- Channel links -->
-            <ItemsControl Grid.Column="4"
-						  Style="{DynamicResource HorizontalSquareList}"
-						  res:ChannelLinkCell.LogicalChannel="{Binding Channel}"
-						  ItemsSource="{Binding ChannelStorage.Physical, Mode=OneWay, RelativeSource={RelativeSource AncestorType={x:Type res:ChannelEditorControlBase}}}"
-						  ItemTemplate="{StaticResource LinkCellTemplate}"/>
 
             <!-- Control buttons -->
             <ToggleButton Grid.Column="5"
@@ -158,6 +157,7 @@
 						  CommandParameter="{Binding}"
 						  IsChecked="{Binding IsActive, Mode=OneWay}"
 						  Content="{StaticResource PreviewImage}"
+						  ToolTipService.ShowOnDisabled="True"
 						  ToolTip="Test channel"/>
 
             <Button Grid.Column="6"
@@ -171,38 +171,69 @@
     </DataTemplate>
 
 
-    <!-- Template for channel editor body -->
+    <!-- Template for channel editor body: the logical table, the physical table in the environment's frame, the lines
+         from the logical rows to the columns of link cells laid over both -->
     <ControlTemplate x:Key="ChannelEditorControlTemplate" TargetType="{x:Type res:ChannelEditorControlBase}">
-        <StackPanel Grid.IsSharedSizeScope="True">
-            <Button Style="{DynamicResource SquareImageButtonStyle}"
-					HorizontalAlignment="Left"
-					Content="{DynamicResource AddButtonImage}"
-					Command="{Binding AddLogicalCommand}"
-					ToolTipService.ShowOnDisabled="True"
-					ToolTip="Add a new logical channel"/>
+        <Grid Grid.IsSharedSizeScope="True">
+			<StackPanel>
+				<ContentPresenter Content="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+								  ContentTemplate="{DynamicResource LogicalHeaderTemplate}"/>
 
-            <ContentPresenter Content="" ContentTemplate="{DynamicResource LogicalHeaderTemplate}"/>
+				<ItemsControl x:Name="PART_LogicalRows"
+							  ItemsSource="{Binding LogicalChannels, Mode=OneWay}"
+							  ItemTemplate="{DynamicResource LogicalItemTemplate}"/>
 
-            <ItemsControl ItemsSource="{Binding LogicalChannels, Mode=OneWay}"
-						  ItemTemplate="{DynamicResource LogicalItemTemplate}"/>
+				<res:EnvironmentSelector Style="{DynamicResource EnvironmentSelectorStyle}">
+					<StackPanel>
+						<!-- The switches lie over the right end of the header, not in its columns; bound two way, so that a
+						     click, the keyboard and UI Automation's Toggle all reach the editor's rule (a content presenter,
+						     not focusable; its data context is its content, hence the templated parent) -->
+						<Grid>
+							<ContentPresenter x:Name="PART_PhysicalHeader"
+											  Content="{Binding ChannelStorage.Physical, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+											  ContentTemplate="{Binding PhysicalHeaderTemplate, RelativeSource={RelativeSource TemplatedParent}}"/>
 
-            <res:EnvironmentSelector Style="{DynamicResource EnvironmentSelectorStyle}">
-                <StackPanel>
-					<ContentPresenter Content="{Binding RelativeSource={RelativeSource TemplatedParent}}"
-									  ContentTemplate="{DynamicResource LogicalFooterTemplate}"/>
+							<StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+										Visibility="{Binding CanHideDevices, Converter={StaticResource BooleanToVisibleCollapsedConverter}}">
 
-                    <ContentControl Content="{Binding ChannelStorage.Physical, Mode=OneWay}"
-									ContentTemplate="{Binding PhysicalHeaderTemplate}"/>
+								<ToggleButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+											  Height="25" Margin="1" Padding="4"
+											  Content="{DynamicResource ShowLinksImage}"
+											  IsChecked="{Binding ShowLinks, Mode=TwoWay}"
+											  ToolTip="{Binding ShowLinksToolTip}"
+											  ToolTipService.ShowOnDisabled="True"
+											  AutomationProperties.AutomationId="ShowLinksSwitch"
+											  AutomationProperties.Name="Show links"/>
 
-					<ItemsControl ItemsSource="{Binding ChannelStorage.Physical, Mode=OneWay}"/>
+								<ToggleButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
+											  Height="25" Margin="1" Padding="4"
+											  Content="{DynamicResource ShowDevicesImage}"
+											  IsChecked="{Binding ShowDevices, Mode=TwoWay}"
+											  ToolTip="{Binding ShowDevicesToolTip}"
+											  ToolTipService.ShowOnDisabled="True"
+											  AutomationProperties.AutomationId="ShowDevicesSwitch"
+											  AutomationProperties.Name="Show devices"/>
+							</StackPanel>
+						</Grid>
 
-					<ContentControl Content="{Binding ChannelStorage.Physical, Mode=OneWay}"
-									Visibility="{Binding PhysicalFooterTemplate, RelativeSource={RelativeSource AncestorType={x:Type res:ChannelEditorControlBase}},
-												Converter={StaticResource ObjectToVisibilityConverter}}"
-									ContentTemplate="{Binding PhysicalFooterTemplate}"/>
-				</StackPanel>
-            </res:EnvironmentSelector>
-        </StackPanel>
+						<ItemsControl x:Name="PART_PhysicalRows"
+									  ItemsSource="{Binding ChannelStorage.Physical, Mode=OneWay}"/>
+
+						<ContentControl Content="{Binding ChannelStorage.Physical, Mode=OneWay}"
+										Visibility="{Binding PhysicalFooterTemplate, RelativeSource={RelativeSource AncestorType={x:Type res:ChannelEditorControlBase}},
+													Converter={StaticResource ObjectToVisibilityConverter}}"
+										ContentTemplate="{Binding PhysicalFooterTemplate}"/>
+					</StackPanel>
+				</res:EnvironmentSelector>
+			</StackPanel>
+
+			<res:ChannelLinkLanes LogicalRows="{Binding ElementName=PART_LogicalRows}"
+								  Target="{Binding ElementName=PART_PhysicalHeader}"
+								  Stroke="{DynamicResource MainTextBrush}"
+								  Background="{DynamicResource BackgroundBrush}"
+								  IsHitTestVisible="False"
+								  Visibility="{Binding ShowLinks, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"/>
+        </Grid>
     </ControlTemplate>
 
 

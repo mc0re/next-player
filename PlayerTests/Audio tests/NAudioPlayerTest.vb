@@ -7,6 +7,13 @@ Imports NextPlayer
 <TestClass>
 Public Class NAudioPlayerTest
 
+#Region " Fields "
+
+    Private mHosts As OutputDeviceHosts
+
+#End Region
+
+
 #Region " Init and clean-up "
 
     <ClassInitialize>
@@ -25,6 +32,15 @@ Public Class NAudioPlayerTest
     <TestInitialize()>
     Public Sub InitTests()
         InterfaceMapper.SetInstance(Of IMessageLog)(New TestLogger())
+        mHosts = New OutputDeviceHosts()
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(mHosts)
+    End Sub
+
+
+    <TestCleanup()>
+    Public Sub CleanupTests()
+        mHosts.CloseAll()
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(Nothing)
     End Sub
 
 #End Region

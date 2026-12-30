@@ -441,6 +441,32 @@
   `IVolumeConfiguration`, `SetType(Of ITextOutputInterface, RenderTextInterface)` (harmless without a window) and
   `SetupTestIo()`: the load creates the default physical channels of a new environment. PlayerTests references
   TextChannelLibrary for it.
+- Playlist load (`PlayerWindow.LoadPlaylist`) is fully synchronous on the UI thread, nothing pumps inside it:
+  `LoadFromFile` (XML, then `AfterLoad`: environments, `env.AfterLoad` of the outputs, `File.GetLastWriteTime` per
+  file action, duration and format requests queued), `ActionList` setter (`SetPlaylist`, grammar rebuild, warm-up
+  request), `ResetPlayer`. The old list stays painted (with the loading look below: commands disabled,
+  `Mouse.OverrideCursor` wait); the new rows appear at the next layout pass, whose waveform converter reads the file
+  time per visible row. `LoadStartPlaylist` runs at Background
+  priority after the first frame (Input outranks it). `CommandManager.InvalidateRequerySuggested` requeries at
+  Background priority: to paint a disabled look before a blocking step, yield at ContextIdle (after Background and
+  Render), or bind `IsEnabled` directly. The recent load awaits `BoundedFileCheck` (UI free meanwhile).
+  `WpfResources.WaitCursor` (Using) exists; only the export uses it (the load sets `Mouse.OverrideCursor` itself).
+- Loading look (task `loading-look.md`): `IsPlaylistLoading` (counter `mLoadingCount`, `Begin/EndPlaylistLoading`, the
+  end posted at Background after the render), `IsPlaylistLocked` = show running or loading. `LoadPlaylistAsync` yields
+  at Background after queuing the requery: Render outranks Background, so the disabled look is painted first
+  (ContextIdle measured no different). VB allows no `Await` in `Finally`: post the end instead. Log: "Loading
+  playlist" -> "Loaded playlist" -> "Playlist loading ended" (Debug). The example's start-up load took 5.1-5.8 s
+  between the first two lines in the smoke runs, 3-4 s more until the end (voice start, rows, waveforms).
+- A frame painted before a blocking load can be captured: `player.ps1 shot` (PrintWindow) blocks until the UI thread
+  pumps again and then returns the frame presented last, i.e. the busy look. Slow load for a test: a file action on
+  `\\192.0.2.1\share\x.mp3` inserted after `<Items>` of a copy of the example, started with `-Copy -Owner claus`
+  (`File.GetLastWriteTime` blocks ~45 s, then throws `IOException`).
+- File times of playlist files go through `Common.FileTimestampCheck.Default` (network paths bounded at 5 s, dead
+  roots remembered until the next load or a chosen file; tests replace `Default`). Never `Task.Wait` on the UI thread
+  for it: an STA wait pumps COM, and UI Automation calls ran inside the playlist load (27 s instead of 9 s while a UI
+  script polled); `SpinWait.SpinUntil(task.IsCompleted)` does not pump.
+- `Uri.MakeRelativeUri` gives an absolute URI for a file on another share ("file://server/share/a.mp3") and "D:/x" for
+  another drive; `Path.GetFullPath` refuses the first. `FileUtility` now writes the UNC path and reads old URIs.
 - The player is not single-instance (no mutex): a double-click on a `.tpl` (installer's file type, `"%1"`) starts a
   second process. A `.tpl` dropped on the playlist becomes a file action, it is not opened. The command line's
   first argument replaces the last playlist at start-up (`LoadStartPlaylist`), unnormalized.
@@ -468,8 +494,9 @@
   interface only when the type differs from the current interface's, so the instance the `XmlSerializer` loads is
   kept (`AudioPhysicalChannelTests`). The constructor first creates the default type, which the load then replaces.
 - A device missing at load is only found at playback: WASAPI and Wave Out (a saved number above the device count,
-  kept as saved) `CreatePlayer` return `Nothing`, ASIO logs and returns `Nothing` (`NAudioPlayer` reports "Output
-  ... is not available" and leaves it out), DirectSound fails in NAudio's playback thread.
+  kept as saved) `CreatePlayer` return `Nothing`, ASIO logs and returns `Nothing` (the `OutputDeviceHost` throws "The
+  device of '...' is not available.", reported as an audio error, the output left out), DirectSound fails in NAudio's
+  playback thread.
 - The real interfaces need `Application.Current` (their constructors post to the dispatcher) and WaveOut queries the
   devices: unit tests use `TestMono/Stereo/TripleOutputInterface` (`SetupTestIo`) and an `XmlSerializer` with those
   as extra types.
@@ -483,10 +510,11 @@
 
 ## Audio output (`NextPlayer/Audio/NAudioPlayer.vb`, `AudioChannelLibrary/Sample providers/VolumeProvider.vb`)
 
-- `NAudioPlayer` creates fresh device players on every open (`CloseUnsafe(False)` stops and disposes them): WASAPI
-  and ASIO accept one `Init` only. `Open(file, 0)` reads the duration from the stream and opens no output (the
-  duration probe). No usable output = `MediaFailed`; a failing output's Play/Pause/Stop is released and counts as
-  stopped (`RunOnOutputs`); `mDispatcher` is `WithEvents` and its `UnhandledException` keeps the thread alive.
+- `NAudioPlayer` opens no device itself: every open attaches its inputs to the device hosts (`IOutputDeviceHosts`,
+  one `OutputDeviceHost` per device, which owns the device player; WASAPI and ASIO accept one `Init` only), and
+  `CloseUnsafe(False)` detaches them and releases the readers. `Open(file, 0)` reads the duration from the stream and
+  opens no output (the duration probe). No usable output = `MediaFailed`; `mDispatcher` is `WithEvents` and its
+  `UnhandledException` keeps the thread alive.
 - `Dispatcher.Invoke` (`Execute`) runs at Send priority, ahead of queued `BeginExecute` operations: it is no barrier
   for a test. Wait with `SpinWait.SpinUntil` on an observable state instead.
 - Errors of the voice-feedback player must not go to the message list: `LogAudioError` is also spoken through that
@@ -513,7 +541,8 @@
 - A short source read at the end used to return a short read: the device pads its buffer with zeros, a gap in the
   delayed rest of an output with a delay (50 ms hole on the 500 ms delayed output of smoke section P). `ReadSource`
   now fills the read with the source and then the tail.
-- Start latency (measured 2026-12-27, `C:\Temp\next-player\start-delay\round1`): a start opens every link's device
+- Start latency (measured 2026-12-27 before the device hosts, `C:\Temp\next-player\start-delay\round1`; today each
+  host opens its device on its own thread, see "NAudio internals"): a start opened every link's device
   (`Init` = `waveOutOpen`) one after the other on the player thread; library start to first buffer read 0.3-0.6 s on
   the first start of a process, 0.1-0.3 s later (also after a reset or load: nothing is held). Fresh process's first
   `waveOutOpen` 140-925 ms; then the first output of a start 110-170 ms, others 12-40 ms, 11-60 ms while any output of
@@ -563,12 +592,19 @@
   `PropertyChangedEvent` field of `PropertyChangedHelper`.
 - `WaveStream.TotalTime` is rounded to milliseconds (`TimeSpan.FromSeconds`).
 - 2D output (`PanningCoefficientGenerator`): per output `model(PanningModel, |P|/2) * ConstantPower(|s - P/2|)`,
-  `s` = the output's X among the logical channel's enabled outputs scaled to -0.5..0.5 (0 when all X are equal);
-  `GetModelValue` is 0 outside 0..1. `Fixed` and `ConstantPower` give the same factor at P = 0, so "fixed to
-  channels" sounds like panning at balance 0. The source channels reach an output through the link's mapping
-  (`SourceToMono`; the default mapping pans the links -1..1, so stereo L/R stay apart). A first-start environment
-  creates links with index and count (`CreateNewLink`); links from `TestAudioEnvironmentStorage` have neither, so
-  their default mappings pan 0: give the mapping in the definition (`"1:0:+|-1,++|-1"`).
+  `s` = `SoundPositionUtility.GetOutputPlace`: the output's X among the outputs that play the file (link and output
+  enabled, a tick for the file's channel count) scaled to -0.5..0.5 (0 when all X are equal); `GetModelValue` is 0
+  outside 0..1. `Fixed` ("fixed to channels", user 2026-12-29) gives 1 on every output: only the links count. The
+  source channels reach an output through the link's mapping (`SourceToMono`). A new link (default environment, or a
+  click after the load) gets `AudioChannelLink.DefaultPanning` = `GetOutputPanning` (2 x place among the enabled
+  linked outputs) from `AudioEnvironmentStorage` (`AfterLoad` default branch, `PrepareLinks` for a link without
+  mappings while `mIsLoaded`); links of `TestAudioEnvironmentStorage` get none (its first `AfterLoad`), so their
+  default mappings pan 0: give the mapping in the definition (`"1:0:+|-1,++|-1"`). A storage's own outputs are at
+  X 0 until a test sets `Physical.Channel(n).X`.
+- Link law (user 2026-12-29): constant power for any number of ticks, `g_i = sqrt(1 - d_i) / sqrt(sum (1 - d_j))`
+  (`NormalizeCoefficients`; two ticks keep their values). `AudioChannelLink.GetMappingOrDefault` reads
+  `mMappingSnapshot`, refreshed on every `Reset` of the mapping list (each change ends with one after the sort) and
+  in `Clone`.
 - `New PlayerActionFile(fileName)` is the constructor of a new action (add dialog, drag and drop); the
   parameterless one is the serializer's. `SoundPositionMode` has no `DefaultValue`: always written to the `.tpl`.
 - The example's environment on the user's computer is "Default" / MC-ASPIRE (chosen by machine id and the name in
@@ -643,8 +679,8 @@
   `Room3D.GetAudienceCentre` in the audience area, from the source on or outside the floor-plan outline of the outputs
   (`DistancePanning.GetFloorOutline`, computed once in the factory), mixed by `GetSourceShare` between (at least 1 m);
   formulas and old/new table in the task file. `ProjectToAudience` and the layouters' triangles are no longer used by playback (only `GetLayouter(..).Room` and
-  the editor's division view). The factory ignores the link's mapping panning in 3D (share 1/sqrt(N) per channel)
-  but keeps its channel selection, volume, phase and delay (`SoundPositionUtility.GetOutputVolume`).
+  the editor's division view). The factory ignores the link's mapping panning in 3D (share 1/sqrt(ticked channels of the
+  link) per channel) but keeps its channel selection, volume, phase and delay (`SoundPositionUtility.GetOutputVolume`).
 - The fall-off is `Room3D.DistanceFalloff` (dB per doubling, default 12, clamped 3..18, rounded 0.1); the generator
   reads it per creation and passes it to `DistancePanning.GetGains` (exponent F / 6, so 6 dB reproduces the old k = 1
   numbers exactly). `GetOutsideFactor` stays the inverse distance law at any fall-off. A test that wants the old
@@ -664,17 +700,11 @@
   `C:\Temp\next-player\end-click\round1\harness\MeterProbe.exe <s> <out> <pid> [keepalive]` polls endpoint and session
   meters (~16 ms) and can hold a silent stream; `Env.exe <wav> <time> <s> <ms>` prints a peak envelope;
   `run-cap.ps1` / `run-meter.ps1 -Press '<s>:<tip>[|<name>]'` press items while recording.
-- Keep outputs awake (user setting `KeepOutputsAwake`, default off, user's decision 2026-12-28 after the A/B: with a
-  silent stream the first sound on the Jabra played fully): `NextPlayer/Audio/OutputKeepAwake.vb` holds one silent
-  `SilenceProvider` stream (float 44.1 kHz) per shared device (`OutputWarmUp.GetDeviceKey`) of the enabled physical
-  channels of `IAudioEnvironmentStorage`. Driven by `OutputWarmUp.Run` (pool thread, run lock, 500 ms debounce):
-  `Update(storage, OutputWarmUp.KeepOutputsAwake, isRenewed)` before the warm-up; held and failed devices go into the
-  warm set (no double open / log). `AppConfiguration.KeepOutputsAwakeChanged` sets the Shared flag (it requests a
-  run); `DevicesUpdated` sets `mIsRenewNeeded` (new streams opened before the old ones close, failures forgotten);
-  `Application.OnExit` calls `OutputWarmUp.Shutdown` (UI thread, waits for a run in progress). A failed open or a
-  stream that stops by itself (`PlaybackStopped`; only marks and requests a run) is logged once and left alone until
-  `DevicesUpdated` or the setting is switched on again. `AudioOutputInterfaceBase.IsShared` (False only for ASIO)
-  decides; WASAPI here is always shared mode (`WasapiAudioInterface.CreatePlayer`), there is no exclusive mode.
+- Keep shared devices open between shows (user setting still named `KeepOutputsAwake`, default off; user 2026-12-28
+  after the A/B with the Jabra, reworded 2026-12-29): `OutputKeepAwake` is gone; `OutputWarmUp.Run` (pool thread, run
+  lock, 500 ms debounce, requested by the setting, playlist / environment / storage changes and `DevicesUpdated`) sets
+  `IOutputDeviceHosts.KeepsSharedDevicesOpen` and calls `Refresh(isDevicesChanged)`; the kept hosts are the silent
+  streams. `AudioOutputInterfaceBase.IsShared` (False only for ASIO) decides; WASAPI here is always shared mode.
 - Endpoint running or idle, without a stream of one's own: `C:\Temp\next-player\keep-outputs-awake\round1\harness\
   EndpointState.exe watch <s> <out> <pid>` (WASAPI loopback frames per 250 ms: ~12000 at 48 kHz = running, 0 = idle;
   plus the session state of the pid) and `EndpointState.exe play <ms>` (another program's silent shared stream).
@@ -704,6 +734,98 @@
   engine: WASAPI loopback cannot record it; prove ASIO timing from `ITestDataWriter` recordings instead.
 - Resampler figures (`resampler\result.txt`): WDL sinc 64 flat to 20 kHz, 4.4 % of a core per stereo file;
   NAudio's default provider -8.8 dB at 15 kHz.
+- Since stage 2 EVERY output plays through `OutputDeviceHost` / `DeviceMixer` / `DeviceInput` (task file "Stage 2 as
+  built"); there is no per-link device path and no fallback. Any test that plays (NAudioPlayer, `PlayTestSound`) must
+  register `New OutputDeviceHosts()` as `IOutputDeviceHosts` and `CloseAll` + unregister in cleanup; without it the
+  open fails ("No output device host is registered."). `TestFailingOutputInterface With {.DeviceKey, .Channels = 2,
+  .HostSampleRate, .OpenDelayMilliseconds, .IsExclusive}`: outputs without a key are a device each; the host opens the
+  device with the FIRST output's interface; `Players` = the host's device players (one per opening), `Provider` = the
+  mixer, which the test pulls (`TestFailingWavePlayer` never reads; `TestWavePlayer` spins on it until stopped).
+  `OutputDeviceHost.RequestReset()` (Friend) simulates an ASIO reset request.
+- A file (show sound) acquired while `IsShowRunning` is False opens ALL devices of the environment and keeps them
+  (`mIsShowStarting`) until `IsShowRunning` is set (the window does it after the start is applied, so the first sound
+  usually comes first). A test that expects a device to close after its file must set `mHosts.IsShowRunning = False`
+  (the window's report). Test tones and the voice feedback do not do this; their host closes on release.
+- The mixer's `ITestDataWriter` records only the frames the playing inputs wrote (`DeviceInput.Read` reports produced
+  frames): the exact-stream suites (`PlaybackTestUtility.TestPlayback`, FixedModel / ConstantPower / ConstantVolume)
+  run through hosts unchanged. A silent real-device harness must zero `requestedCount`, not `producedCount`.
+- NAudio facts (IL 2.4): `AsioSampleConvertor.SelectSampleConvertor` uses the float converters only for
+  `Encoding = IeeeFloat`: never give ASIO a `WaveFormatExtensible` (it would be converted as integers = noise).
+  `WaveFormatExtensible(rate, bits, ch, Optional mask = 0)` (mask 0 = first n speakers) has no mask getter: read it
+  from the native layout (`Marshal.StructureToPtr`, Int32 at offset 20; `EndpointLookup.GetChannelMask`). Wave Out
+  (`waveOutOpen` with the class), DirectSound (pinned object) and WASAPI shared all open plain and extensible float
+  (probed). DirectSoundOut reads half its buffer per notification: `Latency` 50 = reads of 50 ms, up to 100 ms queued.
+  `MMDevice.AudioClient.MixFormat` is a `WaveFormatExtensible` (48 kHz, 2 ch, mask 3 on all endpoints here).
+- Silent shared-device harness: `C:\Temp\next-player\output-mixer\round4\harness\SharedHost.cs` (`run <dir> <waveout|
+  directsound|wasapi> <device>`, `showstart <dir> <idA> <idB>`, `keep <dir> <id>`), built like round2's AsioHost (copy
+  `PlayerTests\bin\Debug`, csc x86, reference also WindowsBase; config copied from round2). WASAPI endpoint id =
+  `{0.0.0.00000000}.{<DirectSound GUID>}`: Realtek `30d47451-...`, Jabra `b7b69658-...`. `round4\probe\FormatProbe.cs`
+  lists mix formats and opens each API with silence in both float formats.
+- Audible ASIO4ALL harness: `C:\Temp\next-player\output-mixer\round7\harness\Round7.cs` (`build.ps1` copies
+  `PlayerTests\bin\Debug`, compiles x86). Modes `gen <dir>` (test WAVs), `analyze <wav>`, `item1`..`item6 <out> <wavdir>`
+  (real `NAudioPlayer` -> hosts -> mixer -> `AsioOut`), `probe`, and offline `tonecsv` / `regcsv` / `blockcsv` on the
+  saved recordings. Its `ITestDataWriter` records the mix (after the clamp, before the driver) and then clamps anything
+  above 0.1 (-20 dBFS) as a safety net, with an optional attenuation (`Scale`) after the mixer's clip count. It sets
+  the invariant culture: `TestAudioEnvironmentStorage` and `ParseLinkMapping` parse "0.2" with the current culture.
+- Mimic the window in a host harness: a file opened while `IsShowRunning` is False holds every device until
+  `IsShowRunning` is set (True or False); without that the driver is never released.
+- Measuring recordings: fit a sine at the nominal frequency (least squares; the zero-crossing estimate is biased near
+  Nyquist and its phase drift shows as residual); a seek before `Play` lands exactly on the frame, so align a steady
+  multi-tone section near the seek only (correlation finds wrong lags on periodic signals); keep the 30 ms start blend
+  and the 20 ms stop fade out of fit windows. The first play of a process on ASIO4ALL loses about 0.7 s of a timed play.
+- ASIO4ALL measured (round 7, audible): 44.1 kHz, 512-frame reads; Open -> MediaOpened 0.49 s and Play -> first read
+  0.74 s in a fresh process, 0.19 s + 0.50 s after a reset, 13 ms when the show start opened it 2 s before; released
+  94-334 ms after `IsShowRunning = False`. 48 -> 44.1 kHz: High flat (-0.006 dB at 16 kHz, residual -76 dB), Fast
+  -0.32 dB at 16 kHz, aliases -45 dB, overshoot +0.09 dB.
+- Real player on ASIO without touching the user: `round7\B\run-b.ps1` copies `Output levels.tpl`, swaps the two Wave
+  Out interfaces for `<AudioInterface xsi:type="AsioAudioInterface"><Channels>2</Channels><DriverName>ASIO4ALL
+  v2</DriverName>`, writes the tones at 1/8 (`make-tones.ps1` with the amplitudes replaced), dot-sources `smoke-lib.ps1`
+  and `output-levels.ps1`, sets `$script:Owner`, calls the smoke's `Invoke-OutputPass` and judges at the scaled levels
+  (wraps `Save-Shot` to look for `ClippedOutputsMark`). A `-Copy` player picks the playlist's environment "Default".
+  Settings -> tab "Audio output" -> first "Setup channel" opens `Audio 1`, id `DeviceSampleRateText`.
+- Since stage 2 the level meters read the MIX: two sources on one output give the mix's peak and RMS, not the larger
+  source's (the smoke's S11 judges the mix).
+- `sed -i` on a tracked file strips CRLF (it happened once: restore with `git checkout --` and redo with Edit).
+- VB: a loop variable named `input` binds to `Microsoft.VisualBasic.FileSystem.Input` (BC30516 "no accessible
+  'Input'"): name it `mixInput` / `hostedInput`.
+- ASIO4ALL in practice: sends `DriverResetRequest` sometimes ~0.2 s after a start (handle by reopening, never as a
+  failure); its first buffer callback comes 0.5-0.8 s after `AsioOut.Play` (1.2 s on the first open of a process);
+  it lets a second process open and play while one holds it. `AsioOut` does not tell the current rate: reflection
+  on its private `driver` (`AsioDriverExt`) and `Driver.GetSampleRate()`.
+- Silent real-device check: register an `ITestDataWriter` that copies the mix and zeroes the buffer (the mixer calls
+  it after writing, before the driver converts), sources at -80 dBFS: `C:\Temp\next-player\output-mixer\round2\
+  harness\AsioHost.cs` (`run <dir>` two files through `NAudioPlayer`, `startup` open timing, `probe` second process);
+  build: copy `PlayerTests\bin\Debug\*.dll` + `NextPlayer.exe` to `bin`, csc x86 with references to
+  AudioChannelLibrary, Common, PlayerTests, AudioPlayerLibrary, NAudio.Core, NAudio.Asio, NextPlayer.exe and the
+  netstandard facade; exe config = `<startup>` + the `<runtime>` of `NextPlayer.exe.config`. Lambdas given to
+  `OutputDeviceHosts` get `ex` Nothing for notes.
+- NAudio 2.4 `AsioDriverExt.AsioMessageCallBack` (IL): a driver's query `kAsioSelectorSupported(kAsioResetRequest)`
+  fires `ResetRequestCallback` (= `DriverResetRequest`) and answers 0 = not supported; a real `kAsioResetRequest`
+  fires it and answers 1; `sampleRateDidChange` only stores the rate (no event). So the "reset 0.2 s after a start" is
+  that query, and a driver may change its rate without any event: an ASIO host polls `GetHostFormat` every second.
+  `AsioOut.ShowControlPanel` = `driver.ControlPanel()`, no state check.
+- Device host rules since the follow-ups: inputs leave their own mix (`DeviceInput.Mixer`, `RemoveInput` returns
+  whether this call took it out; `Ended` is raised only by the one that did). A reopen at another format replaces the
+  mixer (old inputs end with "The output device changed to N Hz ..."); `Attach` refuses an input made for another
+  format. Reopen/close while the control panel call is on the host's stack are deferred (a modal panel pumps the host
+  dispatcher: simulate with a `DispatcherFrame` pushed inside `TestFailingOutputInterface.ControlPanelAction`).
+- `OutputLevelMeter.IsClipped` is time-based (`ClipHoldMilliseconds` 1500, `IsClippedAt(Stopwatch timestamp)` for
+  tests); the once-per-show message and `ClippedOutputs` use `ClippedSamples > 0`. The meter keeps the input array of
+  the last clipping read; `GetClipSourceNames` (timer thread) gives the names.
+- `NextPlayer\bin\Debug` locked by the user's own player: build and test in a detached scratch worktree with the
+  working tree's changed files copied in (`git worktree add --detach`, `packages` junction, `MSBuild -t:restore`, then
+  the worktree's own `player.ps1 build` / `test`); check out the repository's HEAD there before each copy (after a
+  commit it is stale); remove the junction (`cmd /c rmdir`) before `git worktree remove`.
+- Voice feedback channel and voice are general user settings (`My.Settings.VoiceControlFeedbackChannel` / `...Voice`,
+  `IsVoiceFeedbackGeneral` False = settings of an older player: `LoadSettings` takes the current environment's values
+  once, `VoiceFeedbackMigration.FindSource`). `EnvironmentConfigurationElement` keeps both attributes (an unknown
+  attribute throws) and gets the general values written into every environment, for an older player.
+  `IsVoiceControlEnabled` stays per environment.
+- Any `Shared` access to `AppConfiguration` in a test runs its static initializer, which fails outside the app
+  (`TypeInitializationException` in `LoadSettings`): test settings through `MySettings` attributes instead.
+- The "Cache size" of the message list = file cache + waveform samples + figures; the file cache is filled only as a
+  side effect (waveform computing, duration measuring, playing). `PlaylistCaches.Clear` empties all of them together
+  on New and on a successful Load.
 
 ## Audio configuration (environments, channels, links)
 
@@ -756,9 +878,13 @@
   `DefaultValue` are not written, so set non-default ones.
 - Link mapping semantics (`SoundPositionUtility.CreatePanningInfo`): a mapping per source channel count; tick k = source
   channel k of such files feeds the output; none ticked = the link is silent for them. `Panning` -1..1 places a point
-  on the line of the ticked channels (-0.5..0.5): -1 only the first, +1 only the last, nearer channels louder; with one
-  ticked channel it plays fully; ignored in 3D (coordinates), the ticks still count. The editor's check box tool tips
-  come from `WpfResources.MappingChannelToolTipConverter` (item + mapping).
+  on the line of the ticked channels (-0.5..0.5): nearer channels louder, -1 / +1 isolate an end only with two ticks
+  (with more the far end is 0, the others share); with one ticked channel it plays fully; ignored in 3D
+  (coordinates), the ticks still count. The editor's check box tool tips come from
+  `WpfResources.MappingChannelToolTipConverter` (item + mapping).
+- The file composes its panning chain whenever any `PlayerActionPanningAutomation` reports (also one no longer in its
+  `Effects`: a stale tick), and again when one leaves `Effects` (setter) or switches its `PositionMode`. A test that
+  drives a real file must put the effect in `file.Effects` too (`PanningEffectFileTest.Attach`).
 - A test that a stereo 3D output has no comb: an impulse on both channels (`TestInputStream(2, "0,0 x 4500; 1,1;
   0,0 x 4500")`), read twice 4410 frames (the first read is the start blend of `TestConfig`), exactly one non-zero
   sample = sum of the channel coefficients (`PositionOutputTest.VolumeProvider_StereoAlikeOnBothChannels_...`).

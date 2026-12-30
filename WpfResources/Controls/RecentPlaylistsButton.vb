@@ -5,7 +5,8 @@ Imports System.Windows.Threading
 
 ''' <summary>
 ''' "Load a playlist": a click opens a flyout below it, as wide as <see cref="FlyoutButton.FlyoutBoundary"/>, with
-''' "From file..." and the recent playlists (<see cref="RecentPlaylistRow"/>s of <see cref="ItemsSource"/>).
+''' "Browse..." (the file dialog) and the recent playlists (<see cref="RecentPlaylistRow"/>s of
+''' <see cref="ItemsSource"/>).
 ''' </summary>
 ''' <remarks>
 ''' Opened for the keyboard (<see cref="FlyoutButton.OpenFlyout"/> with True: a key or a voice command of the window,
@@ -21,7 +22,7 @@ Public Class RecentPlaylistsButton
 #Region " Fields "
 
     ''' <summary>
-    ''' The keyboard cursor: the row (0 is "From file...") and its column; -1 while there is none.
+    ''' The keyboard cursor: the row (0 is "Browse...") and its column; -1 while there is none.
     ''' </summary>
     Private mCursorRow As Integer = -1
 
@@ -120,7 +121,7 @@ Public Class RecentPlaylistsButton
 #Region " API "
 
     ''' <summary>
-    ''' The rows of the flyout in their order: "From file..." first.
+    ''' The rows of the flyout in their order: "Browse..." first.
     ''' </summary>
     Public Function GetRows() As IList(Of RecentPlaylistRow)
         Dim content = FlyoutPopup?.Child

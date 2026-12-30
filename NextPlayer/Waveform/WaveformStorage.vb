@@ -88,16 +88,26 @@ Public Class WaveformStorage
         }
 
         SampleCache.AddOrUpdate(fileName, item, Function(fname, cacheItem) item)
-
-        Dim sz = (
-            From s In SampleCache.Values
-            Let sl = CType(Nothing, ICollection(Of Single))
-            Where s.Samples.TryGetTarget(sl)
-            Select sl
-            ).Sum(Function(s) If(s Is Nothing, 0, s.Count * 4))
-
-        InterfaceMapper.GetImplementation(Of IMessageLog)().LogSampleCacheInfo(sz)
+        InterfaceMapper.GetImplementation(Of IMessageLog)().LogSampleCacheInfo(GetSampleCacheSize())
     End Sub
+
+
+    ''' <summary>
+    ''' The bytes of the samples the cache still holds (the collector may have taken some).
+    ''' </summary>
+    Private Shared Function GetSampleCacheSize() As Integer
+        Dim size = 0
+
+        For Each cached In SampleCache.Values
+            Dim samples As ICollection(Of Single) = Nothing
+
+            If cached.Samples.TryGetTarget(samples) Then
+                size += samples.Count * 4
+            End If
+        Next
+
+        Return size
+    End Function
 
 #End Region
 
@@ -121,14 +131,17 @@ Public Class WaveformStorage
     ''' <remarks>
     ''' Executed in UI thread. If the waveform is not available, starts
     ''' an asynchronous task, which, when finishes, raises GeometryUpdated event
-    ''' in UI thread.
+    ''' in UI thread. A file whose place does not answer has none (<see cref="FileTimestampCheck"/>).
     ''' </remarks>
     ''' <param name="fileName">Filename to read</param>
     ''' <param name="outWidth">Output window width (for optimization)</param>
     Public Shared Function GetGeometry(fileName As String, outWidth As Integer, disp As Dispatcher) As PathFigure
         If String.IsNullOrWhiteSpace(fileName) Then Return Nothing
 
-        Dim timestamp = IO.File.GetLastWriteTime(fileName)
+        Dim fileTime = FileTimestampCheck.Default.GetLastWriteTime(fileName)
+        If Not fileTime.HasValue Then Return Nothing
+
+        Dim timestamp = fileTime.Value
         Dim cacheItem As GeometryStorageItem = Nothing
 
         If Not GeometryCache.GetFigureFromCache(fileName, timestamp, outWidth, cacheItem) Then
@@ -172,6 +185,21 @@ Public Class WaveformStorage
     ''' </summary>
     Public Shared Sub ForceUpdate(filename As String, disp As Dispatcher)
         disp.BeginInvoke(Sub() RaiseEvent GeometryUpdated(filename))
+    End Sub
+
+#End Region
+
+
+#Region " Clear API "
+
+    ''' <summary>
+    ''' Forget the samples and the figures of all files: the next request computes them again from the file.
+    ''' </summary>
+    ''' <remarks>UI thread. A computation already queued or running stores its result afterwards.</remarks>
+    Public Shared Sub ClearCache()
+        SampleCache.Clear()
+        InterfaceMapper.GetImplementation(Of IMessageLog)().LogSampleCacheInfo(0)
+        GeometryCache.Clear()
     End Sub
 
 #End Region

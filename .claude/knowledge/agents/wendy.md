@@ -463,7 +463,8 @@
 - Effect graph points in Black and white: `Outline` disc of `BackgroundBrush` behind the ring when point and graph
   colours are alike (`PointControlTemplate`).
 - Settings, tab "Voice control": template in `VoiceControlLibrary/Skins/VoiceConfiguration.xaml`. "Allow voice control"
-  is per environment (off in every user's settings here); the command list is global and stays enabled. Off-screen
+  is per environment (off in every user's settings here, inside the `EnvironmentSelector`); "Feedback channel" and
+  "Feedback voice" are general settings in the rows above that frame; the command list is global and stays enabled. Off-screen
   render of the tab with a `FakeVoice : IVoiceConfiguration` registered in `$PreLoad` (VoiceConfigBinding captures its
   source while the dictionary is parsed): `C:\Temp\next-player\voice-tab\round1\scripts\render-voice.ps1` (lists every
   text's foreground). Grey text in a settings tab = `DisabledTextBrush` from `MainTextStyle`'s `IsEnabled` trigger.
@@ -522,6 +523,16 @@
   `WrapPanel` (both parts need about 205 DIP: one line at 250, two at the minimum 200); tool tip switched on
   `LevelReader.DeviceSource`; `AutomationProperties.ItemStatus` = `OutputLevelStatus` ("Player -9 dB; device -15 dB",
   `LevelBarBallistics.FormatStatus`). Number ids `OutputLevelText`, `DeviceLevelText`.
+- Clip warning of that bar: DP `IsClipped` (bound to `LevelReader.IsClipped`, live with a 1.5 s hold) shows only
+  `ClipMark` (the user found the frame too heavy): an 8 DIP post in `AttentionBrush` in the outer 21 DIP grid, margin
+  0,-2,0,0 (2 DIP above the box down to the control's bottom), left border 2 DIP of `BackgroundBrush`. `AttentionBrush`
+  is the error colour of every skin (red; white in Black and white, where it equals `PlayIndicatorBrush`): there the
+  height and the gap tell the post from the 4 DIP full-scale hold marks (a 6 DIP post with a 1 DIP gap did not). It
+  covers the top ~2 dB of the scale while clipped. Prototypes of four variants: `C:\Temp\next-player\ui-batch\
+  round1\clip-proto\` (`sheet-bw.png`). Tool tip: clipped `DataTrigger` + one `MultiDataTrigger` per device source,
+  after the source triggers. Tests `LevelBarControlTest` (parses the skin file with a `MainTextStyle` stub). Renders,
+  every skin, clipped and not, pixel compare: `C:\Temp\next-player\output-mixer\round5\scripts\render-clip.ps1 -Bin
+  -Out [-Override loose.xaml] [-NoClipped]`, `make-sheet.ps1` (zoom crops), `realsize-sheet.ps1`.
 - Off-screen render of a whole window that has `x:Class`: parse the window's XAML from source with `x:Class`, `Icon`
   and the `RelativeSource AncestorType=Window` data contexts removed, take its `Content` out of the (never shown)
   window into a copy of the frame and give it a fake data context (C# class with the window's and the model's
@@ -550,8 +561,11 @@
 - Number row of a settings tab or editor: Grid `*` / Auto / Auto, label `LabelForTextBoxStyle` + `TextWrapping="Wrap"`,
   field `VerticalAlignment="Center"` with `AutomationProperties.Name` "... in milliseconds", unit
   `<ContentControl Style="{DynamicResource NumberUnitStyle}" Content="ms"/>` (`Skins/NumericUpDown.xaml`: a hidden "min"
-  sizes the cell, so every field ends at content width - 25.3 DIP on every tab; a shared size group cannot span tabs:
-  the TabControl keeps only the selected tab's content in the tree). Off-screen `IsVisible` is always False: filter by
+  sizes the cell, so every field ends at content width - 25.3 DIP on every tab). Within a tab the rows share their
+  value and unit columns (`Grid.IsSharedSizeScope` on the tab's `StackPanel`, groups `PlaylistValue` / `PlaylistUnit`,
+  `AudioValue` / `AudioUnit`), so fields of different widths and combos line up on both edges; a unit-less row keeps
+  an empty `NumberUnitStyle` cell. A shared size group cannot span tabs: the TabControl keeps only the selected tab's
+  content in the tree. Off-screen `IsVisible` is always False: filter by
   `Visibility`. Render of every tab (TabControl cut from the window XAML, channel tables as placeholders, fake voice
   configuration, skin editor by template), plus the channel / link editor's Delay rows, with rows, gaps, fields, units
   and scroll extents: `C:\Temp\next-player\position-editor-fields\round8\scripts\render-tabs.ps1` (`-Override` a loose
@@ -758,3 +772,78 @@
   `NextPlayer.sln` above the test folder (70 fail from `C:\Temp`). Delete the copy afterwards.
 - An empty `packages` folder (seen 2026-12-29) fails the build with "missing NuGet packages": restore with
   `MSBuild NextPlayer.sln -t:restore -p:RestorePackagesConfig=true`.
+- Building beside the user's player: a scratch worktree (`git worktree add --detach`, a junction `packages` -> the
+  repo's, restore once), the changed and new files mirrored into it after `checkout -f` of HEAD, then its own
+  `player.ps1 build` / `test` (scratchpad `wt-ui.ps1`, from Claus's `wt-run.ps1`). Removing it: `rmdir` the junction
+  FIRST (`git worktree remove --force` through a junction empties the real `packages`), then the worktree; check 99
+  folders in `C:\Dev\next-player\packages`.
+- Splitting one file's changes over several commits: build the staged version (blobs are LF, `core.autocrlf` true;
+  keep the BOM, no final newline in the `.vbproj`s), `git hash-object -w --no-filters`, `git update-index --cacheinfo
+  100644,<hash>,<path>`. Pass array parameters to such a script in process (`& $script -Without @(...)`): `pwsh -File`
+  hands `'a','b'` over as one string.
+
+## Add bar, load button, main window parts
+
+- The add bar is one `AddFlyoutButton` `AddItemButton` ("Add playlist item", `AddItemButtonImage` plus drawn with
+  `RoundButtonImageRoundPen`; template an `Ellipse` with stroke 2 and a centred 16 DIP image, 36 x 36 like the
+  `RoundImageButtonStyle` neighbours). Its flyout: six `AddFlyoutRow`s in one `StackPanel`, groups separated by
+  `Border`s in `AddFlyoutSeparatorStyle` (1 DIP `FrameBrush`); `GetRows` returns only rows, so the cursor skips them.
+- "Load a playlist" (`RecentPlaylistsButton`) is square again (no arrow, no `Width` setter: `SquareImageButtonStyle`
+  binds the width to the height); its first row is "Browse..." (`LoadFromFileItem`).
+- Playlist clock row: a star / Auto / star grid keeps the clock centred whatever the side columns hold;
+  `ClippedOutputsMark` sits right in column 2 (hidden by a style trigger on `Tag` Nothing / `Tag.Count` 0; `Tag` is
+  the `ConfigBinding` of `OutputHosts.ClippedOutputs`). At the right pane's minimum (375) the side column has ~95 DIP:
+  the text wraps (`TextWrapping` + `CharacterEllipsis`, `MaxHeight` bound to the clock's `ActualHeight`, so the row
+  never grows) and the short text joins number and description by a no-break space.
+- Renders (Windows PowerShell -STA, `-Bin` a copy of the build output): `C:\Temp\next-player\ui-batch\scripts\`
+  `render-main-parts.ps1` (cuts named parts out of `PlayerWindow.xaml`: tool bar, add bar and its flyout, the
+  recent flyout, the clock row with 0/1/3/5 clipped outputs at 375 and 600; prints positions: the clock must not
+  move), `render-link-window.ps1` (compiled `ChannelLinkEditorWindow`, its `Content` moved into a border whose
+  `DataContext` is the window), `render-file-format.ps1`, `render-balance-ends.ps1` (thumb halves and dots per
+  value; render wide enough for Width + margins, else the render itself clips the ends).
+- Balance thumb: `PositionedRangeBase.IndicatorInset` (BalanceControl: `ThumbHalfWidth` 3) keeps the thumb's centre
+  3 DIP inside both ends; `GetIndicatorWidth` / `GetRelativePosition` map value and pointer, `GetMarkOffsets(..., inset)`
+  puts the channel dots under the thumb centres.
+- Link window: `LogicalChannel` / `PhysicalChannel` DPs come from `ShowLinkEditorCommandArgs` (the cell finds the
+  logical channel through its `ChannelEditorControlBase.LogicalChannels`); text by `ChannelTextConverter.Format`.
+  Link cell tool tip: `ChannelLinkToolTipConverter` over the cell's `DataContext` (logical channel), the cells list's
+  `DataContext` (physical channel: the cells stand in the physical rows), its `Link` and its `IsMouseOver` (refresh on
+  every hover).
+
+
+## Channel tables (Settings, Audio output / Text output)
+
+- Layout: logical rows on top, the physical table in the `EnvironmentSelector` frame; every row grid has column 0
+  `SharedSizeGroup="LinkLanes" Tag="Links"`: in a physical row it holds the cells (`LinkCellListStyle`, one per logical
+  channel, square to the row), in the logical rows and the logical header it is empty, in the physical header a bare
+  `Border` (the lane area). `ChannelLinkLanes` (laid over the template, not hit-testable) draws one lane per logical
+  row over that `Border`: lane k at left + (k + 0.5) * width / n, which matches the cells because both get the grid's
+  2 DIP padding margin. "+" of each table stands in the header's number column.
+- Hiding columns: `CustomizableGrid.HiddenColumnTags` (inherited attached, set on the editor from `ShowLinks` /
+  `ShowDevices`): a tagged column gets Min/MaxWidth 0 and no shared size group, its cells `Visibility.Hidden`
+  (`SetCurrentValue`). Hidden, not Collapsed: Grid still measures cells of Auto columns with infinite width, so their
+  `DesiredSize` gives the width the column would need (tested in `ChannelViewRulesTest`).
+- Fit rule (`ChannelViewRules`, `ChannelTableWidths`; the editor's `LayoutUpdated` while loaded): required = Auto
+  columns' widest `DesiredSize` + star columns' `MinWidth` (grid measured equal to the sum in renders). Available:
+  NOT the grid's or the editor's `ActualWidth` (an element too wide for its slot is arranged at its unclipped desired
+  width) but the ancestor `ScrollViewer.ViewportWidth` minus the header's left offset in `PART_ScrollContentPresenter`
+  and the right margins / border paddings up the tree; without a scroll viewer `LayoutInformation.GetLayoutSlot`.
+  `SetCurrentValue` keeps the `SettingBinding`s (`AudioOutputShowLinks` / `AudioOutputShowDevices`) and writes them.
+- A `ToggleButton` driven by UI Automation (`TogglePattern.Toggle`, the smoke scripts) only runs `OnToggle`: no
+  click, no `Command`. A OneWay `IsChecked` plus a command breaks there (the switch shows pressed, the property stays).
+  Bind `IsChecked` TwoWay to the state and put the rule in the property's change callback; a TwoWay source update
+  keeps the source's own setting binding. Off-screen the same path: invoke the non-public `OnToggle` by reflection
+  (tests `ChannelEditor_AutomationToggle_*`, `TestChannelEditor`).
+- A `ContentPresenter`'s own `DataContext` is its `Content`: bindings on the presenter itself (`ContentTemplate`,
+  `Content`) need `RelativeSource TemplatedParent` (the header rendered "(Collection)" without it).
+- Off-screen with Loaded / LayoutUpdated: host the element in a never-shown `HwndSource` (`WindowStyle` WS_POPUP,
+  `SizeToContent = WidthAndHeight` - the parameters' Width is in device pixels, a root wider than the window is clipped
+  in the render) and pump `Dispatcher.Invoke(..., ApplicationIdle)`; `IsLoaded` and `IsVisible` are then true.
+  Script: `C:\Temp\next-player\channel-link-matrix\round5\scripts\render-editor.ps1 -Bin <copy> -Out <dir> [-Probe]`
+  (real data: `InterfaceMapper.SetType` for `IAudioOutputInterface` / `ITextOutputInterface` first, links via
+  `Links.CreateNewLink` + `PrepareLinks`; `-Probe` hosts it in a ScrollViewer and dumps column widths). PowerShell:
+  shared members only through the type (`[AudioPhysicalChannel]::AudioInterfaceTypeList`), and `$logical` /
+  `$Logical` are one variable.
+- Stand-in of an empty physical description: a not hit-testable grid behind the `TextBox` (transparent background),
+  `PlaceholderTextStyle` (skin entry "Placeholder text"), shown by a `MultiDataTrigger` on the box's `Text` = "" and
+  not `IsKeyboardFocused`, hidden while `AudioInterface.DeviceDisplayName` is Nothing.

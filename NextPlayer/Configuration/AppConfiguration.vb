@@ -345,7 +345,7 @@ Public Class AppConfiguration
 
 
     <SaveOnChange>
-    <Category("Common Properties"), Description("Whether a silent stream keeps the used shared output devices running while a playlist is open")>
+    <Category("Common Properties"), Description("Whether the shared output devices of the environment stay open between shows, playing silence")>
     Public Property KeepOutputsAwake As Boolean
         Get
             Return CBool(GetValue(KeepOutputsAwakeProperty))
@@ -361,6 +361,83 @@ Public Class AppConfiguration
         OutputWarmUp.KeepOutputsAwake = CBool(args.NewValue)
         this.SaveIfNeeded(Function() this.KeepOutputsAwake)
     End Sub
+
+#End Region
+
+
+#Region " ResamplingQuality dependency property "
+
+    Public Shared ReadOnly ResamplingQualityProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(ResamplingQuality), GetType(ResamplingQualities), GetType(AppConfiguration),
+        New PropertyMetadata(ResamplingQualities.High, AddressOf ResamplingQualityChanged))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("How sounds whose sample rate differs from their output device's are converted")>
+    Public Property ResamplingQuality As ResamplingQualities
+        Get
+            Return CType(GetValue(ResamplingQualityProperty), ResamplingQualities)
+        End Get
+        Set(value As ResamplingQualities)
+            SetValue(ResamplingQualityProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub ResamplingQualityChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        OutputDeviceHosts.ResamplingQuality = CType(args.NewValue, ResamplingQualities)
+        this.SaveIfNeeded(Function() this.ResamplingQuality)
+    End Sub
+
+#End Region
+
+
+#Region " ShowStartWaitMilliseconds dependency property "
+
+    Public Shared ReadOnly ShowStartWaitMillisecondsProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(ShowStartWaitMilliseconds), GetType(Integer), GetType(AppConfiguration),
+        New PropertyMetadata(OutputDeviceHosts.DefaultShowStartWaitMilliseconds, AddressOf ShowStartWaitMillisecondsChanged))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("The longest the first sound of a show waits for the other output devices to open [ms]; 0: only for its own")>
+    Public Property ShowStartWaitMilliseconds As Integer
+        Get
+            Return CInt(GetValue(ShowStartWaitMillisecondsProperty))
+        End Get
+        Set(value As Integer)
+            SetValue(ShowStartWaitMillisecondsProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub ShowStartWaitMillisecondsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        OutputDeviceHosts.ShowStartWait = CInt(args.NewValue)
+        this.SaveIfNeeded(Function() this.ShowStartWaitMilliseconds)
+    End Sub
+
+#End Region
+
+
+#Region " Output device properties "
+
+    ''' <summary>
+    ''' The choices of <see cref="ResamplingQuality"/>.
+    ''' </summary>
+    Public ReadOnly Property ResamplingQualityList As IEnumerable(Of ResamplingQualities) =
+        {ResamplingQualities.High, ResamplingQualities.Fast}
+
+
+    ''' <summary>
+    ''' The device hosts of the application, for the settings to show whether a sound is resampled now.
+    ''' </summary>
+    Public ReadOnly Property OutputHosts As IOutputDeviceHosts
+        Get
+            Return InterfaceMapper.GetImplementation(Of IOutputDeviceHosts)(True)
+        End Get
+    End Property
 
 #End Region
 
@@ -531,7 +608,7 @@ Public Class AppConfiguration
 
 
     <SaveOnChange>
-    <Category("Common Properties"), Description("Which audio channel to use for voice feedback")>
+    <Category("Common Properties"), Description("Which audio channel to use for voice feedback; general, not per environment")>
     Public Property VoiceControlFeedbackChannel As Integer Implements IVoiceConfiguration.VoiceControlFeedbackChannel
         Get
             Return CInt(GetValue(VoiceControlFeedbackChannelProperty))
@@ -544,7 +621,7 @@ Public Class AppConfiguration
 
     Private Shared Sub VoiceControlFeedbackChannelChangedHandler(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
         Dim this = DirectCast(obj, AppConfiguration)
-        this.mCurrentEnvironment.VoiceControlFeedbackChannel = CInt(args.NewValue)
+        this.SaveIfNeeded(Function() this.VoiceControlFeedbackChannel)
     End Sub
 
 #End Region
@@ -558,7 +635,7 @@ Public Class AppConfiguration
 
 
     <SaveOnChange>
-    <Category("Common Properties"), Description("Which pre-installed voice to use for voice feedback")>
+    <Category("Common Properties"), Description("Which pre-installed voice to use for voice feedback; general, not per environment")>
     Public Property VoiceControlFeedbackVoice As String Implements IVoiceConfiguration.VoiceControlFeedbackVoice
         Get
             Return CStr(GetValue(VoiceControlFeedbackVoiceProperty))
@@ -571,7 +648,12 @@ Public Class AppConfiguration
 
     Private Shared Sub VoiceControlFeedbackVoiceChangedHandler(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
         Dim this = DirectCast(obj, AppConfiguration)
-        this.mCurrentEnvironment.VoiceControlFeedbackVoice = CStr(args.NewValue)
+
+        If Not this.mLoading Then
+            InterfaceMapper.GetImplementation(Of ISpeechSynthesizer)(True)?.Setup()
+        End If
+
+        this.SaveIfNeeded(Function() this.VoiceControlFeedbackVoice)
     End Sub
 
 #End Region
@@ -839,8 +921,6 @@ Public Class AppConfiguration
         SetUpAudioLib()
         SetUpTextLib()
         this.IsVoiceControlEnabled = appSett.IsVoiceControlEnabled
-        this.VoiceControlFeedbackChannel = appSett.VoiceControlFeedbackChannel
-        this.VoiceControlFeedbackVoice = appSett.VoiceControlFeedbackVoice
         InterfaceMapper.SetInstance(Of IVoiceConfiguration)(this)
     End Sub
 
@@ -852,13 +932,6 @@ Public Class AppConfiguration
         Select Case args.PropertyName
             Case NameOf(AppEnvironmentConfiguration.IsVoiceControlEnabled)
                 IsVoiceControlEnabled = mCurrentEnvironment.IsVoiceControlEnabled
-
-            Case NameOf(AppEnvironmentConfiguration.VoiceControlFeedbackChannel)
-                VoiceControlFeedbackChannel = mCurrentEnvironment.VoiceControlFeedbackChannel
-
-            Case NameOf(AppEnvironmentConfiguration.VoiceControlFeedbackVoice)
-                VoiceControlFeedbackVoice = mCurrentEnvironment.VoiceControlFeedbackVoice
-                InterfaceMapper.GetImplementation(Of ISpeechSynthesizer)().Setup()
         End Select
 
         Dim ownedArgs = TryCast(args, OwnedPropertyChangedEventArgs)
@@ -925,6 +998,8 @@ Public Class AppConfiguration
             VolumeBlendMilliseconds = .VolumeBlendMilliseconds
             StopFadeMilliseconds = .StopFadeMilliseconds
             KeepOutputsAwake = .KeepOutputsAwake
+            ResamplingQuality = .ResamplingQuality
+            ShowStartWaitMilliseconds = .ShowStartWaitMilliseconds
             RecentPlaylistCount = .RecentPlaylistCount
 
             VoiceCommands.CopyFrom(.VoiceCommands)
@@ -941,8 +1016,6 @@ Public Class AppConfiguration
                 .IsEditEnabled = envConfig.IsEditEnabled,
                 .IsPositionChangeEnabled = envConfig.IsPositionChangeEnabled,
                 .IsVoiceControlEnabled = envConfig.IsVoiceControlEnabled,
-                .VoiceControlFeedbackChannel = envConfig.VoiceControlFeedbackChannel,
-                .VoiceControlFeedbackVoice = envConfig.VoiceControlFeedbackVoice,
                 .PlayerWindowPosition = envConfig.PlayerWindowPosition,
                 .MainWindowSplit = envConfig.MainWindowSplit,
                 .StatusWindowSplit = envConfig.StatusWindowSplit
@@ -959,6 +1032,18 @@ Public Class AppConfiguration
 
         ' Set the current configuration. Many things are updated in this setter.
         EnvironmentName = My.Settings.EnvironmentName
+
+        ' The voice feedback is general; settings of an older player kept it per environment: the current one's is taken
+        If My.Settings.IsVoiceFeedbackGeneral Then
+            VoiceControlFeedbackChannel = My.Settings.VoiceControlFeedbackChannel
+            VoiceControlFeedbackVoice = My.Settings.VoiceControlFeedbackVoice
+        Else
+            Dim source = VoiceFeedbackMigration.FindSource(
+                envList.Cast(Of EnvironmentConfigurationElement)(), My.Settings.EnvironmentName)
+            VoiceControlFeedbackChannel = If(source?.VoiceControlFeedbackChannel, 0)
+            VoiceControlFeedbackVoice = source?.VoiceControlFeedbackVoice
+            My.Settings.IsVoiceFeedbackGeneral = True
+        End If
 
         mLoading = False
     End Sub
@@ -984,6 +1069,11 @@ Public Class AppConfiguration
             .VolumeBlendMilliseconds = VolumeBlendMilliseconds
             .StopFadeMilliseconds = StopFadeMilliseconds
             .KeepOutputsAwake = KeepOutputsAwake
+            .ResamplingQuality = ResamplingQuality
+            .ShowStartWaitMilliseconds = ShowStartWaitMilliseconds
+            .VoiceControlFeedbackChannel = VoiceControlFeedbackChannel
+            .VoiceControlFeedbackVoice = VoiceControlFeedbackVoice
+            .IsVoiceFeedbackGeneral = True
             .RecentPlaylistCount = RecentPlaylistCount
             .VoiceCommands = VoiceCommands
         End With
@@ -993,14 +1083,15 @@ Public Class AppConfiguration
         Dim envList = envSection.Environments
         envList.Clear()
 
+        ' The voice feedback is general; it is written into every environment for an older player
         For Each envSett In EnvironmentSettingsList
             Dim envConfig As New EnvironmentConfigurationElement With {
                 .Name = envSett.Name,
                 .IsEditEnabled = envSett.IsEditEnabled,
                 .IsPositionChangeEnabled = envSett.IsPositionChangeEnabled,
                 .IsVoiceControlEnabled = envSett.IsVoiceControlEnabled,
-                .VoiceControlFeedbackChannel = envSett.VoiceControlFeedbackChannel,
-                .VoiceControlFeedbackVoice = envSett.VoiceControlFeedbackVoice,
+                .VoiceControlFeedbackChannel = VoiceControlFeedbackChannel,
+                .VoiceControlFeedbackVoice = VoiceControlFeedbackVoice,
                 .PlayerWindowPosition = envSett.PlayerWindowPosition,
                 .MainWindowSplit = envSett.MainWindowSplit,
                 .StatusWindowSplit = envSett.StatusWindowSplit

@@ -36,6 +36,8 @@ Public Class AddFlyoutTest
     <DataRow(Key.Down, 2, 0, 1, 2, "1", 1, 0)>
     <DataRow(Key.A, 3, 1, 2, 2, "", 1, 2)>
     <DataRow(Key.Down, 0, 0, 0, 2, "", 0, 0)>
+    <DataRow(Key.Up, 6, 0, 0, 2, "", 5, 0)>
+    <DataRow(Key.Down, 6, 5, 2, 2, "", 0, 2)>
     Public Sub MoveCursor_Key_Ok(key As Key, rowCount As Integer, row As Integer, column As Integer,
                                  defaultColumn As Integer, disabled As String,
                                  expectedRow As Integer, expectedColumn As Integer)
@@ -151,6 +153,35 @@ Public Class AddFlyoutTest
 
                 Assert.AreEqual(1, rows.Count)
                 Assert.AreSame(row, rows(0))
+            End Sub)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub AddFlyoutButton_GetRowsWithSeparators_Ok()
+        RunOnSta(
+            Sub()
+                Dim row1 As New AddFlyoutRow()
+                Dim row2 As New AddFlyoutRow()
+                Dim row3 As New AddFlyoutRow()
+                Dim row4 As New AddFlyoutRow()
+                Dim panel As New StackPanel()
+
+                panel.Children.Add(row1)
+                panel.Children.Add(New Border())
+                panel.Children.Add(row2)
+                panel.Children.Add(row3)
+                panel.Children.Add(New Border())
+                panel.Children.Add(row4)
+
+                Dim btn As New AddFlyoutButton() With {.FlyoutContent = panel}
+                Dim rows = btn.GetRows()
+
+                Assert.AreEqual(4, rows.Count)
+                Assert.AreSame(row1, rows(0))
+                Assert.AreSame(row2, rows(1))
+                Assert.AreSame(row3, rows(2))
+                Assert.AreSame(row4, rows(3))
             End Sub)
     End Sub
 

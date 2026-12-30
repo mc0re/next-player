@@ -1,5 +1,6 @@
 ﻿Imports System.ComponentModel
 Imports System.Diagnostics.CodeAnalysis
+Imports System.Threading
 Imports System.Xml.Serialization
 Imports Common
 
@@ -9,23 +10,6 @@ Imports Common
 Public Class AudioChannelLink
     Inherits ChannelLink
     Implements IVolumeController
-
-#Region " Fields "
-
-    ''' <summary>
-    ''' Link index (0..), the index of this link in the logical channel.
-    ''' </summary>
-    Private ReadOnly mLinkIndex As Integer
-
-
-    ''' <summary>
-    ''' The number of links assigned to the logical channel.
-    ''' </summary>
-    ''' <remarks>The default value is needed to make sure all links are created</remarks>
-    Private ReadOnly mLinkCount As Integer
-
-#End Region
-
 
 #Region " Volume notifying property "
 
@@ -141,6 +125,14 @@ Public Class AudioChannelLink
     Private WithEvents mMappingCollection As New BindingList(Of AudioChannelLinkMapping)(mMappingBacking)
 
 
+    ''' <summary>
+    ''' The mappings after the last change: the player thread reads this copy, the list may change on the UI thread
+    ''' meanwhile.
+    ''' </summary>
+    <NonSerialized>
+    Private mMappingSnapshot As AudioChannelLinkMapping() = {}
+
+
     Public Property MappingCollection As BindingList(Of AudioChannelLinkMapping)
         Get
             Return mMappingCollection
@@ -151,8 +143,12 @@ Public Class AudioChannelLink
     End Property
 
 
+    ''' <remarks>A change ends with a reset (after the sort), which takes the snapshot.</remarks>
     Private Sub ConnectionCollectionChangedHandler(sender As Object, e As ListChangedEventArgs) Handles mMappingCollection.ListChanged
-        If e.ListChangedType = ListChangedType.Reset Then Return
+        If e.ListChangedType = ListChangedType.Reset Then
+            Volatile.Write(mMappingSnapshot, MappingCollection.ToArray())
+            Return
+        End If
 
         MappingCollection.RaiseListChangedEvents = False
 
@@ -167,6 +163,21 @@ Public Class AudioChannelLink
 #End Region
 
 
+#Region " Properties "
+
+    ''' <summary>
+    ''' The panning (-1..1) of the mappings the link creates; not saved.
+    ''' </summary>
+    ''' <remarks>
+    ''' The environment gives a new link its output's place (<see cref="AudioEnvironmentStorage.PrepareLinks"/>) before
+    ''' the link creates its first mappings.
+    ''' </remarks>
+    <XmlIgnore>
+    Public Property DefaultPanning As Single
+
+#End Region
+
+
 #Region " Init and clean-up "
 
     ''' <summary>
@@ -174,20 +185,6 @@ Public Class AudioChannelLink
     ''' </summary>
     Public Sub New()
         ' Do nothing
-    End Sub
-
-
-    ''' <summary>
-    ''' Initializing constructor.
-    ''' Make sure mono and stereo mappings are created.
-    ''' </summary>
-    ''' <param name="linkIdx">
-    ''' Link index (0..), the index of the current link in the logical channel
-    ''' </param>
-    ''' <param name="linkCount">The number of links to initialize</param>
-    Public Sub New(linkIdx As Integer, linkCount As Integer)
-        mLinkIndex = linkIdx
-        mLinkCount = linkCount
     End Sub
 
 #End Region
@@ -233,8 +230,7 @@ Public Class AudioChannelLink
     ''' so only the UI thread may change it.
     ''' </remarks>
     Public Function GetMappingOrDefault(chCount As Integer) As AudioChannelLinkMapping
-        ' A copy: the list may change on the UI thread meanwhile
-        Dim mappings = MappingCollection.ToArray()
+        Dim mappings = Volatile.Read(mMappingSnapshot)
         Dim res = mappings.FirstOrDefault(Function(m) m.NofChannels = chCount)
 
         Return If(res, CreateMapping(chCount, mappings))
@@ -258,6 +254,8 @@ Public Class AudioChannelLink
             copy.mMappingBacking.Add(CType(m.Clone(), AudioChannelLinkMapping))
         Next
 
+        copy.mMappingSnapshot = copy.mMappingBacking.ToArray()
+
         Return copy
     End Function
 
@@ -271,10 +269,11 @@ Public Class AudioChannelLink
     ''' </summary>
     ''' <remarks>
     ''' Its panning is the one of the mono mapping, which keeps the link's default (its panning cannot be edited), so a
-    ''' link loaded from a file gets the mappings it had before the save; the first mono mapping takes the default.
+    ''' link loaded from a file gets the mappings it had before the save; the first mono mapping takes
+    ''' <see cref="DefaultPanning"/>.
     ''' </remarks>
     Private Function CreateMapping(chCount As Integer, mappings As IEnumerable(Of AudioChannelLinkMapping)) As AudioChannelLinkMapping
-        Dim res As New AudioChannelLinkMapping(chCount, mLinkIndex, mLinkCount)
+        Dim res As New AudioChannelLinkMapping(chCount, DefaultPanning)
         Dim mono = mappings.FirstOrDefault(Function(m) m.NofChannels = 1)
 
         If mono IsNot Nothing Then

@@ -1,8 +1,7 @@
-# Crash in MMDevAPI when a playlist holds a WASAPI environment
+Status: DONE 2026-12-23, the MMDevAPI crash found, proven and fixed; loaded channels keep their output settings. The
+checks with real devices (Verification) are in `Backlog.md`.
 
-Status: FIXED 2026-12-23 (branch `feature/wasapi-crash`). Crash cause found and proven, fixed; loaded channels keep
-their output settings. 589 unit tests pass, S7 + S8 pass 6 of 6, the whole smoke suite passes with the full example
-(`round4\full2`, no crash event). Not verified: see Verification.
+# Crash in MMDevAPI when a playlist holds a WASAPI environment
 
 
 ## Goal

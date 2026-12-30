@@ -187,7 +187,10 @@ $Scenarios.S1 = @{ Title = 'Start and load the example playlist'; Body = {
         Assert-True ((Get-TriggerCount) -eq 0) "status bar: Triggers: 0 (found $(Get-TriggerCount))"
         $msgs = Get-MessageList
         Assert-True ($msgs[0] -like '--- Loading *All features example.tpl') "message list starts with '--- Loading ...' (found '$($msgs[0])')"
-        $bad = @($msgs | Where-Object { $_ -match $ErrorPattern })
+        # The example's 'Default' environment has logical channels without an output; the player warns about each.
+        $unlinked = @($msgs | Where-Object { $_ -match 'is linked to no output' })
+        $script:Info += "channels without an output: $($unlinked.Count)"
+        $bad = @($msgs | Where-Object { $_ -match $ErrorPattern -and $_ -notmatch 'is linked to no output' })
         Assert-True ($bad.Count -eq 0) "no error in the message list ($($bad -join ' / '))"
         $script:Info += "messages: $($msgs -join ' / ')"
         Save-Shot "$Out\S1-loaded.png"
@@ -204,6 +207,18 @@ $Scenarios.S2 = @{ Title = 'Settings dialog: audio channels and output devices';
         Assert-True (@($checks -like 'Use NAudio*').Count -eq 0) "no 'Use NAudio' check box: the output always goes through NAudio (check boxes: $($checks -join ', '))"
         Select-UiItem -Name 'Audio output' -Window 'Settings'
         Start-Sleep -Milliseconds 800
+        # At the default width the links are shown and the device columns hidden: switch to the devices.
+        $switch = Find-One -Id 'ShowDevicesSwitch' -Window 'Settings'
+        $toggle = $switch.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+        $linksToggle = (Find-One -Id 'ShowLinksSwitch' -Window 'Settings').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+        $script:Info += "switches at opening: links $($linksToggle.Current.ToggleState), devices $($toggle.Current.ToggleState)"
+        Save-Shot "$Out\S2-settings-audio-opening.png" -Window 'Settings'
+        if ($toggle.Current.ToggleState -ne 'On') {
+            $toggle.Toggle(); Start-Sleep -Milliseconds 500
+            # Without room for both the links give way: a switch is pressed exactly when its part is shown
+            $script:Info += "switches after 'Show devices': links $($linksToggle.Current.ToggleState), devices $($toggle.Current.ToggleState)"
+        }
+        Assert-True ($toggle.Current.ToggleState -eq 'On') "'Show devices' is on"
         $combos = @(Get-ComboInfo -Window 'Settings')
         $env = @($combos | Where-Object { $_.Id -eq 'Dropdown' })
         Assert-True ($env.Count -eq 1 -and $env[0].Selected -eq 'Default') "environment selector shows 'Default' (found '$($env.Selected)')"

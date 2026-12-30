@@ -148,7 +148,8 @@ Public Class AudioChannelEditorWindow
 		OutputLevel.Update(reader.PlayerPeak, elapsed)
 		DeviceOutputLevel.Update(reader.DevicePeak, elapsed)
 		SetValue(OutputLevelStatusPropertyKey,
-			LevelBarBallistics.FormatStatus(OutputLevel.ReadOut, DeviceOutputLevel.ReadOut, reader.HasDeviceLevel))
+			LevelBarBallistics.FormatStatus(OutputLevel.ReadOut, DeviceOutputLevel.ReadOut, reader.HasDeviceLevel,
+				reader.IsClipped))
 	End Sub
 
 #End Region

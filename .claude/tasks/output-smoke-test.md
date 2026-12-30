@@ -1,4 +1,6 @@
-Status: 2026-12-27 - the level measurement and its log (Claus), `player.ps1 start -Copy -Levels`, the playlist of tones and the scenarios S9 to S16 (Vibeke, scripted by Steve) are built; S17 to S20 (stereo file, item volume and balance, 3D positions, pause and resume; Steve) added on a second playlist; S21 to S30 (fixed to channels, stereo in 3D, a paused cross-fade, a main start ending a pause, a paused volume effect, four outputs with output volume and delay, sources outside the room, one output; Steve) on the second and two more playlists. Next: the level meter in the "Physical channel" editor (Anna, Wendy).
+Status: DONE 2026-12-27, the level measurement and its log, `player.ps1 start -Copy -Levels` and the output level
+scenarios S9 to S30 on four playlists. The level meter of the "Physical channel" window is built (level bar with
+peak hold and clip post); the open question on a loopback capture is in `Backlog.md`.
 
 # Smoke test on the real output
 

@@ -49,12 +49,14 @@ Public Class PlayerActionPanningAutomation
         Set(value As PositionAutomationModes)
             If mPositionMode = value Then Return
 
-            If IsPlaying Then
-                ' The targets of the old mode go back to their own position
-                ApplyToTargets(EffectOperationTypes.Bypass)
-            End If
-
+            Dim leftTargets = If(IsPlaying, GetMovedTargets(), New List(Of ISoundProducer)())
             mPositionMode = value
+
+            ' The targets of the old mode go back to their own position, or to what their other effects make of it
+            For Each target In leftTargets
+                target.SetEffectivePosition(Me, Nothing)
+            Next
+
             UpdateCurveValues()
             RaisePropertyChanged(Function() PositionMode)
             RaisePropertyChanged(Function() HasUnaffectedTargets)
@@ -289,9 +291,7 @@ Public Class PlayerActionPanningAutomation
     ''' may pass -1..1 and come back; in 2D the file limits the balance it hands to its output.
     ''' </remarks>
     Private Sub ApplyToTargets(op As EffectOperationTypes)
-        Dim targets = TargetList.Where(Function(t) t.IsPlaying AndAlso IsMovable(t)).ToList()
-
-        For Each target In targets
+        For Each target In GetMovedTargets()
             Select Case op
                 Case EffectOperationTypes.Assign
                     target.SetEffectivePosition(Me, Combine(target.OwnPosition, False))
@@ -365,6 +365,14 @@ Public Class PlayerActionPanningAutomation
             CombineAxis(basePosition.X, mCurveX, isOffset),
             CombineAxis(basePosition.Y, mCurveY, isOffset),
             CombineAxis(basePosition.Z, mCurveZ, isOffset))
+    End Function
+
+
+    ''' <summary>
+    ''' The playing targets of the effect's mode.
+    ''' </summary>
+    Private Function GetMovedTargets() As List(Of ISoundProducer)
+        Return TargetList.Where(Function(t) t.IsPlaying AndAlso IsMovable(t)).ToList()
     End Function
 
 

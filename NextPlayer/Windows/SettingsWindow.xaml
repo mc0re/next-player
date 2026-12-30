@@ -20,6 +20,7 @@
 
 	<Window.Resources>
 		<common:StringFormatConverter x:Key="StringFormatConverter"/>
+		<BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
 
         <RoutedUICommand x:Key="ShowLinkEditorCommand" Text="Show link editor window"/>
     </Window.Resources>
@@ -45,7 +46,7 @@
         <TabControl Style="{DynamicResource TabControlStyle}">
             <TabItem Style="{DynamicResource TabItemStyle}" Header="Playlist settings">
                 <ScrollViewer Style="{DynamicResource ScrollViewerAutoStyle}">
-                    <StackPanel>
+                    <StackPanel Grid.IsSharedSizeScope="True">
                         <DockPanel Style="{DynamicResource SettingRowStyle}">
                             <TextBlock Style="{DynamicResource ItemHeaderStyle}" VerticalAlignment="Center"
 									Text="Presentation file:"/>
@@ -75,8 +76,8 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="PlaylistValue"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="PlaylistUnit"/>
                             </Grid.ColumnDefinitions>
 
                             <CheckBox x:Name="RefreshSlideCheckBox" Style="{DynamicResource CheckBoxWithTextStyle}"
@@ -107,8 +108,8 @@
 							  ToolTip="How many recent playlists are kept in the list of &quot;Load a playlist&quot;; pinned ones are not counted">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="PlaylistValue"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="PlaylistUnit"/>
                             </Grid.ColumnDefinitions>
 
                             <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"
@@ -140,13 +141,13 @@
 
             <TabItem Style="{DynamicResource TabItemStyle}" Header="Audio output">
                 <ScrollViewer Style="{DynamicResource ScrollViewerAutoStyle}">
-                    <StackPanel>
+                    <StackPanel Grid.IsSharedSizeScope="True">
                         <Grid Style="{DynamicResource SettingRowStyle}"
 							  ToolTip="A start and a manual change of volume, panning or mute come in gradually over this time; 0: at once. Effects glide from one update to the next">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioValue"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioUnit"/>
                             </Grid.ColumnDefinitions>
 
                             <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"
@@ -164,8 +165,8 @@
 							  ToolTip="Pause, resume and stop fade out or in over this time, so a sound is not cut off; 0: at once (may click)">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioValue"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioUnit"/>
                             </Grid.ColumnDefinitions>
 
                             <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"
@@ -179,14 +180,56 @@
                             <ContentControl Grid.Column="2" Style="{DynamicResource NumberUnitStyle}" Content="ms"/>
                         </Grid>
 
+                        <Grid Style="{DynamicResource SettingRowStyle}"
+							  ToolTip="The first sound of a show waits at most this long for the other output devices to open, so that they start together; it starts as soon as they are ready. 0: a sound waits only for its own device">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioValue"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioUnit"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"
+										Text="Longest wait for the other output devices"/>
+
+                            <xctk:IntegerUpDown Grid.Column="1" Style="{DynamicResource IntegerUpDownStyle}" VerticalAlignment="Center"
+												Minimum="0" Maximum="5000" Increment="100"
+												AutomationProperties.Name="Longest wait for the other output devices in milliseconds"
+												Value="{res:ConfigBinding ShowStartWaitMilliseconds}"/>
+
+                            <ContentControl Grid.Column="2" Style="{DynamicResource NumberUnitStyle}" Content="ms"/>
+                        </Grid>
+
+                        <Grid Style="{DynamicResource SettingRowStyle}"
+							  ToolTip="How a sound is converted when its sample rate differs from its output device's. High: full quality, about 4 % of a processor core per stereo sound. Fast: about half of that, the highest notes up to 2.5 dB quieter">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioValue"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioUnit"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"
+										Text="Resampling quality"/>
+
+                            <ComboBox Grid.Column="2" Style="{DynamicResource ComboBoxStyle}" VerticalAlignment="Center"
+									  AutomationProperties.Name="Resampling quality"
+									  ItemsSource="{res:ConfigBinding ResamplingQualityList, Mode=OneTime}"
+									  SelectedItem="{res:ConfigBinding ResamplingQuality}"/>
+
+                            <ContentControl Grid.Column="1" Style="{DynamicResource NumberUnitStyle}" Content="in use now" Margin="0,0,6,0"
+											Visibility="{res:ConfigBinding OutputHosts.IsResampling, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        </Grid>
+
                         <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
-								Content="Keep the outputs awake between sounds"
-								ToolTip="Hold a silent stream on the used outputs, so a wireless or USB device does not cut the beginning of a sound. Shared outputs only (not ASIO)"
+								Content="Keep shared devices open between shows"
+								ToolTip="Hold the shared output devices of the environment open, playing silence, also while no show runs, so a wireless or USB device does not cut the beginning of the first sound. Not ASIO. Off: the devices are released at the reset"
 								ToolTipService.ShowOnDisabled="True"
 								IsChecked="{res:ConfigBinding KeepOutputsAwake}"/>
 
                         <local:AudioOutputEditorControl Style="{DynamicResource AudioOutputEditorStyle}"
-													ShowLinkEditorCommand="{StaticResource ShowLinkEditorCommand}"/>
+													ShowLinkEditorCommand="{StaticResource ShowLinkEditorCommand}"
+													ShowLinks="{local:SettingBinding AudioOutputShowLinks}"
+													ShowDevices="{local:SettingBinding AudioOutputShowDevices}"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

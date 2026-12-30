@@ -75,8 +75,8 @@ Public Class PositionCoefficientGeneratorFactory
     ''' </summary>
     ''' <remarks>
     ''' In 3D the channels of a file are points of their own, so the link's panning (which part of the image the output
-    ''' takes) does not apply. Each channel gets the share of constant power (0.7071 of a stereo file): the mono mix a
-    ''' link at panning 0 makes.
+    ''' takes) does not apply. Each channel the link ticks gets the share of constant power among the ticked ones
+    ''' (0.7071 for both channels of a stereo file, 1 for one tick): the mono mix a link at panning 0 makes.
     ''' </remarks>
     Private Shared Function CreatePositionInfo(
         nofSourceChannels As Integer, lnk As LinkResult(Of AudioChannelLink, AudioPhysicalChannel)
@@ -85,7 +85,7 @@ Public Class PositionCoefficientGeneratorFactory
         Dim info = CreatePanningInfo(nofSourceChannels, lnk, Point3DHelper.Create(lnk.Physical))
         If Not info.IsEnabled Then Return info
 
-        Dim share = CSng(1 / Math.Sqrt(Math.Max(1, nofSourceChannels)))
+        Dim share = CSng(1 / Math.Sqrt(info.EnabledMap.EnabledCount))
         info.SourceToMono = MultiplyCoef(info.EnabledMap, GetOutputVolume(lnk.Link, lnk.Physical) * share)
 
         Return info

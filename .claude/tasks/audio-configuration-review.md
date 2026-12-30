@@ -1,7 +1,5 @@
-Status: 2026-12-29 FIXED, all findings (5 on `feature/recent-playlists` after the user's decision of 2026-12-29, the
-others merged from `feature/audio-configuration-fixes`); 11 partly (loaded links only). Next: Wendy reviews the view
-changes (list below), a run with devices (Wave Out unplugging, WASAPI/ASIO boxes, layout import), the user's question
-on ASIO (see "End state", 8).
+Status: DONE 2026-12-29, all findings fixed (11 completed by `multichannel-panning-review.md`, the ASIO question of 8
+answered by `output-mixer.md`). Wendy's review of the view changes and a run with real devices are in `Backlog.md`.
 
 # Audio configuration: review findings
 

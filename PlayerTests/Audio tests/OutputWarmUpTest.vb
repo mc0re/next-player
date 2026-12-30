@@ -140,6 +140,19 @@ Public Class OutputWarmUpTest
         Assert.AreEqual(1, second.Players.Count)
     End Sub
 
+
+    <TestMethod>
+    Public Sub WarmUp_DeviceInUse_Skipped()
+        Dim output As New TestFailingOutputInterface()
+        output.SetDeviceInUse(True)
+        Dim storage = CreateStorage(output)
+
+        Dim opened = OutputWarmUp.WarmUp(storage, mLogger)
+
+        Assert.AreEqual(0, opened)
+        Assert.AreEqual(0, output.Players.Count)
+    End Sub
+
 #End Region
 
 End Class

@@ -553,32 +553,48 @@ Public Class PlayerActionFile
     ''' <remarks>
     ''' As the volume chain (<see cref="SetEffectiveVolume"/>): composed here from the own position through the
     ''' playing panning effects of the file's mode in list order, effectuated when the last of them reports or one that
-    ''' no longer plays reports. Without a playing effect the file returns to its own position. A value from an effect
-    ''' outside the chain is taken as it is. Runs on the tick's thread, or on the UI thread when an effect starts or stops.
+    ''' is not in the chain reports (a stop, another mode, no longer the file's effect). Without a playing effect the
+    ''' file returns to its own position. A value from another kind of effect is taken as it is. Runs on the tick's
+    ''' thread, or on the UI thread when an effect starts, stops or changes its mode.
     ''' </remarks>
     Public Sub SetEffectivePosition(sender As ISoundAutomation, position As SoundPosition?) Implements ISoundProducer.SetEffectivePosition
-        Dim members = Effects.ToList().
-                      OfType(Of PlayerActionPanningAutomation)().
-                      Where(Function(ef) Nullable.Equals(Of PositionAutomationModes)(ef.PositionMode, PositionMode)).
-                      ToList()
-        Dim chain = members.Where(Function(ef) ef.IsPlaying).ToList()
+        Dim chain = GetPanningChain()
 
-        If sender IsNot Nothing AndAlso members.Any(Function(ef) ef Is sender) Then
+        If TypeOf sender Is PlayerActionPanningAutomation Then
             ' A playing effect that is not the last one waits for it
             If chain.Any(Function(ef) ef Is sender) AndAlso chain.Last() IsNot sender Then Return
 
-            Dim own = OwnPosition
-            position = Nothing
-
-            If chain.Any() Then
-                position = chain.Aggregate(own, Function(previous, ef) ef.ChainPosition(previous, own))
-            End If
+            position = ComposePosition(chain)
         End If
 
         mEffectivePosition = position
         SetEffectivePlayerParameters(sender IsNot Nothing)
         RaisePropertyChanged(Function() EffectivePosition)
     End Sub
+
+
+    ''' <summary>
+    ''' The playing panning effects of the file's mode, in list order.
+    ''' </summary>
+    Private Function GetPanningChain() As List(Of PlayerActionPanningAutomation)
+        Return Effects.ToList().
+               OfType(Of PlayerActionPanningAutomation)().
+               Where(Function(ef) ef.IsPlaying AndAlso
+                                  Nullable.Equals(Of PositionAutomationModes)(ef.PositionMode, PositionMode)).
+               ToList()
+    End Function
+
+
+    ''' <summary>
+    ''' The position the chain makes of the own position; Nothing (the own position) without a playing effect.
+    ''' </summary>
+    Private Function ComposePosition(chain As List(Of PlayerActionPanningAutomation)) As SoundPosition?
+        If Not chain.Any() Then Return Nothing
+
+        Dim own = OwnPosition
+
+        Return chain.Aggregate(own, Function(previous, ef) ef.ChainPosition(previous, own))
+    End Function
 
 #End Region
 
@@ -590,7 +606,8 @@ Public Class PlayerActionFile
 
     ''' <remarks>
     ''' Set replaces the list as a whole: the playback worker, which reads it in a tick, sees the old list or the new
-    ''' one, never one cleared and half refilled.
+    ''' one, never one cleared and half refilled. A panning effect that leaves the list no longer moves the file: the
+    ''' position is composed again from the effects that stay.
     ''' </remarks>
     <XmlIgnore()>
     Public Property Effects As IList(Of ISoundAutomation) Implements ISoundProducer.Effects
@@ -598,7 +615,16 @@ Public Class PlayerActionFile
             Return mEffects
         End Get
         Set(value As IList(Of ISoundAutomation))
+            Dim previous = mEffects.ToList()
             mEffects = New ObservableCollection(Of ISoundAutomation)(If(value, New List(Of ISoundAutomation)()))
+
+            Dim leaving = previous.OfType(Of PlayerActionPanningAutomation)().
+                          FirstOrDefault(Function(ef) Not mEffects.Any(Function(kept) kept Is ef))
+
+            If mEffectivePosition.HasValue AndAlso leaving IsNot Nothing Then
+                SetEffectivePosition(leaving, Nothing)
+            End If
+
             RaisePropertyChanged(Function() Effects)
         End Set
     End Property
@@ -703,6 +729,81 @@ Public Class PlayerActionFile
             RaisePropertyChanged(Function() IsPlayFromPositionUsable)
         End Set
     End Property
+
+#End Region
+
+
+#Region " FileSampleRate and FileChannelCount read-only notifying properties "
+
+    Private mFileSampleRate As Integer
+
+
+    Private mFileChannelCount As Integer
+
+
+    ''' <summary>
+    ''' The file whose format <see cref="FileSampleRate"/> and <see cref="FileChannelCount"/> tell; Nothing when none.
+    ''' </summary>
+    Private mFormatFileName As String
+
+
+    ''' <summary>
+    ''' The sample rate of the file (Hz); 0 while it is not known (being read, or the file cannot be read).
+    ''' </summary>
+    ''' <remarks>
+    ''' Not saved: read from the file in the background after every <see cref="AfterLoad"/>; changes on the thread that
+    ''' loaded the action (the UI thread).
+    ''' </remarks>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    Public ReadOnly Property FileSampleRate As Integer
+        Get
+            Return mFileSampleRate
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' The number of channels of the file; 0 while it is not known.
+    ''' </summary>
+    ''' <remarks>As <see cref="FileSampleRate"/>.</remarks>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    Public ReadOnly Property FileChannelCount As Integer
+        Get
+            Return mFileChannelCount
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' Take the format read from the file; a format of a file the action no longer plays is dropped.
+    ''' </summary>
+    ''' <param name="fileName">The file it was read from</param>
+    ''' <param name="format">Nothing: not known</param>
+    ''' <remarks>The thread that loaded the action.</remarks>
+    Friend Sub SetFileFormat(fileName As String, format As AudioFileFormat)
+        If Not String.Equals(fileName, AbsFileToPlay, StringComparison.OrdinalIgnoreCase) Then Return
+
+        mFormatFileName = fileName
+        SetFormatValues(If(format?.SampleRate, 0), If(format?.Channels, 0))
+    End Sub
+
+
+    ''' <summary>
+    ''' Set both values and raise their changes.
+    ''' </summary>
+    Private Sub SetFormatValues(sampleRate As Integer, channelCount As Integer)
+        If mFileSampleRate <> sampleRate Then
+            mFileSampleRate = sampleRate
+            RaisePropertyChanged(Function() FileSampleRate)
+        End If
+
+        If mFileChannelCount <> channelCount Then
+            mFileChannelCount = channelCount
+            RaisePropertyChanged(Function() FileChannelCount)
+        End If
+    End Sub
 
 #End Region
 
@@ -909,18 +1010,42 @@ Public Class PlayerActionFile
     ''' Set AbsFileToPlay to absolute, according to the load path.
     ''' Check modification date.
     ''' </summary>
+    ''' <remarks>
+    ''' A file whose place does not answer (<see cref="FileTimestampCheck"/>) is shown as failed and told; its saved
+    ''' timestamp, duration and format stay, and nothing else reads it now. Without a root path (a file just chosen:
+    ''' added, dropped, replaced) its place is asked again.
+    ''' </remarks>
     Public Sub AfterLoad(rootPath As String) Implements IInputFile.AfterLoad
         ' Get the timestamp for non-existing file (not Date.MinValue)
         Static noDate As Date = File.GetLastWriteTime(Path.GetRandomFileName())
 
+        If String.IsNullOrEmpty(rootPath) Then
+            FileTimestampCheck.Default.Forget(FileToPlay)
+        End If
+
         Dim lastDate As Date
-        AbsFileToPlay = FileUtility.RelPathToAbsolute(FileToPlay, rootPath, lastDate)
+        Dim isReachable As Boolean
+        AbsFileToPlay = FileUtility.RelPathToAbsolute(FileToPlay, rootPath, lastDate, isReachable)
         LastRootPath = rootPath
+
+        ' The format of another file is not this one's
+        If Not String.Equals(mFormatFileName, AbsFileToPlay, StringComparison.OrdinalIgnoreCase) Then
+            mFormatFileName = Nothing
+            SetFormatValues(0, 0)
+        End If
+
+        If Not isReachable Then
+            IsLoadingFailed = True
+            ReportUnreachableFile()
+            Return
+        End If
 
         If lastDate <> FileTimestamp OrElse lastDate = noDate OrElse Duration = TimeSpan.Zero OrElse IsLoadingFailed Then
             DurationLibrary.GetDuration(Me)
             FileTimestamp = lastDate
         End If
+
+        AudioFileFormatProbe.Request(Me)
     End Sub
 
 
@@ -1136,8 +1261,8 @@ Public Class PlayerActionFile
 
 
     ''' <summary>
-    ''' Tell the operator that the file's place did not answer in time; the item is not marked, the next start asks
-    ''' again.
+    ''' Tell the operator that the file's place did not answer in time. A start does not mark the item for it (the
+    ''' next start asks again); a load does.
     ''' </summary>
     Private Sub ReportUnreachableFile()
         MessageLog.LogFileError("File not reachable: {0}", Path.GetFileName(AbsFileToPlay))
@@ -1177,12 +1302,13 @@ Public Class PlayerActionFile
 
             Select Case SoundPositionMode
                 Case SoundPositionModes.FixedToChannels
-                    ' The output still applies the panning value to the speaker positions: centre it
+                    ' The output ignores the balance in this mode
                     .Panning = 0
                     .PanningModel = PanningModels.Fixed
 
                 Case SoundPositionModes.Panning
-                    .Panning = CSng(Math.Max(-1, Math.Min(1, position.X)))
+                    ' NaN (only from a hand-edited file) plays at the centre
+                    .Panning = If(Double.IsNaN(position.X), 0, CSng(Math.Max(-1, Math.Min(1, position.X))))
                     .PanningModel = PanningModels.ConstantPower
 
                 Case SoundPositionModes.Coordinates

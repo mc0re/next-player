@@ -47,7 +47,9 @@
   Enter on a row is "play this": a key meant for a dialog that lands on the list starts playback.
 - Settings dialog (`Settings`, top level): tabs `Playlist settings` (no `Use NAudio` check box since 2026-12-25;
   environment combo `Dropdown`), `Audio output` (combos per physical channel: interface, device with
-  tip `Default windows device`; buttons `Test channel`, `Setup channel`, `Define channel locations`). Print:
+  tip `Default windows device`; buttons `Test channel`, `Setup channel` (shown also with the devices hidden),
+  `Define channel locations`; switches with automation ids `ShowLinksSwitch` / `ShowDevicesSwitch`, UIA Toggle flips
+  them). Print:
   window `Print playlist`, report viewer tool bar (WinForms) with `Print`, `Current Page`. Export: `Export playlist`.
   About: `About NexT Player`, document `AboutText`.
 - The editor follows the producer while "Follow: Producer" is checked, and "Reset the list" checks it again;
@@ -152,7 +154,9 @@
   have stopped`, `New actions go to place Before|After|End`, `Added item 'X' at index n`, `Deleted item 'X'`,
   `Keep-awake request taken|released`. Trigger lines give playlist-clock ms even where they name a track.
 - Missing files: red name, no waveform; at load "Cannot open as audio file '<path>'", at start "File not found:
-  <name>". Edit the copy's `FileToPlay` to a path that does not exist.
+  <name>". Edit the copy's `FileToPlay` to a path that does not exist. A file on an unreachable share
+  (`\\192.0.2.1\share\x.mp3`) loads as missing too, after at most 5 s per place (`Common.FileTimestampCheck`), and logs
+  "File not reachable: <name>".
 - Add bar (ids): `AddFilesItem`, `AddTextItem`, `AddPowerPointItem`, `AddAutoVolumeItem`, `AddAutoPanningItem`,
   `AddCommentItem`, each plus `Before` / `After` / `End`; the default place carries ItemStatus `default`. The flyout
   is in the main window's UIA tree; invoking a group button toggles its flyout, and UIA can leave two open. Keys on a
@@ -206,8 +210,8 @@
 - Expected peak per output = 0.7071 x volume x g; g for two outputs at X -1 / 1 (constant power): balance 0 ->
   0.7071 / 0.7071, -1 -> 0.7071 / 0, -0.5 -> 0.75 / 0.4330. So a -3 dBFS mono tone at volume 1 gives 0.5 per side
   in the centre and 0.5 on one side when hard panned. "Fixed to channels" also gets 0.7071 (centre panning applied).
-- The meter counts every stream's frames, zeros included (a source panned away, a muted or silent file): with two
-  sources on the machine only the peak means something, the RMS is diluted. A log line is written when any peak > 0,
+- The meter reads the mix of its output (every output plays through one device host per device): two sources on one
+  output give the mix's peak and RMS (smoke S11 judges the mix). A log line is written when any peak > 0,
   plus one zero line after; a reader period without samples writes a zero line mid-play.
 - Effects on a parallel: `ExecutionType Parallel`, `EffectTargetMain None`, `EffectTargetParallel Last`, placed below
   the parallel; `DelayReference LastProducer` then refers to that parallel. Global parallels get no effect targets.

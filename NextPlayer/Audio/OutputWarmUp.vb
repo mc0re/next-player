@@ -10,14 +10,14 @@ Imports Serilog
 
 
 ''' <summary>
-''' Opens and closes one output per device of the current audio environment in the background, without playing: the
-''' first open of a device in a process is the slow one, and it should not delay the first start.
+''' Keeps the device hosts (<see cref="IOutputDeviceHosts"/>) in line with the current audio environment, and opens and
+''' closes one output per other device in the background, without playing: the first open of a device in a process is
+''' the slow one, and it should not delay the first start.
 ''' </summary>
 ''' <remarks>
 ''' Requested when a playlist or an environment is applied, when the environment's channels change, when the devices
-''' change and when <see cref="KeepOutputsAwake"/> changes; a burst of requests runs once. ASIO is left out; a device
-''' that fails to open is only logged. The same run holds the silent streams of <see cref="OutputKeepAwake"/> while the
-''' setting is on: a held device needs no warm-up.
+''' change and when <see cref="KeepOutputsAwake"/> changes; a burst of requests runs once. ASIO is left out of the
+''' warm-up, and so is a device a host holds open; a device that fails to open is only logged.
 ''' </remarks>
 Public NotInheritable Class OutputWarmUp
 
@@ -68,14 +68,7 @@ Public NotInheritable Class OutputWarmUp
 
 
     ''' <summary>
-    ''' The silent streams held while <see cref="KeepOutputsAwake"/> is on.
-    ''' </summary>
-    ''' <remarks>Used under <see cref="mRunLock"/>.</remarks>
-    Private ReadOnly mKeepAwake As OutputKeepAwake
-
-
-    ''' <summary>
-    ''' Whether the devices changed since the last run: the held streams are opened again.
+    ''' Whether the devices changed since the last run: the hosts kept open are opened again.
     ''' </summary>
     ''' <remarks>Guarded by <see cref="mRunLock"/>.</remarks>
     Private mIsRenewNeeded As Boolean
@@ -99,7 +92,8 @@ Public NotInheritable Class OutputWarmUp
 
 
     ''' <summary>
-    ''' Whether a silent stream is held on each shared output device of the current environment.
+    ''' Whether the hosts of the shared output devices of the current environment stay open between shows
+    ''' (<see cref="IOutputDeviceHosts.KeepsSharedDevicesOpen"/>).
     ''' </summary>
     ''' <remarks>Set on any thread (the settings, on the UI thread); a change is applied by the next run.</remarks>
     Public Shared Property KeepOutputsAwake As Boolean
@@ -119,7 +113,6 @@ Public NotInheritable Class OutputWarmUp
 
     Private Sub New(logger As ILogger)
         mLogger = logger
-        mKeepAwake = New OutputKeepAwake(logger, AddressOf Request)
         WeakEventManager(Of AudioChangedListener, EventArgs).AddHandler(
             AudioChangedListener.Instance, NameOf(AudioChangedListener.DevicesUpdated), AddressOf DevicesUpdatedHandler)
     End Sub
@@ -135,16 +128,15 @@ Public NotInheritable Class OutputWarmUp
 
 
     ''' <summary>
-    ''' Close the held streams; nothing is opened afterwards.
+    ''' Stop: nothing is opened afterwards.
     ''' </summary>
-    ''' <remarks>Called on the UI thread when the application exits; waits for a run in progress.</remarks>
+    ''' <remarks>Called on the UI thread when the application exits, before the hosts close; waits for a run in progress.</remarks>
     Public Shared Sub Shutdown()
         Dim inst = sInstance
         If inst Is Nothing Then Return
 
         SyncLock inst.mRunLock
             inst.mIsShutDown = True
-            inst.mKeepAwake.Close()
         End SyncLock
     End Sub
 
@@ -195,7 +187,8 @@ Public NotInheritable Class OutputWarmUp
 
 
     ''' <summary>
-    ''' Open and close one output of each device the enabled physical channels use, ASIO left out.
+    ''' Open and close one output of each device the enabled physical channels use, ASIO and the devices a host holds
+    ''' open left out.
     ''' </summary>
     ''' <param name="warmDevices">Devices to leave out; the ones opened are added. Nothing: open all.</param>
     ''' <returns>The number of devices opened</returns>
@@ -209,6 +202,7 @@ Public NotInheritable Class OutputWarmUp
         For Each device In channels.Where(Function(ph) ph.AudioInterface.IsShared).
                                     GroupBy(Function(ph) GetDeviceKey(ph.AudioInterface))
             If warmDevices IsNot Nothing AndAlso warmDevices.Contains(device.Key) Then Continue For
+            If device.Any(Function(c) c.AudioInterface.IsDeviceInUse) Then Continue For
 
             Dim ph = device.First()
 
@@ -219,8 +213,9 @@ Public NotInheritable Class OutputWarmUp
                         Continue For
                     End If
 
+                    ' Above two channels Windows wants the speakers of an extensible format
                     player.Init(New SilenceProvider(
-                        WaveFormat.CreateIeeeFloatWaveFormat(44100, Math.Max(1, ph.AudioInterface.Channels))))
+                        AudioOutputInterfaceBase.CreateHostFormat(44100, Math.Max(1, ph.AudioInterface.Channels), 0)))
                 End Using
 
                 opened += 1
@@ -240,10 +235,13 @@ Public NotInheritable Class OutputWarmUp
 #Region " Utility "
 
     ''' <summary>
-    ''' Hold or close the silent streams, warm up the other devices of the current environment and listen to its
+    ''' Bring the device hosts in line with the current environment, warm up its other devices and listen to its
     ''' changes.
     ''' </summary>
-    ''' <remarks>Runs on a pool thread: the streams are opened and closed there, never on the UI or audio thread.</remarks>
+    ''' <remarks>
+    ''' Runs on a pool thread: the warm-up opens and closes there, the hosts on threads of their own; never on the UI or
+    ''' audio thread.
+    ''' </remarks>
     Private Sub Run()
         Interlocked.Exchange(mIsQueued, 0)
 
@@ -257,12 +255,17 @@ Public NotInheritable Class OutputWarmUp
                     mStorage = storage
                 End If
 
-                ' A held device is warm; a failed one was just tried
-                mKeepAwake.Update(storage, KeepOutputsAwake, mIsRenewNeeded)
+                Dim hosts = InterfaceMapper.GetImplementation(Of IOutputDeviceHosts)(True)
+
+                If hosts IsNot Nothing Then
+                    hosts.KeepsSharedDevicesOpen = KeepOutputsAwake
+                    hosts.Refresh(mIsRenewNeeded)
+                End If
+
                 mIsRenewNeeded = False
-                mWarmDevices.UnionWith(mKeepAwake.Devices)
-                mWarmDevices.UnionWith(mKeepAwake.FailedDevices)
-                If storage Is Nothing Then Return
+
+                ' The hosts kept open are the warm-up of the shared devices
+                If storage Is Nothing OrElse KeepOutputsAwake Then Return
 
                 Dim watch = Stopwatch.StartNew()
                 Dim opened = WarmUp(storage, mLogger, mWarmDevices)
@@ -280,19 +283,10 @@ Public NotInheritable Class OutputWarmUp
 
 
     ''' <summary>
-    ''' What tells the devices apart; an output of a kind not known here counts as a device of its own.
+    ''' What tells the devices apart (<see cref="AudioOutputInterfaceBase.GetDeviceKey"/>); an output of a kind not known here counts as a device of its own.
     ''' </summary>
     Friend Shared Function GetDeviceKey(output As IAudioOutputInterface) As Object
-        Dim waveOut = TryCast(output, WaveOutAudioInterface)
-        If waveOut IsNot Nothing Then Return $"WaveOut {waveOut.DeviceNumber}"
-
-        Dim wasapi = TryCast(output, WasapiAudioInterface)
-        If wasapi IsNot Nothing Then Return $"WASAPI {wasapi.DeviceId}"
-
-        Dim directSound = TryCast(output, DirectSoundAudioInterface)
-        If directSound IsNot Nothing Then Return $"DirectSound {directSound.DeviceGuid}"
-
-        Return output
+        Return If(TryCast(output, AudioOutputInterfaceBase)?.GetDeviceKey(), output)
     End Function
 
 #End Region

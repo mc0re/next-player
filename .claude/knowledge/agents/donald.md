@@ -24,8 +24,9 @@
   action started at a time of day", passive mode "by the playlist clock or at a time of day". Code comments,
   identifiers (`WallClock`, `DelayReferenceWallClockImage`), tests and log lines ("wall time") keep "wall clock".
 - What plays on one speaker is a "physical channel" in every message, log line and manual sentence (user's decision
-  2026-12-25), the settings' term; never "output". Messages: `Physical channel '<description>' is not available.`,
-  `... cannot be opened: <error>`, `... cannot play / stop the test tone: <error>`, `... plays nothing: its device
+  2026-12-25), the settings' term; never "output". Messages: `Physical channel '<description>' cannot be opened:
+  <error>` (a missing device: `<error>` = `The device of '<description>' is not available.`, from the device host),
+  `... cannot play / stop the test tone: <error>`, `... plays nothing: its device
   channel N does not exist, the device has M channel(s).`, `The delay of X ms on physical channel '<d>' is outside
   0 to 1000 ms; Y ms is used.`, `<Operation> failed on physical channel '<d>': <error>`, and the open failure
   `Logical channel N has no physical channel that can be opened.` (shown after the file name). Serilog placeholder

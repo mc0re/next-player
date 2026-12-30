@@ -122,10 +122,45 @@ Public Class FileCache
 		End Try
 	End Function
 
+
+    ''' <summary>
+    ''' A reader of the file itself (not the cache) by its extension; Nothing for an unknown extension.
+    ''' </summary>
+    Private Shared Function CreateFileReader(fileName As String) As WaveStream
+        Select Case Path.GetExtension(fileName).ToLowerInvariant()
+            Case ".wav"
+                Return New WaveFileReader(fileName)
+
+            Case ".mp3"
+                Return New Mp3FileReader(fileName)
+
+            Case ".aiff"
+                Return New AiffFileReader(fileName)
+
+            Case Else
+                Return Nothing
+        End Select
+    End Function
+
 #End Region
 
 
 #Region " Public API "
+
+	''' <remarks>Any thread. The file is not added to the cache.</remarks>
+	Public Function ReadFormat(fileName As String) As AudioFileFormat Implements IInputStreamProvider.ReadFormat
+		Try
+			Using reader = CreateFileReader(fileName)
+				If reader Is Nothing Then Return Nothing
+
+				Return New AudioFileFormat(reader.WaveFormat.SampleRate, reader.WaveFormat.Channels)
+			End Using
+
+		Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
+			Return Nothing
+		End Try
+	End Function
+
 
 	Public Function CreateStream(fileName As String) As WaveStream Implements IInputStreamProvider.CreateStream
 		Return CreateReaderStream(fileName)

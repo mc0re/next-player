@@ -17,15 +17,15 @@ harness lives under `C:\Temp\next-player\<task>\round<N>\`.
    copied DLLs plus `WindowsBase.dll` and `Facades/netstandard.dll` of the .NET Framework 4.8 reference assemblies.
 4. Run the exe; print PASS / FAIL lines and counts ("races 0 of 300").
 
-Examples to start from (not in the repository; copy and adapt):
-
-- `C:\Temp\next-player\triggers-survive-edits\round2\Verify2.cs`: the library, `PlayerActionCollection` and
-  `PlayerActionFile` on one thread.
-- `...\round2\Verify2Mgr.cs`: the real `AudioManager` with a pumped `SynchronizationContext` as the UI thread,
-  producers that follow a stopwatch, `AppDomain.FirstChanceException` to see what pool threads swallow.
-- `C:\Temp\next-player\playback-controls-review\round1\Rene3.cs` (a C# copy of `TestPlaybackDriver` with the real
-  `PlayerActionEffect`), `Rene3Mgr.cs` (random transport stress against the production queue and timer), `Tpl.cs`
-  (loads playlist items).
+The first examples (`Verify2.cs`, `Verify2Mgr.cs` of the triggers task, `Rene3.cs`, `Rene3Mgr.cs`, `Tpl.cs` of the
+playback controls review) were in `C:\Temp` and are gone; what they did: the library, `PlayerActionCollection` and
+`PlayerActionFile` on one thread; the real `AudioManager` with a pumped `SynchronizationContext` as the UI thread,
+producers that follow a stopwatch, `AppDomain.FirstChanceException` to see what pool threads swallow; a C# copy of
+`TestPlaybackDriver` with the real `PlayerActionEffect`; random transport stress against the production queue and
+timer. Harnesses kept in the repository to copy the set-up from (`InterfaceMapper` registrations, a recorder, the
+build script that compiles any of them): skill `real-device-check` (`build-harness.ps1`, `SharedHost.cs`,
+`Round7.cs`) and `ui-smoke\expected-gains\DistGains.cs`. Keep a new harness that proves something worth repeating in
+a skill folder, not only in `C:\Temp`.
 
 ## Test class in a detached worktree (when the helpers of `PlayerTests` are needed)
 

@@ -1,5 +1,8 @@
-Status: 2026-12-29 OPEN, analysed and designed, nothing built. Next: the user answers the questions below; then stage 1
-(ASIO through the shared device host) is built and tested; stages 2 and 3 follow.
+Status: 2026-12-30 OPEN, stages 1 and 2 built on `feature/output-mixer` with the follow-ups of the user's decisions 9
+and 10: every output type plays through one device host per device (unit-tested; checked silently on ASIO4ALL, Wave
+Out, DirectSound and WASAPI; played and measured on ASIO4ALL, round 7; not yet judged by ear). Next: stage 3, one
+reader per file per device and an allocation-free audio path (Plan, 3); then stage 4, `VolumeProvider`'s stand-alone
+mode removed (Plan, 4). The user's listening checks (below) stay open beside them.
 
 # One stream per output device, with a mixer in front
 
@@ -121,6 +124,189 @@ DirectSound, WASAPI, ASIO). Then:
 - Latency: one device buffer, but a new sound waits behind the silence already queued: up to the device latency
   (Wave Out today 300 ms). Hosts get shorter buffers (question 6). ASIO: the driver's buffer.
 
+## Stage 1 as built
+
+- `AudioChannelLibrary/Output hosts`: `IOutputDeviceHosts` / `OutputDeviceHosts` (registry, `InterfaceMapper`, created
+  in `Application.OnStartup`, `CloseAll` in `OnExit`) and `OutputDeviceHost` (one per `GetDeviceKey()`; opens, plays,
+  stops and closes its device on an STA thread of its own; `Attach` / `Detach` on any thread; claims counted under the
+  registry lock: `Acquire` waits for the open, up to 10 s, and holds the host until the input is detached or
+  `Release`d). A host closes when nothing holds it and the show does not run; a new host of the same device opens
+  only after the old one closed it. `IsShowRunning` is set by `PlayerWindow.StateChangedHandler` from
+  `IAudioManager.IsActive`.
+- `AudioChannelLibrary/Sample providers`: `DeviceMixer` (`ISampleProvider` and `IWaveProvider`; the device's byte
+  buffer gets one cached float view; inputs and a deduplicated meter table published as immutable arrays, changes
+  under a lock of their own, no lock on the audio thread; sums, clamps with NaN -> 0, counts overs per device channel,
+  adds level and clip count once per output meter; `ITestDataWriter` records the whole device stream under the host's
+  first output), `DeviceInput` (one per sound per device; `AddLink` / `AddSource` build reader -> `SincResampler` when
+  the rate differs -> `VolumeProvider(isMixed)`; Play / Pause / Stop / Seek latched at the start of a read for all
+  links; ends when every link played out or after a stop has faded; `Ended` on a pool thread after the host detached
+  it), `SincResampler` (WDL sinc, `SincTaps` 64). `VolumeProvider` with `isMixed`: no clamp, no level, no test data.
+- `NAudioPlayer`: the links on hosted outputs grouped by device key, one `DeviceInput` per device (`AddInput`); the
+  other outputs as before. Position read back from `PendingSeekTicks`; Stop / Dispose stop the inputs, which leave the
+  mix after the fade; `CloseUnsafe` detaches before disposing the readers; an input's end or device failure is handled
+  like a device player's stop.
+- Test tone: on a hosted output a `DeviceInput` with a `SignalGenerator` at the device rate, set up on a pool thread;
+  both paths use a live coefficient generator (`TestSoundCoefficientGenerator`), so volume edits are heard while it
+  plays (review finding 8). The voice feedback goes through `NAudioPlayer.PlayUnsafe`, hence the host too.
+- Failures: open failure -> the sound's message per link ("cannot be opened"); a device error while open -> every input
+  ends with it, the host closes, one message-list line per device and show ("The output device of 'X' stopped: ...");
+  an ASIO `DriverResetRequest` reopens the device with the same mixer (ASIO4ALL sent one 0.2 s after a start once);
+  more than 3 resets in 10 s count as a device error (a changed format reopens with a new mix since the follow-ups).
+- `OutputLevelMeter.ClippedSamples` / `ResetClipping` (reset when the show starts or ends), `OutputLevelReader.IsClipped`
+  (not yet shown by the level bar). `AudioOutputInterfaceBase`: `IsHostable` (ASIO True), `GetDeviceKey` (moved from
+  `OutputWarmUp`), `GetHostFormat`, `IsDeviceInUse` (not saved; the button rule changed with decision 9).
+  `AsioAudioInterface`: `Channels` follow the chosen driver; host format = the driver's current rate (read by
+  reflection from `AsioOut`'s private `driver`, NAudio 2.4) and all its output channels.
+- Setting "One stream per sound (fallback)" (`AppConfiguration.OneStreamPerSound`, user setting, default off; Audio
+  output tab): `OutputDeviceHosts.IsOneStreamPerSound` makes `IsHosted` False: ASIO as before stage 1.
+- No `.tpl` change. Tests: `DeviceMixerTest`, `SincResamplerTest`, `OutputDeviceHostTest` (category "Output mixer").
+- ASIO4ALL, silent (`C:\Temp\next-player\output-mixer\round2\harness\AsioHost.cs`, results in `round3`): two files
+  through two `NAudioPlayer`s on the driver's two channels share one host and one `AsioOut` (mixer 2 inputs x 2 links),
+  the recording of the mix shows both channels start in the same frame and the sum exact; after the files end the host
+  closes and a second process opens and plays the driver. ASIO4ALL also let a second process open and play while the
+  host held it. The driver's first buffer comes 0.5-0.8 s after the open returned (1.2 s on the first open of a
+  process): a show's first sound on ASIO starts that much later (held, not cut) unless the show start opened it.
+
+Stage 1's fallback setting "One stream per sound" was removed in stage 2 (decision 8).
+
+## Stage 2 as built
+
+- Every output type is hosted (`IsHostable`, `IsHosted` gone). `NAudioPlayer` groups all links by device key, one
+  `DeviceInput` per host; without a registered `IOutputDeviceHosts` the open fails. The per-link device players, the
+  test tone's own player and `OutputKeepAwake` are removed. `VolumeProvider`'s stand-alone mode (`isMixed` False: clamp,
+  level, test data) is used by no production path now, only by the `AudioOutputTest` suite; it goes with stage 3's split.
+- Formats: `AudioOutputInterfaceBase.GetHostFormat` = the mix format of the output's Windows endpoint
+  (`FindEndpointId`, `EndpointLookup.GetMixFormat`), fallback 44.1 kHz and `Channels`; `CreateHostFormat`: plain IEEE
+  float up to two channels, `WaveFormatExtensible` (float, the endpoint's speaker mask, read from the native layout by
+  `EndpointLookup.GetChannelMask`) above. ASIO stays plain float at any channel count: NAudio's `AsioOut` picks its float
+  converters by `Encoding = IeeeFloat` and would treat an extensible format as integers (IL of `SelectSampleConvertor`).
+  `DeviceMixer` accepts plain and extensible float. WASAPI `DeviceId` and DirectSound `DeviceGuid` set `Channels` from
+  the endpoint's mix format (also at load: the setter runs after the saved `Channels`); unknown endpoint: kept.
+- Latency: `WaveOutAudioInterface.Latency` (saved, default 100, in `NumberOfBuffers` = 3 buffers of 34 ms); WASAPI and
+  DirectSound default 50 for new outputs, saved values kept. NAudio's DirectSoundOut reads half buffers of the latency
+  each: at 50 it queues up to 100 ms (measured reads of 50 ms).
+- Show start (decision 1): `IsShowRunning = True` opens a host per device of the enabled outputs; a sound of the show
+  (`Acquire(physical, isShowSound:=True)`, files only) waits for its own device (10 s) and then for the other hosts the
+  show start is still opening, until `OutputDeviceHosts.ShowStartWait` after its call (a user setting since the
+  follow-ups); a failed open does not hold it.
+  A show sound acquired before the show start (the window sets `IsShowRunning` after the start was applied, so the
+  first sound usually comes first) opens the environment's devices itself, and they stay open until the window sets
+  `IsShowRunning` either way (otherwise the failure of the sound's first device would close the others it just opened);
+  `Release` closes all idle hosts when no show runs or starts. A device that failed at the show start is tried again by
+  the sound that needs it.
+- Keep shared devices open (decision 3): setting `KeepOutputsAwake` (name kept), label "Keep shared devices open between
+  shows" -> `OutputWarmUp.Run` -> `IOutputDeviceHosts.KeepsSharedDevicesOpen` + `Refresh(isDevicesChanged)`. Kept: the
+  hosts of the enabled shared outputs (never ASIO), opened at once, not closed by `CloseIfIdle`. `Refresh` (environment,
+  playlist, channel or device change, debounced 500 ms on a pool thread) closes idle hosts no enabled output uses, opens
+  what is needed now, renews the kept hosts after a device change (not during a show), skips devices that failed until
+  the devices change or a show starts / ends. `OutputWarmUp` keeps only the first-open warm-up of shared devices that no
+  host holds (`IsDeviceInUse`), and none while the setting keeps them open.
+- Resampling (decision 5): user setting `ResamplingQuality` (`ResamplingQualities` High = 64 taps, Fast = 16), row
+  "Resampling quality" on the Audio output tab with "in use now" beside it (`AppConfiguration.OutputHosts.IsResampling`,
+  notifying: an input with a resampler is attached); one message-list line per device and show the first time a sound
+  is resampled ("Sounds at 44100 Hz are resampled to 48000 Hz for the output device of 'X'."), not for the voice
+  feedback. The message list has no information level: it goes through `LogAudioError` like the clipping warning.
+- The test tone stops (button inactive) when its device fails to open or fails while it plays.
+- The mixer's `ITestDataWriter` records only the frames the playing inputs wrote (a provider's own recording had that
+  shape), so the exact-stream playback suites run unchanged through the hosts.
+- `OutputLevelLog.ReadLevels` (public, the smoke tests' line format unchanged) reads the mixer-fed meters.
+- Measured silently (`C:\Temp\next-player\output-mixer\round4`, every buffer zeroed before the device): all Wave Out,
+  DirectSound and WASAPI endpoints mix at 48 kHz stereo float; plain and extensible float open on all three APIs
+  (`probe.txt`). Through the hosts (`real\run-*.txt`): a 44.1 kHz file on two channels with a 10 ms link delay on the
+  second starts exactly 480 frames later on every type; reads Wave Out 34 ms, DirectSound 10-50 ms, WASAPI 10 ms; the
+  device is released after the files end. Show start with two WASAPI devices: the first show sound waits 650 ms in a
+  fresh process, 120 ms later (`real\showstart.txt`); keep-open opens, keeps after a sound, renews and releases
+  (`real\keep.txt`).
+
+## Follow-ups as built (user decisions of 2026-12-29 evening)
+
+- First-sound wait: user setting `ShowStartWaitMilliseconds` (default 1500, 0..5000, step 100; 0 = a sound waits only for
+  its own device), row "Longest wait for the other output devices" on the Audio output tab; `AppConfiguration` ->
+  `OutputDeviceHosts.ShowStartWait` (Shared, clamped). It is a maximum: the sound starts as soon as the devices are open.
+- ASIO control panel (decision 9): the button stays enabled. While an open host holds the driver,
+  `IOutputDeviceHosts.ShowControlPanel(output)` opens the panel on the host's thread (`AudioOutputInterfaceBase.
+  ShowControlPanel(player)`, ASIO: `AsioOut.ShowControlPanel` = the driver's `controlPanel()`, no state check in NAudio
+  2.4); otherwise the driver is loaded for the panel as before. A reopen or close asked while the panel call is on the
+  host's stack (a modal panel pumps the host's messages) waits until it returns. A reopen at another rate or channel
+  count makes a new mix (`OutputDeviceHost.ReplaceMixer`): the sounds of the old mix end with "The output device changed
+  to N Hz ...", the next sounds play at the new rate; an input made for the old format is refused by `Attach`. A host of
+  a device Windows does not share (ASIO) asks its driver for its rate every second (`GetHostFormat`) and reopens on a
+  change: NAudio 2.4 answers the driver's "is kAsioResetRequest supported?" with no (and fires its reset event, which
+  is the "reset 0.2 s after a start" seen with ASIO4ALL), and turns `sampleRateDidChange` into no event, so a driver
+  may change its rate without a reset request. Built and unit-tested with test doubles; how ASIO4ALL's panel behaves
+  (modal or not, whether it resets or only changes the rate) is reasoned, not tried (it would show a window).
+  `IsDeviceInUse` stays (the warm-up skips held devices); the "in use" tool tip is gone.
+- Clipping (decision 10): `OutputLevelMeter.IsClipped` is True while samples above full scale were counted within
+  `ClipHoldMilliseconds` (1500, the level bar's peak hold), then False by itself; `ClippedSamples` (reset at show start /
+  end) drives the message, once per output and show. The message names what was playing on the output in the read
+  that clipped ("Output 'L' is clipping while 'A', 'B' play: ..."; at most 3 names, then "..."): the mixer hands the
+  meter the input array of that read (no strings on the audio thread), the registry's 500 ms timer turns it into the
+  inputs' names (`DeviceInput.Name` = the playlist item, "Test tone", "Voice feedback").
+- Clipped outputs of the show: `IOutputDeviceHosts.ClippedOutputs` (`ReadOnlyCollection(Of ClippedOutput)`, notifying,
+  replaced at each change, emptied at show start / end): `Output` (`AudioPhysicalChannel`: `Channel`, `Description`),
+  `ItemNames`, `ItemText` (as in the message).
+- Sample rates for the user (to resample files outside when needed): `AudioOutputInterfaceBase.DeviceSampleRate`
+  (notifying, not saved, 0 = unknown or missing): the open host's rate (also after a reopen), else
+  `ReadDeviceSampleRate()` read by `IOutputDeviceHosts.Refresh` (shared outputs: the endpoint's mix format; ASIO: the
+  rate the driver had when the player last loaded it - listing, control panel, host -, never loading it for this).
+  Files: `PlayerActionFile.FileSampleRate` / `FileChannelCount` (notifying, not saved, 0 = not known), read after every
+  `AfterLoad` in the background (`AudioFileFormatProbe`, one thread, `IInputStreamProvider.ReadFormat`: the file's
+  header, not into the cache), applied on the UI thread. No `.tpl` change.
+- Playlist switch (bug): New and a successful Load empty the file cache and the waveform caches together
+  (`PlaylistCaches.Clear`), so the new playlist's rows compute their waveforms again, which reads their files into the
+  cache; before, a playlist whose waveforms were still cached read no file and the cache stayed empty. A failed load
+  keeps the open playlist's caches.
+
+## On screen (views of the follow-ups)
+
+- Level bar (`Skins/LevelBarControl.xaml`): while `IsClipped`, a post at the 0 dB end in the attention colour, 8 DIP
+  wide, from 2 DIP above the box to the control's bottom, set off from the bar by a 2 DIP gap in the window colour
+  (tells it from the 4 DIP full-scale marks in "Black and white"); no frame.
+- Main window, right of the playlist clock (`ClippedOutputsMark`, `ClippedOutputsText` in `PlayerWindow.xaml`; the
+  clock grid is star / Auto / star, so the clock never moves): hidden while `ClippedOutputs` is empty; otherwise
+  `EffectTargetsWarningImage` and "Clipped: 2 Left, 4 Sub" in `FailedTextStyle` (at most 3 outputs, then "...";
+  descriptions over 12 characters cut; number and description kept on one line), wrapped and trimmed within the
+  clock's height at the pane's minimum width. The tool tip (also the automation help text) lists every output with
+  what played on it. `ClippedOutputsTextConverter`.
+- Sample rates: "Device sample rate" row in the physical channel window ("General"; "unknown" for 0); the file
+  editor shows "44100 Hz, 2 channels" beside the file name, hidden while not read. `SampleRateTextConverter`. No
+  mismatch warning.
+
+### Checked audibly on ASIO4ALL (2026-12-30, `C:\Temp\next-player\output-mixer\round7`)
+
+Tones at or below -20 dBFS through the driver (44.1 kHz, 512-frame reads); the evidence is the `ITestDataWriter`
+recording of what the mixer handed the driver (harness `round7\harness\Round7.cs` on the real classes), and in the
+real player (`round7\B`, a `-Copy` run of the smoke's block 1 on two ASIO outputs, tones at 1/8) the level log.
+
+- Two players on the two channels: same start frame, levels exact (0.100000 / 0.050000), no other tone in either
+  channel; the same for one stereo file through two links.
+- A 48 kHz file resampled to 44.1 kHz: frequencies exact; High -0.000 / -0.001 / -0.006 dB at 1 / 10 / 16 kHz,
+  residual 120 / 84 / 76 dB below; Fast +0.003 / +0.051 / -0.318 dB, aliases 45 dB below.
+- Start, pause, resume, stop of a cosine starting at its crest: the largest sample step at each transition 0.999 x
+  the tone's own; fades 29 ms (blend) and 15-16 ms (stop fade, 5 to 95 %); the pause is exact silence.
+- `Channels 3.wav` / `Channels 4.wav` with ticks per output: every gain per file channel and output equals the link
+  law to 5 digits (residual about 149 dB below the signal), alone and with all tones at once.
+- Two loud tones on one channel: 4619 samples counted above full scale, the warning names both items,
+  `ClippedOutputs` lists the output and empties at the show end; the driver got the mix attenuated after the count.
+- First sound: 1.23 s after the open in a fresh process (open 0.49 s, then the driver's first buffer 0.74 s), 0.69 s
+  after a reset, 15 ms when the show start had opened the driver; released 0.1-0.3 s after the show end.
+- Real player: all plateaus of A to E as the smoke expects (x 1/8), no clipped mark, "Device sample rate" 44100 Hz,
+  no log error, no crash, the reset silent 0.5 s after the call; the first show sound came 1.03 s after its start
+  (ASIO's first open, held, not cut). No resampling line (the tones are 44.1 kHz like the driver).
+
+### Listening checks left for the user
+
+- A show on each output type (Wave Out, DirectSound, WASAPI; ASIO4ALL is measured above, not judged by ear): sounds
+  start, pause, resume, stop without clicks; two outputs of one device in time; a 44.1 kHz file on a 48 kHz device
+  sounds unchanged at High, and the highest notes slightly duller at Fast.
+- The first sound of a show: how long after "Next" it starts (opens all devices; up to the setting, 1.5 s, for a slow
+  other device).
+- ASIO4ALL: the control panel opened while a show runs; a rate changed there (the sounds on it end, the next ones play
+  at the new rate).
+- A wireless or USB device with "Keep shared devices open between shows" on and off: the beginning of the first sound.
+- Unplugging a device during a show: its sounds end with one message, the others go on.
+- The test tone and the voice feedback on each type.
+
 ## Plan
 
 1. ASIO through the host; other types as today. Host, registry, mixer, `DeviceInput` wrapping today's
@@ -144,7 +330,8 @@ DirectSound, WASAPI, ASIO). Then:
    seek) and a writer per link; allocation-free audio path (ring buffer for `DelayedBuffer`, blends into
    preallocated modifiers). Tests: the `VolumeProvider` suites moved over, an allocation check
    (`AppDomain.MonitoringTotalAllocatedMemorySize`) over a long read with blends and delays.
-4. Once proven: remove the fallback switch and the per-link path.
+4. Remove the fallback switch and the per-link path: done in stage 2 (decision 8). Left: `VolumeProvider`'s
+   stand-alone mode (`isMixed` False), used only by the `AudioOutputTest` suite; it goes after stage 3's split.
 
 Risks for a live show: all files of a device are read on one device thread (ASIO: about 10 ms per buffer, with
 decoding and resampling inside); a garbage collection suspends that thread (stage 3, and the GC latency mode during
@@ -160,20 +347,31 @@ runs (decided).
 - Clipping: a warning, no limiter.
 - No note in the output editor about outputs of one card that Windows presents as separate devices (synchronous
   only inside one device).
+- The user, 2026-12-29, on the open questions of stage 1:
+  1. Hosts open at the show start, all devices of the environment in the background; a sound started while those
+     opens are pending waits for all of them, at most a user setting for the devices other than its own (default
+     1.5 s, which covers the 1.2 s first ASIO4ALL open; 0 = only its own; its own keeps 10 s); a device that failed
+     does not hold it.
+  2. "Show runs" = from the first start until the reset (as built).
+  3. "Keep the outputs awake" becomes "keep shared devices open between shows": never ASIO, off by default, the saved
+     setting's name kept; an idle host is the silent stream (`OutputKeepAwake` removed).
+  4. ASIO rate: the driver's current rate.
+  5. Both resampler qualities, 64 and 16 taps, by a user setting (default 64), and an indication when resampling runs:
+     a message-list line per device and show, and "in use now" beside the setting.
+  6. Shared-host latency: Wave Out 100 ms in 3 buffers with a new saved `Latency` (format addition approved), WASAPI
+     and DirectSound 50 ms for new outputs, saved values kept.
+  7. The channel count of WASAPI and DirectSound devices from Windows, devices above two channels opened with a
+     speaker mask; speaker names in the editor later.
+  8. No fallback switch: "One stream per sound" removed, and the per-link device path with it.
+  9. The ASIO control panel button stays enabled while the player holds the driver: it opens the panel of the running
+     driver; a rate changed there reopens the device at the new rate.
+  10. The clip indication of the level bar shows only while clipping happens (with a short hold), not until the reset;
+      the message-list line stays once per output and show, and names what was playing.
+  11. Speaker names beside the channel numbers in the output editor: later, not now.
+- The user, 2026-12-29 evening: the first-sound wait is a user setting (a maximum); the main window shows which
+  outputs clipped during the show (Wendy; data `ClippedOutputs`); the sample rates of the devices and the files are
+  shown (Wendy; data `DeviceSampleRate`, `FileSampleRate`, `FileChannelCount`).
 
-## Open questions (recommendation in brackets)
+## Open questions
 
-1. When a host opens: at the first start of the show, every device of the environment at once in the background,
-   the first sound waiting only for its own device [yes]; or only when a sound needs it.
-2. "Show runs" = from the first start to the reset (paused and pending triggers included), or while any sound, test
-   tone or voice feedback plays [yes].
-3. "Keep the outputs awake": becomes "keep shared devices open between shows" (never ASIO) [yes, off by default].
-4. ASIO rate: the driver's current rate as set in its control panel [yes], or a rate chosen per ASIO output (saved).
-5. Resampler for files of another rate: WDL sinc 64 taps [yes] or 16 taps (cheaper, -2.5 dB at 20 kHz).
-6. Latency of the shared hosts (a new sound waits behind queued silence): Wave Out 100 ms in 3 buffers (a new saved
-   `Latency` like WASAPI's), WASAPI and DirectSound default 50 ms for new outputs, saved values kept [yes].
-7. More than two channels: read the channel count of WASAPI and DirectSound devices from Windows (today fixed at 2)
-   and open such devices with a speaker mask [yes]; speaker names beside the channel numbers in the editor [later].
-8. A fallback switch (application setting, "one stream per sound", off) while stages 1-3 settle [yes].
-9. ASIO control panel button while the show runs: disabled [yes], or opened on the running driver.
-10. Clipping warning: the level bar's peak turns red until the reset, and one message per output per show [yes].
+None.

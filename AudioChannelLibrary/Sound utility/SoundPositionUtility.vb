@@ -84,44 +84,23 @@ Public Module SoundPositionUtility
 
 
     ''' <summary>
-    ''' Get the maximum possible sum of coefficients for the given model
-    ''' and the given number of channels.
+    ''' Scale the coefficients so that their level does not depend on how many channels share it: the sum of their
+    ''' squares becomes 1 (constant power), for constant volume their sum.
     ''' </summary>
     ''' <remarks>
-    ''' There are <paramref name="nofCh"/> channels, evenly distributed
-    ''' in range [-1..1]. Consider all pannings (see <see cref="GetModelValue"/>)
-    ''' from 0 to 1, and for the given model find out the maximum of the sum
-    ''' of the model values for all channels.
+    ''' With constant power two ticked channels already give 1 and keep their values; one channel alone gives 1. All
+    ''' zero (a panning beyond -1..1) stays zero.
     ''' </remarks>
-    Private Function GetMaxModelValue(model As PanningModels, nofCh As Integer) As Single
-        If nofCh <= 1 Then Return 1
+    Private Sub NormalizeCoefficients(model As PanningModels, coefficients As Single())
+        Dim norm = If(model = PanningModels.ConstantVolume,
+                      CDbl(coefficients.Sum()),
+                      Math.Sqrt(coefficients.Sum(Function(cf) CDbl(cf) * cf)))
+        If norm <= 0 Then Return
 
-        Dim cf As Single
-
-        Select Case model
-            Case PanningModels.Fixed
-                cf = nofCh
-
-            Case PanningModels.ConstantVolume
-                cf = If(
-                    nofCh Mod 2 = 0,
-                    nofCh - (nofCh + 1.0F) / 4,
-                    nofCh - nofCh * nofCh / (nofCh - 1.0F) / nofCh)
-
-            Case PanningModels.ConstantPower
-                ' Approximation
-                cf = If(nofCh <= 2, 1, 0.642F * nofCh)
-
-            Case PanningModels.Angular
-                ' Rough approximation
-                cf = nofCh - 0.5F
-
-            Case Else
-                Throw New ArgumentException("Unsupported panning model")
-        End Select
-
-        Return cf
-    End Function
+        For idx = 0 To coefficients.Length - 1
+            coefficients(idx) = CSng(coefficients(idx) / norm)
+        Next
+    End Sub
 
 #End Region
 
@@ -165,6 +144,28 @@ Public Module SoundPositionUtility
 
 
     ''' <summary>
+    ''' The place of an output by its X among the outputs at <paramref name="xList"/>: -0.5 for the left-most, 0.5 for
+    ''' the right-most, scaled between; 0 when all are at the same X.
+    ''' </summary>
+    Public Function GetOutputPlace(x As Double, xList As IEnumerable(Of Double)) As Single
+        Dim xMin = xList.Aggregate(x, Function(m, v) Math.Min(m, v))
+        Dim xMax = xList.Aggregate(x, Function(m, v) Math.Max(m, v))
+        If IsEqual(xMin, xMax) Then Return 0
+
+        Return CSng((x - xMin) / (xMax - xMin) - 0.5)
+    End Function
+
+
+    ''' <summary>
+    ''' The link panning (-1..1) of an output's place (<see cref="GetOutputPlace"/>): the first channel of a file on the
+    ''' left-most output, the last on the right-most.
+    ''' </summary>
+    Public Function GetOutputPanning(x As Double, xList As IEnumerable(Of Double)) As Single
+        Return GetOutputPlace(x, xList) * PanningPerLinePosition
+    End Function
+
+
+    ''' <summary>
     ''' The link panning (-1..1) that puts the sound on each ticked channel of the mapping, in the order of the ticks.
     ''' </summary>
     Public Function GetTickedChannelPannings(map As AudioChannelLinkMapping) As Single()
@@ -183,7 +184,7 @@ Public Module SoundPositionUtility
     ''' Location of the source on the line, where the source channels are distributed.
     ''' </param>
     ''' <param name="normalize">
-    ''' If True, make sure the sum of all coefficients is never above 1
+    ''' If True, keep the level whatever the number of channels (<see cref="NormalizeCoefficients"/>)
     ''' </param>
     ''' <returns>An array of distances, 0 where disabled</returns>
     ''' <remarks>
@@ -204,7 +205,6 @@ Public Module SoundPositionUtility
     ) As Single()
         Dim res = New Single(chInfo.SourceCount - 1) {}
         Dim enabledSrcIdx = 0
-        Dim maxValue = If(normalize, GetMaxModelValue(model, chInfo.EnabledCount), 1)
 
         ' If there is only one channel, its location is 0
         If chInfo.EnabledCount = 1 Then
@@ -230,10 +230,14 @@ Public Module SoundPositionUtility
                 cf = GetModelValue(model, dist)
             End If
 
-            res(srcIdx) = cf / maxValue
+            res(srcIdx) = cf
 
             enabledSrcIdx += 1
         Next
+
+        If normalize Then
+            NormalizeCoefficients(model, res)
+        End If
 
         Return res
     End Function
@@ -279,10 +283,12 @@ Public Module SoundPositionUtility
 
 
     ''' <summary>
-    ''' Adjust volume of the sample and eventually clip it.
+    ''' Adjust volume of the sample and eventually clip it; NaN becomes silence.
     ''' </summary>
     Public Function TrimSample(sample As Single) As Single
-        If sample < -1 Then
+        If Single.IsNaN(sample) Then
+            sample = 0
+        ElseIf sample < -1 Then
             sample = -1
         ElseIf sample > 1 Then
             sample = 1
@@ -329,7 +335,7 @@ Public Module SoundPositionUtility
         End If
 
         ' The link's panning defines the source mono point location.
-        ' Normalize to make sure the end value is <= 1.
+        ' Normalized: the ticked channels share the power, however many they are.
         info.SourceToMono =
             MultiplyCoef(info.EnabledMap, GetOutputVolume(link, physical),
             CalculatePanningCoefficients(map.PanningModel, map.Panning / PanningPerLinePosition, info.EnabledMap, True))

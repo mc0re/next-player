@@ -3,7 +3,7 @@ Imports WpfResources
 
 
 ' A layout lists the rows separated by "|", each as the columns that can be used: 0 the row, 1 the pin, 2 "remove".
-' "0|1|012|12|012": "From file...", the open playlist (pin only), a playlist, a file not found, a playlist.
+' "0|1|012|12|012": "Browse...", the open playlist (pin only), a playlist, a file not found, a playlist.
 <TestClass>
 <TestCategory("Controls")>
 Public Class RecentPlaylistsFlyoutTest

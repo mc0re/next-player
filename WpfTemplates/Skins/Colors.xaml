@@ -51,6 +51,7 @@
 	<SolidColorBrush x:Key="PlayFromMarkBrush" Color="{res:SkinColorBinding PlayFromMarkColor}"/>
 	
 	<SolidColorBrush x:Key="DisabledTextBrush" Color="{res:SkinColorBinding DisabledTextColor}"/>
+	<SolidColorBrush x:Key="PlaceholderTextBrush" Color="{res:SkinColorBinding PlaceholderTextColor}"/>
 
 
 	<!-- Switches and icons: frame and image of a switch, the fill of one that is on, the group's icons on a row -->

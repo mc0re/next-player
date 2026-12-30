@@ -15,6 +15,7 @@
 	<res:EnumToVisibilityConverter x:Key="EnumToVisibleCollapsedConverter"/>
 	<res:RangeLimitConverter x:Key="BalanceLimitConverter" Minimum="-1" Maximum="1"/>
 	<local:MaxSampleConverter x:Key="MaxSampleConverter"/>
+	<res:SampleRateTextConverter x:Key="SampleRateTextConverter"/>
 
 
 	<!-- Channel ComboBox template -->
@@ -97,6 +98,21 @@
 	</DataTemplate>
 	
 	
+	<!-- Sample rate and channels of a file in its editor; hidden while not known -->
+	<Style x:Key="FileFormatTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MainTextStyle}">
+		<Setter Property="Margin" Value="8,0,4,0"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+		<Setter Property="Opacity" Value="{DynamicResource SecondaryTextOpacity}"/>
+		<Setter Property="ToolTip" Value="Sample rate and channels of the file"/>
+
+		<Style.Triggers>
+			<DataTrigger Binding="{Binding FileSampleRate}" Value="0">
+				<Setter Property="Visibility" Value="Collapsed"/>
+			</DataTrigger>
+		</Style.Triggers>
+	</Style>
+
+
 	<!-- Play file action -->
 	<DataTemplate x:Key="PlayerActionFileTemplate" DataType="{x:Type act:PlayerActionFile}">
 		<Grid>
@@ -133,7 +149,18 @@
 								ToolTipService.ShowOnDisabled="True"
 								ToolTip="Replace file"/>
 
+                        <TextBlock DockPanel.Dock="Right" Style="{DynamicResource FileFormatTextStyle}"
+                                   AutomationProperties.AutomationId="FileFormatText">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource SampleRateTextConverter}">
+                                    <Binding Path="FileSampleRate"/>
+                                    <Binding Path="FileChannelCount"/>
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+
                         <TextBlock Style="{DynamicResource MainTextStyle}" VerticalAlignment="Center"
+								   TextTrimming="CharacterEllipsis"
 								   Text="{Binding ShortFileName}"
 								   ToolTip="{Binding AbsFileToPlay}"/>
                     </DockPanel>

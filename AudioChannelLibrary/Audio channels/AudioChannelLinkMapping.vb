@@ -132,21 +132,18 @@ Public Class AudioChannelLinkMapping
 
 
     ''' <summary>
-    ''' A constructor, automatically creating a mapping.
+    ''' A mapping with all channels set.
     ''' </summary>
     ''' <param name="srcChannels">The number of channels to creating mapping for</param>
-    ''' <param name="linkIdx">
-    ''' Link index (0..) for the current link in the logical channel
-    ''' </param>
-    ''' <param name="linkCount">The number of links to be initialized (for panning)</param>
-    Public Sub New(srcChannels As Integer, linkIdx As Integer, linkCount As Integer)
+    ''' <param name="panning">The panning, -1..1</param>
+    Public Sub New(srcChannels As Integer, panning As Single)
         mNofChannels = srcChannels
 
         For idx = 0 To srcChannels - 1
             MappingList.Add(New AudioChannelMappingItem With {.IsSet = True})
         Next
 
-        mPanning = If(linkCount <= 1, 0, CSng(linkIdx / (linkCount - 1) * 2 - 1))
+        mPanning = panning
     End Sub
 
 #End Region

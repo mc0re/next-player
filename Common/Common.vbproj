@@ -190,6 +190,7 @@
     <Compile Include="NET Utility\CommonUtility.vb" />
     <Compile Include="NET Utility\DelegateCommand.vb" />
     <Compile Include="NET Utility\EnumUtility.vb" />
+    <Compile Include="NET Utility\FileTimestampCheck.vb" />
     <Compile Include="NET Utility\FileUtility.vb" />
     <Compile Include="Interfaces\IBackgroundWorkerPool.vb" />
     <Compile Include="NET Utility\IInputFile.vb" />

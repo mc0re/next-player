@@ -1,11 +1,6 @@
-Status: 2026-12-25 engine and editor DONE (build clean, smoke 8/8); offsets no longer clamped (engine, tests); four
-operation buttons in both effect editors with the same images and names (Anna's round 3 design
-`C:\Temp\next-player\effect-operations\round3\effect-operations-design-round3.md`: Set, Apply to original, Apply on
-top, Bypass); the hint line is a warning mark in the "Effect settings" header; "effect" wording in the add bar, the
-command and the voice phrases, point tool tips in mm:ss.fff, report names. Next: the manual for the
-four operations and the new texts (Donald: 3.3, 4.5, 4.6, `README.md`), the add bar sub-menus (Anna designs, the
-command exists already; then the 3.3 sentence "There is no button for it yet ..." changes), a run with sound on two
-outputs.
+Status: DONE 2026-12-25, the panning effect with its editor, row and command; four operation buttons in both effect
+editors. The add bar row came with `add-bar.md`, the output levels with `output-smoke-test.md`; the manual (4.5, 4.6)
+and the checks with a real mouse and by ear are in `Backlog.md`.
 
 # Panning effect: automate the balance like the volume
 

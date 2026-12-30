@@ -1,8 +1,7 @@
-# Start a triggered item at an offset after a seek over its trigger
+Status: DONE 2026-12-25, a seek over a trigger starts the item at the overshoot (also a seek a tick reads first); the
+manual describes it (5.2). The decisions marked "assumed" and the run with a real seek are in `Backlog.md`.
 
-Status: 2026-12-25, built (Claus; tests typed by Lars); on `feature/review-fixes` a seek that a tick reads first is
-caught up too, and the tick step follows the measured time (Rene's S2b, S7). The manual describes it (section
-5.2). Next: the user confirms the decisions marked "assumed". Not heard in a run (see "Not verified").
+# Start a triggered item at an offset after a seek over its trigger
 
 
 ## Goal

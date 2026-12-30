@@ -113,40 +113,39 @@ Public Class FixedModelTests
     <TestMethod>
     Public Sub PlayFixed_MonoTo1x1_PanningNonZero_Ok()
         TestPlayback(New PlayerSetupFixed With {.Volume = 0.5, .PlaybackPanning = 0.4},
-                     "0.8", 1, "1 x 1000", 1, "0.3578 x 1000")
-        ' Too large panning reduces the output to 0
+                     "0.8", 1, "1 x 1000", 1, "0.4 x 1000")
+        ' The balance is ignored, however large
         TestPlayback(New PlayerSetupFixed With {.PlaybackPanning = -2},
-                     "0.5", 1, "0.5 x 1000", 1, "0 x 1000")
+                     "0.5", 1, "0.5 x 1000", 1, "0.25 x 1000")
     End Sub
 
 
     <TestMethod>
     Public Sub PlayFixed_MonoTo1x2_PanningNonZero_Ok()
-        ' The sign of panning is not important
+        ' The balance is ignored
         TestPlayback(New PlayerSetupFixed With {.PlaybackPanning = -0.5},
-                     "0.8", 1, "1 x 1000", 2, "0.6928,0 x 1000")
-        ' 0.6928 / 0.8 * 0.5 (source volume) / 1 * 0.5 (source wave) * 0.8 (play volume) = 0.1732
+                     "0.8", 1, "1 x 1000", 2, "0.8,0 x 1000")
         TestPlayback(New PlayerSetupFixed With {.Volume = 0.8, .PlaybackPanning = 0.5},
-                     "0.5", 1, "0.5 x 1000", 2, "0.1732,0 x 1000")
+                     "0.5", 1, "0.5 x 1000", 2, "0.2,0 x 1000")
     End Sub
 
 
     <TestMethod>
     Public Sub PlayFixed_MonoTo1x3_PanningNonZero_Ok()
         TestPlayback(New PlayerSetupFixed With {.PlaybackPanning = 0.4},
-                     "0.8", 1, "1 x 1000", 3, "0.7155,0,0 x 1000")
+                     "0.8", 1, "1 x 1000", 3, "0.8,0,0 x 1000")
         TestPlayback(New PlayerSetupFixed With {.Volume = 0.8, .PlaybackPanning = -0.6},
-                     "0.5", 1, "0.5 x 1000", 3, "0.1673,0,0 x 1000")
+                     "0.5", 1, "0.5 x 1000", 3, "0.2,0,0 x 1000")
     End Sub
 
 
     <TestMethod>
     Public Sub PlayFixed_MonoTo2x1_PanningNonZero_Ok()
-        ' PlaybackPanning shifts the virtual mono source from the source channels
+        ' The balance is ignored: every output plays at its link's level
         TestPlayback(New PlayerSetupFixed With {.PlaybackPanning = 0.4},
-                     "0.8; 0.4", 1, "1 x 1000", 1, "0.7155 x 1000", "0.3578 x 1000")
+                     "0.8; 0.4", 1, "1 x 1000", 1, "0.8 x 1000", "0.4 x 1000")
         TestPlayback(New PlayerSetupFixed With {.Volume = 0.8, .PlaybackPanning = -0.6},
-                     "0.5; 0.5", 1, "1 x 1000", 1, "0.3347 x 1000", "0.3347 x 1000")
+                     "0.5; 0.5", 1, "1 x 1000", 1, "0.4 x 1000", "0.4 x 1000")
     End Sub
 
 #End Region
@@ -186,17 +185,16 @@ Public Class FixedModelTests
 
     <TestMethod>
     Public Sub PlayFixed_StereoTo1x1_PanningNonZero_Ok()
-        ' Full panning
+        ' The balance is ignored
         TestPlayback(New PlayerSetupFixed With {.PlaybackPanning = -1},
-                     "0.6:0:++", 2, "1,0.5 x 1000", 1, "0.45 x 1000")
+                     "0.6:0:++", 2, "1,0.5 x 1000", 1, "0.6364 x 1000")
         TestPlayback(New PlayerSetupFixed With {.PlaybackPanning = 1},
-                     "0.6:0:++", 2, "1,0.5 x 1000", 1, "0.45 x 1000")
+                     "0.6:0:++", 2, "1,0.5 x 1000", 1, "0.6364 x 1000")
 
-        ' Somewhere in between
         TestPlayback(New PlayerSetupFixed With {.PlaybackPanning = 0.5},
-                     "0.6:0:+-", 2, "1,0.5 x 1000", 1, "0.5196 x 1000")
+                     "0.6:0:+-", 2, "1,0.5 x 1000", 1, "0.6 x 1000")
         TestPlayback(New PlayerSetupFixed With {.PlaybackPanning = -0.5},
-                     "0.6:0:++", 2, "1,0.5 x 1000", 1, "0.5511 x 1000")
+                     "0.6:0:++", 2, "1,0.5 x 1000", 1, "0.6364 x 1000")
         TestPlayback(New PlayerSetupFixed With {.PlaybackPanning = 0.3},
                      "0.6:0:--", 2, "1,0.5 x 1000", 1, "0 x 1000")
     End Sub
@@ -205,12 +203,12 @@ Public Class FixedModelTests
     <TestMethod>
     Public Sub PlayFixed_StereoTo2x1_PanningNonZero_Ok()
         TestPlayback(New PlayerSetupFixed With {.PlaybackPanning = 0.5},
-                     "0.6:0:+-; 0.5:0:-+", 2, "1,0.5 x 1000", 1, "0.5196 x 1000", "0.2165 x 1000")
-        ' Both output channels are located at 0, so panning's sign plays no role
+                     "0.6:0:+-; 0.5:0:-+", 2, "1,0.5 x 1000", 1, "0.6 x 1000", "0.25 x 1000")
+        ' The balance is ignored
         TestPlayback(New PlayerSetupFixed With {.PlaybackPanning = 1},
-                     "0.6:0:+-; 0.5:0:-+", 2, "1,0.5 x 1000", 1, "0.4243 x 1000", "0.1768 x 1000")
+                     "0.6:0:+-; 0.5:0:-+", 2, "1,0.5 x 1000", 1, "0.6 x 1000", "0.25 x 1000")
         TestPlayback(New PlayerSetupFixed With {.PlaybackPanning = -1},
-                     "0.6:0:+-; 0.5:0:-+", 2, "1,0.5 x 1000", 1, "0.4243 x 1000", "0.1768 x 1000")
+                     "0.6:0:+-; 0.5:0:-+", 2, "1,0.5 x 1000", 1, "0.6 x 1000", "0.25 x 1000")
     End Sub
 
 #End Region
@@ -222,7 +220,7 @@ Public Class FixedModelTests
     Public Sub PlayFixed_TripleTo1x1_PanningZero_Ok()
         ' Input channels are always mapped using ConstantPower
         TestPlayback(New PlayerSetupFixed(),
-                     "0.6:0:+++", 3, "1,0.8,0.3 x 1000", 1, "0.5356 x 1000")
+                     "0.6:0:+++", 3, "1,0.8,0.3 x 1000", 1, "0.7294 x 1000")
     End Sub
 
 
@@ -237,15 +235,15 @@ Public Class FixedModelTests
 
     <TestMethod>
     Public Sub PlayFixed_TripleTo3x1_PanningNonZero_Ok()
-        ' Both output channels are located at 0, so panning's sign plays no role
+        ' The balance is ignored
         TestPlayback(New PlayerSetupFixed With {.PlaybackPanning = 0.4},
                      "1:0:+--; 1:0:-+-; 1:0:--+",
                      3, "1,0.8,0.4 x 1000",
-                     1, "0.8944 x 1000", "0.7155 x 1000", "0.3578 x 1000")
+                     1, "1 x 1000", "0.8 x 1000", "0.4 x 1000")
         TestPlayback(New PlayerSetupFixed With {.PlaybackPanning = -0.4},
                      "1:0:+--; 1:0:-+-; 1:0:--+",
                      3, "1,0.8,0.4 x 1000",
-                     1, "0.8944 x 1000", "0.7155 x 1000", "0.3578 x 1000")
+                     1, "1 x 1000", "0.8 x 1000", "0.4 x 1000")
     End Sub
 
 #End Region

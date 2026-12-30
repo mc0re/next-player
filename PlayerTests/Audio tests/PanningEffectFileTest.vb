@@ -584,7 +584,7 @@ Public Class PanningEffectFileTest
         file.Balance = 0.3
         Dim list = CreateSavedList(file)
         Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
-        pan.TargetList.Add(file)
+        Attach(file, pan)
         StartFile(file)
         StartEffects(pan)
 
@@ -604,7 +604,7 @@ Public Class PanningEffectFileTest
         Dim list = CreateSavedList(file)
         Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
         pan.PositionMode = PositionAutomationModes.Coordinates
-        pan.TargetList.Add(file)
+        Attach(file, pan)
         StartFile(file)
         StartEffects(pan)
 
@@ -999,6 +999,107 @@ Public Class PanningEffectFileTest
         Tick(file, 100, level)
 
         Assert.AreEqual(40, mPlayer.PlaybackInfo.GlideMilliseconds)
+    End Sub
+
+#End Region
+
+
+#Region " Effect leaving the chain "
+
+    <TestMethod>
+    Public Sub File_EffectModeSwitchedWhilePlaying_OwnPosition()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Balance = 0.3
+        Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
+        Attach(file, pan)
+        StartFile(file)
+        StartEffects(pan)
+        Assert.AreEqual(-0.5, file.EffectivePosition.X, 0.0001)
+
+        pan.PositionMode = PositionAutomationModes.Coordinates
+
+        Assert.AreEqual(0.3, file.EffectivePosition.X, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_FirstEffectModeSwitched_OtherStays()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Balance = 0.3
+        Dim first = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
+        Dim second = CreatePan(EffectOperationTypes.ChainMultiply, Pt(0, 0.25F))
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(first, second)
+        Tick(file, 100, first, second)
+        Assert.AreEqual(-0.25, file.EffectivePosition.X, 0.0001)
+
+        first.PositionMode = PositionAutomationModes.Coordinates
+
+        Assert.AreEqual(0.55, file.EffectivePosition.X, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_EffectRemovedWhilePlaying_OwnPosition()
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        file.Balance = 0.3
+        Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
+        Attach(file, pan)
+        StartFile(file)
+        StartEffects(pan)
+        Assert.AreEqual(-0.5F, mPlayer.PlaybackInfo.Panning)
+
+        file.Effects = New List(Of ISoundAutomation)()
+
+        Assert.AreEqual(0.3, file.EffectivePosition.X, 0.0001)
+        Assert.AreEqual(0.3F, mPlayer.PlaybackInfo.Panning, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_RemovedEffectReportsLate_OwnPositionKept()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Balance = 0.3
+        Dim pan = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
+        Attach(file, pan)
+        StartFile(file)
+        StartEffects(pan)
+        Assert.AreEqual(-0.5, file.EffectivePosition.X, 0.0001)
+        file.Effects = New List(Of ISoundAutomation)()
+
+        Tick(file, 200, pan)
+
+        Assert.AreEqual(0.3, file.EffectivePosition.X, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub File_OneOfTwoEffectsRemoved_OtherStays()
+        Dim file = CreateFile(SoundPositionModes.Panning)
+        file.Balance = 0.3
+        Dim first = CreatePan(EffectOperationTypes.Assign, Pt(0, -0.5F))
+        Dim second = CreatePan(EffectOperationTypes.ChainMultiply, Pt(0, 0.25F))
+        Attach(file, first, second)
+        StartFile(file)
+        StartEffects(first, second)
+        Tick(file, 100, first, second)
+        Assert.AreEqual(-0.25, file.EffectivePosition.X, 0.0001)
+
+        file.Effects = New List(Of ISoundAutomation) From {second}
+
+        Assert.AreEqual(0.55, file.EffectivePosition.X, 0.0001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlaybackInfo_NaNBalance_Centre()
+        Dim file = CreateFile(SoundPositionModes.Panning, True)
+        file.Balance = Double.NaN
+
+        StartFile(file)
+
+        Assert.AreEqual(0F, mPlayer.PlaybackInfo.Panning)
     End Sub
 
 #End Region

@@ -93,6 +93,27 @@ Public Class OutputLevelReader
 #End Region
 
 
+#Region " IsClipped notifying property "
+
+    Private mIsClipped As Boolean
+
+
+    ''' <summary>
+    ''' Whether the output clipped lately (<see cref="OutputLevelMeter.IsClipped"/>): True while it clips and
+    ''' <see cref="OutputLevelMeter.ClipHoldMilliseconds"/> after; only for outputs on a device mixer.
+    ''' </summary>
+    Public Property IsClipped As Boolean
+        Get
+            Return mIsClipped
+        End Get
+        Private Set(value As Boolean)
+            SetField(mIsClipped, value, Function() IsClipped)
+        End Set
+    End Property
+
+#End Region
+
+
 #Region " DevicePeak notifying property "
 
     Private mDevicePeak As Single
@@ -222,7 +243,8 @@ Public Class OutputLevelReader
 #Region " API "
 
     ''' <summary>
-    ''' Read the levels now: sets <see cref="PlayerPeak"/>, <see cref="DevicePeak"/> and <see cref="DeviceSource"/>.
+    ''' Read the levels now: sets <see cref="PlayerPeak"/>, <see cref="IsClipped"/>, <see cref="DevicePeak"/> and
+    ''' <see cref="DeviceSource"/>.
     ''' </summary>
     ''' <remarks>UI thread. Never throws for a device failure: there is no device level until the endpoint works.</remarks>
     Public Sub Update()
@@ -236,6 +258,7 @@ Public Class OutputLevelReader
         End If
 
         PlayerPeak = Limit(mChannel.LevelMeter.ReadDisplayPeak())
+        IsClipped = mChannel.LevelMeter.IsClipped
         DevicePeak = Limit(ReadDevicePeak())
     End Sub
 

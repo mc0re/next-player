@@ -1,5 +1,6 @@
 ﻿Imports System.Runtime.InteropServices
 Imports NAudio.CoreAudioApi
+Imports NAudio.Wave
 
 
 ''' <summary>
@@ -93,6 +94,52 @@ Friend NotInheritable Class EndpointLookup
 
         Finally
             Marshal.FreeHGlobal(buffer)
+        End Try
+    End Function
+
+
+    ''' <summary>
+    ''' The format the Windows audio engine mixes the endpoint in (shared mode): its rate, its channels and their
+    ''' speakers.
+    ''' </summary>
+    ''' <returns>Nothing when <paramref name="endpointId"/> is Nothing or the endpoint cannot be read</returns>
+    ''' <remarks>Any thread with COM; asks Windows each time.</remarks>
+    Public Shared Function GetMixFormat(endpointId As String) As WaveFormat
+        If String.IsNullOrEmpty(endpointId) Then Return Nothing
+
+        Try
+            Using enumerator As New MMDeviceEnumerator()
+                Using device = enumerator.GetDevice(endpointId)
+                    If device.State <> DeviceState.Active Then Return Nothing
+
+                    Using client = device.AudioClient
+                        Return client.MixFormat
+                    End Using
+                End Using
+            End Using
+
+        Catch ex As Exception When Not Common.RepeatedErrorFilter.IsFatal(ex)
+            ' Not found, removed meanwhile, or the audio service does not run
+            Return Nothing
+        End Try
+    End Function
+
+
+    ''' <summary>
+    ''' The speakers of the channels of an extensible format (<c>dwChannelMask</c>); 0 for any other format.
+    ''' </summary>
+    ''' <remarks>NAudio 2.4 does not tell the mask: it is read from the native layout (offset 20).</remarks>
+    Public Shared Function GetChannelMask(format As WaveFormat) As Integer
+        If TryCast(format, WaveFormatExtensible) Is Nothing Then Return 0
+
+        Dim native = Marshal.AllocHGlobal(Marshal.SizeOf(format))
+
+        Try
+            Marshal.StructureToPtr(format, native, False)
+            Return Marshal.ReadInt32(native, 20)
+
+        Finally
+            Marshal.FreeHGlobal(native)
         End Try
     End Function
 

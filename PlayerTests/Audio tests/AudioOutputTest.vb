@@ -1,4 +1,5 @@
 ﻿Imports System.Reflection
+Imports System.Threading
 Imports AudioChannelLibrary
 Imports Common
 Imports NAudio.Wave
@@ -69,6 +70,22 @@ Public Class AudioOutputTest
         InterfaceMapper.SetInstance(Of IVolumeConfiguration)(
             New TestConfig With {.VolumeBlendMilliseconds = blendMilliseconds, .StopFadeMilliseconds = fadeMilliseconds})
     End Sub
+
+
+    ''' <summary>
+    ''' The number of inputs in the mix of the output's device; -1 before the device exists.
+    ''' </summary>
+    Private Shared Function CountInputs(output As TestFailingOutputInterface) As Integer
+        Dim player As TestFailingWavePlayer
+
+        SyncLock output.Players
+            player = output.Players.FirstOrDefault()
+        End SyncLock
+
+        Dim mixer = TryCast(player?.Provider, DeviceMixer)
+
+        Return If(mixer Is Nothing, -1, mixer.Inputs.Count)
+    End Function
 
 
     ''' <summary>
@@ -818,29 +835,68 @@ Public Class AudioOutputTest
 
     <TestMethod>
     Public Sub AudioPhysicalChannel_TestToneFails_Reported()
-        Dim channel As New AudioPhysicalChannel()
-        channel.AudioInterface = New TestFailingOutputInterface With {.ThrowOnPlay = True}
+        Dim hosts As New OutputDeviceHosts()
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(hosts)
 
-        channel.PlayTestSound()
+        Try
+            Dim channel As New AudioPhysicalChannel()
+            channel.AudioInterface = New TestFailingOutputInterface With {.ThrowOnPlay = True}
 
-        Assert.IsFalse(channel.IsActive)
-        Assert.AreEqual(1, mLog.AudioErrors.Count)
-        StringAssert.Contains(mLog.AudioErrors(0), "Device error in Play")
+            channel.PlayTestSound()
+
+            Assert.IsTrue(SpinWait.SpinUntil(Function() mLog.AudioErrors.Count > 0, 5000), "No message.")
+            Assert.IsTrue(SpinWait.SpinUntil(Function() Not channel.IsActive, 5000), "The tone still shows as playing.")
+            Assert.AreEqual(1, mLog.AudioErrors.Count)
+            StringAssert.Contains(mLog.AudioErrors(0), "Device error in Play")
+        Finally
+            hosts.CloseAll()
+            InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(Nothing)
+        End Try
     End Sub
 
 
     <TestMethod>
-    Public Sub AudioPhysicalChannel_TestToneStopFails_Reported()
-        Dim output As New TestFailingOutputInterface With {.ThrowOnStop = True}
-        Dim channel As New AudioPhysicalChannel()
-        channel.AudioInterface = output
+    Public Sub AudioPhysicalChannel_TestToneDeviceStopFails_LoggedReleased()
+        Dim notes As New List(Of String)()
+        Dim hosts As New OutputDeviceHosts(
+            Sub(ex, message)
+                SyncLock notes
+                    notes.Add(message)
+                End SyncLock
+            End Sub)
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(hosts)
 
-        channel.PlayTestSound()
-        channel.StopTestSound()
+        Try
+            Dim output As New TestFailingOutputInterface With {.ThrowOnStop = True}
+            Dim channel As New AudioPhysicalChannel()
+            channel.AudioInterface = output
 
-        Assert.IsFalse(channel.IsActive)
-        Assert.AreEqual(1, mLog.AudioErrors.Count)
-        StringAssert.Contains(mLog.AudioErrors(0), "Device error in Stop")
+            channel.PlayTestSound()
+            Assert.IsTrue(SpinWait.SpinUntil(Function() CountInputs(output) = 1, 5000), "The tone is not in the mix.")
+            channel.StopTestSound()
+
+            Assert.IsFalse(channel.IsActive)
+
+            ' The tone fades out and leaves the mix only when the device is read
+            Dim bytes = New Byte(441 * 4 * 2 - 1) {}
+
+            For readIdx = 1 To 200
+                output.Players(0).Provider.Read(bytes, 0, bytes.Length)
+                Thread.Sleep(1)
+
+                If CountInputs(output) = 0 Then Exit For
+            Next
+
+            Assert.IsTrue(SpinWait.SpinUntil(Function() output.Players(0).IsDisposed, 5000), "The device stays open.")
+            Assert.AreEqual(0, mLog.AudioErrors.Count)
+
+            SyncLock notes
+                Assert.IsTrue(notes.Any(Function(n) n.Contains("Stopping the output device of")), String.Join("; ", notes))
+            End SyncLock
+        Finally
+            hosts.CloseAll()
+            InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(Nothing)
+        End Try
     End Sub
 
 

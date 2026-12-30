@@ -17,6 +17,66 @@ Friend Class TestMessageLog
     Private mTriggerReportCount As Integer
 
 
+    Private mFileCacheSize As Integer
+
+
+    Private mSampleCacheSize As Integer
+
+
+    Private mFigureCacheSize As Long
+
+
+    Private mWaveformWorkStarts As Integer
+
+
+    ''' <summary>
+    ''' The last size of the file cache reported.
+    ''' </summary>
+    Public ReadOnly Property FileCacheSize As Integer
+        Get
+            SyncLock mLock
+                Return mFileCacheSize
+            End SyncLock
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' The last size of the sample cache reported.
+    ''' </summary>
+    Public ReadOnly Property SampleCacheSize As Integer
+        Get
+            SyncLock mLock
+                Return mSampleCacheSize
+            End SyncLock
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' The last size of the figure cache reported.
+    ''' </summary>
+    Public ReadOnly Property FigureCacheSize As Long
+        Get
+            SyncLock mLock
+                Return mFigureCacheSize
+            End SyncLock
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' How often the waveform work was reported to start.
+    ''' </summary>
+    Public ReadOnly Property WaveformWorkStarts As Integer
+        Get
+            SyncLock mLock
+                Return mWaveformWorkStarts
+            End SyncLock
+        End Get
+    End Property
+
+
     ''' <summary>
     ''' The pending triggers as last reported (what the operator sees).
     ''' </summary>
@@ -117,7 +177,11 @@ Friend Class TestMessageLog
     End Sub
 
     Public Sub LogWaveformWork(ByVal working As Boolean) Implements IMessageLog.LogWaveformWork
+        If Not working Then Return
 
+        SyncLock mLock
+            mWaveformWorkStarts += 1
+        End SyncLock
     End Sub
 
     Public Sub LogTriggerMessage(format As String, ParamArray args() As Object) Implements IMessageLog.LogTriggerMessage
@@ -131,15 +195,21 @@ Friend Class TestMessageLog
     End Sub
 
     Public Sub LogFileCacheInfo(size As Integer) Implements IMessageLog.LogFileCacheInfo
-
+        SyncLock mLock
+            mFileCacheSize = size
+        End SyncLock
     End Sub
 
     Public Sub LogSampleCacheInfo(size As Integer) Implements IMessageLog.LogSampleCacheInfo
-
+        SyncLock mLock
+            mSampleCacheSize = size
+        End SyncLock
     End Sub
 
     Public Sub LogFigureCacheInfo(size As Long) Implements IMessageLog.LogFigureCacheInfo
-
+        SyncLock mLock
+            mFigureCacheSize = size
+        End SyncLock
     End Sub
 
     Public Sub LogCommandExecuted(message As CommandMessages, ParamArray args() As Object) Implements IMessageLog.LogCommandExecuted

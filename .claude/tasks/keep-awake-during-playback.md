@@ -1,8 +1,7 @@
-# Keep the computer awake during playback
+Status: DONE 2026-12-25, the computer stays awake while the playlist clock runs; the manual describes it (5.1). The
+request released while a trigger or parallel plays during a pause is in `Backlog.md`.
 
-Status: BUILT 2026-12-24 (Claus): request, decision and wiring in place; the rule decided by the user on
-2026-12-24 (held while the playlist clock runs) is built.
-The manual describes it (section 5.1).
+# Keep the computer awake during playback
 
 
 ## Goal
@@ -44,7 +43,7 @@ request is released when playback stops or is paused, so an idle player lets the
   edit) and after a tick that changed the status flags. Both flags change only by an operation, so the request is
   taken in the `StateChanged` of the first start and released at once on a pause or reset.
 - A start by a trigger (time of day) or a parallel start during a pause keeps the pause, so the request stays
-  released while that item plays, until "Resume" or a start on the main line by the operator (Backlog).
+  released while that item plays, until "Resume" or a start on the main line by the operator (`Backlog.md`).
 - States (`PlaybackKeepAwakeTest`): a playing file, a running parallel, a delay before a triggered action, the
   silence after the last sound while the list waits for "Next", waiting mode and a text or PowerPoint item alone
   hold it. A manual pause, a reset and closing the window release it.

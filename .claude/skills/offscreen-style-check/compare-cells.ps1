@@ -1,6 +1,8 @@
 # Pixel comparison of the cell PNGs of two measure-toggles.ps1 runs: per cell the number of differing pixels.
-# powershell.exe -NoProfile -STA -File compare-cells.ps1 -A <dir> -B <dir>
-param([string]$A, [string]$B)
+# -Flat compares the PNGs of the two folders themselves (any before/after pair of render folders), not their cells\.
+# powershell.exe -NoProfile -STA -File compare-cells.ps1 -A <dir> -B <dir> [-Flat]
+param([string]$A, [string]$B, [switch]$Flat)
+if (-not $Flat) { $A = Join-Path $A 'cells'; $B = Join-Path $B 'cells' }
 
 Add-Type -AssemblyName PresentationCore, WindowsBase
 
@@ -15,8 +17,8 @@ function Read-Pixels([string]$File) {
 }
 
 
-foreach ($f in Get-ChildItem "$A\cells\*.png" | Sort-Object Name) {
-    $other = Join-Path "$B\cells" $f.Name
+foreach ($f in Get-ChildItem "$A\*.png" | Sort-Object Name) {
+    $other = Join-Path $B $f.Name
     if (-not (Test-Path $other)) { '{0,-32} missing in B' -f $f.Name; continue }
     $p = Read-Pixels $f.FullName; $q = Read-Pixels $other
     if ($p.Length -ne $q.Length) { '{0,-32} size differs' -f $f.Name; continue }

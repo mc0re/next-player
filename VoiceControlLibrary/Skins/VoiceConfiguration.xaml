@@ -55,19 +55,13 @@
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <res:EnvironmentSelector Style="{DynamicResource EnvironmentSelectorStyle}" Padding="2,4">
-                <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
-						  Content="Allow voice control"
-						  IsChecked="{res:VoiceConfigBinding IsVoiceControlEnabled}"/>
-            </res:EnvironmentSelector>
-
-            <Border Grid.Row="1" Margin="{TemplateBinding Padding}">
-
-                <StackPanel Grid.IsSharedSizeScope="True">
-                    <Grid Margin="0,0,0,7">
+            <!-- The feedback channel and voice are general: they stand above the environment -->
+            <Border Margin="{TemplateBinding Padding}">
+                    <Grid Margin="0,0,0,3">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
@@ -105,6 +99,17 @@
 								  SelectedValue="{res:VoiceConfigBinding VoiceControlFeedbackVoice}"
 								  ItemsSource="{res:VoiceConfigBinding SynthesizedVoices, Mode=OneWay}"/>
                     </Grid>
+            </Border>
+
+            <res:EnvironmentSelector Grid.Row="1" Style="{DynamicResource EnvironmentSelectorStyle}" Padding="2,4">
+                <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
+						  Content="Allow voice control"
+						  IsChecked="{res:VoiceConfigBinding IsVoiceControlEnabled}"/>
+            </res:EnvironmentSelector>
+
+            <Border Grid.Row="2" Margin="{TemplateBinding Padding}">
+
+                <StackPanel Grid.IsSharedSizeScope="True">
 
                     <ContentControl ContentTemplate="{DynamicResource VoiceSettingHeaderTemplate}"/>
 

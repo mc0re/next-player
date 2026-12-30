@@ -7,4 +7,9 @@
 - Recent playlists tests: `TestRecentPlaylistStore` (Utility) is the in-memory store; `TestSynchronizationContext` (AudioLib helpers) queues posts until `RunAll()`.
 - `AppConfiguration` cannot be touched from PlayerTests, not even a Shared method: its static `Instance` loads the app.config environment section (NullReferenceException in `LoadSettings`, TypeInitializationException). Anything a test needs must live outside that class.
 - `player.ps1 build` then `test "<filter>"` with `|` between `FullyQualifiedName~X` terms works; ~10 s each when only tests changed.
+- `AudioOutput.Links(idx)` is an `AudioChannelLink` (has `GetOrCreateMapping`); `Links.GetLink(l, p)` returns the interface `IChannelLink` (cast needed). `TestTripleOutputInterface` exists for 3-device environments.
 - Edit tool keeps BOM/CRLF; SoundPositionUtility.vb has no BOM originally. Module-level SoundPositionUtility reads IVolumeConfiguration once: set it first in tests.
+- Repo `bin\Debug` may be locked by the user's player: build/test only through the lead's worktree script (`wt-run.ps1 -Build` / `-Test "<filter>"`); full run is `player.ps1 test` inside the worktree (empty filter gives no output).
+- Edit tool trims trailing spaces of `new_string` (`others = ` lost its space): re-grep such lines. New files: Write, then PowerShell convert to BOM + CRLF.
+- `WaveformStorage.AddSampleListToCache` size uses `Let sl = Nothing` + ByRef TryGetTarget: reports 0 always (tests must not wait on SampleCacheSize).
+- `AppConfiguration.<Shared member>` from tests throws TypeInitializationException; test the setting through `GetSettingProperty` instead.

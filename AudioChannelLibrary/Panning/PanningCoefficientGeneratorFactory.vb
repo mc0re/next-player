@@ -23,26 +23,23 @@ Public Class PanningCoefficientGeneratorFactory
     ''' <summary>
     ''' Prepare whatever we can to speed up further calculations.
     ''' </summary>
+    ''' <remarks>
+    ''' The outputs that play the file span the range of X (<see cref="GetOutputPlace"/>); a disabled output or a link
+    ''' without ticks for the file's channels does not.
+    ''' </remarks>
     Public Sub New(logicalChNr As Integer, audioConfig As IAudioEnvironmentStorage, nofSourceChannels As Integer)
-        Dim links = audioConfig.GetLinks(logicalChNr)
-        If Not links.Any() Then Return
+        Dim enabled = audioConfig.GetLinks(logicalChNr).Where(Function(l) l.Link.IsEnabled).ToList()
+        Dim infos = enabled.Select(Function(l) CreatePanningInfo(nofSourceChannels, l, 0F)).ToList()
 
-        Dim enabled = links.Where(Function(l) l.Link.IsEnabled).ToList()
-        If Not enabled.Any() Then Return
+        Dim xList = (From idx In Enumerable.Range(0, enabled.Count)
+                     Where infos(idx).IsEnabled
+                     Select enabled(idx).Physical.X).ToList()
 
-        Dim xList = enabled.Select(Function(l) l.Physical.X).ToList()
-        Dim xMin = xList.Min()
-        Dim xMax = xList.Max()
-
-        For Each lnk In enabled
-            ' If there is only one output, it's at 0.
-            ' Otherwise, the outputs are distributed within -0.5..0.5 range.
-            Dim pos = If(IsEqual(xMin, xMax), 0,
-                CSng((lnk.Physical.X - xMin) / (xMax - xMin) - 0.5))
-            Dim info = CreatePanningInfo(nofSourceChannels, lnk, pos)
-
-            mDestInfo.Add(info)
+        For idx = 0 To enabled.Count - 1
+            infos(idx).SpeakerPosition = GetOutputPlace(enabled(idx).Physical.X, xList)
         Next
+
+        mDestInfo.AddRange(infos)
     End Sub
 
 #End Region

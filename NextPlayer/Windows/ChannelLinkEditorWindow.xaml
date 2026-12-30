@@ -19,6 +19,7 @@
 
     <Window.Resources>
         <common:StringFormatConverter x:Key="StringFormatConverter"/>
+        <res:ChannelTextConverter x:Key="ChannelTextConverter"/>
     </Window.Resources>
 
 
@@ -32,23 +33,43 @@
 
 
     <StackPanel>
-        <TextBlock Style="{DynamicResource ActionHeaderStyle}">
-            <TextBlock.Text>
-                <MultiBinding Converter="{StaticResource StringFormatConverter}">
-                    <Binding Source="Logical channel: {0}"/>
-                    <Binding Path="Link.Logical"/>
-                </MultiBinding>
-            </TextBlock.Text>
-        </TextBlock>
+        <!-- The two channels: number and description, trimmed; the whole text in the tool tip -->
+        <Grid Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-        <TextBlock Style="{DynamicResource ActionHeaderStyle}">
-            <TextBlock.Text>
-                <MultiBinding Converter="{StaticResource StringFormatConverter}">
-                    <Binding Source="Physical channel: {0}"/>
-                    <Binding Path="Link.Physical"/>
-                </MultiBinding>
-            </TextBlock.Text>
-        </TextBlock>
+            <TextBlock Style="{DynamicResource MainTextStyle}" Margin="0,0,12,0" Text="Logical"/>
+
+            <TextBlock Grid.Column="1" Style="{DynamicResource MainTextStyle}" TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                       AutomationProperties.AutomationId="LogicalChannelText">
+                <TextBlock.Text>
+                    <MultiBinding Converter="{StaticResource ChannelTextConverter}">
+                        <Binding Path="Link.Logical"/>
+                        <Binding Path="LogicalChannel.Description"/>
+                    </MultiBinding>
+                </TextBlock.Text>
+            </TextBlock>
+
+            <TextBlock Grid.Row="1" Style="{DynamicResource MainTextStyle}" Margin="0,0,12,0" Text="Physical"/>
+
+            <TextBlock Grid.Row="1" Grid.Column="1" Style="{DynamicResource MainTextStyle}" TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                       AutomationProperties.AutomationId="PhysicalChannelText">
+                <TextBlock.Text>
+                    <MultiBinding Converter="{StaticResource ChannelTextConverter}">
+                        <Binding Path="Link.Physical"/>
+                        <Binding Path="PhysicalChannel.Description"/>
+                    </MultiBinding>
+                </TextBlock.Text>
+            </TextBlock>
+        </Grid>
 
         <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
 				  IsChecked="{Binding Link.IsEnabled}"

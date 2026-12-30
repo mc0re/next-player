@@ -459,6 +459,90 @@ Partial Friend NotInheritable Class MySettings
             Me("RecentPlaylistCount") = value
         End Set
     End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("High")>  _
+    Public Property ResamplingQuality() As Global.AudioChannelLibrary.ResamplingQualities
+        Get
+            Return CType(Me("ResamplingQuality"),Global.AudioChannelLibrary.ResamplingQualities)
+        End Get
+        Set
+            Me("ResamplingQuality") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("1500")>  _
+    Public Property ShowStartWaitMilliseconds() As Integer
+        Get
+            Return CType(Me("ShowStartWaitMilliseconds"),Integer)
+        End Get
+        Set
+            Me("ShowStartWaitMilliseconds") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("0")>  _
+    Public Property VoiceControlFeedbackChannel() As Integer
+        Get
+            Return CType(Me("VoiceControlFeedbackChannel"),Integer)
+        End Get
+        Set
+            Me("VoiceControlFeedbackChannel") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("")>  _
+    Public Property VoiceControlFeedbackVoice() As String
+        Get
+            Return CType(Me("VoiceControlFeedbackVoice"),String)
+        End Get
+        Set
+            Me("VoiceControlFeedbackVoice") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("False")>  _
+    Public Property IsVoiceFeedbackGeneral() As Boolean
+        Get
+            Return CType(Me("IsVoiceFeedbackGeneral"),Boolean)
+        End Get
+        Set
+            Me("IsVoiceFeedbackGeneral") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("True")>  _
+    Public Property AudioOutputShowLinks() As Boolean
+        Get
+            Return CType(Me("AudioOutputShowLinks"),Boolean)
+        End Get
+        Set
+            Me("AudioOutputShowLinks") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("True")>  _
+    Public Property AudioOutputShowDevices() As Boolean
+        Get
+            Return CType(Me("AudioOutputShowDevices"),Boolean)
+        End Get
+        Set
+            Me("AudioOutputShowDevices") = value
+        End Set
+    End Property
 End Class
 
 Namespace My

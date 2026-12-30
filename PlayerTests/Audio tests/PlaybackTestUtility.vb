@@ -32,11 +32,15 @@ Module PlaybackTestUtility
         ParamArray outputDef As String()
     )
         Dim config = InterfaceMapper.GetImplementation(Of IVolumeConfiguration)(True)
+        Dim hosts As New OutputDeviceHosts()
         InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig With {.VolumeBlendMilliseconds = 0})
+        InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(hosts)
 
         Try
             RunPlayback(setup, linkDef, inputChannels, inputDef, outputChannes, outputDef)
         Finally
+            hosts.CloseAll()
+            InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(Nothing)
             InterfaceMapper.SetInstance(Of IVolumeConfiguration)(config)
         End Try
     End Sub

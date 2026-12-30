@@ -12,9 +12,10 @@ Public Class DirectSoundAudioInterface
 #Region " Latency property "
 
     ''' <summary>
-    ''' Desired latency [milliseconds].
+    ''' Desired latency [milliseconds]: NAudio queues twice this of silence before a new sound.
     ''' </summary>
-    Public Property Latency As Integer = 100
+    ''' <remarks>A saved value is kept; a new output starts with 50.</remarks>
+    Public Property Latency As Integer = 50
 
 #End Region
 
@@ -27,13 +28,30 @@ Public Class DirectSoundAudioInterface
     ''' <summary>
     ''' Device ID, comes from DirectSoundOut.GetDevices().
     ''' </summary>
+    ''' <remarks><see cref="Channels"/> follows the mix format of the device's endpoint when Windows knows it.</remarks>
     Public Property DeviceGuid As Guid
         Get
             Return mDeviceGuid
         End Get
         Set(value As Guid)
             SetField(mDeviceGuid, value, Function() DeviceGuid)
+            RaisePropertyChanged(Function() DeviceDisplayName)
+            Channels = ReadEndpointChannels(FindEndpointIdQuietly(), Channels)
         End Set
+    End Property
+
+#End Region
+
+
+#Region " DeviceDisplayName read-only property "
+
+    ''' <summary>
+    ''' The name of the chosen device in the device list; Nothing when the list does not have it.
+    ''' </summary>
+    Public Overrides ReadOnly Property DeviceDisplayName As String
+        Get
+            Return sDeviceList.FirstOrDefault(Function(d) d.DeviceGuid = DeviceGuid)?.Name
+        End Get
     End Property
 
 #End Region
@@ -75,7 +93,14 @@ Public Class DirectSoundAudioInterface
         DeviceGuid = Guid.Empty
         WeakEventManager(Of AudioChangedListener, EventArgs).
             AddHandler(AudioChangedListener.Instance, "DevicesUpdated", AddressOf DevicesUpdatedHandler)
+        WeakEventManager(Of BindingList(Of DirectSoundInterfaceInfo), ListChangedEventArgs).
+            AddHandler(sDeviceList, "ListChanged", AddressOf DeviceListChangedHandler)
         UpdateDeviceInfo()
+    End Sub
+
+
+    Private Sub DeviceListChangedHandler(sender As Object, args As ListChangedEventArgs)
+        RaisePropertyChanged(Function() DeviceDisplayName)
     End Sub
 
 #End Region
@@ -93,6 +118,11 @@ Public Class DirectSoundAudioInterface
         Return New DirectSoundOut(DeviceGuid, Latency)
     End Function
 
+
+    Public Overrides Function GetDeviceKey() As Object
+        Return $"DirectSound {DeviceGuid}"
+    End Function
+
 #End Region
 
 
@@ -106,6 +136,18 @@ Public Class DirectSoundAudioInterface
 
 
 #Region " Utility "
+
+    ''' <summary>
+    ''' The endpoint of the device; Nothing when Windows cannot tell.
+    ''' </summary>
+    Private Function FindEndpointIdQuietly() As String
+        Try
+            Return FindEndpointId()
+        Catch ex As Exception When Not Common.RepeatedErrorFilter.IsFatal(ex)
+            Return Nothing
+        End Try
+    End Function
+
 
     ''' <summary>
     ''' React on audio device updates.

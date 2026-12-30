@@ -5,7 +5,24 @@
 - `git worktree add --detach C:\Temp\next-player\<name> <branch>` (detached: the branch stays free for the main
   tree). `packages\` is ignored and solution-relative: a junction to `C:\Dev\next-player\packages` works when
   `packages.config` is the same. Remove the junction first (`cmd /c rmdir`, never a recursive delete through it),
-  then `git worktree remove`.
+  then `git worktree remove`. The working tree's changes in such a tree: skill `scratch-worktree` (`wt-run.ps1`,
+  `-Remove` checks the packages count).
+
+## Keeping scripts
+
+- `C:\Temp\next-player` is cleaned between task batches (2026-12-30): a script or a small reference file a skill,
+  a task file or a knowledge note points at goes into the skill's folder, with parameters instead of round folders
+  and paths from `$PSScriptRoot`. Large binaries (multichannel WAVs) stay out of the repository: name the folder that
+  must survive instead.
+- A script that dot-sources `smoke-lib.ps1` loses a parameter named `$Owner`: the library sets `$script:Owner`, which
+  is the script's parameter. Copy it to another variable before dot-sourcing (as `shot-lib.ps1` does).
+- From PowerShell 7.6, `powershell.exe -File x.ps1 -P ''` and `pwsh -File` both pass an empty string (checked);
+  `-P '""'` passes two quote characters. An array of strings with spaces through `pwsh -File` is split at the
+  spaces: call such scripts in process with `&`.
+- Windows PowerShell 5.1 leaves `$PSScriptRoot` empty in a script's `param` defaults under `-File` (PowerShell 7
+  fills it): resolve paths in the body (`render-window-parts.ps1`).
+- `New-Object System.Drawing.Bitmap $W, $H` throws "Parameter is not valid" when `$W` is a Double (from
+  `Measure-Object`) and `$H` a Decimal (`[Math]::Ceiling(int / int)`): cast sizes to `[int]`.
 - `DrawingLibrary` uses a `PackageReference` (HelixToolkit.Wpf), all others `packages.config`: a fresh tree needs
   MSBuild with `-restore` (or `nuget restore`), else `HelixViewport3D` is not defined.
 - The `GeometryVisualizers` post-build copies its DLL into `%USERPROFILE%\Documents\Visual Studio 2019\Visualizers`
@@ -178,10 +195,10 @@
 - 3D since 38c4f6c (`.claude/tasks/distance-based-panning.md`): every output plays, gain by distance, constant power;
   a stereo file is two points (stereo width 0.5 m), both outputs take both tones; outside the room 0.514 of the
   nearest room point (6 dB per doubling at any fall-off). The fall-off is a setting of the room since b012538
-  (default 12 dB, not stored in the test playlists, so they play at 12). Expected values come from Claus's harness
-  `C:\Temp\next-player\distance-panning\round2\` (`DistGains.cs <falloff>`, `gains-12.txt`, section "Smoke
-  expectations"; it prints a level below 0.005 as `0`: H1's right output is 0.0070, from the task file). Round 3 of
-  `distance-panning-smoke` matched every one within 0.0002.
+  (default 12 dB, not stored in the test playlists, so they play at 12). Expected values come from Claus's harness,
+  kept in `.claude/skills/ui-smoke/expected-gains/` (`DistGains.cs <falloff>`, `build-run.ps1 -Out`, `gains-12.txt`,
+  section "Smoke expectations"; it prints a level below 0.005 as `0`: H1's right output is 0.0070, from the task
+  file). Round 3 of `distance-panning-smoke` matched every one within 0.0002.
 - An expected level below 0.01 is written as itself (H1 right 0.0070), not as 0: its tolerance (0.0102) admits 0 to
   0.0172, so it judges like "at most 0.01" but documents the computed value.
 - Since 14df4df effects glide between updates (value reached up to about 0.3 s later): no window of S12 to S15, S22,
@@ -213,8 +230,10 @@
 - Since pause, resume and stop fade (`StopFadeMilliseconds`, default 20 ms; 30 ms before 83d5b7f) and every start
   blends in (`VolumeBlendMilliseconds`, default 30 ms; 150 ms before), the devices run on through a pause: the first all-silent line comes 0.29 to 0.65 s after the pause log line, the first
   line with sound 0.07 to 0.37 s after the resume line (three runs; with 30/20 ms: 0.37 to 0.58 s and 0.09 to
-  0.32 s; round 3, effects gliding: 0.35 to 0.46 s and 0.24 to 0.30 s). Baseline of all thirty:
-  `distance-panning-smoke\round3` (before it `round2`, the 6 dB fall-off, and `output-smoke\round6`). Each output fades in its own buffer, so the two outputs can go
+  0.32 s; round 3, effects gliding: 0.35 to 0.46 s and 0.24 to 0.30 s). Baselines (results and level files) are
+  kept in `.claude/skills/ui-smoke/baselines/<task>-round<N>/`: all thirty `distance-panning-smoke-round5` and
+  `-round3` (before them `-round2`, the 6 dB fall-off, and `output-smoke-round6`); S1 to S16 on the output mixer
+  `output-mixer-round8` / `-round9`. Each output fades in its own buffer, so the two outputs can go
   silent one level line apart; the fade line itself keeps the full peak (the fade starts at the level), but a line
   holding only a fade's tail, or only the start of a fade-in, shows less. `Test-WentOn` judges "went on where it
   stood" per output and passes over such a line when its neighbour is more than the allowance higher.

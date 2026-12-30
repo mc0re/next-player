@@ -24,6 +24,77 @@ Public Class AudioInterfaceTest
 
 
     <TestMethod>
+    Public Sub AsioAudioInterface_DriverName_DeviceDisplayName()
+        Dim asio As New AsioAudioInterface With {.DriverName = "My ASIO"}
+        Assert.AreEqual("My ASIO", asio.DeviceDisplayName)
+
+        asio.DriverName = ""
+        Assert.IsNull(asio.DeviceDisplayName)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub AsioAudioInterface_DriverNameChanged_DeviceDisplayNameRaised()
+        Dim asio As New AsioAudioInterface()
+        Dim raised As New List(Of String)()
+        AddHandler asio.PropertyChanged, Sub(sender, e) raised.Add(e.PropertyName)
+
+        asio.DriverName = "My ASIO"
+
+        CollectionAssert.Contains(raised, "DeviceDisplayName")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub WaveOutAudioInterface_DefaultDevice_DefaultName()
+        Assert.AreEqual("Default windows device", New WaveOutAudioInterface().DeviceDisplayName)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub WaveOutAudioInterface_ChosenDevice_SavedName()
+        Dim waveOut As New WaveOutAudioInterface With {.DeviceNumber = 50, .DeviceName = "USB Audio"}
+        Assert.AreEqual("USB Audio", waveOut.DeviceDisplayName)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub WasapiAudioInterface_UnknownDevice_NoDisplayName()
+        Dim wasapi As New WasapiAudioInterface With {.DeviceId = "id-none"}
+        Assert.IsNull(wasapi.DeviceDisplayName)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DirectSoundAudioInterface_UnknownDevice_NoDisplayName()
+        Dim directSound As New DirectSoundAudioInterface With {.DeviceGuid = Guid.NewGuid()}
+        Assert.IsNull(directSound.DeviceDisplayName)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub AudioOutputInterfaces_Xml_DeviceDisplayNameNotWritten()
+        Dim asioXml = ToXml(New AsioAudioInterface With {.DriverName = "My ASIO"})
+        Dim waveOutXml = ToXml(New WaveOutAudioInterface With {.DeviceNumber = 50, .DeviceName = "USB Audio"})
+        Dim channelXml = ToXml(New AudioPhysicalChannel With {.AudioInterface = New AsioAudioInterface With {.DriverName = "My ASIO"}})
+
+        Assert.IsFalse(asioXml.Contains("DeviceDisplayName"))
+        Assert.IsFalse(waveOutXml.Contains("DeviceDisplayName"))
+        Assert.IsFalse(channelXml.Contains("DeviceDisplayName"))
+    End Sub
+
+
+    Private Shared Function ToXml(Of T)(value As T) As String
+        Dim serializer As New XmlSerializer(GetType(T))
+
+        Using writer As New StringWriter()
+            serializer.Serialize(writer, value)
+            Return writer.ToString()
+        End Using
+    End Function
+
+
+    <TestMethod>
     Public Sub WaveOutFindDevice_SameNumberSameName_SameNumber()
         Assert.AreEqual(1, WaveOutAudioInterface.FindDevice(1, "B", {"A", "B", "C"}).Value)
     End Sub

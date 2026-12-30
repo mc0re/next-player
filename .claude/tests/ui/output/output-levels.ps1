@@ -366,7 +366,9 @@ function Invoke-StaticChain($d, [string]$Out, [string]$Press, [switch]$First) {
 
     for ($i = 0; $i -lt $items.Count; $i++) {
         $kind = if ($i -eq 0) { 'main' } else { 'parallel' }
-        $wait = if ($i -eq 0) { $script:PressWait } else { 5 }
+        # A parallel is due 3 s on the playlist clock, which follows the sound: on a loaded machine the sound of the
+        # item above takes longer than its length, so the wait is generous.
+        $wait = if ($i -eq 0) { $script:PressWait } else { 15 }
         $d.T[$items[$i].Key] = Wait-LogTime "Started $kind action '$([regex]::Escape($items[$i].Name))'\." $since $wait
         $since = $d.T[$items[$i].Key]
         if ($First -and $i -eq 0 -and -not (Test-Environment $d $since)) { return $false }

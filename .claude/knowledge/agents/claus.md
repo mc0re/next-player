@@ -441,6 +441,15 @@
   `IVolumeConfiguration`, `SetType(Of ITextOutputInterface, RenderTextInterface)` (harmless without a window) and
   `SetupTestIo()`: the load creates the default physical channels of a new environment. PlayerTests references
   TextChannelLibrary for it.
+- Playlist load (`PlayerWindow.LoadPlaylist`) is fully synchronous on the UI thread, nothing pumps inside it:
+  `LoadFromFile` (XML, then `AfterLoad`: environments, `env.AfterLoad` of the outputs, `File.GetLastWriteTime` per
+  file action, duration and format requests queued), `ActionList` setter (`SetPlaylist`, grammar rebuild, warm-up
+  request), `ResetPlayer`. The old list stays painted, no wait cursor; the new rows appear at the next layout pass,
+  whose waveform converter calls `File.GetLastWriteTime` per visible row. `LoadStartPlaylist` runs at Background
+  priority after the first frame (Input outranks it). `CommandManager.InvalidateRequerySuggested` requeries at
+  Background priority: to paint a disabled look before a blocking step, yield at ContextIdle (after Background and
+  Render), or bind `IsEnabled` directly. The recent load awaits `BoundedFileCheck` (UI free meanwhile).
+  `WpfResources.WaitCursor` (Using) exists; only the export uses it.
 - The player is not single-instance (no mutex): a double-click on a `.tpl` (installer's file type, `"%1"`) starts a
   second process. A `.tpl` dropped on the playlist becomes a file action, it is not opened. The command line's
   first argument replaces the last playlist at start-up (`LoadStartPlaylist`), unnormalized.

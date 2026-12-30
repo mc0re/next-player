@@ -141,13 +141,13 @@
 
             <TabItem Style="{DynamicResource TabItemStyle}" Header="Audio output">
                 <ScrollViewer Style="{DynamicResource ScrollViewerAutoStyle}">
-                    <StackPanel>
+                    <StackPanel Grid.IsSharedSizeScope="True">
                         <Grid Style="{DynamicResource SettingRowStyle}"
 							  ToolTip="A start and a manual change of volume, panning or mute come in gradually over this time; 0: at once. Effects glide from one update to the next">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioValue"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioUnit"/>
                             </Grid.ColumnDefinitions>
 
                             <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"
@@ -165,8 +165,8 @@
 							  ToolTip="Pause, resume and stop fade out or in over this time, so a sound is not cut off; 0: at once (may click)">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioValue"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioUnit"/>
                             </Grid.ColumnDefinitions>
 
                             <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"
@@ -184,8 +184,8 @@
 							  ToolTip="The first sound of a show waits at most this long for the other output devices to open, so that they start together; it starts as soon as they are ready. 0: a sound waits only for its own device">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioValue"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioUnit"/>
                             </Grid.ColumnDefinitions>
 
                             <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"
@@ -204,18 +204,19 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioValue"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioUnit"/>
                             </Grid.ColumnDefinitions>
 
                             <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"
 										Text="Resampling quality"/>
 
-                            <ComboBox Grid.Column="1" Style="{DynamicResource ComboBoxStyle}" VerticalAlignment="Center"
+                            <ComboBox Grid.Column="2" Style="{DynamicResource ComboBoxStyle}" VerticalAlignment="Center"
 									  AutomationProperties.Name="Resampling quality"
 									  ItemsSource="{res:ConfigBinding ResamplingQualityList, Mode=OneTime}"
 									  SelectedItem="{res:ConfigBinding ResamplingQuality}"/>
 
-                            <ContentControl Grid.Column="2" Style="{DynamicResource NumberUnitStyle}" Content="in use now"
+                            <ContentControl Grid.Column="1" Style="{DynamicResource NumberUnitStyle}" Content="in use now" Margin="0,0,6,0"
 											Visibility="{res:ConfigBinding OutputHosts.IsResampling, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                         </Grid>
 

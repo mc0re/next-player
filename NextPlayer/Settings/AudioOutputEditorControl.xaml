@@ -159,7 +159,7 @@
                     <ColumnDefinition Width="Auto" SharedSizeGroup="InterfaceType" Tag="Devices"/>
                     <ColumnDefinition Width="*" MinWidth="60" Tag="Devices"/>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="DeviceChannel" Tag="Devices"/>
-					<ColumnDefinition Width="Auto" SharedSizeGroup="ButtonSettings" Tag="Devices"/>
+					<ColumnDefinition Width="Auto" SharedSizeGroup="ButtonSettings"/>
 					<ColumnDefinition Width="Auto" SharedSizeGroup="ButtonTest"/>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="ButtonDelete"/>
                 </res:ColumnDefinitionList>
@@ -192,7 +192,7 @@
     
 	<!-- DataContext is ChannelCollection(Of AudioPhysicalChannel) -->
 	<DataTemplate x:Key="AudioPhysicalFooterTemplate">
-        <StackPanel Orientation="Horizontal">
+        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
             <Button Style="{DynamicResource SquareImageButtonStyle}"
 					Content="{DynamicResource LayoutImage}"
 					Command="{Binding PhysicalLayoutCommand, RelativeSource={RelativeSource AncestorType={x:Type local:AudioOutputEditorControl}}}"

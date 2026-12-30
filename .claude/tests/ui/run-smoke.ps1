@@ -207,6 +207,11 @@ $Scenarios.S2 = @{ Title = 'Settings dialog: audio channels and output devices';
         Assert-True (@($checks -like 'Use NAudio*').Count -eq 0) "no 'Use NAudio' check box: the output always goes through NAudio (check boxes: $($checks -join ', '))"
         Select-UiItem -Name 'Audio output' -Window 'Settings'
         Start-Sleep -Milliseconds 800
+        # At the default width the links are shown and the device columns hidden: switch to the devices.
+        $switch = Find-One -Id 'ShowDevicesSwitch' -Window 'Settings'
+        $toggle = $switch.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+        if ($toggle.Current.ToggleState -ne 'On') { $toggle.Toggle(); Start-Sleep -Milliseconds 500 }
+        Assert-True ($toggle.Current.ToggleState -eq 'On') "'Show devices' is on"
         $combos = @(Get-ComboInfo -Window 'Settings')
         $env = @($combos | Where-Object { $_.Id -eq 'Dropdown' })
         Assert-True ($env.Count -eq 1 -and $env[0].Selected -eq 'Default') "environment selector shows 'Default' (found '$($env.Selected)')"

@@ -80,6 +80,16 @@
   the player.
 - Posted mouse messages (WM_MOUSEMOVE / LBUTTONDOWN / UP to the main window) are ignored by WPF also on an unlocked
   desktop: lane and waveform clicks need the real mouse.
+- UI Automation's walk of the desktop (`RootElement.FindAll(Children, ...)`) asks every top-level window and is as
+  slow as the slowest program on the machine: on 2026-12-30 it took 15 to 112 s or timed out ("Operation timed out",
+  0x80131505) while each window alone answered in under 0.9 s, with or without a player. Cause seen: the machine
+  under load from other sessions (an orphaned Git Bash `find / -name mp4edit*` at one full core since 15:36, System
+  43 %, processor queue up to 119; another repository's `dotnet test`). `smoke-lib.ps1` therefore finds the player's
+  windows by `EnumWindows` on its process id (visible, unowned) and `AutomationElement.FromHandle`; `player.ps1`'s
+  `Get-PlayerWindows` (status, tree, invoke, shot -Window) still walks the desktop. Probe: `Get-Process` with
+  `Responding`, `SendMessageTimeout(WM_NULL)` per top-level window, `\System\Processor Queue Length`.
+- Under such load the first start after a load played slower than real time: "F stereo centre" (2.5 s) sounded for
+  4.7 s and its trigger at 3000 ms came 5.8 s after the start line (normally 3.8 s).
 - `close-check.ps1` failed from a one-liner ("Cannot bind argument to parameter 'Path'"); `player.ps1 stop -Owner`
   closes cleanly.
 
@@ -209,10 +219,19 @@
   23170/32768: the peak of a window is exact.
 - Expected peak per output = 0.7071 x volume x g; g for two outputs at X -1 / 1 (constant power): balance 0 ->
   0.7071 / 0.7071, -1 -> 0.7071 / 0, -0.5 -> 0.75 / 0.4330. So a -3 dBFS mono tone at volume 1 gives 0.5 per side
-  in the centre and 0.5 on one side when hard panned. "Fixed to channels" also gets 0.7071 (centre panning applied).
-- The meter reads the mix of its output (every output plays through one device host per device): two sources on one
-  output give the mix's peak and RMS (smoke S11 judges the mix). A log line is written when any peak > 0,
-  plus one zero line after; a reader period without samples writes a zero line mid-play.
+  in the centre and 0.5 on one side when hard panned.
+- The meter reads the mix of its DEVICE CHANNEL (one mixer per device since output mixer stage 2,
+  `DeviceMixer` feeds `LinkWriter`'s `physical.LevelMeter` per device channel): two sources on one output give the
+  mix (S11), and two outputs on one device channel log the same sum on both. `Output levels 3.tpl` therefore puts
+  its back pair on Wave Out device 0 and the front pair on -1 (device key `WaveOut <n>`: separate hosts even on one
+  endpoint). A 500 ms output delay is 220.5 periods of 441 Hz: summed with the undelayed copy it cancels to 0.
+- "Fixed to channels" (decision 2026-12-29): factor 1 on every output, only the link counts: the mono tone 0.7071
+  per output, the stereo file at link balance -1 / 1 its left / right channel alone (0.7071 / 0.3536). The law with
+  the formulas: `.claude/tasks/multichannel-panning-review.md`, "The law as it is".
+- A log line is written when any peak > 0, plus one zero line after; a reader period without samples writes a zero
+  line mid-play.
+- This machine has one active render endpoint (Realtek speakers, mix format 48 kHz): the hosts run at 48 kHz and the
+  44.1 kHz tones are resampled; the peaks stay within 0.0005 of the 44.1 kHz values.
 - Effects on a parallel: `ExecutionType Parallel`, `EffectTargetMain None`, `EffectTargetParallel Last`, placed below
   the parallel; `DelayReference LastProducer` then refers to that parallel. Global parallels get no effect targets.
 - Comment rows are skipped by the structure (not "next"); a parallel keeps playing through a "Next"

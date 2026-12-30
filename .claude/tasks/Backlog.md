@@ -89,7 +89,10 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   end until the device has played out its buffers, and the dependant is 3 s from its start. No start ramp exists in
   the player (the tones have 10 ms fades). Proposed fix: open and close one output per device in the background
   when a playlist or environment is applied (removes the cold first open), optionally hold one silent output per
-  device open, and let the tick and the UI not wait for an open. Reading and runs, Claus.
+  device open, and let the tick and the UI not wait for an open. Reading and runs, Claus. Since the output mixer the
+  smoke runs see the first sound after a load 0.5 to 1.5 s after the start line (`offset tF1`/`tP1` in
+  `output-mixer\round12` to `round19`; 0.18 to 0.45 s in the distance-panning baselines with the warm-up); with
+  `Output levels 3.tpl`'s two Wave Out devices the warm-up at the load logged "1 output device(s)". Runs, Vibeke.
 - The smoke start waits only 10 s for the tool bar after the "Loaded playlist" log line: on a slow first start of a
   fresh copy (S1 took 78.7 s, S2 42.5 s in that run) S1 failed with "Timed out after 10 s waiting for the tool
   bar", alone and in the next whole run it passed in 28 s. `.claude/tests/ui/smoke-lib.ps1:392`. Run
@@ -648,13 +651,25 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   `DelayedBuffer_MaxZero_ReuseBuffers`), `.claude/agents/telma.md:49` and the header of `.claude/scripts/player.ps1`
   name the `DelayedBuffer` tests, which went with the class in output mixer stage 3 (the history tests are
   `InputSource_*`). Claus.
-- Smoke expectations out of date since output mixer stage 2: S21 still expects 0.5 for "fixed to channels" (the
-  decision of 2026-12-29 gives 1 per output: 0.7071 measured), and S26 to S29 judge four outputs that share the two
-  channels of one Wave Out device in `.claude/tests/ui/output/Output levels 3.tpl`; their meters read the mix of the
-  device channel (front left = back left = 0.75 for 0.5 + 0.25; front right + back right delayed 500 ms cancel the
-  441 Hz tone to 0). Either four device channels (a 4-channel device or two devices) or expectations of the sums.
-  `.claude/tests/ui/output-levels.ps1`, smoke run 2026-12-30 (`C:\Temp\next-player\output-mixer\round13`). Claus.
-- The smoke runner's UI Automation calls time out ("FindAll ... Operation timed out") when the desktop is slow:
-  2026-12-30 afternoon S3 took 51 s instead of 3.4 s and presses came up to 94 s late (S7, S23 to S25 lost); a desktop-wide
-  `RootElement.FindAll(Children)` took 3.6 s, Visual Studio's windows 0.4-1.6 s each. Nothing in the player was busy
-  (0 CPU). Claus.
+- `player.ps1`'s `Get-PlayerWindows` (`status`, `tree`, `invoke`, `shot -Window`) finds the player by UI
+  Automation's walk of the whole desktop (`RootElement.FindAll(Children, ProcessId)`, `.claude/scripts/player.ps1:196`),
+  which is as slow as the slowest program on the machine: 2026-12-30 it took 15 to 112 s or timed out (0x80131505)
+  with or without a player, while every window alone answered in under 0.9 s; presses of the smoke runner came up to
+  94 s late (S7, S23 to S25 lost). The machine was loaded by other sessions (an orphaned Git Bash `find / -name
+  mp4edit*` at one full core since 15:36, processor queue 300 to 490). `smoke-lib.ps1` now finds the windows by
+  `EnumWindows` on the process id plus `AutomationElement.FromHandle` (S7 then passed in 70 s); `player.ps1` should do
+  the same. Run (`output-mixer\round15`, `round16`), Vibeke; for Steve.
+- A parallel timed from the start of a main, at a time after that main's end, is lost when the main's first start
+  stalls: in `Output levels 3.tpl` "P balance -1" (`TimedFromStart` 3000 ms after "P balance 0", a 2.5 s file) never
+  started in two of three runs (2026-12-30 17:16:58 and 17:19:43): no `Trigger 'P balance -1' activated` line, no
+  warning, "Keep-awake request released" 7.0 and 7.4 s after the start, the rest of the list dead. In those runs the
+  first sound came 0.6 and 1.6 s after the start line and stopped for 0.5 to 1.6 s mid-file (no samples read, zero or
+  missing level lines), on a machine under heavy load; in the third run (17:15:11) it fired at 3000 ms. In a show a
+  cue timed past the end of its reference would silently not play. Run (`output-mixer\round17`, `round18`,
+  `C:\Temp\NextPlayer_026.log`), Vibeke; for Claus.
+- Effects ran slower than the sound on the loaded machine: in `output-mixer\round19` (17:23) the 10 s linear
+  cross-fade of S22 had moved only a third of the way at 6.7 s (left 0.5 -> 0.335, right 0 -> 0.175) and ended
+  3.4 s after its computed end, and S25's volume fall did not reach 0.125 in time, while the tones themselves
+  flowed without a gap (a level line every 0.26 s at full RMS). In round16 (17:14) the same fade was on time. So the
+  effect's progress seems to follow its tick, not the elapsed play time; on a busy show computer a fade would last
+  longer than set. Not proven: cause unknown, the machine's processor queue was 300 to 490. Run, Vibeke; for Claus.

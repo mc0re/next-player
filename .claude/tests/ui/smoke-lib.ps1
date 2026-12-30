@@ -28,6 +28,33 @@ Add-Type -Namespace SmokeUi -Name Native -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr w, IntPtr l);
 [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint mapType);
 '@
+# The visible top-level windows of a process without an owner: what UI Automation lists under the desktop for it,
+# found without UI Automation's walk of the whole desktop (it took up to 112 s, or timed out, while other programs'
+# windows did not answer, 2026-12-30)
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+namespace SmokeUi {
+    public static class TopLevel {
+        private delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc proc, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
+        [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
+        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+        public static IntPtr[] OfProcess(int processId) {
+            var found = new List<IntPtr>();
+            EnumWindows((h, l) => {
+                uint pid;
+                GetWindowThreadProcessId(h, out pid);
+                if (pid == (uint)processId && IsWindowVisible(h) && GetWindow(h, 4) == IntPtr.Zero) found.Add(h);
+                return true;
+            }, IntPtr.Zero);
+            return found.ToArray();
+        }
+    }
+}
+'@
 
 $script:Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $script:Player = Join-Path $script:Repo '.claude\scripts\player.ps1'
@@ -71,10 +98,13 @@ function Get-PlayerWindowElements {
     $id = Get-PlayerPid
     if (-not $id) { throw 'The player is not running (crashed or stopped).' }
 
-    $cond = New-Object System.Windows.Automation.PropertyCondition($script:Ae::ProcessIdProperty, $id)
     $isWindow = New-Object System.Windows.Automation.PropertyCondition($script:Ae::ControlTypeProperty, $script:Ct::Window)
     $pending = New-Object System.Collections.Queue
-    foreach ($w in $script:Ae::RootElement.FindAll($script:Scope::Children, $cond)) { $pending.Enqueue($w) }
+
+    foreach ($h in [SmokeUi.TopLevel]::OfProcess($id)) {
+        # A window closing meanwhile is passed over
+        try { $pending.Enqueue($script:Ae::FromHandle($h)) } catch { }
+    }
 
     @(while ($pending.Count -gt 0) {
         $w = $pending.Dequeue()

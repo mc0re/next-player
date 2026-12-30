@@ -388,7 +388,7 @@ Two outputs at X -1 (left) and X 1 (right). Expected peak per output: amplitude 
       <DelayBefore>0</DelayBefore>
       <HasDuration>false</HasDuration>
       <Duration>0</Duration>
-      <Description>"Fixed to channels" ignores the stored balance and coordinates (balance -1, X -1 here) and a panning effect ("K pan" sweeps from hard left to hard right): the mono tone stays in the centre, 0.5/0.5, and the stereo file keeps its channels, 0.5/0.25. A stereo file in 3D: its channels are two sources 0.5 m apart (the environment's stereo width), each at 0.7071; both outputs take both tones. Peaks left/right: left front (-0.5, 0.5, 0) 0.7244/0.1568, in front (0, 1, 0) 0.5569/0.4751.</Description>
+      <Description>"Fixed to channels" ignores the stored balance and coordinates (balance -1, X -1 here) and a panning effect ("K pan" sweeps from hard left to hard right): every ticked channel plays at the link's level, factor 1 on each output: the mono tone 0.7071/0.7071, and the stereo file keeps its channels (the links' balance -1 / 1), 0.7071/0.3536. A stereo file in 3D: its channels are two sources 0.5 m apart (the environment's stereo width), each at 0.7071; both outputs take both tones. Peaks left/right: left front (-0.5, 0.5, 0) 0.7244/0.1568, in front (0, 1, 0) 0.5569/0.4751.</Description>
     </PlayerAction>
     <PlayerAction xsi:type="PlayerActionFile">
       <IsEnabled>true</IsEnabled>

@@ -390,6 +390,38 @@ per thread, blind to the other threads of the test run).
   completions pass through winmm's own threads, which stay at normal priority, so the raise alone does not make the
   100 ms Wave Out output sturdy: the latency question stays open (Open questions).
 
+## Wave Out buffer sizes measured (round 24, 2026-12-31)
+
+- NAudio's `WaveOutEvent`: `NumberOfBuffers` buffers of `ceil(DesiredLatency / NumberOfBuffers)` ms each (IL of `Init`);
+  `Play` fills all of them, then each completed buffer is read again. Queued audio = the whole latency; a change (start
+  on a running device, pause, volume) is taken by the next read and waits behind the buffers still queued: (N - 1) to N
+  buffers. 100/3 = 3 x 34 ms, 200/2 = 2 x 100, 200/3 = 3 x 67, 300/2 = 2 x 150.
+- Silent harness `C:\Temp\next-player\output-mixer\round24` (`Lat.cs`, `run.ps1`, `analyze.ps1`, `results.csv`,
+  `result.txt`): zeros to the Realtek speakers at 48 kHz float, the device position polled every ms; 6 interleaved
+  rounds of 6 s per variant, without load and under 64 busy threads (16 processors), plain and raised
+  (`DeviceThreadPriority` of 3f9ccd9). "Played" = device position advance / wall time.
+
+| Variant (raised) | Played, no load | Played under load, mean (min..max) | Change to device, mean (min..max) |
+| --- | --- | --- | --- |
+| Wave Out 100/3 | 100 % | 90.4 % (83.9..96.0); plain 42 % | 84 ms (61..102) |
+| Wave Out 200/2 | 100 % | 96.0 % (94.4..97.7); plain 83 % | 149 ms (96..200) |
+| Wave Out 200/3 | 100 % | 93.4 % (87.2..96.5); plain 67 % | 166 ms (130..201) |
+| Wave Out 300/2 | 100 % | 89.9 % (71.6..99.7); plain 92 % | 224 ms (146..300) |
+| WASAPI shared 50 | 100 % | 99.7 % (98.8..100.0) | 71 ms (65..76), engine included |
+| DirectSound 50 | 100 % | 63.0 % (54.2..70.6), stalls of 2-3 s | 50..100 ms (reads of 50 ms) |
+
+- Wave Out's position counts what winmm handed on; WASAPI's clock includes the engine and the hardware (about 25 ms
+  more), so add about 25 ms to the Wave Out delays for "heard". The 30 ms start blend and the 20 ms pause fade keep
+  their shape; they start that much later. Without load 100/3 plain had an under-run in 2 of 6 runs; no other Wave Out
+  variant had one. The first open of a device (Play to the position moving) does not depend on the size: 36-43 ms
+  without load, 600-760 ms under load.
+- Effects glide over Max(30 ms, the 100 ms tick, 2 x the read): 100 ms at 100/3, 134 at 200/3, 200 at 200/2, 300 at
+  300/2. `InputSource.IsFadedOut` waits twice the largest read of silence ("a device holds at most two reads"): with 3
+  buffers the device still holds the read with the end of the fade then (not a problem while a show holds the device).
+- Trust: 6 runs per variant; under load the runs spread by 2 to 28 points, so only large differences count. Raised
+  beats plain for every Wave Out size but 300/2; 200/2 raised against 100/3 raised is a clear gain (Welch t about 2.6),
+  200/2 against 200/3 or 300/2 is within the noise. Round 22 had found a smaller gain of the raise for 100/3 (66 -> 79 %).
+
 ## A loud file clipped after resampling (user report, 2026-12-30)
 
 "НГ 2019.tpl", item 20 "Жёлтые - let it snow - plus" (parallel, `let it snow - plus.mp3`, volume 1.00003052, fixed to
@@ -483,7 +515,9 @@ runs (decided).
 - A starved machine (processor queue 300 to 490, 2026-12-30 smoke rounds 17 to 19) stretched the sound, and the
   playlist clock, the triggers and the effects with it, since they follow the reader (as before the mixer). The
   100 ms / 3-buffer Wave Out output of decision 6 tolerates a starved device thread less than the 300 ms before.
-  The device threads are raised now (user, 2026-12-30); for Wave Out that helps little under load (above). Wave Out
-  back to 300 ms in 2 buffers as well? Details in the Backlog.
+  The device threads are raised now (user, 2026-12-30). Measured (round 24, above): 200 ms in 2 buffers is the
+  sturdiest Wave Out size under load (96 %) at about 65 ms more delay than 100/3; WASAPI shared 50 ms is better still
+  (99.7 %, 71 ms). Which value, and a setting for it (per computer or per output; files saved since stage 2 hold
+  `<Latency>100</Latency>` for every Wave Out output)? Details in the Backlog.
 - A loud master resampled to the device rate clips by inter-sample peaks (above): leave it, or let the clipping
   message name the cause?

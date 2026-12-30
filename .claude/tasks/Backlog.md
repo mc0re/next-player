@@ -703,3 +703,8 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   100 ms Wave Out output sturdy. Open for the user: Wave Out back to 300 ms in 2 buffers (saved per output: a new
   default reaches only files without `Latency`), or WASAPI for shows. `LateTickPlaybackTest` pins that late ticks
   lose no trigger and that effects follow the target. Claus.
+- A device is assumed to hold at most two reads (`AudioChannelLibrary/Sample providers/InputSource.vb:218`,
+  `IsFadedOut`; `LinkWriter.vb:543`, `GetChangeFrames`), but Wave Out with 3 buffers holds three: a stop can count as
+  faded out while the read with the end of the fade is still queued, and a host that closes then (test tone, voice
+  feedback) drops it in `waveOutReset`. Not reproduced; a 2-buffer setting avoids it. Found while measuring the
+  Wave Out buffer sizes (round 24). Claus.

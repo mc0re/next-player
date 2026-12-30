@@ -770,8 +770,18 @@
 - CPU starvation A/B without the player: `C:\Temp\next-player\output-mixer\round22\starve\Starve.cs` (`burn <threads>
   <s>` busy loops that end by themselves; `play <waveout|wasapi> <plain|raised> <s> <out> [latency buffers]`: zeros
   through a real NAudio player, counts audio read per wall time and lateness), `run-ab2.ps1`. Results vary a lot between
-  runs under load: interleave A and B and repeat. Wave Out's buffer completions go through winmm's threads, so raising
-  the reading thread helps Wave Out little; WASAPI clearly.
+  runs under load: interleave A and B and repeat.
+- Buffer sizes and the change-to-device delay: `C:\Temp\next-player\output-mixer\round24\Lat.cs` (Starve.cs plus a
+  device-position poller at Highest: "played" = position advance / wall time, delay of a change = next read -> the
+  position reaches its stream offset), `run.ps1` (rounds, shuffled variants, own burn process per load block, killed in
+  `finally`), `analyze.ps1` (mean/min/max/sd per variant). Compile against a COPY of `PlayerTests\bin\Debug` (others
+  build meanwhile); `WaveOut` (device count, caps) needs `NAudio.WinForms.dll`. Wave Out's `GetPosition` counts what
+  winmm handed on (excludes ~25 ms engine + hardware), WASAPI's clock includes it, DirectSound's (`GetPosition` = play
+  cursor + racy `bytesPlayed`) goes backwards: not usable. Under load the MMCSS raise helps Wave Out a lot (100/3: 42 ->
+  90 %, 200/2: 83 -> 96 %); 200/2 raised was the sturdiest Wave Out size, WASAPI 50 raised 99.7 %, DirectSound 63 %
+  with 2-3 s stalls and a 2-3 s start.
+- `InputSource.IsFadedOut` and `LinkWriter.GetChangeFrames` assume a device holds at most two reads; Wave Out with 3
+  buffers holds three.
 - Measuring a file's true peak and the mix of one item silently: `round22\clip\ClipCheck.cs` (Mp3FileReader as the
   player's `FileCache`, the real `DeviceInput` / `DeviceMixer` at a volume x0.5 so the peak before the clamp is
   measured / 0.5; the chain is linear). A master at full scale resampled 44.1 -> 48 kHz overshoots by its true peak.

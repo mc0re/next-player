@@ -825,6 +825,11 @@
   width) but the ancestor `ScrollViewer.ViewportWidth` minus the header's left offset in `PART_ScrollContentPresenter`
   and the right margins / border paddings up the tree; without a scroll viewer `LayoutInformation.GetLayoutSlot`.
   `SetCurrentValue` keeps the `SettingBinding`s (`AudioOutputShowLinks` / `AudioOutputShowDevices`) and writes them.
+- A `ToggleButton` driven by UI Automation (`TogglePattern.Toggle`, the smoke scripts) only runs `OnToggle`: no
+  click, no `Command`. A OneWay `IsChecked` plus a command breaks there (the switch shows pressed, the property stays).
+  Bind `IsChecked` TwoWay to the state and put the rule in the property's change callback; a TwoWay source update
+  keeps the source's own setting binding. Off-screen the same path: invoke the non-public `OnToggle` by reflection
+  (tests `ChannelEditor_AutomationToggle_*`, `TestChannelEditor`).
 - A `ContentPresenter`'s own `DataContext` is its `Content`: bindings on the presenter itself (`ContentTemplate`,
   `Content`) need `RelativeSource TemplatedParent` (the header rendered "(Collection)" without it).
 - Off-screen with Loaded / LayoutUpdated: host the element in a never-shown `HwndSource` (`WindowStyle` WS_POPUP,

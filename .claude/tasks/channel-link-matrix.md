@@ -1,4 +1,4 @@
-Status: 2026-12-30 - round 5 built (Anna's round 4 design with the user's answers): link cells in the physical rows,
+Status: 2026-12-30 - round 5 built, switches fixed for UI Automation, "Setup channel" kept with the devices hidden (Anna's round 4 design with the user's answers): link cells in the physical rows,
 lines from the logical rows, "+" in the headers, switches "Show links" / "Show devices", stand-in for an empty
 description, number tool tips. Checked by unit tests and off-screen renders; next: a run in the Settings window
 (Vibeke's checks below), the user's look at the renders.
@@ -28,14 +28,19 @@ Anna, `C:\Temp\next-player\channel-link-matrix\round4\design.md` (renders beside
   skin editor. "Disabled text" was not taken: it is used by every disabled text, check mark, unused mark time and
   missing recent playlist, and has no font of its own. Files without the entry take their "Disabled text" colour.
 - Text output: no switches; its links are always shown; "+" in its headers as well.
+- "Setup channel" stays while the devices are hidden (the output's volume is set there): "Show devices" hides
+  "Interface", "Device" and "Out ch" only.
+- A switch is pressed exactly when its part is shown. The switches are bound two way to `ShowLinks` / `ShowDevices`
+  and the rule runs in their change callback, so a click, the keyboard and UI Automation's Toggle (which only calls
+  `OnToggle`: no click, no command) take the same path.
 - Not built: the row/column highlight on hover (one picture of round 4 shows it, the hand-off does not list it).
 
 ## What is built
 
 - `ChannelEditorControlBase` (WpfResources): `ShowLinks`, `ShowDevices` (settings `AudioOutputShowLinks`,
   `AudioOutputShowDevices`, per user, default on, bound in `SettingsWindow.xaml`), `CanHideDevices` (audio style),
-  read-only `ShowLinksToolTip` / `ShowDevicesToolTip`, `ToggleLinksCommand` / `ToggleDevicesCommand`; the fit check
-  after every layout while loaded.
+  read-only `ShowLinksToolTip` / `ShowDevicesToolTip`; the rule when a part is switched on (change callback) and the
+  fit check after every layout while loaded.
 - `ChannelViewRules`, `ChannelTableWidths`, `ChannelViewParts`: the rules without a window.
 - `CustomizableGrid.HiddenColumnTags`: columns tagged `Links` / `Devices` lose their width, their cells are hidden
   but still measured.
@@ -52,8 +57,9 @@ Anna, `C:\Temp\next-player\channel-link-matrix\round4\design.md` (renders beside
 
 ## Not verified
 
-- The Settings window in a run: the switches, the tool tips, keyboard focus and tab order, the settings surviving a
-  restart (the render hosts the editor off-screen, inside a ScrollViewer as in the window).
+- Checked in a run (smoke S2, `C:\Temp\next-player\channel-link-matrix\round8\`): a fresh copy at 480 opens with links
+  on and devices off; UI Automation's Toggle of "Show devices" shows the device columns and turns "Show links" off.
+- Not checked in a run: mouse clicks, keyboard focus and tab order, the tool tips, the settings surviving a restart.
 - Real device names: on this machine no ASIO driver is installed; WASAPI and DirectSound names come from the device
   lists.
 - Rainbow skin (rendered: Dark, Light, Black and white).

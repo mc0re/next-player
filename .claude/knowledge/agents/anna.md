@@ -256,7 +256,8 @@
   are in the file but not in the skin editor. `MouseOverOpacity` and `DisabledElementOpacity` are both 0.6.
 - Skin editor geometry: 21 rows for the 31 colours; a row is 26 high, the fixed columns are three swatches and
   "B" / "I" of 26 each (130; hidden ones keep their place, the columns are shared size groups). The settings window
-  opens 450 wide by default (`SettingsWindowWidth`, stored per computer): content 397, so 267 for the label; the
+  opened 450 wide when this was measured (the default of `SettingsWindowWidth`, stored per computer, is 480 since
+  the preview column; read `My Project/Settings.settings` before quoting it): content 397, so 267 for the label; the
   longest labels are 150 ("Secondary action buttons"), 138, 133, 130 and wrap when the room is less. The settings
   window and the channel windows are not modal (`Show`).
 - The brushes of `Colors.xaml` follow the skin while it is edited (`SkinColorBinding`): anything drawn with them in
@@ -615,3 +616,31 @@
 - A switch that changes the layout sits where nothing moves it: right-aligned, not in the part the lanes shift.
   A view that needs more width than the window has is shown faded with a tool tip that says what to do; the window
   is never resized by the program (the switch would leave the pointer, the window could leave the screen).
+- Real measures of the tab (screenshot `C:\Temp\next-player\output-mixer\round8\S2-settings-audio.png`, 480 DIP at
+  125 %; they replace the round 1 figures above): tables = window - 18.4, and 18 less when the tab's vertical scroll
+  bar shows (system width; with 6 logical and 8 outputs it is there at the default height 600); number column 31.2
+  with "Ch #" (29 with a button instead), "Use" 26.8, interface 84, "Out ch" 45, a button column 31.2, a link cell
+  26.4. Devices table 422 (window 441, 459 with the scroll bar); cells beside it + 26.4 per logical channel
+  (window 547 / 600 for 4 / 6); a row of number, "Use", description, two buttons 202.
+- Round 4 (`...\round4\design.md`, `tab-*.png`, `header.png`, `row.png`, `switches.png`, `icons.png`,
+  `icons-zoom.png`, `pairs.png`; `src\editor4.js` takes a state `{ links, devices }`, `icons.js` holds image
+  candidates as parts and `toggle()`, `zoom.ps1` enlarges the real-size strip pixel by pixel): the user's answer to
+  round 3 - no device text while the device columns are hidden (the description is enough), "+" in the header row
+  in place of "Ch #", two switches "Show links" / "Show devices" with images instead of three words. Proposed: both
+  off allowed; no room for both = the switch that is off replaces the other, and devices go off when the room runs
+  out later; switches laid over the right end of the physical header row (25 x 25, over the test and delete
+  columns); chain and loudspeaker; an empty description shows the device name and channel faded and italic;
+  default width 640; number tool tips "Physical channel 3: ASIO, <device>, output 3".
+- Two toggles for three wanted states leave a fourth (both off) and a case the old "faded when it does not fit"
+  cannot serve (the user must still get from one view to the other): let the off one replace the other instead.
+- Images at 17 x 17 DIP (a 25 DIP switch with padding 4): two chain links at pen 14 hold at 100 % (a single one is a
+  zero); a cabinet with two filled circles reads as a loudspeaker, a mains plug as a plug, a ring with three dots
+  as a face; a bent line with a dot and an arrow reads as "return"; a flat box with dots as a cassette or "...".
+  Taken in these rows: eye = "Test channel", wrench = "Setup channel", dots joined by lines = "Define channel
+  locations", speaker cone = mute.
+- A new output is created with the description "Audio device" ("Text output" for a text window): an empty
+  description exists only when the user clears it. `ChannelTextConverter.Format` writes "number description",
+  the number alone when empty. The output interfaces have no common device name property (each has its own).
+- `ShowDelayReferenceIcons` is the precedent of a per-computer view setting (`My.Settings`, `local:SettingBinding`).
+- In a mock-up page a crop of a window is a nested `<svg x y width height viewBox>` around the window's markup: it
+  enlarges, cuts and makes thumbnails, and the fit and trim scripts still work inside it.

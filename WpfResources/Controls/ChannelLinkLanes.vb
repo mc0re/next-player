@@ -147,11 +147,17 @@ Public Class ChannelLinkLanes
 
 #Region " Init and clean-up "
 
+    ''' <summary>
+    ''' Follow the layout while in the tree, and draw at once: an element put back into the tree (a tab selected again)
+    ''' is laid out before it is loaded, so no further layout pass may come.
+    ''' </summary>
     Private Sub LoadedHandler() Handles Me.Loaded
-        If mIsFollowingLayout Then Return
+        If Not mIsFollowingLayout Then
+            mIsFollowingLayout = True
+            AddHandler LayoutUpdated, AddressOf LayoutUpdatedHandler
+        End If
 
-        mIsFollowingLayout = True
-        AddHandler LayoutUpdated, AddressOf LayoutUpdatedHandler
+        LayoutUpdatedHandler(Me, EventArgs.Empty)
     End Sub
 
 

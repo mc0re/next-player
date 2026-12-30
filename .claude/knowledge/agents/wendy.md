@@ -858,6 +858,15 @@
   `Links.CreateNewLink` + `PrepareLinks`; `-Probe` hosts it in a ScrollViewer and dumps column widths). PowerShell:
   shared members only through the type (`[AudioPhysicalChannel]::AudioInterfaceTypeList`), and `$logical` /
   `$Logical` are one variable.
+- A TabControl takes the tab's content out of the tree on every tab change and puts it back laid out BEFORE `Loaded`:
+  a control that starts following `LayoutUpdated` in `Loaded` gets no pass after that (nor on the first load when the
+  tree settles in one pass) and must run its handler once in `Loaded` (`ChannelLinkLanes`, `ChannelEditorControlBase`;
+  the lines vanished after any tab change, a resize made on another tab left the table cut). Off-screen repro with a
+  real TabControl, steps `A`/`T`/`V`/`P` (tabs), `W<n>` (width), `D`/`L` (switch toggles), `E` (new storage), lanes'
+  `mPositions` and `VisualTreeHelper.GetDrawing` per step: `C:\Temp\next-player\channel-link-matrix\round9\scripts\
+  tab-switch.ps1 -Bin -Out -Orders 'A-T-V-A,...'`. Test `ChannelLinkLanes_TakenOutOfTreeAndBack_Drawn` (HwndSource
+  WS_POPUP in a unit test, `GetDrawing` as the evidence). Live: `round9\scripts\live-order.ps1` (switches links on
+  first: smoke S2 leaves the copy with links off).
 - Stand-in of an empty physical description: a not hit-testable grid behind the `TextBox` (transparent background),
   `PlaceholderTextStyle` (skin entry "Placeholder text"), shown by a `MultiDataTrigger` on the box's `Text` = "" and
   not `IsKeyboardFocused`, hidden while `AudioInterface.DeviceDisplayName` is Nothing.

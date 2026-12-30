@@ -42,7 +42,8 @@ Anna, `C:\Temp\next-player\channel-link-matrix\round4\design.md` (renders beside
 - `ChannelViewRules`, `ChannelTableWidths`, `ChannelViewParts`: the rules without a window.
 - `CustomizableGrid.HiddenColumnTags`: columns tagged `Links` / `Devices` lose their width, their cells are hidden
   but still measured.
-- `ChannelLinkLanes`: the lines, dots, arrows and the gaps in the environment frame.
+- `ChannelLinkLanes`: the lines, dots, arrows and the gaps in the environment frame. Lanes and fit check run once in
+  `Loaded` too: a tab brought back is laid out before it is loaded (the lines were gone after a tab change).
 - `ChannelLinkCell`: the cell's data is the logical channel, the physical one comes from the row.
 - Templates: `NextPlayer/Settings/ChannelEditorControlBase.xaml`, `AudioOutputEditorControl.xaml`,
   `TextOutputEditorControl.xaml` (the logical footer with the row of numbers is gone).

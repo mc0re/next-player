@@ -41,8 +41,12 @@ Friend Class TestConfiguration
     Public Property EnvironmentName As String = "Default" Implements IConfiguration.EnvironmentName
 
 
-    Public Sub SetEnvironments(environmentList As IEnumerable(Of IPlaylistConfigurationItem)) Implements IConfiguration.SetEnvironments
+    Public Property LoadedEnvironmentNames As New List(Of String)
 
+
+    Public Sub SetEnvironments(environmentList As IEnumerable(Of IPlaylistConfigurationItem), environmentName As String) Implements IConfiguration.SetEnvironments
+        LoadedEnvironmentNames = environmentList.Select(Function(e) e.Name).ToList()
+        Me.EnvironmentName = environmentName
     End Sub
 
 End Class

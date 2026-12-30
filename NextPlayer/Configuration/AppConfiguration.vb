@@ -718,8 +718,8 @@ Public Class AppConfiguration
         this.EnvironmentName = env.Name
         InterfaceMapper.GetImplementation(Of ISpeechSynthesizer)().Setup()
 
-        ' If already loaded, change. If not, do that when loaded.
-        If this.CurrentActionCollection Is Nothing Then Return
+        ' If already loaded, change. If not, or while a playlist is being loaded, the playlist does it.
+        If this.CurrentActionCollection Is Nothing OrElse this.mIsPlaylistLoading Then Return
 
         this.CurrentActionCollection.EnvironmentName = env.Name
     End Sub
@@ -1139,13 +1139,20 @@ Public Class AppConfiguration
 #Region " Environment methods "
 
     ''' <summary>
-    ''' Add the environments of a loaded playlist that this computer does not have, as copies of the current one.
+    ''' Set while a playlist being loaded switches the environment: the open playlist is not changed.
+    ''' </summary>
+    Private mIsPlaylistLoading As Boolean
+
+
+    ''' <summary>
+    ''' Add the environments of a loaded playlist that this computer does not have, as copies of the current one,
+    ''' and make <paramref name="envName"/> current.
     ''' </summary>
     ''' <remarks>
     ''' The local environments keep their settings and none is removed: the list stays bound to the settings window,
     ''' and the current environment stays in it.
     ''' </remarks>
-    Public Sub SetEnvironments(envList As IEnumerable(Of IPlaylistConfigurationItem)) Implements IConfiguration.SetEnvironments
+    Public Sub SetEnvironments(envList As IEnumerable(Of IPlaylistConfigurationItem), envName As String) Implements IConfiguration.SetEnvironments
         Dim current = If(mCurrentEnvironment, New AppEnvironmentConfiguration())
 
         If Not EnvironmentSettingsList.Contains(current) Then
@@ -1153,6 +1160,16 @@ Public Class AppConfiguration
         End If
 
         AppEnvironmentConfiguration.AddMissing(EnvironmentSettingsList, envList.Select(Function(e) e.Name), current)
+
+        If envName = EnvironmentName Then Return
+
+        mIsPlaylistLoading = True
+
+        Try
+            EnvironmentName = envName
+        Finally
+            mIsPlaylistLoading = False
+        End Try
     End Sub
 
 

@@ -43,6 +43,7 @@ Public Class WaveOutAudioInterface
             If value = DeviceNumber Then Return
 
             SetField(mDeviceNumber, value, Function() DeviceNumber)
+            RaisePropertyChanged(Function() DeviceDisplayName)
             Channels = GetDeviceChannels(value, Channels)
             DeviceName = GetDeviceName(value, DeviceName)
         End Set
@@ -69,7 +70,19 @@ Public Class WaveOutAudioInterface
         End Get
         Set(value As String)
             SetField(mDeviceName, value, Function() DeviceName)
+            RaisePropertyChanged(Function() DeviceDisplayName)
         End Set
+    End Property
+
+#End Region
+
+
+#Region " DeviceDisplayName read-only property "
+
+    Public Overrides ReadOnly Property DeviceDisplayName As String
+        Get
+            Return If(DeviceNumber < 0, DefaultName, DeviceName)
+        End Get
     End Property
 
 #End Region

@@ -113,7 +113,19 @@ Public Class AsioAudioInterface
         End Get
         Set(value As String)
             SetField(mDriverName, value, Function() DriverName)
+            RaisePropertyChanged(Function() DeviceDisplayName)
         End Set
+    End Property
+
+#End Region
+
+
+#Region " DeviceDisplayName read-only property "
+
+    Public Overrides ReadOnly Property DeviceDisplayName As String
+        Get
+            Return If(String.IsNullOrEmpty(DriverName), Nothing, DriverName)
+        End Get
     End Property
 
 #End Region

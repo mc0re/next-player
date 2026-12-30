@@ -66,8 +66,25 @@ Public Class WasapiAudioInterface
         End Get
         Set(value As String)
             SetField(mDeviceId, value, Function() DeviceId)
+            RaisePropertyChanged(Function() DeviceDisplayName)
             Channels = ReadEndpointChannels(value, Channels)
         End Set
+    End Property
+
+#End Region
+
+
+#Region " DeviceDisplayName read-only property "
+
+    ''' <summary>
+    ''' The name of the chosen device in the device list; Nothing when none is chosen or the list does not have it.
+    ''' </summary>
+    Public Overrides ReadOnly Property DeviceDisplayName As String
+        Get
+            If String.IsNullOrEmpty(DeviceId) Then Return Nothing
+
+            Return sDeviceList.FirstOrDefault(Function(d) d.Id = DeviceId)?.Name
+        End Get
     End Property
 
 #End Region
@@ -107,7 +124,14 @@ Public Class WasapiAudioInterface
     Public Sub New()
         WeakEventManager(Of AudioChangedListener, EventArgs).
             AddHandler(AudioChangedListener.Instance, "DevicesUpdated", AddressOf DevicesUpdatedHandler)
+        WeakEventManager(Of BindingList(Of WasapiInterfaceInfo), ListChangedEventArgs).
+            AddHandler(sDeviceList, "ListChanged", AddressOf DeviceListChangedHandler)
         UpdateDeviceInfo()
+    End Sub
+
+
+    Private Sub DeviceListChangedHandler(sender As Object, args As ListChangedEventArgs)
+        RaisePropertyChanged(Function() DeviceDisplayName)
     End Sub
 
 #End Region

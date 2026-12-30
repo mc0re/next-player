@@ -101,6 +101,23 @@ Public MustInherit Class AudioOutputInterfaceBase
 #End Region
 
 
+#Region " DeviceDisplayName read-only notifying property "
+
+    ''' <summary>
+    ''' The name of the device the output plays to, as the device lists show it; Nothing when no device is chosen or the
+    ''' name is not known.
+    ''' </summary>
+    ''' <remarks>Not saved. Changes on the UI thread.</remarks>
+    <XmlIgnore>
+    Public Overridable ReadOnly Property DeviceDisplayName As String
+        Get
+            Return Nothing
+        End Get
+    End Property
+
+#End Region
+
+
 #Region " Must overrides "
 
 #Disable Warning BC40027 ' Return type of function is not CLS-compliant

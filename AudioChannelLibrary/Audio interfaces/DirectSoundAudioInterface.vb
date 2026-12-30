@@ -35,8 +35,23 @@ Public Class DirectSoundAudioInterface
         End Get
         Set(value As Guid)
             SetField(mDeviceGuid, value, Function() DeviceGuid)
+            RaisePropertyChanged(Function() DeviceDisplayName)
             Channels = ReadEndpointChannels(FindEndpointIdQuietly(), Channels)
         End Set
+    End Property
+
+#End Region
+
+
+#Region " DeviceDisplayName read-only property "
+
+    ''' <summary>
+    ''' The name of the chosen device in the device list; Nothing when the list does not have it.
+    ''' </summary>
+    Public Overrides ReadOnly Property DeviceDisplayName As String
+        Get
+            Return sDeviceList.FirstOrDefault(Function(d) d.DeviceGuid = DeviceGuid)?.Name
+        End Get
     End Property
 
 #End Region
@@ -78,7 +93,14 @@ Public Class DirectSoundAudioInterface
         DeviceGuid = Guid.Empty
         WeakEventManager(Of AudioChangedListener, EventArgs).
             AddHandler(AudioChangedListener.Instance, "DevicesUpdated", AddressOf DevicesUpdatedHandler)
+        WeakEventManager(Of BindingList(Of DirectSoundInterfaceInfo), ListChangedEventArgs).
+            AddHandler(sDeviceList, "ListChanged", AddressOf DeviceListChangedHandler)
         UpdateDeviceInfo()
+    End Sub
+
+
+    Private Sub DeviceListChangedHandler(sender As Object, args As ListChangedEventArgs)
+        RaisePropertyChanged(Function() DeviceDisplayName)
     End Sub
 
 #End Region

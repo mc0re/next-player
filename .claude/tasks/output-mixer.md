@@ -362,6 +362,32 @@ per thread, blind to the other threads of the test run).
   (front left + back left = 0.5 + 0.25 = 0.75; front right and the 500 ms delayed back right cancel the 441 Hz tone to
   0). The expectations of those scenarios are to be redone (Backlog).
 
+## A loud file clipped after resampling (user report, 2026-12-30)
+
+"НГ 2019.tpl", item 20 "Жёлтые - let it snow - plus" (parallel, `let it snow - plus.mp3`, volume 1.00003052, fixed to
+channels) on the playlist's MC-ASPIRE environments ("Default", "Репетиции": two outputs on the two channels of Wave Out
+device -1, links L only / R only, gain 1, output 1 phase reversed) was "resampled to 48000 and clipped". Measured with
+the real `InputSource` / `LinkWriter` / `DeviceMixer`, silently (`C:\Temp\next-player\output-mixer\round22\clip`,
+`ClipCheck.cs`, `clip.txt`):
+
+- The file: MP3, 44.1 kHz stereo, 35.4 s; sample peak 0.999969 on both channels (full scale), 148 / 276 samples at
+  full scale (runs of up to 3: a limited, slightly clipped master), RMS -11.3 / -10.9 dBFS; true peak (4x oversampled)
+  +0.66 / +0.80 dBTP.
+- The mix: on a 44.1 kHz device peak 1.000000, no sample above 1.0; on the 48 kHz device (the default endpoint's mix
+  rate; the player resamples since stage 2, Windows did it before) +0.59 / +0.71 dB with High, 119 / 216 samples
+  above 1.0 in 35 s; Fast +0.63 / +0.73 dB, 118 / 218. The meter counted exactly those samples.
+- So the clipping is real: the resampler reconstructs the inter-sample peaks of a master that is at full scale. The
+  volume 1.00003052 adds nothing measurable (no over without resampling); the gains, the link law and the indicator
+  are right. Before stage 2 the file went to Windows at 44.1 kHz and the engine resampled it: the same peaks arose
+  there and were clipped or limited by Windows, unreported (not measured).
+- Options (nothing built): (a) leave it; the user lowers the item to 0.92 (-0.75 dB) or resamples the file to 48 kHz
+  with 1 dB true-peak headroom outside; (b) the clipping message says when it is this case - every clipping input is
+  resampled and the overshoot is under about 1 dB - and suggests lowering the item by 1 dB (the mixer would keep the
+  largest sample before the clamp per output); (c) the indicator ignores overs below some level (hides small real
+  clipping too); (d) headroom for resampled inputs (changes their level against the others); (e) a soft limiter at the
+  mixer's output (against "no limiter", costs a little per sample, changes loud masters slightly). Recommended: (a)
+  now, (b) if the message should explain itself. The user decides.
+
 ## Plan
 
 1. ASIO through the host; other types as today. Host, registry, mixer, `DeviceInput` wrapping today's

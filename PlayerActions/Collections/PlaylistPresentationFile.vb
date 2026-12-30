@@ -138,8 +138,17 @@ Public Class PlaylistPresentationFile
 		End If
 
 		Dim lastDate As DateTime
-		AbsFileName = FileUtility.RelPathToAbsolute(FileName, rootPath, lastDate)
+		Dim isReachable As Boolean
+		AbsFileName = FileUtility.RelPathToAbsolute(FileName, rootPath, lastDate, isReachable)
 		LastRootPath = rootPath
+
+		' The saved timestamp stays for the next load
+		If Not isReachable Then
+			IsLoadingFailed = True
+			InterfaceMapper.GetImplementation(Of IMessageLog)().LogFileError(
+				"File not reachable: {0}", Path.GetFileName(AbsFileName))
+			Return
+		End If
 
 		Dim presRef = PresenterFactory.GetReference(0)
 		If presRef Is Nothing Then Return

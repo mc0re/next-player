@@ -10,15 +10,37 @@ Public Class FileUtility
 	''' <param name="relPath">File name and relative path (e.g. "..\mp3\audio.mp3")</param>
 	''' <param name="rootPath">Root path (where the playlist file resides; e.g. "C:\Playlists\Perf\Player")</param>
 	''' <param name="modifDate">OUT. Last modification date. If file not found, set to '12:00 midnight, January 1, 1601 A.D. (C.E.) Coordinated Universal Time (UTC), adjusted to local time.'</param>
+	''' <param name="isReachable">
+	''' OUT. False when the file's place did not answer or failed (<see cref="FileTimestampCheck"/>); the date is then
+	''' not set.
+	''' </param>
 	''' <returns>Absolute path (e.g. "C:\Playlists\Perf\mp3\audio.mp3")</returns>
-	Public Shared Function RelPathToAbsolute(relPath As String, rootPath As String, ByRef modifDate As DateTime) As String
+	''' <remarks>
+	''' A file on another share saved by an older version as a URI ("file://server/share/a.mp3") gives its UNC path.
+	''' </remarks>
+	Public Shared Function RelPathToAbsolute(
+		relPath As String, rootPath As String, ByRef modifDate As DateTime, ByRef isReachable As Boolean
+	) As String
+		isReachable = True
 		If String.IsNullOrWhiteSpace(relPath) Then Return String.Empty
 		If String.IsNullOrEmpty(rootPath) Then Return relPath
+
+		Dim savedUri As Uri = Nothing
+
+		If relPath.StartsWith("file:", StringComparison.OrdinalIgnoreCase) AndAlso
+			Uri.TryCreate(relPath, UriKind.Absolute, savedUri) AndAlso savedUri.IsUnc Then
+			relPath = savedUri.LocalPath
+		End If
 
 		Dim absPath = Path.GetFullPath(Path.Combine(rootPath, relPath))
 
 		Try
-			modifDate = File.GetLastWriteTime(absPath)
+			Dim time = FileTimestampCheck.Default.GetLastWriteTime(absPath)
+			isReachable = time.HasValue
+
+			If isReachable Then
+				modifDate = time.Value
+			End If
 
 		Catch ex As UnauthorizedAccessException
 			InterfaceMapper.GetImplementation(Of IMessageLog)().LogFileError(
@@ -36,6 +58,7 @@ Public Class FileUtility
 	''' <summary>
 	''' Convert absolute path to relative (relative to rootPath).
 	''' </summary>
+	''' <remarks>A file on another share than the root stays its UNC path (a URI would not load).</remarks>
 	Public Shared Function AbsPathToRelative(absPath As String, rootPath As String) As String
 		Static ds As String = Path.DirectorySeparatorChar
 
@@ -45,6 +68,8 @@ Public Class FileUtility
 		Dim uriRoot As New Uri(rootPath)
 		Dim uriFile As New Uri(absPath)
 		Dim relativeUri = uriRoot.MakeRelativeUri(uriFile)
+		If uriFile.IsUnc AndAlso relativeUri.IsAbsoluteUri Then Return absPath
+
 		Return Uri.UnescapeDataString(relativeUri.ToString())
 	End Function
 

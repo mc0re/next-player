@@ -975,8 +975,10 @@ Public Class PlayerActionCollection
     ''' Adjust collection after loading.
     ''' </summary>
     ''' <param name="fileName">Name of the loaded playlist file</param>
+    ''' <remarks>Every place of the files is asked again: a share that is back is found.</remarks>
     Private Sub AfterLoad(fileName As String) Implements IInputFile.AfterLoad
         Dim rootPath = String.Empty
+        FileTimestampCheck.Default.Forget()
 
         If Not String.IsNullOrWhiteSpace(fileName) Then
             rootPath = Path.GetDirectoryName(fileName)

@@ -1,5 +1,6 @@
-Status: 2026-12-30 - built (PlayerWindow), build 0 warnings, 2169 tests pass, smoke S1-S6 pass, the busy frame seen
-in a live start-up load. Next: the user looks at it; the three open questions below.
+Status: 2026-12-30 - built (PlayerWindow), the busy frame seen in a live start-up load; files on an unreachable share
+no longer stop a load (2193 tests pass, live load 9.3 s with two such files). Next: the user looks at it; the open
+questions below.
 
 # Playlist loading look
 
@@ -41,9 +42,38 @@ User: "It's more about the looks."
   slow\shot05.png`, the frame presented while the UI thread was blocked): New, Load, Save, Print, Export and Settings
   dimmed, About bright, "--- Loading <file>" in the message list. The round buttons of the add bar and the transport
   show hardly any disabled look in the default skin (also without this change: up / down / delete without a
-  selection). The wait cursor cannot be captured. That playlist did not load at all (Backlog: unreachable share).
+  selection). The wait cursor cannot be captured.
 - Closed by the state: a recent load finishing inside the open-file dialog of a second load, and a Load pressed before
   the start-up load ran (both found by reading, 2026-12-30).
+
+## Files on an unreachable place (user: "loads, with that file treated as missing")
+
+- Cause: `File.GetLastWriteTime` on an unreachable share throws `IOException` "The network path was not found" after
+  about 45 s (.NET Framework; a missing local file gives 1601 instead); `FileUtility.RelPathToAbsolute` did not catch
+  it, so `LoadFromFile` failed ("Error loading playlist") after a frozen window. And a file on another share than the
+  playlist was saved as a URI ("file://server/share/a.mp3", `AbsPathToRelative` via `Uri.MakeRelativeUri`), which
+  `Path.GetFullPath` refuses ("The given path's format is not supported"): such a playlist failed to load even with
+  the share present.
+- `Common.FileTimestampCheck` (`Default`, replaceable by tests): `GetLastWriteTime(path)` gives Nothing when the place
+  (root: `\\server\share` or a drive) did not answer within 5 s (network paths only: UNC or `DriveType.Network`, asked on
+  a pool thread, waited with `SpinWait` so the UI thread pumps no COM / UI Automation calls) or failed with an
+  `IOException` (not `PathTooLongException`; no permission and a path too long still throw). Such a root is remembered:
+  later paths of it answer at once. `Forget()` at the start of every playlist load (`PlayerActionCollection.AfterLoad`),
+  `Forget(path)` for a file just chosen (`PlayerActionFile.AfterLoad` without a root: add, drop, replace).
+- `RelPathToAbsolute(..., ByRef isReachable)` uses it and reads an old "file://" URI as its UNC path;
+  `AbsPathToRelative` keeps a file on another share as its UNC path (the `.tpl` schema is unchanged; such a value was
+  unloadable before).
+- `PlayerActionFile.AfterLoad` of an unreachable file: `IsLoadingFailed` (red row, warning triangle, as a missing file),
+  "File not reachable: <name>" in the message list; saved timestamp, duration and format stay; no duration or format
+  request. `PlaylistPresentationFile.AfterLoad` the same. `WaveformStorage.GetGeometry` draws nothing for it.
+- Live (`C:\Temp\next-player\loading-look\round4`, copy of the example with two files on `\\192.0.2.1\share`, one saved
+  as a URI): "Loading" to "Loaded" 9.3 s (the example alone about 4-5 s, plus one 5 s wait for the share), 24 rows,
+  both rows failed with the message, the others with their waveforms (`loaded.png`). With `Task.Wait` instead of
+  `SpinWait` the same load took 27 s while UI Automation polled (served inside the wait).
+- Open points: the 5 s bound is a guess (a NAS waking from sleep may take longer: its files are then shown missing
+  until the next load or a replace); the row's waveform of a share that comes back during the session stays empty
+  until the next load (playback finds the file: `CheckCanStart` asks again); `PowerPointReference` still reads slide
+  file times directly (only with PowerPoint open).
 
 ## Decisions
 

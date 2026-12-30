@@ -131,14 +131,17 @@ Public Class WaveformStorage
     ''' <remarks>
     ''' Executed in UI thread. If the waveform is not available, starts
     ''' an asynchronous task, which, when finishes, raises GeometryUpdated event
-    ''' in UI thread.
+    ''' in UI thread. A file whose place does not answer has none (<see cref="FileTimestampCheck"/>).
     ''' </remarks>
     ''' <param name="fileName">Filename to read</param>
     ''' <param name="outWidth">Output window width (for optimization)</param>
     Public Shared Function GetGeometry(fileName As String, outWidth As Integer, disp As Dispatcher) As PathFigure
         If String.IsNullOrWhiteSpace(fileName) Then Return Nothing
 
-        Dim timestamp = IO.File.GetLastWriteTime(fileName)
+        Dim fileTime = FileTimestampCheck.Default.GetLastWriteTime(fileName)
+        If Not fileTime.HasValue Then Return Nothing
+
+        Dim timestamp = fileTime.Value
         Dim cacheItem As GeometryStorageItem = Nothing
 
         If Not GeometryCache.GetFigureFromCache(fileName, timestamp, outWidth, cacheItem) Then

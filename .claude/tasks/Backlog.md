@@ -250,13 +250,6 @@ three entries below are design notes that stay, by design, not changed:
   text (`.claude/tests/ui/run-smoke.ps1`). Reading, Claus.
 - The duration measuring and the file format probe open each file separately (`DurationLibrary` through the player
   and the file cache, `AudioFileFormatProbe` from the file header). Could be one probe. Reading, Claus.
-- A playlist with one file action on an unreachable network share does not load at all: `File.GetLastWriteTime`
-  throws `IOException` "The network path was not found" after about 45 s (.NET Framework; a missing local file gives
-  1601-01-01 instead), `FileUtility.RelPathToAbsolute` catches only `UnauthorizedAccessException` and
-  `PathTooLongException`, so `LoadFromFile` fails ("Error loading playlist") after 55 s of a frozen window.
-  `Common/NET Utility/FileUtility.vb:21`, called from `PlayerActionFile.AfterLoad`. The visible row's waveform
-  (`WaveformStorage.GetGeometry`, `File.GetLastWriteTime` on the UI thread) would block again. Live check of the
-  loading look (`C:\Temp\next-player\loading-look\round1\slow`), Claus.
 
 
 ## Threading

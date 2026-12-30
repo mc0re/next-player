@@ -459,7 +459,13 @@
 - A frame painted before a blocking load can be captured: `player.ps1 shot` (PrintWindow) blocks until the UI thread
   pumps again and then returns the frame presented last, i.e. the busy look. Slow load for a test: a file action on
   `\\192.0.2.1\share\x.mp3` inserted after `<Items>` of a copy of the example, started with `-Copy -Owner claus`
-  (`File.GetLastWriteTime` blocks ~45 s, then throws: the whole load fails, Backlog).
+  (`File.GetLastWriteTime` blocks ~45 s, then throws `IOException`).
+- File times of playlist files go through `Common.FileTimestampCheck.Default` (network paths bounded at 5 s, dead
+  roots remembered until the next load or a chosen file; tests replace `Default`). Never `Task.Wait` on the UI thread
+  for it: an STA wait pumps COM, and UI Automation calls ran inside the playlist load (27 s instead of 9 s while a UI
+  script polled); `SpinWait.SpinUntil(task.IsCompleted)` does not pump.
+- `Uri.MakeRelativeUri` gives an absolute URI for a file on another share ("file://server/share/a.mp3") and "D:/x" for
+  another drive; `Path.GetFullPath` refuses the first. `FileUtility` now writes the UNC path and reads old URIs.
 - The player is not single-instance (no mutex): a double-click on a `.tpl` (installer's file type, `"%1"`) starts a
   second process. A `.tpl` dropped on the playlist becomes a file action, it is not opened. The command line's
   first argument replaces the last playlist at start-up (`LoadStartPlaylist`), unnormalized.

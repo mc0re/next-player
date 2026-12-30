@@ -1010,23 +1010,39 @@ Public Class PlayerActionFile
     ''' Set AbsFileToPlay to absolute, according to the load path.
     ''' Check modification date.
     ''' </summary>
+    ''' <remarks>
+    ''' A file whose place does not answer (<see cref="FileTimestampCheck"/>) is shown as failed and told; its saved
+    ''' timestamp, duration and format stay, and nothing else reads it now. Without a root path (a file just chosen:
+    ''' added, dropped, replaced) its place is asked again.
+    ''' </remarks>
     Public Sub AfterLoad(rootPath As String) Implements IInputFile.AfterLoad
         ' Get the timestamp for non-existing file (not Date.MinValue)
         Static noDate As Date = File.GetLastWriteTime(Path.GetRandomFileName())
 
-        Dim lastDate As Date
-        AbsFileToPlay = FileUtility.RelPathToAbsolute(FileToPlay, rootPath, lastDate)
-        LastRootPath = rootPath
-
-        If lastDate <> FileTimestamp OrElse lastDate = noDate OrElse Duration = TimeSpan.Zero OrElse IsLoadingFailed Then
-            DurationLibrary.GetDuration(Me)
-            FileTimestamp = lastDate
+        If String.IsNullOrEmpty(rootPath) Then
+            FileTimestampCheck.Default.Forget(FileToPlay)
         End If
+
+        Dim lastDate As Date
+        Dim isReachable As Boolean
+        AbsFileToPlay = FileUtility.RelPathToAbsolute(FileToPlay, rootPath, lastDate, isReachable)
+        LastRootPath = rootPath
 
         ' The format of another file is not this one's
         If Not String.Equals(mFormatFileName, AbsFileToPlay, StringComparison.OrdinalIgnoreCase) Then
             mFormatFileName = Nothing
             SetFormatValues(0, 0)
+        End If
+
+        If Not isReachable Then
+            IsLoadingFailed = True
+            ReportUnreachableFile()
+            Return
+        End If
+
+        If lastDate <> FileTimestamp OrElse lastDate = noDate OrElse Duration = TimeSpan.Zero OrElse IsLoadingFailed Then
+            DurationLibrary.GetDuration(Me)
+            FileTimestamp = lastDate
         End If
 
         AudioFileFormatProbe.Request(Me)
@@ -1245,8 +1261,8 @@ Public Class PlayerActionFile
 
 
     ''' <summary>
-    ''' Tell the operator that the file's place did not answer in time; the item is not marked, the next start asks
-    ''' again.
+    ''' Tell the operator that the file's place did not answer in time. A start does not mark the item for it (the
+    ''' next start asks again); a load does.
     ''' </summary>
     Private Sub ReportUnreachableFile()
         MessageLog.LogFileError("File not reachable: {0}", Path.GetFileName(AbsFileToPlay))

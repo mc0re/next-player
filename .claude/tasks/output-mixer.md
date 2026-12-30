@@ -426,4 +426,7 @@ runs (decided).
 
 ## Open questions
 
-None.
+- A starved machine (processor queue 300 to 490, 2026-12-30 smoke rounds 17 to 19) stretched the sound, and the
+  playlist clock, the triggers and the effects with it, since they follow the reader (as before the mixer). The
+  100 ms / 3-buffer Wave Out output of decision 6 tolerates a starved device thread less than the 300 ms before.
+  Raise the latency, raise the device threads' priority, or leave it? Details in the Backlog.

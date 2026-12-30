@@ -1396,16 +1396,20 @@ Public Class AudioPlaybackLibrary
     ''' The clock follows the leading main track from its anchor (<see cref="GetStartTime"/>): a seek of the leader
     ''' moves the clock, a change of the leader does not. While the leader's start is not yet applied (its output may
     ''' still be opening) the clock waits for it: on wall time it would run ahead of the sound and then jump back.
+    ''' The position is read before <see cref="IPlayerAction.IsPlaying"/>: an end on the player thread clears that
+    ''' first, so a position read before a True one belongs to the run.
     ''' </remarks>
     Private Function AdjustPlaybackTime(status As PlaybackStatus, defaultTimeStep As Double) As Double
         With status
+            Dim position = .ActiveMainProducer?.PlayPosition
+
             If .ActiveMainProducer IsNot Nothing AndAlso IsStartPending(.ActiveMainProducer) Then
                 Return .PlaylistTime
 
             ElseIf .ActiveMainProducer IsNot Nothing AndAlso mApplied.Contains(.ActiveMainProducer) AndAlso
                .ActiveMainProducer.IsPlaying Then
 
-                Dim duration = .ActiveMainProducer.PlayPosition.TotalMilliseconds -
+                Dim duration = position.Value.TotalMilliseconds -
                                ValuesOf(.ActiveMainProducer).StartPosition.TotalMilliseconds
                 Return GetStartTime(.ActiveMainProducer) + duration
 

@@ -93,6 +93,13 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   smoke runs see the first sound after a load 0.5 to 1.5 s after the start line (`offset tF1`/`tP1` in
   `output-mixer\round12` to `round19`; 0.18 to 0.45 s in the distance-panning baselines with the warm-up); with
   `Output levels 3.tpl`'s two Wave Out devices the warm-up at the load logged "1 output device(s)". Runs, Vibeke.
+  Both devices are warm: the line counts only the devices not opened before in the process (`OutputWarmUp.Run`,
+  `mWarmDevices`, `NextPlayer/Audio/OutputWarmUp.vb:271`), and the start-up environment's "Default device" had
+  opened the other one (keys `WaveOut -1` / `WaveOut 0`). Since stage 2 the late first sound comes from the show
+  start: unless "Keep shared devices open between shows" is on, it opens every device of the environment and the
+  first sound waits for all of them up to `OutputDeviceHosts.ShowStartWait` (1500 ms default,
+  `AudioChannelLibrary/Output hosts/OutputDeviceHosts.vb:340` to `373`); the 1.53 to 1.6 s offsets are that cap
+  reached on a loaded machine. Reading, Claus.
 - The smoke start waits only 10 s for the tool bar after the "Loaded playlist" log line: on a slow first start of a
   fresh copy (S1 took 78.7 s, S2 42.5 s in that run) S1 failed with "Timed out after 10 s waiting for the tool
   bar", alone and in the next whole run it passed in 28 s. `.claude/tests/ui/smoke-lib.ps1:392`. Run
@@ -659,17 +666,25 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   mp4edit*` at one full core since 15:36, processor queue 300 to 490). `smoke-lib.ps1` now finds the windows by
   `EnumWindows` on the process id plus `AutomationElement.FromHandle` (S7 then passed in 70 s); `player.ps1` should do
   the same. Run (`output-mixer\round15`, `round16`), Vibeke; for Steve.
-- A parallel timed from the start of a main, at a time after that main's end, is lost when the main's first start
-  stalls: in `Output levels 3.tpl` "P balance -1" (`TimedFromStart` 3000 ms after "P balance 0", a 2.5 s file) never
-  started in two of three runs (2026-12-30 17:16:58 and 17:19:43): no `Trigger 'P balance -1' activated` line, no
-  warning, "Keep-awake request released" 7.0 and 7.4 s after the start, the rest of the list dead. In those runs the
-  first sound came 0.6 and 1.6 s after the start line and stopped for 0.5 to 1.6 s mid-file (no samples read, zero or
-  missing level lines), on a machine under heavy load; in the third run (17:15:11) it fired at 3000 ms. In a show a
-  cue timed past the end of its reference would silently not play. Run (`output-mixer\round17`, `round18`,
-  `C:\Temp\NextPlayer_026.log`), Vibeke; for Claus.
-- Effects ran slower than the sound on the loaded machine: in `output-mixer\round19` (17:23) the 10 s linear
-  cross-fade of S22 had moved only a third of the way at 6.7 s (left 0.5 -> 0.335, right 0 -> 0.175) and ended
-  3.4 s after its computed end, and S25's volume fall did not reach 0.125 in time, while the tones themselves
-  flowed without a gap (a level line every 0.26 s at full RMS). In round16 (17:14) the same fade was on time. So the
-  effect's progress seems to follow its tick, not the elapsed play time; on a busy show computer a fade would last
-  longer than set. Not proven: cause unknown, the machine's processor queue was 300 to 490. Run, Vibeke; for Claus.
+- S26 waits only 5 s after the start line for "Started parallel action 'P balance -1'"
+  (`.claude/tests/ui/output/output-levels.ps1:134`, `Wait-LogTime`), but that trigger is 3 s on the playlist clock,
+  which follows the main's reader: it comes after the show-start wait (up to 1.5 s) plus 3 s of read sound. Round16
+  needed 4.75 s; in round17 and round18 (2026-12-30 17:16:58, 17:19:43) the main was still being read 7 s after its
+  start (level lines with sound up to the close) when the abort closed the player (`Stop-SmokePlayer` in the
+  `finally` of `Start-OutputBlock`, which is the "Keep-awake request released"): the trigger was not lost, the player
+  was closed before its time. Wait from the end of the main's sound, or longer. Reading of the runs, Claus; for
+  Vibeke and Steve.
+- On a starved machine the sound is stretched, and the playlist clock, its triggers and the effects with it: they
+  follow the play position of the main / target producer, which is its reader's position
+  (`AudioPlaybackLibrary.AdjustPlaybackTime`, `PlayerActionAutomation.UpdatePlayPosition`, both as before the mixer),
+  never the tick count or the wall clock. When the device thread is starved the reads come slower than real time
+  and what is heard has gaps: the 2.5 s tone of "P balance 0" gave level lines over 2.5 s in round16 but over 4 to
+  6 s in round17 / round18; round19's 10 s cross-fade (S22) and S25's fall ran at 50 to 75 %. A level line at full
+  RMS every 0.26 s does not prove gapless sound: a line averages whatever was read in its window. Since stage 2 a
+  Wave Out output buffers 100 ms in 3 buffers (`WaveOutAudioInterface.Latency` / `NumberOfBuffers`, commit
+  7598c50; NAudio's default before: 300 ms in 2), which tolerates a starved device thread (NAudio's playback thread,
+  normal priority) far less; not proven by an A/B under load. Decision for the user: raise the Wave Out latency
+  (saved per output since stage 2, not in the UI: a new default reaches only older files), raise the priority of the
+  device threads (MMCSS "Pro Audio" or `ThreadPriority.Highest` at their first read), or leave it.
+  `LateTickPlaybackTest` pins that late ticks lose no trigger and that effects follow the target. Reading of the
+  runs, Claus.

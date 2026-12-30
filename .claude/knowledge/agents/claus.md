@@ -215,7 +215,19 @@
   A change of it reports the state on the next tick (`GetStatusFlags`); a parallel's end reports through
   `ProcessActions`. `powercfg /requests`
   needs an elevated prompt (not available to agents): prove it with the log lines "Keep-awake request taken" /
-  "released".
+  "released". `IsActive` turns False only in `PlaybackStatus.Reset`: a "released" line without a reset is the window
+  closing (a smoke abort runs `Stop-SmokePlayer` in its `finally`), not the playlist judged finished.
+- Late ticks lose nothing: `CheckNotifications` fires whatever lies between the last and this tick, and an end
+  reported before the clock caught up keeps the "from start" triggers (`LateTickPlaybackTest`, with a `Run(wallMs,
+  position)` helper that moves the wall clock and the reader apart). The clock, the triggers and the effects follow
+  the reader, never the wall clock or the tick count: on a starved machine they stretch with the sound.
+  `AdjustPlaybackTime` reads the main producer's `PlayPosition` before `IsPlaying` (an end clears `IsPlaying` first,
+  then moves the position to the start; the other order let one tick put the clock back to the start).
+  `TestEndingProducer` re-implements `IPlayerAction.IsPlaying` (VB allows it; the interface demands a setter, which
+  throws) to end the item right after the worker's read: the way to test "between two reads" races.
+- A smoke "trigger never started" on a loaded machine: first measure how long the reference's sound really lasted in
+  the level lines (a 2.5 s tone over 2.5 s of lines in a good run, 4 to 6 s when starved); lines at full RMS do not
+  prove gapless sound, a line averages what was read in its window.
 
 - Worker errors: `Common.RepeatedErrorFilter` (`IsNew`: same type and throw site - method and IL offset of the
   first stack frame - as the last reported one is not new; `IsFatal`: OOM, stack overflow, thread abort, access
@@ -614,6 +626,11 @@
   unless they set `IsShowRunning` True and False after the files (a file opened while no show runs holds the devices):
   fixed in the skill copies 2026-12-30.
 - VB: a member or local named `Single` (any case) is the type keyword: compile error.
+- "Warm-up: N output device(s)" counts only devices not yet opened in the process (`mWarmDevices`; keys
+  `WaveOut -1` and `WaveOut 0` differ; a fresh channel's Wave Out device is 0). The first sound of a show waits for
+  every device the show start opens, up to `OutputDeviceHosts.ShowStartWait` (1500 ms): first-sound offsets near
+  1.5 s on a loaded machine are that cap. Since stage 2 Wave Out plays 100 ms in 3 buffers (before: NAudio's 300 ms
+  in 2); `Latency` is saved per output, not in the UI.
 - Smoke S26 to S29 (`Output levels 3.tpl`): its four outputs sit on the two channels of one Wave Out device, so since
   the mixer each pair reads the same mix (sums; the 500 ms delay cancels the 441 Hz tone). Judge them by the sums, not
   by the per-output values of the playlist's description. When UI Automation is slow (FindAll timeouts), only the

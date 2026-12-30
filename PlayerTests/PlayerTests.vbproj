@@ -436,6 +436,7 @@
     <Compile Include="Audio tests\NAudioPlayerTest.vb" />
     <Compile Include="Audio tests\LinkPanningLawTest.vb" />
     <Compile Include="Audio tests\LinkPanningMarksTest.vb" />
+    <Compile Include="Audio tests\LateTickPlaybackTest.vb" />
     <Compile Include="Audio tests\PanningCoefTests.vb" />
     <Compile Include="Audio tests\AudioChannelLinkMappingTests.vb" />
     <Compile Include="Geometry tests\Polygon3DTests.vb" />
@@ -466,6 +467,7 @@
     <Compile Include="Audio tests\OperationQueueTest.vb" />
     <Compile Include="Audio tests\TimerTickSourceTest.vb" />
     <Compile Include="AudioLib helpers\TestFailingEffectGenerator.vb" />
+    <Compile Include="AudioLib helpers\TestEndingProducer.vb" />
     <Compile Include="AudioLib helpers\TestFailingProducer.vb" />
     <Compile Include="AudioLib helpers\TestPlaybackDriver.vb" />
     <Compile Include="AudioLib helpers\TestPlayerCue.vb" />

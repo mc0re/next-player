@@ -270,7 +270,7 @@ The effects hold their last value. Comment rows head each section; the only numb
 
    | Lines (t after tAp) | Left | Right |
    |---|---|---|
-   | 0.75 to 1.5 (the parallel plays) | peak 0.5000 | peak 0.2500 |
+   | 0.75 to 1.5 (the parallel plays; the left output is the mix of both tones, peak 0.684 to 0.75 by their phase) | 0.7170/0.3953 (rms) | 0.2500/0.1768 (rms) |
    | 2.75 to tA + 14.5 (it has ended) | 0.2500/0.1768 (rms) | 0.2500/0.1768 (rms) |
 
 3. End of A (file 15 s after tA). The next button's tip is `Start next action "B main"`. Evidence:

@@ -246,8 +246,8 @@ three entries below are design notes that stay, by design, not changed:
   Reading, Claus.
 - The message list has no level: warnings ("Logical channel N 'x' is linked to no output in environment 'y': it
   cannot be heard.", clipping, resampling) go through `IMessageLog.LogAudioError` like errors, are spoken by the voice
-  feedback, and are not in the Serilog log. The smoke check S1 (`.claude/tests/ui/run-smoke.ps1:190`, pattern
-  `cannot`) counts them as errors. Reading, Claus.
+  feedback, and are not in the Serilog log. The smoke check S1 accepts the "linked to no output" warning by its
+  text (`.claude/tests/ui/run-smoke.ps1`). Reading, Claus.
 - The duration measuring and the file format probe open each file separately (`DurationLibrary` through the player
   and the file cache, `AudioFileFormatProbe` from the file header). Could be one probe. Reading, Claus.
 
@@ -599,11 +599,6 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   name, only the `.bak`. `NextPlayer/Windows/PlayerWindow.xaml.vb` (`SavePlaylist`). Reading, Claus.
 - The printed voice command list (`Reports/Templates/Action list for voice.rdlc:1831`) appends the range only for
   parallel and item numbers: "Load a recent playlist by its number" shows no "1-N". Reading, Claus.
-- Smoke S11 is stale since the output mixer's stage 2: it expects the left output's peak 0.5 while "A main" (0.25,
-  441 Hz) and "A parallel" (0.5, 882 Hz) both play there, but the meters now read the mix: its peak is 0.684 to 0.75
-  by the phase between the tones (0.6985 measured on ASIO4ALL), its RMS exactly 0.3953 (measured 0.3952). Judge the
-  RMS, or the peak within that range. `.claude/tests/ui/output/output-levels.ps1:870`, `smoke-tests.md` S11. Round 7
-  of the output mixer, Claus.
 - `TestAudioEnvironmentStorage` / `ParseLinkMapping` parse volumes, delays and pannings with the current culture: on a
   comma culture "0.8" reads as 8. `PlayerTests/AudioLib helpers/TestAudioEnvironmentStorage.vb:82`,
   `TestUtilities.vb:40`. Reading, Claus.

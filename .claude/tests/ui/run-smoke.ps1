@@ -187,7 +187,10 @@ $Scenarios.S1 = @{ Title = 'Start and load the example playlist'; Body = {
         Assert-True ((Get-TriggerCount) -eq 0) "status bar: Triggers: 0 (found $(Get-TriggerCount))"
         $msgs = Get-MessageList
         Assert-True ($msgs[0] -like '--- Loading *All features example.tpl') "message list starts with '--- Loading ...' (found '$($msgs[0])')"
-        $bad = @($msgs | Where-Object { $_ -match $ErrorPattern })
+        # The example's 'Default' environment has logical channels without an output; the player warns about each.
+        $unlinked = @($msgs | Where-Object { $_ -match 'is linked to no output' })
+        $script:Info += "channels without an output: $($unlinked.Count)"
+        $bad = @($msgs | Where-Object { $_ -match $ErrorPattern -and $_ -notmatch 'is linked to no output' })
         Assert-True ($bad.Count -eq 0) "no error in the message list ($($bad -join ' / '))"
         $script:Info += "messages: $($msgs -join ' / ')"
         Save-Shot "$Out\S1-loaded.png"

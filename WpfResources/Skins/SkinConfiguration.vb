@@ -363,6 +363,60 @@ Public Class SkinConfiguration
 
 #End Region
 
+
+#Region " PlaceholderTextColor notifying property "
+
+	Private mPlaceholderTextColor As Color = Color.FromRgb(&H80, &H80, &H80)
+
+
+	<Category("Brushes"), Description("Placeholder text colour")>
+	Public Property PlaceholderTextColor As Color
+		Get
+			Return mPlaceholderTextColor
+		End Get
+		Set(value As Color)
+			SetField(mPlaceholderTextColor, value, Function() PlaceholderTextColor)
+		End Set
+	End Property
+
+#End Region
+
+
+#Region " PlaceholderFontWeight notifying property "
+
+	Private mPlaceholderFontWeight As FontWeight = FontWeights.Normal
+
+
+	<Category("Common Properties"), Description("Placeholder text font weight (Normal, Bold)")>
+	Public Property PlaceholderFontWeight As FontWeight
+		Get
+			Return mPlaceholderFontWeight
+		End Get
+		Set(value As FontWeight)
+			SetField(mPlaceholderFontWeight, value, Function() PlaceholderFontWeight)
+		End Set
+	End Property
+
+#End Region
+
+
+#Region " PlaceholderFontStyle notifying property "
+
+	Private mPlaceholderFontStyle As FontStyle = FontStyles.Italic
+
+
+	<Category("Common Properties"), Description("Placeholder text font style (Normal, Italic)")>
+	Public Property PlaceholderFontStyle As FontStyle
+		Get
+			Return mPlaceholderFontStyle
+		End Get
+		Set(value As FontStyle)
+			SetField(mPlaceholderFontStyle, value, Function() PlaceholderFontStyle)
+		End Set
+	End Property
+
+#End Region
+
 #End Region
 
 
@@ -1362,6 +1416,10 @@ Public Class SkinConfiguration
 
 		If Not readNames.Contains(NameOf(SecondaryButtonFrameColor)) Then
 			skin.SecondaryButtonFrameColor = skin.ActionButtonFrameColor
+		End If
+
+		If Not readNames.Contains(NameOf(PlaceholderTextColor)) Then
+			skin.PlaceholderTextColor = skin.DisabledTextColor
 		End If
 
 		If Not readNames.Contains(NameOf(PlayingTextColor)) Then

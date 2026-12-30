@@ -175,6 +175,51 @@ Public Class SkinConfigurationTest
 
 
     <TestMethod>
+    Public Sub PlaceholderText_New_FadedItalic()
+        Dim skin As New SkinConfiguration()
+
+        Assert.AreEqual(skin.DisabledTextColor, skin.PlaceholderTextColor)
+        Assert.AreEqual(System.Windows.FontStyles.Italic, skin.PlaceholderFontStyle)
+        Assert.AreEqual(System.Windows.FontWeights.Normal, skin.PlaceholderFontWeight)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow("DarkSkin")>
+    <DataRow("Rainbow")>
+    <DataRow("Black and white")>
+    <DataRow("Light")>
+    Public Sub PlaceholderTextColor_SkinFile_EqualsDisabledText(skinName As String)
+        Dim ignored As IList(Of String) = Nothing
+
+        Dim skin = LoadSkin(File.ReadAllText(SkinFilePath(skinName)), ignored)
+
+        Assert.AreEqual(skin.DisabledTextColor, skin.PlaceholderTextColor)
+        Assert.AreEqual(System.Windows.FontStyles.Italic, skin.PlaceholderFontStyle)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub SkinLoad_OldFile_PlaceholderFromDisabledText()
+        Dim text = File.ReadAllText(SkinFilePath("Light"))
+
+        For Each name In New String() {"PlaceholderTextColor", "PlaceholderFontWeight", "PlaceholderFontStyle"}
+            Dim reduced = Regex.Replace(text, "\s+" & name & "=""[^""]*""", String.Empty)
+            Assert.AreNotEqual(text, reduced)
+            text = reduced
+        Next
+
+        Dim ignored As IList(Of String) = Nothing
+
+        Dim skin = LoadSkin(text, ignored)
+
+        Assert.AreEqual(CType(ColorConverter.ConvertFromString("#FF6E7781"), Color), skin.PlaceholderTextColor)
+        Assert.AreEqual(System.Windows.FontStyles.Italic, skin.PlaceholderFontStyle)
+        Assert.AreEqual(0, ignored.Count)
+    End Sub
+
+
+    <TestMethod>
     Public Sub SkinSave_GraphicsFrameColor_NotWritten()
         Dim bytes As Byte()
         Dim saved As New SkinConfiguration()
@@ -286,7 +331,7 @@ Public Class SkinConfigurationTest
         Assert.IsFalse(skin.HasUnsavedChanges)
 
         Dim properties = GetType(SkinConfiguration).GetProperties().Where(Function(p) p.CanWrite AndAlso p.GetIndexParameters().Length = 0).ToList()
-        Assert.AreEqual(63, properties.Count)
+        Assert.AreEqual(66, properties.Count)
 
         For Each pi In properties
             Assert.AreEqual(pi.GetValue(expected), pi.GetValue(skin), pi.Name)
@@ -308,7 +353,7 @@ Public Class SkinConfigurationTest
         skin.LoadDefault()
 
         Dim properties = GetType(SkinConfiguration).GetProperties().Where(Function(p) p.CanWrite AndAlso p.GetIndexParameters().Length = 0).ToList()
-        Assert.AreEqual(63, properties.Count)
+        Assert.AreEqual(66, properties.Count)
 
         For Each pi In properties
             Assert.AreEqual(pi.GetValue(dark), pi.GetValue(skin), pi.Name)

@@ -364,6 +364,23 @@
 						</res:FontEditorControl.Preview>
 					</res:FontEditorControl>
 
+					<res:FontEditorControl Description="Placeholder text"
+										   BackColorEditMode="Hide"
+										   ForeColor="{Binding PlaceholderTextColor}"
+										   EditFontMode="Edit"
+										   EditedWeight="{Binding PlaceholderFontWeight}"
+										   EditedStyle="{Binding PlaceholderFontStyle}"
+										   ToolTip="Shown faded in an empty field in place of its value: the device of an output without description">
+
+						<res:FontEditorControl.Preview>
+							<StackPanel Style="{StaticResource SkinPreviewPanelStyle}">
+								<ContentControl Style="{DynamicResource SkinPreviewTextTileStyle}"
+												Foreground="{DynamicResource PlaceholderTextBrush}"
+												ToolTip="Placeholder text"/>
+							</StackPanel>
+						</res:FontEditorControl.Preview>
+					</res:FontEditorControl>
+
 					<res:FontEditorControl Description="Failed file"
 										   BackColorEditMode="Hide"
 										   ForeColor="{Binding AttentionColor}"

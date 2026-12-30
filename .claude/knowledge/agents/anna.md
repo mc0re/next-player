@@ -649,3 +649,34 @@
 - `ShowDelayReferenceIcons` is the precedent of a per-computer view setting (`My.Settings`, `local:SettingBinding`).
 - In a mock-up page a crop of a window is a nested `<svg x y width height viewBox>` around the window's markup: it
   enlarges, cuts and makes thumbnails, and the fit and trim scripts still work inside it.
+
+
+## Volume bar and "Set max volume"
+
+- Editor line (`PlayerActionFileTemplate`): mute switch (30 x 30 in a 34 slot), `res:VolumeControl` (the rest of the
+  width: 241 DIP at the pane's minimum, 325 in a 476 pane), `NumberEditor` (38 wide, "100%"), the round button (36).
+  The bar is a wedge (`VolumeBackgroundGeometry`, 20 % high at 0, full at 100 %), drawn about 13 DIP high in a line
+  of 30: 8 DIP of window colour above and below it are free. Its range is 0 to 100 % (`Maximum` 1); the volume
+  itself has no upper limit (the number field, "Set max volume", volume up), and above 100 % the bar is just full.
+- Row: the same control upright in the right column of the status indicator, 12 x 32 DIP, flat side at the left,
+  full width at the top; it shows `EffectiveVolume` (effects included) and is hidden while muted. No room beside it.
+- The panning line right below has the precedent of a mark on a bar: the orange handle of `BalanceControl`
+  (`IndicatorOverlay`, taller than the bar). `TrackOverlay` is the place for a mark that does not move with the value.
+- `MaxVolumeCommandExecuted` sets 1 / `WaveformStorage.GetMaxSample` on `Playlist.SelectedItem`, not on the action
+  the button passes. Voice: "Volume maximum".
+- "Clipped" by the clock: `ClippedOutputsMarkStyle` - `EffectTargetsWarningImage` (16), the outputs in
+  `FailedTextStyle` (`AttentionBrush`, bold), a square clear button. The level bar's clip post is `AttentionBrush`
+  set off by 2 DIP of window colour.
+- A mark for "this file clips above x %" (`C:\Temp\next-player\max-volume-marker\round1\overview.png`, per skin
+  `overview-<skin>.png`): four variants - notch through the bar, zone in the attention colour, number only, pointer
+  under the bar plus number (recommended). Learned: a zone or a fill in `AttentionBrush` vanishes in "Black and
+  white" (faded white on black is the track's grey); a mark on the window colour beside the bar reads in all four
+  skins without a casing; a mark on the bar needs 1 px of window colour on each side. Most mastered music is over
+  its limit at the default 100 %, so a warning in every row would mark most of a show: keep it to the editor.
+- Generator: `...\max-volume-marker\round1\src\build.js` (reads the four `.tps`; pass 1 draws every control in
+  pixels at 125 % into `strips-<skin>.html`, pass 2 `overview-<skin>.html` shows crops of the rendered strips PNG at
+  real size and three times enlarged with `image-rendering: pixelated` - real-size and zoom in one picture without
+  `zoom.ps1`), `render.sh <page> <w> <h> [out]`; the strips must be rendered at exactly the size `build.js` prints.
+  The older generators under `C:\Temp\next-player` (panning-effect, add-bar, effect-operations, skin-streamline,
+  light-skin, recent-playlists, level-bar, skin-colours, bw-toggles) are gone; `channel-link-matrix` and the
+  `output-mixer` screenshots (`round13\S12-volume.png`: the file editor at 125 %) are still there.

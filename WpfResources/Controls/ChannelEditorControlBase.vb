@@ -276,10 +276,22 @@ Public MustInherit Class ChannelEditorControlBase
 
 
 	''' <summary>
-	''' Hide the columns of the hidden parts.
+	''' A part switched on while the other is shown and both do not fit hides the other; then hide the columns of the
+	''' hidden parts.
 	''' </summary>
+	''' <remarks>
+	''' The one place of the rule: the switches are bound two way, so a click, the keyboard and UI Automation's Toggle
+	''' all end here.
+	''' </remarks>
 	Private Shared Sub OnShownPartsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
 		Dim this = DirectCast(obj, ChannelEditorControlBase)
+
+		If CBool(args.NewValue) AndAlso this.CanHideDevices Then
+			Dim switchedOn = If(args.Property Is ShowLinksProperty, ChannelViewParts.Links, ChannelViewParts.Devices)
+			Dim shown = ChannelViewRules.Resolve(this.ShowLinks, this.ShowDevices, If(this.CheckFitsBoth(), True), switchedOn)
+			this.ShowParts(shown.ShowLinks, shown.ShowDevices)
+		End If
+
 		CustomizableGrid.SetHiddenColumnTags(this, ChannelViewRules.GetHiddenTags(this.ShowLinks, this.ShowDevices))
 	End Sub
 
@@ -405,18 +417,6 @@ Public MustInherit Class ChannelEditorControlBase
 
 
 	Public Property TestPhysicalCommand As New DelegateCommand(AddressOf TestPhysicalCommandExecuted)
-
-
-	''' <summary>
-	''' The switch "Show links": show or hide the link cells; showing them hides the devices when both do not fit.
-	''' </summary>
-	Public Property ToggleLinksCommand As New DelegateCommand(AddressOf ToggleLinksCommandExecuted)
-
-
-	''' <summary>
-	''' The switch "Show devices": show or hide the device columns; showing them hides the links when both do not fit.
-	''' </summary>
-	Public Property ToggleDevicesCommand As New DelegateCommand(AddressOf ToggleDevicesCommandExecuted)
 
 #End Region
 
@@ -547,16 +547,6 @@ Public MustInherit Class ChannelEditorControlBase
 		TestPhysicalCommandOverride(physChannel)
 	End Sub
 
-
-	Private Sub ToggleLinksCommandExecuted(param As Object)
-		TogglePart(ChannelViewParts.Links)
-	End Sub
-
-
-	Private Sub ToggleDevicesCommandExecuted(param As Object)
-		TogglePart(ChannelViewParts.Devices)
-	End Sub
-
 #End Region
 
 
@@ -581,15 +571,6 @@ Public MustInherit Class ChannelEditorControlBase
 
 
 #Region " Utility "
-
-	''' <summary>
-	''' A click on the switch of <paramref name="part"/>.
-	''' </summary>
-	Private Sub TogglePart(part As ChannelViewParts)
-		Dim shown = ChannelViewRules.Toggle(part, ShowLinks, ShowDevices, If(CheckFitsBoth(), True))
-		ShowParts(shown.ShowLinks, shown.ShowDevices)
-	End Sub
-
 
 	''' <summary>
 	''' Set the shown parts, keeping the bindings to the settings.

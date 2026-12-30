@@ -67,21 +67,8 @@ Public NotInheritable Class ChannelViewRules
 
 
     ''' <summary>
-    ''' The parts shown after a click on the switch of <paramref name="part"/>: its part changes; when both are then shown
-    ''' and do not fit, the other one goes.
-    ''' </summary>
-    Public Shared Function Toggle(part As ChannelViewParts, showLinks As Boolean, showDevices As Boolean,
-                                  fitsBoth As Boolean) As (ShowLinks As Boolean, ShowDevices As Boolean)
-        Dim links = If(part = ChannelViewParts.Links, Not showLinks, showLinks)
-        Dim devices = If(part = ChannelViewParts.Devices, Not showDevices, showDevices)
-
-        Return Resolve(links, devices, fitsBoth, part)
-    End Function
-
-
-    ''' <summary>
-    ''' The parts shown after the room has changed (the window's width, the number of logical channels): with both shown
-    ''' and no room for both, the one not switched on last goes; the devices when the user switched on neither.
+    ''' The parts to show: with both shown and no room for both, the one not switched on last goes; the devices after
+    ''' any other change (the window's width, the number of logical channels, the opening).
     ''' </summary>
     ''' <param name="lastSwitchedOn">The part the user has just switched on; None after any other change</param>
     Public Shared Function Resolve(showLinks As Boolean, showDevices As Boolean, fitsBoth As Boolean,

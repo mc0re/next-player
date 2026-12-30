@@ -210,7 +210,14 @@ $Scenarios.S2 = @{ Title = 'Settings dialog: audio channels and output devices';
         # At the default width the links are shown and the device columns hidden: switch to the devices.
         $switch = Find-One -Id 'ShowDevicesSwitch' -Window 'Settings'
         $toggle = $switch.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
-        if ($toggle.Current.ToggleState -ne 'On') { $toggle.Toggle(); Start-Sleep -Milliseconds 500 }
+        $linksToggle = (Find-One -Id 'ShowLinksSwitch' -Window 'Settings').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+        $script:Info += "switches at opening: links $($linksToggle.Current.ToggleState), devices $($toggle.Current.ToggleState)"
+        Save-Shot "$Out\S2-settings-audio-opening.png" -Window 'Settings'
+        if ($toggle.Current.ToggleState -ne 'On') {
+            $toggle.Toggle(); Start-Sleep -Milliseconds 500
+            # Without room for both the links give way: a switch is pressed exactly when its part is shown
+            $script:Info += "switches after 'Show devices': links $($linksToggle.Current.ToggleState), devices $($toggle.Current.ToggleState)"
+        }
         Assert-True ($toggle.Current.ToggleState -eq 'On') "'Show devices' is on"
         $combos = @(Get-ComboInfo -Window 'Settings')
         $env = @($combos | Where-Object { $_.Id -eq 'Dropdown' })

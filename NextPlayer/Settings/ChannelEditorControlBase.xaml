@@ -185,7 +185,8 @@
 
 				<res:EnvironmentSelector Style="{DynamicResource EnvironmentSelectorStyle}">
 					<StackPanel>
-						<!-- The switches lie over the right end of the header, not in its columns (a content presenter,
+						<!-- The switches lie over the right end of the header, not in its columns; bound two way, so that a
+						     click, the keyboard and UI Automation's Toggle all reach the editor's rule (a content presenter,
 						     not focusable; its data context is its content, hence the templated parent) -->
 						<Grid>
 							<ContentPresenter x:Name="PART_PhysicalHeader"
@@ -198,8 +199,7 @@
 								<ToggleButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
 											  Height="25" Margin="1" Padding="4"
 											  Content="{DynamicResource ShowLinksImage}"
-											  IsChecked="{Binding ShowLinks, Mode=OneWay}"
-											  Command="{Binding ToggleLinksCommand}"
+											  IsChecked="{Binding ShowLinks, Mode=TwoWay}"
 											  ToolTip="{Binding ShowLinksToolTip}"
 											  ToolTipService.ShowOnDisabled="True"
 											  AutomationProperties.AutomationId="ShowLinksSwitch"
@@ -208,8 +208,7 @@
 								<ToggleButton Style="{DynamicResource ToggleImageSettingButtonStyle}"
 											  Height="25" Margin="1" Padding="4"
 											  Content="{DynamicResource ShowDevicesImage}"
-											  IsChecked="{Binding ShowDevices, Mode=OneWay}"
-											  Command="{Binding ToggleDevicesCommand}"
+											  IsChecked="{Binding ShowDevices, Mode=TwoWay}"
 											  ToolTip="{Binding ShowDevicesToolTip}"
 											  ToolTipService.ShowOnDisabled="True"
 											  AutomationProperties.AutomationId="ShowDevicesSwitch"

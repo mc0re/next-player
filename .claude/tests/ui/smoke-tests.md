@@ -90,10 +90,14 @@ effect on "Love letters"). S1 to S7 run on it as committed; only S8 needs the ch
 
 1. `invoke "Open settings dialog"`; window `Settings`; on the tab `Playlist settings` there is no check box
    `Use NAudio ...` (NAudio is the only player since the Media Player mode was removed); select the tab `Audio output`.
-2. Pass when: the environment selector (combo box `Dropdown`) shows `Default` and lists `Headset` (environments of
-   the playlist); two physical channels whose interface selector shows `Wave Out: WaveOutAudioInterface` and lists
-   `ASIO`, `Direct Sound`, `WASAPI`, `Wave Out`; the device selectors (tip `Default windows device`) list at least one
-   device (NAudio's Wave Out enumeration; 3 in the baseline); five `Test channel` buttons (3 logical, 2 physical).
+   Evidence `S2-settings-audio-opening.png`; the switch states at opening go to the results (a fresh copy at 480:
+   links on, devices off). If `ShowDevicesSwitch` is off, toggle it (UI Automation `TogglePattern`): without room
+   for both the links switch goes off with it (recorded).
+2. Pass when: `ShowDevicesSwitch` is on; the environment selector (combo box `Dropdown`) shows `Default` and lists
+   `Headset` (environments of the playlist); two physical channels whose interface selector shows
+   `Wave Out: WaveOutAudioInterface` and lists `ASIO`, `Direct Sound`, `WASAPI`, `Wave Out`; the device selectors
+   (tip `Default windows device`) list at least one device (NAudio's Wave Out enumeration; 3 in the baseline); five
+   `Test channel` buttons (3 logical, 2 physical).
 3. Close the window (title bar close). Evidence: `S2-settings-audio.png`.
 
 ### S3 About dialog (3 s)

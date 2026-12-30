@@ -1,7 +1,10 @@
-﻿Imports System.Runtime.ExceptionServices
+﻿Imports System.Reflection
+Imports System.Runtime.ExceptionServices
 Imports System.Threading
 Imports System.Windows
 Imports System.Windows.Controls
+Imports System.Windows.Controls.Primitives
+Imports System.Windows.Data
 Imports WpfResources
 
 
@@ -29,20 +32,59 @@ Public Class ChannelViewRulesTest
 
 
     <TestMethod>
-    <DataRow(ChannelViewParts.Links, True, True, True, False, True)>
-    <DataRow(ChannelViewParts.Devices, True, True, True, True, False)>
-    <DataRow(ChannelViewParts.Links, False, True, True, True, True)>
-    <DataRow(ChannelViewParts.Links, False, True, False, True, False)>
-    <DataRow(ChannelViewParts.Devices, True, False, False, False, True)>
-    <DataRow(ChannelViewParts.Devices, True, False, True, True, True)>
-    <DataRow(ChannelViewParts.Links, False, False, False, True, False)>
-    <DataRow(ChannelViewParts.Devices, False, True, False, False, False)>
-    Public Sub Toggle_Cases_Ok(part As ChannelViewParts, links As Boolean, devices As Boolean, fitsBoth As Boolean,
-                               expectedLinks As Boolean, expectedDevices As Boolean)
-        Dim shown = ChannelViewRules.Toggle(part, links, devices, fitsBoth)
+    <DataRow(ChannelViewParts.Links, True, True, False, True, False)>
+    <DataRow(ChannelViewParts.Devices, True, True, False, False, True)>
+    <DataRow(ChannelViewParts.Links, True, True, True, True, True)>
+    <DataRow(ChannelViewParts.Devices, True, True, True, True, True)>
+    <DataRow(ChannelViewParts.Links, True, False, False, True, False)>
+    <DataRow(ChannelViewParts.Devices, False, True, False, False, True)>
+    Public Sub Resolve_SwitchedOn_OtherGoes(switchedOn As ChannelViewParts, links As Boolean, devices As Boolean,
+                                            fitsBoth As Boolean, expectedLinks As Boolean, expectedDevices As Boolean)
+        Dim shown = ChannelViewRules.Resolve(links, devices, fitsBoth, switchedOn)
 
         Assert.AreEqual(expectedLinks, shown.ShowLinks, "links")
         Assert.AreEqual(expectedDevices, shown.ShowDevices, "devices")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub ChannelEditor_AutomationToggle_DevicesShownAndSwitchPressed()
+        RunOnSta(
+            Sub()
+                Dim editor As New TestChannelEditor() With {.CanHideDevices = True, .ShowDevices = False}
+                Dim button = CreateSwitch(editor, NameOf(ChannelEditorControlBase.ShowDevices))
+                Assert.AreEqual("Devices", CustomizableGrid.GetHiddenColumnTags(editor))
+                Assert.AreEqual(False, button.IsChecked)
+
+                AutomationToggle(button)
+
+                Assert.IsTrue(editor.ShowDevices, "the editor shows the devices")
+                Assert.AreEqual(True, button.IsChecked, "the switch is pressed")
+                Assert.IsNull(CustomizableGrid.GetHiddenColumnTags(editor), "no column hidden")
+
+                AutomationToggle(button)
+
+                Assert.IsFalse(editor.ShowDevices)
+                Assert.AreEqual(False, button.IsChecked)
+                Assert.AreEqual("Devices", CustomizableGrid.GetHiddenColumnTags(editor))
+            End Sub)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub ChannelEditor_PartHiddenByEditor_SwitchFollows()
+        RunOnSta(
+            Sub()
+                Dim editor As New TestChannelEditor() With {.CanHideDevices = True}
+                Dim button = CreateSwitch(editor, NameOf(ChannelEditorControlBase.ShowDevices))
+                Assert.AreEqual(True, button.IsChecked)
+
+                AutomationToggle(button)
+                AutomationToggle(button)
+                editor.SetCurrentValue(ChannelEditorControlBase.ShowDevicesProperty, False)
+
+                Assert.AreEqual(False, button.IsChecked, "the binding survives the toggles")
+            End Sub)
     End Sub
 
 
@@ -161,6 +203,22 @@ Public Class ChannelViewRulesTest
                 Assert.AreEqual(50.0, table.ColumnDefinitions(1).ActualWidth, 0.001)
                 Assert.AreEqual(220.0, table.ColumnDefinitions(2).ActualWidth, 0.001)
             End Sub)
+    End Sub
+
+
+    Private Shared Function CreateSwitch(editor As ChannelEditorControlBase, path As String) As ToggleButton
+        Dim button As New ToggleButton()
+        BindingOperations.SetBinding(button, ToggleButton.IsCheckedProperty,
+            New Binding(path) With {.Source = editor, .Mode = BindingMode.TwoWay})
+        Return button
+    End Function
+
+
+    ''' <summary>
+    ''' What UI Automation's Toggle does to a toggle button (its automation peer): OnToggle, no click, no command.
+    ''' </summary>
+    Private Shared Sub AutomationToggle(button As ToggleButton)
+        GetType(ToggleButton).GetMethod("OnToggle", BindingFlags.NonPublic Or BindingFlags.Instance).Invoke(button, Nothing)
     End Sub
 
 

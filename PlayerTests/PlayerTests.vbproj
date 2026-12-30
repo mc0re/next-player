@@ -358,6 +358,7 @@
     <Compile Include="Common tests\TextChannelTest.vb" />
     <Compile Include="Common tests\LayoutConfigurationTest.vb" />
     <Compile Include="Common tests\EnvironmentSettingsTest.vb" />
+    <Compile Include="Utility\TestChannelEditor.vb" />
     <Compile Include="Utility\TestPlaylistUtility.vb" />
     <Compile Include="Utility\TestTextRenderer.vb" />
     <Compile Include="Utility\TestTextRendererFactory.vb" />

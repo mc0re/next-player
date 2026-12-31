@@ -2,7 +2,8 @@ Status: 2026-12-31 OPEN, stages 1 to 4 built (1 and 2 merged; 3 and 4 on `featur
 type plays through one device host per device, one reader per file per device, no allocation on the audio thread,
 `VolumeProvider` gone (unit-tested; checked silently on ASIO4ALL, Wave Out, DirectSound and WASAPI; played and measured
 on ASIO4ALL; not yet judged by ear); device threads raised to MMCSS "Pro Audio"; the "Clipped" mark by the clock has a
-clear button; a resampled file is kept below clipping by its measured true peak (setting, on by default). Next: review
+clear button; a resampled file is kept below clipping by its measured true peak (setting, on by default; the peak is
+saved in the playlist like the duration). Next: review
 and merge of stage 3/4; the user's listening checks (below); the user's word on the Wave Out latency (below).
 
 # One stream per output device, with a mixer in front
@@ -535,8 +536,8 @@ max volume" are not changed; no marker on the volume bar.
   priority, the file read into memory (not into the playback cache) and decoded once; MP3, WAV, AIFF alike. Cost
   (round 27, x86, one core): about 1 s per 3 minutes of MP3, most of it decoding (a 206 s MP3: 0.9 s decode + 0.6 s
   measure; a 12 min MP3: 3.3 s). Kept in memory per file (path, last write time) for the whole process, over playlist
-  changes; a changed file is measured again. Measured whether the setting is on or not, so turning it on applies to the
-  next start of every measured file.
+  changes, and in the playlist (below); a changed file is measured again. Measured whether the setting is on or not,
+  so turning it on applies to the next start of every measured file.
 - At play time `NAudioPlayer` takes the measured peak from the cache (no disk access) and gives it to each device's
   input; the input applies the ceiling only when it resamples and the setting is on (read when the input is made:
   sounds started afterwards). A file not yet measured plays without a ceiling (never a later start, never a step
@@ -555,8 +556,16 @@ max volume" are not changed; no marker on the volume bar.
   whatever the device: the editor does not know which device resamples). Not measured or not held: the tool tip as
   before. Nothing in the message list. The log has one line per input when the ceiling is below 100 % ("'X' on the
   output device of 'Y' is resampled from 44100 Hz; true peak +1.26 dBTP; its volume is held at or below 85.5 %").
-- Measurements are not kept between sessions (decided 2026-12-31): nothing in the `.tpl` or the settings; every start
-  of the player measures the playlist's files again in the background.
+- The file's true peak is kept in the playlist, like the duration (user, 2026-12-31, reversing "not kept between
+  sessions"): the peak is a property of the file at its own rate, not of the device. Valid while the file's last write
+  time equals the saved `FileTimestamp`; a changed, replaced or missing file drops it and is measured again (a file whose
+  place does not answer keeps it, as it keeps its duration). A file with a valid saved peak is not measured at load;
+  its ceiling is known at once. A peak measured after the load marks the playlist modified, as a measured duration
+  does (with auto-save on, it is written by the auto-save).
+- `.tpl` format addition: `<TruePeak>1.1561</TruePeak>` (linear, `Single`, `XmlConvert` round trip) after
+  `<FileTimestamp>` of a `PlayerActionFile`, written only for a measured file (`ShouldSerializeTruePeak`). An older
+  playlist without it loads as "not measured"; an older player ignores the element (`XmlSerializer` skips unknown
+  elements).
 
 ### As built
 
@@ -564,7 +573,11 @@ max volume" are not changed; no marker on the volume bar.
   per-channel sliding buffer, nothing held of the whole file). `TruePeakCache` (same folder): `Default`, `Request(file,
   last write time)` (one `BackgroundWorkerPool` thread, BelowNormal), `Measure` (now), `TryGetPeak` (no disk). Files are
   read by the new `IInputStreamProvider.CreateFileStream` (`FileCache`: the bytes into a `MemoryStream`, the same reader
-  and PCM conversion as the cache's streams). `PlayerActionFile.AfterLoad` requests every reachable file.
+  and PCM conversion as the cache's streams). `PlayerActionFile.AfterLoad` requests every reachable file; a valid saved
+  `PlayerActionFile.TruePeak` goes in first (`TruePeakCache.Store`), so the request finds it and measures nothing.
+  `TakeTruePeak` sets `TruePeak` (saved: `IsSaveNeeded`) and the ceiling. `FileUtility.RelPathToAbsolute` reads the
+  time of an absolute path also without a root, so an added, dropped or replaced file saves its real `FileTimestamp`
+  (it used to save `Date.MinValue` and be measured again at every load).
 - Tool tip: `PlayerActionFile.ResampledVolumeCeiling As Single?` (XmlIgnore, IgnoreForReport; Nothing = not measured
   or not below 1; `DeviceInput.GetResampledCeiling(peak)`, whatever the setting). `AfterLoad` asks the cache with a
   callback (`TruePeakCache.Request(file, time, ended)`: called on the measuring thread when that measurement ended,
@@ -578,7 +591,7 @@ max volume" are not changed; no marker on the volume bar.
   (`LogVolumeCeiling`).
 - Setting: `KeepResampledBelowClipping` (user setting, default True; `AppConfiguration` dependency property ->
   `OutputDeviceHosts.KeepResampledBelowClipping`), check box "Keep resampled files below clipping" on the Audio output
-  tab below "Resampling quality". No `.tpl` change.
+  tab below "Resampling quality". The `.tpl` gets `<TruePeak>` (above).
 - Measured silently (`C:\Temp\next-player\output-mixer\round27`: `peak\` cost of the estimates, `clip\Ceiling.cs` the
   user's files through the real `DeviceInput` / `LinkWriter` / `DeviceMixer`, two outputs as in "НГ 2019", volume
   1.00003; `clip\ceiling.txt`):
@@ -596,9 +609,13 @@ max volume" are not changed; no marker on the volume bar.
 - Tests (category "Output mixer"): `TruePeakTest` (meter: a quarter-rate sine with full-scale samples measures sqrt(2),
   low sine, silence, stereo, three frames, cancel; cache: measure, background request, other / same timestamp,
   unreadable file, the `ended` callback: measured, unreadable, known, two requests), `AudioFileFormatTest` (the
-  editor's ceiling: loud file measured before the load, quiet file, measured after the load = posted and notified, not
-  saved; unreadable file), `VolumeCeilingTest` (ceiling resampled / not / setting off / peak unknown; the quarter-rate sine
-  resampled to 48 kHz at volume 1: 0 samples above 1.0 with the setting on, some with it off, High and Fast; volume
+  editor's ceiling: loud file measured before the load, quiet file, measured after the load = posted, notified and
+  marks the action for saving; unreadable file), `SavedTruePeakTest` (the saved peak: XML round trip with and without
+  it, an older file without it, an unknown element ignored, a valid saved peak not measured and its ceiling at once, a
+  changed / missing / replaced file measured again, a saved playlist writes the element only for measured files, a
+  loaded one is not modified), `UnreachableFileTest` (an absolute path without a root gets its time),
+  `VolumeCeilingTest` (ceiling resampled / not / setting off / peak unknown; the quarter-rate sine resampled to 48 kHz
+  at volume 1: 0 samples above 1.0 with the setting on, some with it off, High and Fast; volume
   below the ceiling and not resampled: the same samples as with the setting off; above it: the same as volume =
   ceiling; an effect raising the volume above it: no clipped sample), two in `NAudioPlayerOutputTest` (a measured
   file on a 48 kHz host gets a ceiling, an unmeasured one none), the setting's default in `AudioSettingsTest`. The

@@ -17,6 +17,9 @@ Public Class TestInputStreamProvider
 
 	Private mCreatedCount As Integer
 
+
+	Private mFileStreamCount As Integer
+
 #End Region
 
 
@@ -64,6 +67,16 @@ Public Class TestInputStreamProvider
 		End Get
 	End Property
 
+
+	''' <summary>
+	''' The number of file streams created so far (<see cref="CreateFileStream"/>).
+	''' </summary>
+	Public ReadOnly Property FileStreamCount As Integer
+		Get
+			Return Volatile.Read(mFileStreamCount)
+		End Get
+	End Property
+
 #End Region
 
 
@@ -92,12 +105,14 @@ Public Class TestInputStreamProvider
 
 
 	''' <summary>
-	''' A stream like <see cref="CreateStream"/>; not counted in <see cref="CreatedCount"/>.
+	''' A stream like <see cref="CreateStream"/>; counted in <see cref="FileStreamCount"/>, not in <see cref="CreatedCount"/>.
 	''' </summary>
 	Public Function CreateFileStream(fileName As String) As WaveStream Implements IInputStreamProvider.CreateFileStream
 		If mChannels = 0 Then
 			Throw New FileNotFoundException()
 		End If
+
+		Interlocked.Increment(mFileStreamCount)
 
 		Return New TestInputStream(mChannels, mSampleDef)
 	End Function

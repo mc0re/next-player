@@ -8,7 +8,10 @@ Public Class FileUtility
 	''' Also check the last modification timestamp.
 	''' </summary>
 	''' <param name="relPath">File name and relative path (e.g. "..\mp3\audio.mp3")</param>
-	''' <param name="rootPath">Root path (where the playlist file resides; e.g. "C:\Playlists\Perf\Player")</param>
+	''' <param name="rootPath">
+	''' Root path (where the playlist file resides; e.g. "C:\Playlists\Perf\Player"); empty for a file just chosen: an
+	''' absolute path then gets its date, a relative one is returned as it is
+	''' </param>
 	''' <param name="modifDate">OUT. Last modification date. If file not found, set to '12:00 midnight, January 1, 1601 A.D. (C.E.) Coordinated Universal Time (UTC), adjusted to local time.'</param>
 	''' <param name="isReachable">
 	''' OUT. False when the file's place did not answer or failed (<see cref="FileTimestampCheck"/>); the date is then
@@ -23,7 +26,7 @@ Public Class FileUtility
 	) As String
 		isReachable = True
 		If String.IsNullOrWhiteSpace(relPath) Then Return String.Empty
-		If String.IsNullOrEmpty(rootPath) Then Return relPath
+		If String.IsNullOrEmpty(rootPath) AndAlso Not Path.IsPathRooted(relPath) Then Return relPath
 
 		Dim savedUri As Uri = Nothing
 
@@ -32,7 +35,7 @@ Public Class FileUtility
 			relPath = savedUri.LocalPath
 		End If
 
-		Dim absPath = Path.GetFullPath(Path.Combine(rootPath, relPath))
+		Dim absPath = Path.GetFullPath(Path.Combine(If(rootPath, String.Empty), relPath))
 
 		Try
 			Dim time = FileTimestampCheck.Default.GetLastWriteTime(absPath)

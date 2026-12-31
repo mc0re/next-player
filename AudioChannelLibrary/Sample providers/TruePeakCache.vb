@@ -6,7 +6,8 @@ Imports NAudio.Wave
 
 ''' <summary>
 ''' The true peaks of the playlist's files (<see cref="TruePeakMeter"/>), measured in the background before they play
-''' and kept for the process: an input needs its file's peak before the first sample (<see cref="DeviceInput.VolumeCeiling"/>).
+''' (or taken from the playlist, <see cref="Store"/>) and kept for the process: an input needs its file's peak before
+''' the first sample (<see cref="DeviceInput.VolumeCeiling"/>).
 ''' </summary>
 ''' <remarks>
 ''' One file at a time on a thread of its own below normal priority; the files are read by the registered
@@ -118,6 +119,17 @@ Public NotInheritable Class TruePeakCache
         peak = known.Peak
         Return True
     End Function
+
+
+    ''' <summary>
+    ''' Keep a peak measured before, for the file with this last write time (one saved with the playlist).
+    ''' </summary>
+    ''' <remarks>Any thread; a measurement already requested still runs.</remarks>
+    Public Sub Store(fileName As String, timestamp As Date, peak As Single)
+        If String.IsNullOrEmpty(fileName) Then Return
+
+        mPeaks(fileName) = (timestamp, peak)
+    End Sub
 
 
     ''' <summary>

@@ -241,6 +241,32 @@ Public Class UnreachableFileTest
         Assert.IsTrue(isReachable)
     End Sub
 
+
+    <TestMethod>
+    Public Sub FileUtility_RelPathToAbsoluteEmptyRoot_TimeRead()
+        Dim modified As Date
+        Dim isReachable As Boolean
+
+        Dim path = FileUtility.RelPathToAbsolute("C:\Sounds\a.mp3", String.Empty, modified, isReachable)
+
+        Assert.AreEqual("C:\Sounds\a.mp3", path)
+        Assert.IsTrue(isReachable)
+        Assert.AreEqual(FileTime, modified)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub FileUtility_RelPathToAbsoluteEmptyRootRelative_Unchanged()
+        Dim modified As Date
+        Dim isReachable As Boolean
+
+        Dim path = FileUtility.RelPathToAbsolute("Sounds\a.mp3", String.Empty, modified, isReachable)
+
+        Assert.AreEqual("Sounds\a.mp3", path)
+        Assert.AreEqual(Date.MinValue, modified)
+        Assert.AreEqual(0, mCalls)
+    End Sub
+
 #End Region
 
 
@@ -258,6 +284,17 @@ Public Class UnreachableFileTest
         Assert.AreEqual(FileTime, act.FileTimestamp)
         Assert.IsTrue(act.HasDuration)
         CollectionAssert.AreEqual({"File not reachable: a.mp3"}, mLog.FileErrors)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayerActionFile_AddedWithoutRoot_FileTimeSet()
+        Dim act As New PlayerActionFile("C:\Sounds\a.mp3")
+
+        act.AfterLoad(String.Empty)
+
+        Assert.AreEqual(FileTime, act.FileTimestamp)
+        Assert.AreEqual("C:\Sounds\a.mp3", act.AbsFileToPlay)
     End Sub
 
 

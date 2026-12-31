@@ -490,12 +490,21 @@
   "E:/x y.mp3", it loads through `Path.Combine`. `Path.GetFullPath` refuses "file:" values ("The given path's format is
   not supported"). `FileUtility` writes the absolute path for any absolute relative URI and reads any `file:` URI
   (UNC or drive) as its local path; round trips in `UnreachableFileTest` (Cyrillic, "[]", "#", "%20" in names).
-- `AfterLoad(String.Empty)` (added, dropped, replaced files) never reads the file time: `RelPathToAbsolute` returns
-  early, `lastDate` stays `Date.MinValue` (Backlog). A test that needs the real time passes the folder as the root.
+- `AfterLoad(String.Empty)` (added, dropped, replaced files) reads the time of an ABSOLUTE path (since 2026-12-31);
+  a relative one (the export's archive names) is returned unchanged with `lastDate` = `Date.MinValue`.
 - Background results per action: `AudioFileFormatProbe` and the true peak (`TruePeakCache.Request(file, time, ended)`
   + `PlayerActionFile.RequestTruePeak`) capture `SynchronizationContext.Current` at the request and post the result;
   without a context they apply on the worker. `TestSynchronizationContext` is not thread-safe: keep a second worker's
   post away while a test reads `Count` (the format probe's `ReadFormatDelayMilliseconds = 2000`).
+- `PlayerActionFile.TruePeak` (`.tpl` `<TruePeak>`, `ShouldSerializeTruePeak`) is saved like the duration: a value
+  measured after the load sets `IsSaveNeeded` (so does a measured duration: `DurationLibrary.ApplyDuration` sets saved
+  properties on the UI thread after `LoadFromFile`'s `Saved()`); with auto-save the window writes it about 1 s later
+  ("Saved playlist" log line). Log line per measurement: Debug "True peak measurement of '<file>' ended" (none for a
+  valid saved peak). "Nothing measured" in a test: one more `Request` of another file, waited for (the measuring
+  thread is FIFO), then `TestInputStreamProvider.FileStreamCount` = 1.
+- Live check of a playlist's saved values without the repository example: copy `Examples\Source files` (times kept)
+  and `git show HEAD:<example>` into `C:\Temp\...\Playlists\`, `start -Copy`; the auto-save of the copy player writes
+  the playlist (`round29\peak-live.ps1` pattern in the scratchpad: wait for "Playlist loading ended", 15 s, stop).
 - Tool tip text of a style checked off-screen: `offscreen-style-check`'s `app-load.ps1` with a C# fake data context,
   read `TextBlock.ToolTip` after `Dispatcher.Invoke(DataBind)` (a `ToolTip` cannot be rendered inside a `Border`).
   `{0:p1}` through `StringFormatConverter` follows the thread culture ("85.5%" in that process).

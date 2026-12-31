@@ -82,6 +82,7 @@ Public Class AudioFileFormatTest
             New TestInputStreamProvider(2, "0.5,0.5 x 100") With {.SampleRate = 48000, .ReadFormatDelayMilliseconds = 200})
         Dim action = CreateAction()
 
+        TruePeakCache.Default.Store(GetTestFilePath("Wave sample.wav"), action.FileTimestamp, 0.5F)
         action.AfterLoad(String.Empty)
         action.IsSaveNeeded = False
 
@@ -140,7 +141,7 @@ Public Class AudioFileFormatTest
 
 
     <TestMethod>
-    Public Sub PlayerActionFile_LoudFileMeasuredAfterLoad_PostedAndNotified()
+    Public Sub PlayerActionFile_LoudFileMeasuredAfterLoad_PostedAndSaveNeeded()
         InterfaceMapper.SetInstance(Of IInputStreamProvider)(
             New TestInputStreamProvider(1, "1 x 44100") With {.ReadFormatDelayMilliseconds = 2000})
         Dim action = CreateAction()
@@ -161,13 +162,16 @@ Public Class AudioFileFormatTest
         Assert.IsNull(action.ResampledVolumeCeiling)
         Assert.IsTrue(SpinWait.SpinUntil(Function() context.Count = 1, 5000), "Nothing was posted.")
         Assert.IsNull(action.ResampledVolumeCeiling)
+        Assert.IsFalse(action.IsSaveNeeded)
 
         AddHandler action.PropertyChanged, Sub(s, e) raised.Add(e.PropertyName)
         context.RunAll()
 
         Assert.IsTrue(action.ResampledVolumeCeiling.HasValue)
+        Assert.IsTrue(action.TruePeak.HasValue)
         CollectionAssert.Contains(raised, NameOf(PlayerActionFile.ResampledVolumeCeiling))
-        Assert.IsFalse(action.IsSaveNeeded)
+        CollectionAssert.Contains(raised, NameOf(PlayerActionFile.TruePeak))
+        Assert.IsTrue(action.IsSaveNeeded)
     End Sub
 
 

@@ -137,7 +137,9 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   the same build passed under `ui-thread-faults`). `.claude/tests/ui/run-smoke.ps1:109`. Run 2026-12-25, Wendy.
 - The log has `UnhandledAppDomainException NAudio.MmException: InvalidParameter calling acmStreamClose at
   NAudio.Wave.Compression.AcmStream.Finalize()` (2026-12-23 15:22:46): an MP3 reader or ACM stream is left to the
-  finalizer instead of being disposed. Log, Vibeke.
+  finalizer instead of being disposed. Log, Vibeke. Still there on 2026-12-30 03:31:13, 3 s after a playlist load
+  (`C:\Temp\NextPlayer_024.log`): a reader of the load's background work (duration, format probe, waveform), not of
+  playback. Log, Claus.
 - `PlayerActionFile.Stop(True)` without a player takes the stop branch and resets the play position
   (`If intendedResume And mPlayer IsNot Nothing ... Else`). `PlayerActionFile.vb:740-745`. Reading, Rene.
 - `PlayerActionCollection.sIsUpdateEventEnabled` is Shared: while a playlist loads, the change events of the
@@ -656,9 +658,10 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   keyboard focus, which another test run or the user at the machine can take. Probably the unidentified single
   failure of 2026-12-28. `PlayerTests/Common tests/OutsideTextKeyGestureTest.vb:43`. Full run of the merged tree.
 - The examples of a test filter and a test name in `.claude/CLAUDE.md` (`FullyQualifiedName~DelayedBuffer`,
-  `DelayedBuffer_MaxZero_ReuseBuffers`), `.claude/agents/telma.md:49` and the header of `.claude/scripts/player.ps1`
-  name the `DelayedBuffer` tests, which went with the class in output mixer stage 3 (the history tests are
-  `InputSource_*`). Claus.
+  `DelayedBuffer_MaxZero_ReuseBuffers`) and `.claude/agents/telma.md:49` name the `DelayedBuffer` tests, which went
+  with the class in output mixer stage 3; names that exist now: `FullyQualifiedName~InputSourceTest`,
+  `InputSource_DelayBeforeStart_Zero`. Configuration files: left for the user's word (`player.ps1`'s header is
+  fixed). Claus.
 - `player.ps1`'s `Get-PlayerWindows` (`status`, `tree`, `invoke`, `shot -Window`) finds the player by UI
   Automation's walk of the whole desktop (`RootElement.FindAll(Children, ProcessId)`, `.claude/scripts/player.ps1:196`),
   which is as slow as the slowest program on the machine: 2026-12-30 it took 15 to 112 s or timed out (0x80131505)

@@ -1,4 +1,5 @@
-﻿Imports System.Reflection
+﻿Imports System.Globalization
+Imports System.Reflection
 Imports AudioChannelLibrary
 Imports Common
 
@@ -37,7 +38,7 @@ Public Module TestUtilities
         Next
 
         If split.Length > 1 Then
-            res.Panning = Single.Parse(split(1))
+            res.Panning = Single.Parse(split(1), CultureInfo.InvariantCulture)
         End If
 
         Return res

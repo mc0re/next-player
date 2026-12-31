@@ -83,6 +83,44 @@ Public Class PopupNoteButtonTest
             End Sub)
     End Sub
 
+
+    <TestMethod>
+    <DataRow(200.0, 50.0, 480.0, 0.0)>
+    <DataRow(250.0, 230.0, 480.0, 0.0)>
+    <DataRow(409.0, 440.0, 480.0, -369.0)>
+    <DataRow(600.0, 100.0, 480.0, -100.0)>
+    Public Sub PopupNoteButton_GetNoteOffset_Ok(noteWidth As Double, buttonLeft As Double, windowWidth As Double, expected As Double)
+        Assert.AreEqual(expected, PopupNoteButton.GetNoteOffset(noteWidth, buttonLeft, windowWidth), 0.001)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PopupNoteButtonStyle_NoteTemplateWithoutNote_TemplateShownTextCollapsed()
+        RunOnSta(
+            Sub()
+                Dim btn = CreateStyledButton()
+                Dim help As New DataTemplate() With {.VisualTree = New FrameworkElementFactory(GetType(Border))}
+
+                btn.NoteTemplate = help
+
+                Assert.AreSame(help, CType(btn.Template.FindName("NoteContent", btn), ContentControl).ContentTemplate)
+                Assert.AreEqual(Visibility.Collapsed, CType(btn.Template.FindName("NoteText", btn), TextBlock).Visibility)
+            End Sub)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PopupNoteButtonStyle_Note_TextShown()
+        RunOnSta(
+            Sub()
+                Dim btn = CreateStyledButton()
+
+                btn.Note = "Targets using panning are not affected by this effect"
+
+                Assert.AreEqual(Visibility.Visible, CType(btn.Template.FindName("NoteText", btn), TextBlock).Visibility)
+            End Sub)
+    End Sub
+
 #End Region
 
 

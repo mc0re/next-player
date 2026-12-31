@@ -206,6 +206,26 @@ Public MustInherit Class ChannelEditorControlBase
 #End Region
 
 
+#Region " PhysicalHeaderButtonsTemplate dependency property "
+
+	Public Shared ReadOnly PhysicalHeaderButtonsTemplateProperty As DependencyProperty = DependencyProperty.Register(
+		NameOf(PhysicalHeaderButtonsTemplate), GetType(DataTemplate),
+		GetType(ChannelEditorControlBase))
+
+
+	<Category("Common Properties"), Description("DataTemplate for buttons after the switches over the physical table's header")>
+	Public Property PhysicalHeaderButtonsTemplate As DataTemplate
+		Get
+			Return CType(GetValue(PhysicalHeaderButtonsTemplateProperty), DataTemplate)
+		End Get
+		Set(value As DataTemplate)
+			SetValue(PhysicalHeaderButtonsTemplateProperty, value)
+		End Set
+	End Property
+
+#End Region
+
+
 #Region " LinkCellTemplate attached dependency property "
 
 	Public Shared ReadOnly LinkCellTemplateProperty As DependencyProperty = DependencyProperty.RegisterAttached(
@@ -424,13 +444,16 @@ Public MustInherit Class ChannelEditorControlBase
 #Region " Init and clean-up "
 
 	''' <summary>
-	''' Check the room after every layout: the window's width, the scroll bar and the number of channels change it.
+	''' Check the room after every layout: the window's width, the scroll bar and the number of channels change it; and
+	''' at once, since an editor put back into the tree (a tab selected again) is laid out before it is loaded.
 	''' </summary>
 	Private Sub LoadedHandler() Handles Me.Loaded
-		If mIsFollowingLayout Then Return
+		If Not mIsFollowingLayout Then
+			mIsFollowingLayout = True
+			AddHandler LayoutUpdated, AddressOf LayoutUpdatedHandler
+		End If
 
-		mIsFollowingLayout = True
-		AddHandler LayoutUpdated, AddressOf LayoutUpdatedHandler
+		LayoutUpdatedHandler(Me, EventArgs.Empty)
 	End Sub
 
 

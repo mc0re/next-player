@@ -1761,6 +1761,19 @@ Class PlayerWindow
 
 
     ''' <summary>
+    ''' Whether "Set max volume" may be executed: for the file the editor's button passes, or for the selection.
+    ''' </summary>
+    Private Sub MaxVolumeCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
+        If TypeOf args.Parameter Is PlayerActionFile Then
+            args.CanExecute = True
+            Return
+        End If
+
+        HasSelectionCommandCanExecute(args)
+    End Sub
+
+
+    ''' <summary>
     ''' Whether a panning command may be executed.
     ''' </summary>
     Private Sub PanningCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
@@ -1824,7 +1837,8 @@ Class PlayerWindow
     ''' Set the volume to the maximum before clipping.
     ''' </summary>
     Private Sub MaxVolumeCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        Dim item = GetSelectedItem(Of PlayerActionFile)(Playlist.SelectedItem)
+        ' The editor's button passes the item it shows ("Follow" may show another than the selection); the voice command none
+        Dim item = GetSelectedItem(Of PlayerActionFile)(If(args.Parameter, Playlist.SelectedItem))
         If item Is Nothing Then Return
 
         Dim maxSample = WaveformStorage.GetMaxSample(item.AbsFileToPlay)
@@ -2638,6 +2652,15 @@ Class PlayerWindow
 
         Playlist.SelectedItem = NextAction
         Playlist.BringItemToView(NextAction)
+    End Sub
+
+
+    ''' <summary>
+    ''' Clear the clipping indicator beside the clock: the outputs that clipped so far are forgotten, so a new clip shows
+    ''' again.
+    ''' </summary>
+    Private Sub ClearClippingCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        InterfaceMapper.GetImplementation(Of IOutputDeviceHosts)(True)?.ClearClipping()
     End Sub
 
 #End Region

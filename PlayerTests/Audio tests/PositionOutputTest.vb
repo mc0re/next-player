@@ -216,7 +216,7 @@ Public Class PositionOutputTest
         Dim info = CreateInfo(0.2F, 0.25F, 0.5F)
         info.CoefficientGenerator = New PositionCoefficientGeneratorFactory(env.LastLogicalChannel, env, 1).Create(info)
         Dim lnk = env.GetLinks(env.LastLogicalChannel).ElementAt(1)
-        Dim provider As New VolumeProvider(New TestInputStream(1, "1 x 4410").ToSampleProvider(), info, lnk.Physical, lnk.Link)
+        Dim provider As New TestLinkProvider(New TestInputStream(1, "1 x 4410").ToSampleProvider(), info, lnk.Physical, lnk.Link)
 
         Dim buf = New Single(4409) {}
         provider.Read(buf, 0, buf.Length)
@@ -236,7 +236,7 @@ Public Class PositionOutputTest
         Dim modif = generator.Generate(lnk.Physical.Channel).Single()
 
         ' The same impulse on both channels, after the start blend of the first read
-        Dim provider As New VolumeProvider(
+        Dim provider As New TestLinkProvider(
             New TestInputStream(2, "0,0 x 4500; 1,1; 0,0 x 4500").ToSampleProvider(), info, lnk.Physical, lnk.Link)
         Dim buf = New Single(4409) {}
         provider.Read(buf, 0, buf.Length)

@@ -151,6 +151,19 @@
   automation name: `ExpanderControlTemplate` passes the expander's `AutomationProperties.Name` to it. A Button inside
   the header `ToggleButton` handles its own click (the expander does not fold) but fades with the header on hover.
   UI Automation: `Find-Ui -Id 'UnaffectedTargetsMark'`, `InvokePattern.Invoke` toggles the pop-up.
+- `PopupNoteButton.NoteTemplate`: a pop-up with more than a text (a table): the template's `NoteText` (wraps at
+  236 = the old 250 DIP pop-up) is collapsed while `Note` is Nothing, the `NoteContent` content control (not a
+  `ContentPresenter`: in a Button's template it would alias the button's own Content, the image) shows the template;
+  the template sets its own width. Placement: left-aligned under the button, moved left by `GetNoteOffset` so it ends
+  at the right edge of the window's root visual (live at 480 DIP: frame ended at the window edge, the transparent
+  shadow margin 5 DIP past it); WPF itself keeps it on the screen.
+- Audio output help ("?" after the switches, `OutputTimingHelp`, tool tip "About output types and timing"): the
+  button comes from `ChannelEditorControlBase.PhysicalHeaderButtonsTemplate` (a `ContentPresenter` in the switch panel,
+  bound through `TemplatedParent`), set only by `AudioOutputEditorStyle`; the table is `AudioOutputHelpTemplate` in
+  `AudioOutputEditorControl.xaml`. Switch panel: 2 x 27 + 27 = 81 DIP over the three button columns (3 x 31 = 93).
+  Off-screen render with the pop-up laid where it opens: `C:\Temp\next-player\output-mixer\round26\scripts\render-help.ps1`;
+  live: `live-help.ps1` there (copy player of a scratch exe, `Invoke` on the button, Settings + pop-up printed into
+  one picture with their rectangles). A second Invoke closes it.
 - `EffectTargetControl` toggles switched off by UI Automation `TogglePattern.Toggle` looked unpressed but the mark
   (`HasUnaffectedTargets`) stayed: not followed up; to get a state without the mark use a playlist whose targets
   play in the effect's mode.
@@ -301,6 +314,20 @@
   at all can send the user's keys into it. With the user at the keyboard, prefer off-screen checks.
 - A transport button whose colour shows a state: style based on `RoundImageButtonStyle` with an `IsEnabled`
   trigger (`RemoveAllMarksButtonStyle` in `Skins/Buttons.xaml`).
+- The "clear" family: `SquareImageButtonStyle` + `ClearImage` (message list 17 DIP, recent playlists, the clipped
+  mark's `ClearClippingButton`); the tool bar buttons are focusable, the flyout and mark buttons set `Focusable` /
+  `IsTabStop` False. A Button with a routed `Command` and no `CommandTarget` targets itself, so a non-focusable button
+  still reaches the window's `CommandBinding`.
+- Clipping live without the user's files: a copy of the example under `C:\Temp\next-player\output-mixer\round23\live`
+  with every file a 30 s 48 kHz full-scale square (`scripts\make-live.ps1`, `make-long.ps1`): "Flute music" plus the
+  "Big Ben" trigger at 5 s clip on the 44.1 kHz default device. `scripts\live-pause.ps1` (pause, clear, resume,
+  reset, by automation id / tool tip with `FindFirst`) and `live-narrow.ps1` (resize below `MinWidth` via
+  `TransformPattern`, rectangles). During that playback `player.ps1 tree` / `invoke` (`FindAll`) timed out (95 s);
+  `FindFirst` by one property answered in about a second. In PowerShell `R` is the alias of `Invoke-History`.
+- The clock row off-screen in every skin, with a before side from `git show HEAD:...PlayerWindow.xaml` passed as
+  `-Xaml` (same build): `C:\Temp\next-player\output-mixer\round23\scripts\render-clock.ps1` (the skill's
+  `render-window-parts.ps1` cut to the clock, widths 375 / 450 / 600, button rectangle in the report). The skill's
+  `app-load.ps1` `FakeConfig` breaks whenever `IConfiguration` changes (last: `SetEnvironments(list, name)`).
 
 ## Window frame and start-up
 
@@ -844,6 +871,15 @@
   `Links.CreateNewLink` + `PrepareLinks`; `-Probe` hosts it in a ScrollViewer and dumps column widths). PowerShell:
   shared members only through the type (`[AudioPhysicalChannel]::AudioInterfaceTypeList`), and `$logical` /
   `$Logical` are one variable.
+- A TabControl takes the tab's content out of the tree on every tab change and puts it back laid out BEFORE `Loaded`:
+  a control that starts following `LayoutUpdated` in `Loaded` gets no pass after that (nor on the first load when the
+  tree settles in one pass) and must run its handler once in `Loaded` (`ChannelLinkLanes`, `ChannelEditorControlBase`;
+  the lines vanished after any tab change, a resize made on another tab left the table cut). Off-screen repro with a
+  real TabControl, steps `A`/`T`/`V`/`P` (tabs), `W<n>` (width), `D`/`L` (switch toggles), `E` (new storage), lanes'
+  `mPositions` and `VisualTreeHelper.GetDrawing` per step: `C:\Temp\next-player\channel-link-matrix\round9\scripts\
+  tab-switch.ps1 -Bin -Out -Orders 'A-T-V-A,...'`. Test `ChannelLinkLanes_TakenOutOfTreeAndBack_Drawn` (HwndSource
+  WS_POPUP in a unit test, `GetDrawing` as the evidence). Live: `round9\scripts\live-order.ps1` (switches links on
+  first: smoke S2 leaves the copy with links off).
 - Stand-in of an empty physical description: a not hit-testable grid behind the `TextBox` (transparent background),
   `PlaceholderTextStyle` (skin entry "Placeholder text"), shown by a `MultiDataTrigger` on the box's `Text` = "" and
   not `IsKeyboardFocused`, hidden while `AudioInterface.DeviceDisplayName` is Nothing.

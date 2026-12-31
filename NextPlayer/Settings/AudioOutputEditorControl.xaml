@@ -466,7 +466,7 @@
 
 						<xctk:SingleUpDown Grid.Column="1" Style="{DynamicResource SingleUpDownStyle}" VerticalAlignment="Center"
 										   Value="{Binding Delay}"
-										   Maximum="{x:Static audioch:VolumeProvider.MaxDelayMilliseconds}"
+										   Maximum="{x:Static audioch:DeviceInput.MaxDelayMilliseconds}"
 										   Increment="0.1"
 										   AutomationProperties.Name="Delay in milliseconds"/>
 
@@ -482,12 +482,123 @@
     </DataTemplate>
 
 
+	<!-- Help of the Audio output tab: how soon each output type is heard and how sturdy it is (measured on one
+	     computer, rounded), then the times of the settings above. A row per output type, easy to extend. -->
+	<DataTemplate x:Key="AudioOutputHelpTemplate">
+		<StackPanel Width="400">
+			<TextBlock Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,0,0,6"
+					   Text="How soon a cue, a pause or a volume change is heard, by output type. Measured on one computer; others may differ."/>
+
+			<Grid>
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="105"/>
+					<ColumnDefinition Width="Auto"/>
+					<ColumnDefinition Width="*"/>
+				</Grid.ColumnDefinitions>
+
+				<Grid.RowDefinitions>
+					<RowDefinition Height="Auto"/>
+					<RowDefinition Height="Auto"/>
+					<RowDefinition Height="Auto"/>
+					<RowDefinition Height="Auto"/>
+					<RowDefinition Height="Auto"/>
+					<RowDefinition Height="Auto"/>
+				</Grid.RowDefinitions>
+
+				<TextBlock Style="{DynamicResource ColumnHeaderStyle}" HorizontalAlignment="Left" Margin="0,0,8,2"
+						   Text="Output type"/>
+				<TextBlock Grid.Column="1" Style="{DynamicResource ColumnHeaderStyle}" HorizontalAlignment="Left" Margin="0,0,8,2"
+						   Text="Heard after"/>
+				<TextBlock Grid.Column="2" Style="{DynamicResource ColumnHeaderStyle}" HorizontalAlignment="Left" Margin="0,0,0,2"
+						   Text="On a busy computer"/>
+
+				<TextBlock Grid.Row="1" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
+						   Text="ASIO (audio interface or ASIO4ALL)"/>
+				<TextBlock Grid.Row="1" Grid.Column="1" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
+						   Text="about 10–30 ms"/>
+				<TextBlock Grid.Row="1" Grid.Column="2" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2"
+						   Text="Sturdiest: no gaps"/>
+
+				<TextBlock Grid.Row="2" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
+						   Text="WASAPI"/>
+				<TextBlock Grid.Row="2" Grid.Column="1" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
+						   Text="about 70 ms"/>
+				<TextBlock Grid.Row="2" Grid.Column="2" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2"
+						   Text="Very sturdy"/>
+
+				<TextBlock Grid.Row="3" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
+						   Text="Wave Out, 200 ms buffer"/>
+				<TextBlock Grid.Row="3" Grid.Column="1" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
+						   Text="about 175 ms"/>
+				<TextBlock Grid.Row="3" Grid.Column="2" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2"
+						   Text="Short gaps now and then when the computer is very busy"/>
+
+				<TextBlock Grid.Row="4" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
+						   Text="Wave Out, 100 ms buffer"/>
+				<TextBlock Grid.Row="4" Grid.Column="1" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
+						   Text="about 110 ms"/>
+				<TextBlock Grid.Row="4" Grid.Column="2" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2"
+						   Text="Gaps when the computer is very busy"/>
+
+				<TextBlock Grid.Row="5" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
+						   Text="Direct Sound"/>
+				<TextBlock Grid.Row="5" Grid.Column="1" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
+						   Text="50–100 ms"/>
+				<TextBlock Grid.Row="5" Grid.Column="2" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2"
+						   Text="Not for shows: it fell silent for seconds at a time and started slowly. Use WASAPI instead"/>
+			</Grid>
+
+			<TextBlock Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,8,0,2"
+					   Text="Then the change itself takes its time:"/>
+
+			<Grid>
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="Auto"/>
+					<ColumnDefinition Width="*"/>
+				</Grid.ColumnDefinitions>
+
+				<Grid.RowDefinitions>
+					<RowDefinition Height="Auto"/>
+					<RowDefinition Height="Auto"/>
+					<RowDefinition Height="Auto"/>
+				</Grid.RowDefinitions>
+
+				<TextBlock Style="{DynamicResource MainTextStyle}" Margin="0,1,6,1" Text="•"/>
+				<TextBlock Grid.Column="1" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,1"
+						   Text="A start and a manual volume change blend in over &quot;Blend of a start or a manual change&quot; (30&#160;ms by default)"/>
+
+				<TextBlock Grid.Row="1" Style="{DynamicResource MainTextStyle}" Margin="0,1,6,1" Text="•"/>
+				<TextBlock Grid.Row="1" Grid.Column="1" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,1"
+						   Text="Pause, resume and stop fade over &quot;Fade of pause and stop&quot; (20&#160;ms by default)"/>
+
+				<TextBlock Grid.Row="2" Style="{DynamicResource MainTextStyle}" Margin="0,1,6,1" Text="•"/>
+				<TextBlock Grid.Row="2" Grid.Column="1" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,1"
+						   Text="Effect curves are smoothed over about 100&#160;ms (200&#160;ms on Wave Out with the 200&#160;ms buffer)"/>
+			</Grid>
+		</StackPanel>
+	</DataTemplate>
+
+
+	<!-- After the switches of the physical table: the help of the output types -->
+	<DataTemplate x:Key="AudioPhysicalHeaderButtonsTemplate">
+		<res:PopupNoteButton Style="{DynamicResource PopupNoteButtonStyle}"
+							 Width="25" Height="25" Margin="1" Padding="4"
+							 Content="{DynamicResource AboutImage}"
+							 NoteTemplate="{StaticResource AudioOutputHelpTemplate}"
+							 ToolTip="About output types and timing"
+							 ToolTipService.ShowOnDisabled="True"
+							 AutomationProperties.AutomationId="OutputTimingHelp"
+							 AutomationProperties.Name="About output types and timing"/>
+	</DataTemplate>
+
+
     <!-- Style -->
     <Style x:Key="AudioOutputEditorStyle" TargetType="{x:Type local:AudioOutputEditorControl}" BasedOn="{StaticResource ChannelEditorStyle}">
         <Setter Property="LogicalChannels" Value="{res:PlaylistBinding AudioLogicalChannels, Mode=OneWay}"/>
         <Setter Property="ChannelStorage" Value="{res:PlaylistBinding AudioOutput, Mode=OneWay}"/>
 		<Setter Property="PhysicalHeaderTemplate" Value="{StaticResource AudioPhysicalHeaderTemplate}"/>
 		<Setter Property="PhysicalFooterTemplate" Value="{StaticResource AudioPhysicalFooterTemplate}"/>
+		<Setter Property="PhysicalHeaderButtonsTemplate" Value="{StaticResource AudioPhysicalHeaderButtonsTemplate}"/>
         <Setter Property="LinkCellTemplate" Value="{StaticResource AudioLinkCellTemplate}"/>
         <Setter Property="LinkEditorTemplate" Value="{StaticResource AudioLinkEditorTemplate}"/>
 		<Setter Property="CanHideDevices" Value="True"/>

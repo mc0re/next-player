@@ -459,6 +459,89 @@ Public Class AudioEnvironmentTest
 
 
     <TestMethod>
+    Public Sub Playlist_LoadWithoutCurrentEnvironment_OwnEnvironmentChosen()
+        Dim config As New TestConfiguration With {.EnvironmentName = "Show A"}
+        InterfaceMapper.SetInstance(Of IConfiguration)(config)
+
+        Dim loaded = SaveAndLoad(
+            OnOtherComputer(CreateSavedEnvironment("Tour", "Other")), CreateSavedEnvironment("Hall", "Own hall"))
+
+        Assert.AreEqual("Hall", loaded.EnvironmentName)
+        Assert.AreEqual("Hall", config.EnvironmentName)
+        Assert.AreEqual("Own hall", loaded.CurrentEnvironment.AudioOutput.Physical.Channel(1).Description)
+        Assert.AreEqual("Tour, Hall", Names(loaded))
+        Assert.AreEqual("Tour, Hall", String.Join(", ", config.LoadedEnvironmentNames))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Playlist_LoadWithCurrentEnvironment_Kept()
+        Dim config As New TestConfiguration With {.EnvironmentName = "Show"}
+        InterfaceMapper.SetInstance(Of IConfiguration)(config)
+
+        Dim loaded = SaveAndLoad(
+            CreateSavedEnvironment("Default", "Own default"), CreateSavedEnvironment("Show", "Own show"))
+
+        Assert.AreEqual("Show", loaded.EnvironmentName)
+        Assert.AreEqual("Show", config.EnvironmentName)
+        Assert.AreEqual("Own show", loaded.CurrentEnvironment.AudioOutput.Physical.Channel(1).Description)
+        Assert.AreEqual("Default, Show", Names(loaded))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Playlist_LoadCurrentOnlyForOtherComputer_OwnEnvironmentChosen()
+        Dim config As New TestConfiguration With {.EnvironmentName = "Show"}
+        InterfaceMapper.SetInstance(Of IConfiguration)(config)
+
+        Dim loaded = SaveAndLoad(
+            OnOtherComputer(CreateSavedEnvironment("Show", "Other show")), CreateSavedEnvironment("Default", "Own default"))
+
+        Assert.AreEqual("Default", loaded.EnvironmentName)
+        Assert.AreEqual("Default", config.EnvironmentName)
+        Assert.AreEqual("Own default", loaded.CurrentEnvironment.AudioOutput.Physical.Channel(1).Description)
+        Assert.AreEqual("Show, Default", Names(loaded))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Playlist_LoadNoneForThisComputer_CurrentNameAddedForIt()
+        Dim config As New TestConfiguration With {.EnvironmentName = "Show"}
+        InterfaceMapper.SetInstance(Of IConfiguration)(config)
+
+        Dim loaded = SaveAndLoad(
+            OnOtherComputer(CreateSavedEnvironment("Hall", "Other hall")),
+            OnOtherComputer(CreateSavedEnvironment("Show", "Other show")))
+
+        Assert.AreEqual("Show", loaded.EnvironmentName)
+        Assert.AreEqual("Show", config.EnvironmentName)
+        Assert.AreEqual("Hall, Show, Show", Names(loaded))
+        Assert.AreEqual(System.Environment.MachineName, loaded.CurrentEnvironment.MachineName)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Playlist_LoadSecondPlaylist_OnlyItsOwnEnvironments()
+        Dim config As New TestConfiguration With {.EnvironmentName = "Default"}
+        InterfaceMapper.SetInstance(Of IConfiguration)(config)
+
+        Dim first = SaveAndLoad(
+            CreateSavedEnvironment("Default", "A default"), CreateSavedEnvironment("Show A", "A show"))
+        CType(first, IPlaylist).EnvironmentName = "Show A"
+        config.EnvironmentName = "Show A"
+
+        Dim second = SaveAndLoad(CreateSavedEnvironment("Default", "B default"))
+
+        Assert.AreEqual("Default", second.EnvironmentName)
+        Assert.AreEqual("Default", config.EnvironmentName)
+        Assert.AreEqual("B default", second.CurrentEnvironment.AudioOutput.Physical.Channel(1).Description)
+        Assert.AreEqual("Default", Names(second))
+        Assert.AreEqual("Default, Show A", Names(first))
+        Assert.AreEqual("Show A", first.EnvironmentName)
+    End Sub
+
+
+    <TestMethod>
     Public Sub Playlist_LogicalChannelWithoutLink_WarnedOnce()
         Dim list = PlayerActionCollection.CreateEmpty()
         Dim st = list.CurrentEnvironment.AudioOutput
@@ -672,6 +755,43 @@ Public Class AudioEnvironmentTest
         env.AudioOutput.Links.CreateNewLink(1, 1)
 
         Return env
+    End Function
+
+
+    Private Function SaveAndLoad(ParamArray envs As PlaylistEnvironmentConfiguration()) As PlayerActionCollection
+        Dim list As New PlayerActionCollection()
+
+        For Each env In envs
+            list.EnvironmentList.Add(env)
+        Next
+
+        Dim fileName = Path.Combine(Path.GetTempPath(), $"environments-{Guid.NewGuid():N}.tpl")
+
+        Try
+            Using strm = File.Create(fileName)
+                list.Save(strm, fileName)
+            End Using
+
+            Dim loaded = PlayerActionCollection.LoadFromFile(fileName)
+            Assert.IsNotNull(loaded, String.Join("; ", mLog.FileErrors))
+
+            Return loaded
+        Finally
+            File.Delete(fileName)
+        End Try
+    End Function
+
+
+    Private Shared Function OnOtherComputer(env As PlaylistEnvironmentConfiguration) As PlaylistEnvironmentConfiguration
+        env.MachineId = "AAAA:BBBB:CCCC:DDDD"
+        env.MachineName = "OTHER-PC"
+
+        Return env
+    End Function
+
+
+    Private Shared Function Names(list As PlayerActionCollection) As String
+        Return String.Join(", ", list.EnvironmentList.Select(Function(e) e.Name))
     End Function
 
 

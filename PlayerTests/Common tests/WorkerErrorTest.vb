@@ -181,6 +181,62 @@ Public Class WorkerErrorTest
         Assert.AreEqual(0, mErrors.Reports.Count)
     End Sub
 
+
+    <TestMethod>
+    Public Sub BackgroundWorkerPool_OtherItemFinishesFirst_FinishedOneQueuedAgain()
+        Dim runs As New ConcurrentBag(Of Integer)()
+
+        Using release As New ManualResetEventSlim(False)
+            Using pool As New BackgroundWorkerPool(Of Integer)(
+                2,
+                Sub(item, token)
+                    If item = 1 Then release.Wait(5000)
+
+                    runs.Add(item)
+                End Sub)
+
+                pool.QueueWorkItem(1, Function(i) i = 1)
+                pool.QueueWorkItem(2, Function(i) i = 2)
+                Assert.IsTrue(SpinWait.SpinUntil(Function() runs.Contains(2), 5000))
+
+                ' Item 2 has finished while item 1 still runs: a new request for 2 runs again, one for 1 is a duplicate
+                Assert.IsTrue(SpinWait.SpinUntil(
+                    Function()
+                        pool.QueueWorkItem(2, Function(i) i = 2)
+                        Return runs.Where(Function(i) i = 2).Count() = 2
+                    End Function, 5000))
+                pool.QueueWorkItem(1, Function(i) i = 1)
+                release.Set()
+
+                Assert.IsTrue(SpinWait.SpinUntil(Function() runs.Contains(1), 5000))
+                Thread.Sleep(200)
+            End Using
+        End Using
+
+        Assert.AreEqual(1, runs.Where(Function(i) i = 1).Count())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub BackgroundWorkerPool_ItemsFromTwoThreads_EachQueuedAgainAfterItsEnd()
+        Dim runs As New ConcurrentBag(Of Integer)()
+
+        Using pool As New BackgroundWorkerPool(Of Integer)(1, Sub(item, token) runs.Add(item))
+            Task.Run(Sub() pool.QueueWorkItem(1, Function(i) i = 1)).Wait()
+            Task.Run(Sub() pool.QueueWorkItem(2, Function(i) i = 2)).Wait()
+            Assert.IsTrue(SpinWait.SpinUntil(Function() runs.Count = 2, 5000))
+
+            For Each item In {1, 2}
+                Dim current = item
+                Assert.IsTrue(SpinWait.SpinUntil(
+                    Function()
+                        pool.QueueWorkItem(current, Function(i) i = current)
+                        Return runs.Where(Function(i) i = current).Count() = 2
+                    End Function, 5000), $"Item {current}")
+            Next
+        End Using
+    End Sub
+
 #End Region
 
 

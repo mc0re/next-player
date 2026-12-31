@@ -5,7 +5,7 @@
 .DESCRIPTION
     player.ps1 build [Debug|Release]     MSBuild of NextPlayer.sln (the installer project is skipped)
     player.ps1 test [filter] [-Coverage] both MSTest assemblies; filter is a vstest /TestCaseFilter, for example
-                                         "FullyQualifiedName~DelayedBuffer" or "TestCategory=DelayedBuffer";
+                                         "FullyQualifiedName~InputSourceTest" or "TestCategory=Output mixer";
                                          -Coverage adds a line coverage table per production assembly; the run uses
                                          Tests.runsettings (CodeCoverage.runsettings with -Coverage)
     player.ps1 start [playlist.tpl] [-Copy [-Levels [-LevelInterval <ms>]]] [-Owner <name>] [-Exe <NextPlayer.exe>]

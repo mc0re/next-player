@@ -1,5 +1,4 @@
-﻿Imports NAudio.Wave
-Imports AudioChannelLibrary
+﻿Imports AudioChannelLibrary
 
 
 ''' <summary>
@@ -9,18 +8,19 @@ Friend Class AudioPlayerInfo
 
 #Region " Public properties "
 
-	Public Property Provider As VolumeProvider
+	''' <summary>
+	''' The writer of the link in the input of its device.
+	''' </summary>
+	Public Property Writer As LinkWriter
 
 	Public Property Channel As AudioPhysicalChannel
 
 	Public Property Link As AudioChannelLink
 
 	''' <summary>
-	''' The input of the file on the device host the output plays through.
+	''' The input of the file on the device host the output plays through; it holds the device's reader of the file.
 	''' </summary>
 	Public Property Input As DeviceInput
-
-	Public Property Reader As WaveStream
 
 	Public Property HasStopped As Boolean
 

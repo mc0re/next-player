@@ -82,6 +82,23 @@ Public Class ChannelModifierCollection
 
 
 	''' <summary>
+	''' The same modifiers with every volume times <paramref name="factor"/>; Me for 1.
+	''' </summary>
+	Public Function Scale(factor As Single) As ChannelModifierCollection
+		If factor = 1 Then Return Me
+
+		Dim res As New ChannelModifierCollection(Count)
+
+		For Each modif In Me
+			Dim coef = Enumerable.Range(0, modif.SourceChannelCount).Select(Function(idx) modif.Volume(idx) * factor).ToArray()
+			res.Add(New ChannelModifier(modif.Delay, coef))
+		Next
+
+		Return res
+	End Function
+
+
+	''' <summary>
 	''' Whether a delay in frames is a whole number of frames, within the precision of a Single.
 	''' </summary>
 	Public Shared Function IsWholeFrame(frames As Double) As Boolean

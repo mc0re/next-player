@@ -87,6 +87,12 @@ Public NotInheritable Class OutputDeviceHost
     Private mPlayer As IWavePlayer
 
 
+    ''' <summary>
+    ''' What the device reads: the mixer on a raised thread; Nothing for a test player. Host's thread only.
+    ''' </summary>
+    Private mThreadPriority As DeviceThreadPriority
+
+
     Private WithEvents mMixer As DeviceMixer
 
 
@@ -320,7 +326,7 @@ Public NotInheritable Class OutputDeviceHost
                     $"The output device of '{Description}' now runs at {mixer.WaveFormat.SampleRate} Hz with {mixer.WaveFormat.Channels} channel(s).")
             End If
 
-            input.Prepare(mixer.MaxReadFrames)
+            input.Prepare(mixer.MaxReadFrames, mixer.HeldReads)
             input.Host = Me
             input.Mixer = mixer
             mixer.Add(input)
@@ -456,7 +462,17 @@ Public NotInheritable Class OutputDeviceHost
             ReplaceMixer(format)
         End If
 
-        pl.Init(mMixer)
+        mMixer.HeldReads = GetHeldReads(pl)
+
+        If IsDevicePlayer(pl) Then
+            Dim playerType = pl.GetType().Name
+            mThreadPriority = New DeviceThreadPriority(
+                mMixer, Sub(result) mRegistry.Log(Nothing, $"Output device of '{Description}' ({playerType}): {result}"))
+            pl.Init(mThreadPriority)
+        Else
+            pl.Init(mMixer)
+        End If
+
         AddHandler pl.PlaybackStopped, AddressOf PlaybackStoppedHandler
 
         Dim asio = TryCast(pl, AsioOut)
@@ -497,7 +513,30 @@ Public NotInheritable Class OutputDeviceHost
         Catch ex As Exception
             mRegistry.Log(ex, $"Closing the output device of '{Description}' failed")
         End Try
+
+        mThreadPriority?.Restore()
+        mThreadPriority = Nothing
     End Sub
+
+
+    ''' <summary>
+    ''' Whether the player is one of NAudio's device players, whose reading thread is raised; test players are not.
+    ''' </summary>
+    Private Shared Function IsDevicePlayer(pl As IWavePlayer) As Boolean
+        Return TypeOf pl Is WaveOutEvent OrElse TypeOf pl Is DirectSoundOut OrElse
+            TypeOf pl Is WasapiOut OrElse TypeOf pl Is AsioOut
+    End Function
+
+
+    ''' <summary>
+    ''' How many reads the device player may hold queued: its buffers for Wave Out, else <see cref="DeviceMixer.DefaultHeldReads"/>.
+    ''' </summary>
+    Friend Shared Function GetHeldReads(pl As IWavePlayer) As Integer
+        Dim waveOut = TryCast(pl, WaveOutEvent)
+        If waveOut Is Nothing Then Return DeviceMixer.DefaultHeldReads
+
+        Return Math.Max(DeviceMixer.DefaultHeldReads, waveOut.NumberOfBuffers)
+    End Function
 
 
     ''' <summary>

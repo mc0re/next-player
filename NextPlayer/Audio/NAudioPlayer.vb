@@ -68,7 +68,8 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' One entry per link of the logical channel: its reader and provider, and the input of its device's host.
+    ''' One entry per link of the logical channel: its writer, and the input of its device's host, which holds the
+    ''' device's reader of the file.
     ''' </summary>
     Private ReadOnly mInfoList As New List(Of AudioPlayerInfo)()
 
@@ -200,12 +201,12 @@ Public NotInheritable Class NAudioPlayer
             Dim pending = Interlocked.Read(mPendingPositionTicks)
             If pending >= 0 Then Return TimeSpan.FromTicks(pending)
 
-            Dim info = mInfoList.FirstOrDefault(Function(i) i.Reader IsNot Nothing)
-            If info Is Nothing Then Return TimeSpan.Zero
+            Dim input = mInfoList.FirstOrDefault(Function(i) i.Input?.Reader IsNot Nothing)?.Input
+            If input Is Nothing Then Return TimeSpan.Zero
 
-            ' A hosted input moves its readers on the audio thread, at its next read
-            Dim seek = If(info.Input?.PendingSeekTicks, -1L)
-            Return If(seek >= 0, TimeSpan.FromTicks(seek), info.Reader.CurrentTime)
+            ' A hosted input moves its reader on the audio thread, at its next read
+            Dim seek = input.PendingSeekTicks
+            Return If(seek >= 0, TimeSpan.FromTicks(seek), input.Reader.CurrentTime)
         End Get
         Set(value As TimeSpan)
             Interlocked.Exchange(mPendingPositionTicks, value.Ticks)
@@ -245,8 +246,8 @@ Public NotInheritable Class NAudioPlayer
             CreateGeneratorFactory()
 
             Execute(Sub()
-                        For Each info In mInfoList.Where(Function(i) i.Provider IsNot Nothing)
-                            info.Provider.PlaybackInfo = value
+                        For Each info In mInfoList.Where(Function(i) i.Writer IsNot Nothing)
+                            info.Writer.PlaybackInfo = value
                         Next
                     End Sub)
         End Set
@@ -386,20 +387,24 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' Release the provider and the reader of one output, each on its own.
+    ''' Stop the writer of one output listening to the settings.
+    ''' </summary>
+    Private Sub ReleaseOutput(info As AudioPlayerInfo)
+        info.Writer?.Detach()
+        info.Writer = Nothing
+    End Sub
+
+
+    ''' <summary>
+    ''' Dispose the reader of an input; a failure is logged.
     ''' </summary>
     ''' <remarks>Detach the input first: the device's mixer reads from the reader.</remarks>
-    Private Sub ReleaseOutput(info As AudioPlayerInfo)
-        info.Provider?.Detach()
-        info.Provider = Nothing
-
+    Private Sub DisposeReader(reader As WaveStream, inputName As String)
         Try
-            info.Reader?.Dispose()
+            reader?.Dispose()
         Catch ex As Exception
-            Logger?.Error(ex, "Closing the reader of physical channel {PhysicalChannel} failed", info.ToString())
+            Logger?.Error(ex, "Closing the reader of {Input} failed", inputName)
         End Try
-
-        info.Reader = Nothing
     End Sub
 
 
@@ -411,6 +416,24 @@ Public NotInheritable Class NAudioPlayer
             InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError("{0}", message)
         Else
             Logger?.Warning("Voice feedback: {Message}", message)
+        End If
+    End Sub
+
+
+    ''' <summary>
+    ''' Log how a resampled input of a file is kept below clipping: its volume ceiling, or that its peak is not known yet.
+    ''' </summary>
+    Private Sub LogVolumeCeiling(input As DeviceInput, truePeak As Single, physical As AudioPhysicalChannel)
+        If Not mIsMessageListUsed OrElse input.ResampledRate = 0 OrElse Not OutputDeviceHosts.KeepResampledBelowClipping Then Return
+
+        If truePeak <= 0 Then
+            Logger?.Debug("'{Item}' on the output device of '{PhysicalChannel}' is resampled from {Rate} Hz; " &
+                          "its true peak is not measured yet: no volume ceiling", input.Name, physical.Description, input.ResampledRate)
+        ElseIf input.VolumeCeiling < 1 Then
+            Logger?.Information("'{Item}' on the output device of '{PhysicalChannel}' is resampled from {Rate} Hz; " &
+                                "true peak {TruePeak:+0.00;-0.00} dBTP; its volume is held at or below {Ceiling:0.0} %",
+                                input.Name, physical.Description, input.ResampledRate, 20 * Math.Log10(truePeak),
+                                100 * input.VolumeCeiling)
         End If
     End Sub
 
@@ -636,12 +659,18 @@ Public NotInheritable Class NAudioPlayer
 
         Try
             ' Every input leaves its mix before any reader is disposed
-            For Each hostedInput In GetInputs()
+            Dim inputs = GetInputs()
+
+            For Each hostedInput In inputs
                 DetachInput(hostedInput)
             Next
 
             For Each info In mInfoList
                 ReleaseOutput(info)
+            Next
+
+            For Each hostedInput In inputs
+                DisposeReader(hostedInput.Reader, hostedInput.Name)
             Next
 
             mInfoList.Clear()
@@ -702,10 +731,10 @@ Public NotInheritable Class NAudioPlayer
 
     ''' <summary>
     ''' Collect all assigned links and connected physical channels: the links of each device go into one input of the
-    ''' device's host, with a reader and a provider per link sharing <see cref="mPlaybackInfo"/>.
+    ''' device's host, with one reader and a writer per link sharing <see cref="mPlaybackInfo"/>.
     ''' </summary>
     ''' <param name="generateStreamFn">
-    ''' A function to generate a <see cref="WaveStream"/> for each linked physical channel.
+    ''' A function to generate a <see cref="WaveStream"/> for each device of the linked physical channels.
     ''' </param>
     ''' <param name="isShowSound">A sound of the show (a file), not the voice feedback</param>
     ''' <remarks>
@@ -729,7 +758,7 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
-    ''' Create the input of the file on the host of one device: a reader and a provider per link.
+    ''' Create the input of the file on the host of one device: one reader, and a writer per link.
     ''' </summary>
     ''' <param name="links">The file's links on the device</param>
     ''' <remarks>Waits for the device to open. A device that cannot be opened is left out with a message per link.</remarks>
@@ -755,15 +784,26 @@ Public NotInheritable Class NAudioPlayer
         ' The playlist item for messages; the voice feedback by what it is
         Dim inputName = If(Not mIsMessageListUsed, "Voice feedback",
                            If(String.IsNullOrEmpty(mPlaybackInfo?.ActionName), Path.GetFileName(mFileName), mPlaybackInfo.ActionName))
-        Dim input As New DeviceInput(host.WaveFormat, inputName) With {.IsReporting = mIsMessageListUsed}
+        Dim reader As WaveStream = Nothing
+        Dim input As DeviceInput = Nothing
         Dim infos As New List(Of AudioPlayerInfo)()
 
+        ' Measured in the background after the load; not yet measured: no ceiling
+        Dim truePeak = 0F
+
+        If mIsMessageListUsed Then
+            TruePeakCache.Default.TryGetPeak(mFileName, truePeak)
+        End If
+
         Try
+            reader = generateStreamFn.Invoke()
+            input = New DeviceInput(host.WaveFormat, inputName, reader, mIsMessageListUsed, truePeak)
+            LogVolumeCeiling(input, truePeak, links(0).Physical)
+
             For Each lnk In links
                 Dim info As New AudioPlayerInfo With {.Channel = lnk.Physical, .Link = lnk.Link, .Input = input}
                 infos.Add(info)
-                info.Reader = generateStreamFn.Invoke()
-                info.Provider = input.AddLink(info.Reader, mPlaybackInfo, lnk.Physical, lnk.Link, mIsMessageListUsed)
+                info.Writer = input.AddLink(mPlaybackInfo, lnk.Physical, lnk.Link)
             Next
 
             AddHandler input.Ended, AddressOf InputEndedHandler
@@ -771,9 +811,11 @@ Public NotInheritable Class NAudioPlayer
             mInfoList.AddRange(infos)
 
         Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
-            RemoveHandler input.Ended, AddressOf InputEndedHandler
+            If input IsNot Nothing Then
+                RemoveHandler input.Ended, AddressOf InputEndedHandler
+            End If
 
-            If input.Host Is Nothing Then
+            If input?.Host Is Nothing Then
                 hosts.Release(host)
             Else
                 host.Detach(input)
@@ -783,7 +825,12 @@ Public NotInheritable Class NAudioPlayer
 
             For Each info In infos
                 ReleaseOutput(info)
-                ReportOutputError($"Physical channel '{info}' cannot be opened: {ex.Message}")
+            Next
+
+            DisposeReader(reader, inputName)
+
+            For Each lnk In links
+                ReportOutputError($"Physical channel '{lnk.Physical.Description}' cannot be opened: {ex.Message}")
             Next
         End Try
     End Sub

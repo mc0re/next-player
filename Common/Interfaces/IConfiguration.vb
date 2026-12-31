@@ -17,9 +17,10 @@ Public Interface IConfiguration
 
 
 	''' <summary>
-	''' Adjust the list of environments.
+	''' Adjust the environments to a playlist being loaded and make <paramref name="environmentName"/> the current one.
 	''' </summary>
-	Sub SetEnvironments(environmentList As IEnumerable(Of IPlaylistConfigurationItem))
+	''' <remarks>The playlist being loaded is not yet <see cref="CurrentActionCollection"/>: it applies the name itself.</remarks>
+	Sub SetEnvironments(environmentList As IEnumerable(Of IPlaylistConfigurationItem), environmentName As String)
 
 
 	''' <summary>

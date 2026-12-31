@@ -33,7 +33,7 @@ public class FakeConfig : Common.IConfiguration {
     public Common.IPlaylist CurrentActionCollection { get; set; }
     public string CurrentSkinPath { get; set; }
     public System.ComponentModel.INotifyPropertyChanged CurrentEnvironment { get; set; }
-    public void SetEnvironments(System.Collections.Generic.IEnumerable<Common.IPlaylistConfigurationItem> l) { }
+    public void SetEnvironments(System.Collections.Generic.IEnumerable<Common.IPlaylistConfigurationItem> l, string name) { }
     public string EnvironmentName { get; set; }
     public float VolumePrecision { get; set; }
     public float BalancePrecision { get; set; }

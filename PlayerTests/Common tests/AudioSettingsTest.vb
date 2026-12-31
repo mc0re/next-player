@@ -97,6 +97,25 @@ Public Class AudioSettingsTest
 
 
     <TestMethod>
+    Public Sub WaveOutBufferSetting_Default_200()
+        Dim pi = GetSettingProperty(NameOf(AppConfiguration.WaveOutBufferMilliseconds))
+
+        Assert.IsNotNull(pi)
+        Assert.IsNotNull(pi.GetCustomAttribute(Of UserScopedSettingAttribute)())
+        Assert.AreEqual(GetType(Integer), pi.PropertyType)
+
+        Dim text = pi.GetCustomAttribute(Of DefaultSettingValueAttribute)().Value
+        Dim loaded As New SettingsPropertyValue(CreateSettingsProperty("WaveOutBufferMilliseconds", GetType(Integer))) With {
+            .SerializedValue = text
+        }
+
+        Assert.AreEqual("200", text)
+        Assert.AreEqual(200, CInt(loaded.PropertyValue))
+        Assert.AreEqual(WaveOutAudioInterface.DefaultBufferMilliseconds, CInt(loaded.PropertyValue))
+    End Sub
+
+
+    <TestMethod>
     Public Sub KeepOutputsAwakeSetting_Default_False()
         Dim pi = GetSettingProperty(NameOf(AppConfiguration.KeepOutputsAwake))
 
@@ -104,6 +123,17 @@ Public Class AudioSettingsTest
         Assert.IsNotNull(pi.GetCustomAttribute(Of UserScopedSettingAttribute)())
         Assert.AreEqual(GetType(Boolean), pi.PropertyType)
         Assert.AreEqual("False", pi.GetCustomAttribute(Of DefaultSettingValueAttribute)().Value)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub KeepResampledBelowClippingSetting_Default_True()
+        Dim pi = GetSettingProperty(NameOf(AppConfiguration.KeepResampledBelowClipping))
+
+        Assert.IsNotNull(pi)
+        Assert.IsNotNull(pi.GetCustomAttribute(Of UserScopedSettingAttribute)())
+        Assert.AreEqual(GetType(Boolean), pi.PropertyType)
+        Assert.AreEqual("True", pi.GetCustomAttribute(Of DefaultSettingValueAttribute)().Value)
     End Sub
 
 #End Region

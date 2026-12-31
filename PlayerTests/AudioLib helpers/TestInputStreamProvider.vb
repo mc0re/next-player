@@ -14,6 +14,12 @@ Public Class TestInputStreamProvider
 
 	Private ReadOnly mSampleDef As String
 
+
+	Private mCreatedCount As Integer
+
+
+	Private mFileStreamCount As Integer
+
 #End Region
 
 
@@ -51,6 +57,26 @@ Public Class TestInputStreamProvider
 	''' </summary>
 	Public Property ReadFormatDelayMilliseconds As Integer
 
+
+	''' <summary>
+	''' The number of streams created so far.
+	''' </summary>
+	Public ReadOnly Property CreatedCount As Integer
+		Get
+			Return Volatile.Read(mCreatedCount)
+		End Get
+	End Property
+
+
+	''' <summary>
+	''' The number of file streams created so far (<see cref="CreateFileStream"/>).
+	''' </summary>
+	Public ReadOnly Property FileStreamCount As Integer
+		Get
+			Return Volatile.Read(mFileStreamCount)
+		End Get
+	End Property
+
 #End Region
 
 
@@ -72,6 +98,21 @@ Public Class TestInputStreamProvider
 		If mChannels = 0 Then
 			Throw New FileNotFoundException()
 		End If
+
+		Interlocked.Increment(mCreatedCount)
+		Return New TestInputStream(mChannels, mSampleDef)
+	End Function
+
+
+	''' <summary>
+	''' A stream like <see cref="CreateStream"/>; counted in <see cref="FileStreamCount"/>, not in <see cref="CreatedCount"/>.
+	''' </summary>
+	Public Function CreateFileStream(fileName As String) As WaveStream Implements IInputStreamProvider.CreateFileStream
+		If mChannels = 0 Then
+			Throw New FileNotFoundException()
+		End If
+
+		Interlocked.Increment(mFileStreamCount)
 
 		Return New TestInputStream(mChannels, mSampleDef)
 	End Function

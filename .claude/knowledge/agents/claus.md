@@ -215,7 +215,19 @@
   A change of it reports the state on the next tick (`GetStatusFlags`); a parallel's end reports through
   `ProcessActions`. `powercfg /requests`
   needs an elevated prompt (not available to agents): prove it with the log lines "Keep-awake request taken" /
-  "released".
+  "released". `IsActive` turns False only in `PlaybackStatus.Reset`: a "released" line without a reset is the window
+  closing (a smoke abort runs `Stop-SmokePlayer` in its `finally`), not the playlist judged finished.
+- Late ticks lose nothing: `CheckNotifications` fires whatever lies between the last and this tick, and an end
+  reported before the clock caught up keeps the "from start" triggers (`LateTickPlaybackTest`, with a `Run(wallMs,
+  position)` helper that moves the wall clock and the reader apart). The clock, the triggers and the effects follow
+  the reader, never the wall clock or the tick count: on a starved machine they stretch with the sound.
+  `AdjustPlaybackTime` reads the main producer's `PlayPosition` before `IsPlaying` (an end clears `IsPlaying` first,
+  then moves the position to the start; the other order let one tick put the clock back to the start).
+  `TestEndingProducer` re-implements `IPlayerAction.IsPlaying` (VB allows it; the interface demands a setter, which
+  throws) to end the item right after the worker's read: the way to test "between two reads" races.
+- A smoke "trigger never started" on a loaded machine: first measure how long the reference's sound really lasted in
+  the level lines (a 2.5 s tone over 2.5 s of lines in a good run, 4 to 6 s when starved); lines at full RMS do not
+  prove gapless sound, a line averages what was read in its window.
 
 - Worker errors: `Common.RepeatedErrorFilter` (`IsNew`: same type and throw site - method and IL offset of the
   first stack frame - as the last reported one is not new; `IsFatal`: OOM, stack overflow, thread abort, access
@@ -386,6 +398,14 @@
   configuration section without the user's files: `OpenMappedExeConfiguration` on a temp file that declares the
   section (`EnvironmentConfigurationTest`; `ConfigurationManager` is ambiguous with `NextPlayer.ConfigurationManager`).
   `.tpl` files never held the option (`PlaylistEnvironmentConfiguration`).
+- A new `AssemblyVersion` means a new `user.config` folder (`...\NextPlayer.exe_Url_<hash>\<version>\`).
+  `My.Settings.Upgrade()` carries only `userSettings`; `EnvironmentConfigurationSection.Upgrade()` (called in the same
+  `Not .Upgraded` branch of `LoadSettings`) copies `EnvironmentSection` by XML from the newest older version folder
+  (`UserConfigUpgrade.CarrySection`, validated with `EnvironmentConfigurationSection.Validate` =
+  `DeserializeSection` on a fresh instance). No other section lives in `user.config`; `RecentPlaylists.xml` sits in
+  the parent folder and needs nothing. A live check of an environment carry-over needs environment names the
+  playlist does not have: the playlist's environments are recreated locally with defaults, which hides the loss.
+  Seed an extra version folder (`2.9.0.0`) beside the `-Copy` run's (`jktqk5m0...`) instead of editing its 2.1.2.0.
 - `InvalidateProperty` of a dependency property whose value is the same instance raises nothing.
 
 - A per-computer setting needs four places: `My Project/Settings.settings`, `Settings.Designer.vb` (generated, edit
@@ -465,8 +485,29 @@
   roots remembered until the next load or a chosen file; tests replace `Default`). Never `Task.Wait` on the UI thread
   for it: an STA wait pumps COM, and UI Automation calls ran inside the playlist load (27 s instead of 9 s while a UI
   script polled); `SpinWait.SpinUntil(task.IsCompleted)` does not pump.
-- `Uri.MakeRelativeUri` gives an absolute URI for a file on another share ("file://server/share/a.mp3") and "D:/x" for
-  another drive; `Path.GetFullPath` refuses the first. `FileUtility` now writes the UNC path and reads old URIs.
+- `Uri.MakeRelativeUri` (.NET Framework 4.8, probed in Windows PowerShell) gives an absolute URI for a file on another
+  share ("file://server/share/a.mp3") and a RELATIVE "E:/x%20y.mp3" for another drive (also a mapped one): saved as
+  "E:/x y.mp3", it loads through `Path.Combine`. `Path.GetFullPath` refuses "file:" values ("The given path's format is
+  not supported"). `FileUtility` writes the absolute path for any absolute relative URI and reads any `file:` URI
+  (UNC or drive) as its local path; round trips in `UnreachableFileTest` (Cyrillic, "[]", "#", "%20" in names).
+- `AfterLoad(String.Empty)` (added, dropped, replaced files) reads the time of an ABSOLUTE path (since 2026-12-31);
+  a relative one (the export's archive names) is returned unchanged with `lastDate` = `Date.MinValue`.
+- Background results per action: `AudioFileFormatProbe` and the true peak (`TruePeakCache.Request(file, time, ended)`
+  + `PlayerActionFile.RequestTruePeak`) capture `SynchronizationContext.Current` at the request and post the result;
+  without a context they apply on the worker. `TestSynchronizationContext` is not thread-safe: keep a second worker's
+  post away while a test reads `Count` (the format probe's `ReadFormatDelayMilliseconds = 2000`).
+- `PlayerActionFile.TruePeak` (`.tpl` `<TruePeak>`, `ShouldSerializeTruePeak`) is saved like the duration: a value
+  measured after the load sets `IsSaveNeeded` (so does a measured duration: `DurationLibrary.ApplyDuration` sets saved
+  properties on the UI thread after `LoadFromFile`'s `Saved()`); with auto-save the window writes it about 1 s later
+  ("Saved playlist" log line). Log line per measurement: Debug "True peak measurement of '<file>' ended" (none for a
+  valid saved peak). "Nothing measured" in a test: one more `Request` of another file, waited for (the measuring
+  thread is FIFO), then `TestInputStreamProvider.FileStreamCount` = 1.
+- Live check of a playlist's saved values without the repository example: copy `Examples\Source files` (times kept)
+  and `git show HEAD:<example>` into `C:\Temp\...\Playlists\`, `start -Copy`; the auto-save of the copy player writes
+  the playlist (`round29\peak-live.ps1` pattern in the scratchpad: wait for "Playlist loading ended", 15 s, stop).
+- Tool tip text of a style checked off-screen: `offscreen-style-check`'s `app-load.ps1` with a C# fake data context,
+  read `TextBlock.ToolTip` after `Dispatcher.Invoke(DataBind)` (a `ToolTip` cannot be rendered inside a `Border`).
+  `{0:p1}` through `StringFormatConverter` follows the thread culture ("85.5%" in that process).
 - The player is not single-instance (no mutex): a double-click on a `.tpl` (installer's file type, `"%1"`) starts a
   second process. A `.tpl` dropped on the playlist becomes a file action, it is not opened. The command line's
   first argument replaces the last playlist at start-up (`LoadStartPlaylist`), unnormalized.
@@ -508,7 +549,30 @@
   the file only in the root's namespace order and `Metadata` player name / version.
 - A playback start sends about 13 property notifications to every endpoint client.
 
-## Audio output (`NextPlayer/Audio/NAudioPlayer.vb`, `AudioChannelLibrary/Sample providers/VolumeProvider.vb`)
+## Audio output (`NextPlayer/Audio/NAudioPlayer.vb`, `AudioChannelLibrary/Sample providers`)
+
+- Since output mixer stage 3 (2026-12-30) `VolumeProvider` and `DelayedBuffer` are gone. Per device and sound one
+  `DeviceInput` (source given at construction: `New DeviceInput(format, name, reader As WaveStream [, isReporting])`
+  or `(..., source As ISampleProvider)`), one `InputSource` (Friend: reader -> `ToSampleProvider` -> `SincResampler`
+  when the rate differs; sliding linear history with `MaxDelayFrames` of zeros before the first frame; pause / resume
+  / stop fade as one gain array per read; tail = longest delay of all writers; seek = reader + resampler reset, history
+  kept) and one `LinkWriter` per link (`AddLink(info, physical, link)`: coefficient latch under its lock, blends in
+  `CoefficientSet`s, adds its column straight into the mix). In the lines below "provider" means that pair; its
+  methods moved: `Pause`/`Resume` are the input's requests, `IsFadedOut` is `DeviceInput.IsFadedOut` (Friend),
+  `Detach` is `LinkWriter.Detach` / `DeviceInput.DetachWriters`, the constants are on `DeviceInput`. The input owns
+  the reader (`DeviceInput.Reader`; `NAudioPlayer` disposes it after the detach).
+- The old stand-alone provider is the test helper `TestLinkProvider` (PlayerTests/AudioLib helpers): one input with
+  one link read like a device of the output's channels (clamp, level, `ITestDataWriter`); `AudioOutputTest` uses it.
+- Same arithmetic as the old chains: the writer keeps the order of the operations (sum of modifiers, `* share`, then
+  `* fade gain`), and the stage 2 build gives bit-identical mixes (`C:\Temp\next-player\output-mixer\round10\cpu\
+  build-run.ps1`: `MixCost.cs` compiled against `before-bin` (master's build) and with `-define:NEW` against the
+  current build, 8 stereo files on 4 outputs; also the CPU and allocation per read).
+- Allocation checks: `GC.GetAllocatedBytesForCurrentThread()` exists in the 4.8 reference assemblies and is exact per
+  thread. NAudio's `WdlResampler` allocates a new input buffer after every `Reset` (about 2 KB: `ResamplePrepare`
+  `newarr` when `m_samples_in_rsinbuf` is 0), i.e. on each seek of a resampled input; NAudio's MP3 decoder allocates
+  per frame. Measure only around `mixer.Read`: coefficient changes allocate on the change thread.
+- `git hash-object --no-filters` of a CRLF working copy stores CRLF in the index (whole-file diffs of the LF-stored
+  `.vbproj` files): hash `tr -d '\r' < file | git hash-object -w --stdin --no-filters` instead.
 
 - `NAudioPlayer` opens no device itself: every open attaches its inputs to the device hosts (`IOutputDeviceHosts`,
   one `OutputDeviceHost` per device, which owns the device player; WASAPI and ASIO accept one `Init` only), and
@@ -530,8 +594,8 @@
   (raised cosine, `StopFadeMilliseconds`, default 20) and then returns full-length silence without reading the
   source, so the device keeps running and the reader holds where the fade ended (counts as played; a resume does
   not set the position again, `PlayerActionFile.Start` sets it only for a prepared start). `Stop` / `Dispose` fade
-  first (`FadeOutThen`, a `DispatcherTimer` on the player thread polls `VolumeProvider.IsFadedOut` = never read, or
-  faded and then twice the largest read of silence read; 2 s fallback) and close later; `Dispose` closes at once when
+  first (`FadeOutThen`, a `DispatcherTimer` on the player thread polls `DeviceInput.IsFadedOut` = never read, or
+  faded and then the device's held reads of silence read; 2 s fallback) and close later; `Dispose` closes at once when
   nothing sounds. `Execute` drops an action the closing player cancels (`OperationCanceledException When
   HasShutdownStarted`).
 - NAudio passes the device buffer to `ISampleProvider.Read` as a `WaveBuffer` (byte array seen as Single):
@@ -578,15 +642,30 @@
   `-Copy`: that would overwrite `run\Debug`) and put `outputLevels:logIntervalMs` into wt's `NextPlayer.exe.config`
   by hand. Remove the junction (`cmd /c rmdir`) BEFORE `git worktree remove --force`, or it may delete the repo's
   packages. Press items with `player.ps1 invoke 'Start next action "<name>"'` (the tip carries the name).
-- Levels: every `VolumeProvider.Read` adds what it wrote for its device channel (peak, sum of squares, frames) to
+- Levels: the `DeviceMixer` adds what each device channel got (peak, sum of squares, frames) to
   `AudioPhysicalChannel.LevelMeter` (`OutputLevelMeter`, CAS on Doubles, no lock, no allocation; NaN left out);
   `ReadAndReset()` is for one reader. `NextPlayer/Audio/OutputLevelLog.vb` logs all meters (Debug, "Output levels:
   1 'Left' 0.5000/0.3536; ...") when the app setting `outputLevels:logIntervalMs` is set (test copies only).
   `PanningCoefficientGenerator` bakes volume and panning in at construction: a volume change of an
   `AudioPlaybackInfo` reaches the provider only with a new `CoefficientGenerator` (the player sets one).
-- `VolumeProvider.Detach` must be called when a provider is dropped (link, output and info outlive it). The test
+- `LinkWriter.Detach` must be called when a writer is dropped (link, output and info outlive it). The test
   data writer (`ITestDataWriter`) is used whenever one is registered (Debug and Release); `TestAudioWriter` zeroes
   what it records, so tests that read a provider's output set `ITestDataWriter` to `Nothing` first.
+- The skill's silent harnesses (`real-device-check`, `SharedHost.cs`, `AsioHost.cs`) report "device released False"
+  unless they set `IsShowRunning` True and False after the files (a file opened while no show runs holds the devices):
+  fixed in the skill copies 2026-12-30.
+- VB: a member or local named `Single` (any case) is the type keyword: compile error.
+- "Warm-up: N output device(s)" counts only devices not yet opened in the process (`mWarmDevices`; keys
+  `WaveOut -1` and `WaveOut 0` differ; a fresh channel's Wave Out device is 0). The first sound of a show waits for
+  every device the show start opens, up to `OutputDeviceHosts.ShowStartWait` (1500 ms): first-sound offsets near
+  1.5 s on a loaded machine are that cap. Wave Out's buffer is the per-computer setting `WaveOutBufferMilliseconds`
+  (200 ms in 2 buffers by default, or 100 ms in 3; table `WaveOutAudioInterface.sBufferCounts`, shared
+  `BufferMilliseconds` read by `CreatePlayer`); the per-output `Latency` of stage 2 is removed (old `.tpl` elements are
+  skipped by the serializer: no `UnknownElement` handler anywhere).
+- Smoke S26 to S29 (`Output levels 3.tpl`): its four outputs sit on the two channels of one Wave Out device, so since
+  the mixer each pair reads the same mix (sums; the 500 ms delay cancels the 441 Hz tone). Judge them by the sums, not
+  by the per-output values of the playlist's description. When UI Automation is slow (FindAll timeouts), only the
+  output blocks whose presses came in time give levels; rerun the others.
 - Tests: `TestFailingOutputInterface` / `TestFailingWavePlayer` (throw on Play/Stop, unavailable device, one Init
   only); `AudioOutputTest.CreateProvider` builds a provider without a player; handler leaks are counted through the
   `PropertyChangedEvent` field of `PropertyChangedHelper`.
@@ -713,6 +792,59 @@
   frames between and after sounds; on = continuous from the open (5 s after start) through the sounds, another
   program plays meanwhile. Only the next action can be started by `invoke 'Start next action "<name>"'`.
 - `Room3D` has no `Imports`: an attribute needs its namespace (`<ComponentModel.DefaultValue(...)>`).
+- Device threads (IL of NAudio 2.4): `WaveOutEvent.Play` runs its playback loop on a THREAD POOL thread
+  (`QueueUserWorkItem`), `DirectSoundOut` and `WasapiOut` start a thread of their own (normal priority), ASIO calls on
+  the driver's thread (ASIO4ALL's is at 15, time critical); NAudio never calls avrt. `AvRevertMmThreadCharacteristics`
+  works from another thread (`round22\mmcss\MmcssProbe.cs`: 15 -> 0; the thread's own revert then fails, error 6), and
+  `GetThreadPriority` shows an MMCSS thread as 15. `DeviceThreadPriority` raises at the first read, the host reverts
+  after the device is disposed.
+- CPU starvation A/B without the player: `C:\Temp\next-player\output-mixer\round22\starve\Starve.cs` (`burn <threads>
+  <s>` busy loops that end by themselves; `play <waveout|wasapi> <plain|raised> <s> <out> [latency buffers]`: zeros
+  through a real NAudio player, counts audio read per wall time and lateness), `run-ab2.ps1`. Results vary a lot between
+  runs under load: interleave A and B and repeat.
+- Buffer sizes and the change-to-device delay: `C:\Temp\next-player\output-mixer\round24\Lat.cs` (Starve.cs plus a
+  device-position poller at Highest: "played" = position advance / wall time, delay of a change = next read -> the
+  position reaches its stream offset), `run.ps1` (rounds, shuffled variants, own burn process per load block, killed in
+  `finally`), `analyze.ps1` (mean/min/max/sd per variant). Compile against a COPY of `PlayerTests\bin\Debug` (others
+  build meanwhile); `WaveOut` (device count, caps) needs `NAudio.WinForms.dll`. Wave Out's `GetPosition` counts what
+  winmm handed on (excludes ~25 ms engine + hardware), WASAPI's clock includes it, DirectSound's (`GetPosition` = play
+  cursor + racy `bytesPlayed`) goes backwards: not usable. Under load the MMCSS raise helps Wave Out a lot (100/3: 42 ->
+  90 %, 200/2: 83 -> 96 %); 200/2 raised was the sturdiest Wave Out size, WASAPI 50 raised 99.7 %, DirectSound 63 %
+  with 2-3 s stalls and a 2-3 s start.
+- Held reads: `DeviceMixer.HeldReads` (host sets it from the device player, `OutputDeviceHost.GetHeldReads`: Wave Out's
+  `NumberOfBuffers`, else 2) -> `DeviceInput.Prepare(maxFrames, heldReads)` -> `InputSource.HeldFrames`; the fade-out
+  wait (`IsFadedOut`) and the effect glide (`LinkWriter.GetChangeFrames`) use it. Silent check of what a Wave Out device
+  asks for: the skill's `SharedHost.cs run <dir> waveout default <100|200>` prints read sizes, intervals and held reads.
+- A `-Copy` player's settings dialog keeps its own size: for a narrow shot set `SettingsWindowWidth` in the copy's
+  `user.config` (`NextPlayer.exe_Url_jktqk5m0...\3.0.0.0`; back it up and restore), then `settings-tabs.ps1`.
+- Flaky-test pattern: a shared background queue (`DurationLibrary`) serves requests of earlier test classes with the
+  player the current test registered; answer by file name, wait for the item's state, never on Shared events.
+- `.claude/CLAUDE.md` and `.claude/agents/*.md` are configuration: an agent's request is not enough to edit them (left
+  for the user's word).
+- Round 25 (`output-mixer\round25`): `Lat.exe play asio raised <s> <csv> 0 0 <tag> <round>` runs ASIO4ALL silently on an
+  STA thread (no device position: read rate, and change delay = next callback + `AsioOut.PlaybackLatency`, which
+  ASIO4ALL reported as 891 frames in the run, 512 once before); `table.ps1` = the per-variant table + Welch t; compare
+  variants PAIRED per round (rounds 7-8 were worse for all: a foreign device warm-up / screen lock). WaveOutEvent read =
+  ceil(latency / buffers) ms (150/2 = 75, 150/3 = 50, 250/2 = 125). A foreground PowerShell wait is moved to the
+  background after 180 s: wait with `sleep 175` in Bash calls instead.
+- Change timing in code: start blend and manual changes = `VolumeBlendMilliseconds` (30); pause / resume / stop =
+  `StopFadeMilliseconds` (20, the input's raised cosine, resume fades in too); effect steps = Max(blend, playback tick
+  100, 2 x largest read) (`LinkWriter.GetChangeFrames`); a link edit reuses the file's last `GlideMilliseconds` (sticky
+  on `AudioPlaybackInfo`). Both settings are read when a sound starts.
+- True peak and the resampled-file ceiling (2026-12-31): `TruePeakMeter` / `TruePeakCache` (AudioChannelLibrary),
+  `DeviceInput.VolumeCeiling`, `LinkWriter.LimitVolume` on the change thread. The resampler's own peak depends on the
+  start position (grid phase); the curve's peak (8x) does not and lies 0.1-0.4 dB above it. Decoding dominates the
+  cost (NAudio `Mp3FileReader`: ~4 ms per second of audio from a `MemoryStream`, slower from a file path: open scans
+  frames); the 8x measure with group pruning adds ~3 ms per second (Debug VB). Silent check on the user's files:
+  `C:\Temp\next-player\output-mixer\round27\clip\build-run.ps1` (`Ceiling.cs`, seeks before `Play` give other grid
+  phases). `TestInputStreamProvider.CreateFileStream` does not count in `CreatedCount`.
+- Measuring a file's true peak and the mix of one item silently: `round22\clip\ClipCheck.cs` (Mp3FileReader as the
+  player's `FileCache`, the real `DeviceInput` / `DeviceMixer` at a volume x0.5 so the peak before the clamp is
+  measured / 0.5; the chain is linear). A master at full scale resampled 44.1 -> 48 kHz overshoots by its true peak.
+- `PlayerActionCollection.AfterLoad` chooses the environment (`ChooseEnvironmentName`) and passes it to
+  `IConfiguration.SetEnvironments(list, name)`; `AppConfiguration` switches with `mIsPlaylistLoading` set, so the
+  playlist still open is not touched (`EnvironmentNameChanged` would otherwise set the name on it and add a default
+  environment there). `AppConfiguration.EnvironmentName` is not written by `SaveSettings` (every start is "Default").
 
 ## NAudio internals and the devices of this machine (output mixer task)
 

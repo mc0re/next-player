@@ -16,9 +16,40 @@ Public Class WaveOutAudioInterface
 
 
     ''' <summary>
-    ''' The number of buffers the latency is divided into.
+    ''' The default of <see cref="BufferMilliseconds"/>: the sturdiest Wave Out buffer on a busy computer (measured).
     ''' </summary>
-    Public Const NumberOfBuffers As Integer = 3
+    Public Const DefaultBufferMilliseconds As Integer = 200
+
+
+    ''' <summary>
+    ''' The buffers offered [ms] and how many parts each is divided into: 100 ms in 3 (reads of 34 ms, heard sooner),
+    ''' 200 ms in 2 (reads of 100 ms, fewer gaps on a busy computer).
+    ''' </summary>
+    Private Shared ReadOnly sBufferCounts As New Dictionary(Of Integer, Integer) From {{100, 3}, {200, 2}}
+
+#End Region
+
+
+#Region " BufferMilliseconds shared property "
+
+    Private Shared sBufferMilliseconds As Integer = DefaultBufferMilliseconds
+
+
+    ''' <summary>
+    ''' The buffer of every Wave Out output [ms], one of <see cref="GetBufferChoices"/>; another value counts as the default.
+    ''' </summary>
+    ''' <remarks>
+    ''' Set on any thread (the settings); applies when a device is opened next. Playlists of earlier versions save a
+    ''' <c>Latency</c> per output: it is no longer read.
+    ''' </remarks>
+    Public Shared Property BufferMilliseconds As Integer
+        Get
+            Return Volatile.Read(sBufferMilliseconds)
+        End Get
+        Set(value As Integer)
+            Volatile.Write(sBufferMilliseconds, CoerceBufferMilliseconds(value))
+        End Set
+    End Property
 
 #End Region
 
@@ -88,17 +119,6 @@ Public Class WaveOutAudioInterface
 #End Region
 
 
-#Region " Latency property "
-
-    ''' <summary>
-    ''' Desired latency [milliseconds]: the silence queued before a new sound, in <see cref="NumberOfBuffers"/> buffers.
-    ''' </summary>
-    ''' <remarks>Saved after the device; missing in a file, it is the default.</remarks>
-    Public Property Latency As Integer = 100
-
-#End Region
-
-
 #Region " DeviceList read-only property "
 
     ''' <summary>
@@ -148,7 +168,11 @@ Public Class WaveOutAudioInterface
         Dim devCount = WaveOut.DeviceCount
         If devCount = 0 OrElse DeviceNumber >= devCount Then Return Nothing
 
-        Return New WaveOutEvent With {.DeviceNumber = DeviceNumber, .DesiredLatency = Latency, .NumberOfBuffers = NumberOfBuffers}
+        Dim bufferMs = BufferMilliseconds
+
+        Return New WaveOutEvent With {
+            .DeviceNumber = DeviceNumber, .DesiredLatency = bufferMs, .NumberOfBuffers = GetNumberOfBuffers(bufferMs)
+        }
     End Function
 
 
@@ -160,6 +184,33 @@ Public Class WaveOutAudioInterface
 
 
 #Region " API "
+
+    ''' <summary>
+    ''' The buffers a Wave Out output may have [ms], smallest first.
+    ''' </summary>
+    Public Shared Function GetBufferChoices() As IReadOnlyList(Of Integer)
+        Return sBufferCounts.Keys.OrderBy(Function(ms) ms).ToList()
+    End Function
+
+
+    ''' <summary>
+    ''' How many parts the buffer is divided into; for a buffer not offered, those of the default.
+    ''' </summary>
+    Public Shared Function GetNumberOfBuffers(bufferMilliseconds As Integer) As Integer
+        Dim count As Integer
+        If sBufferCounts.TryGetValue(bufferMilliseconds, count) Then Return count
+
+        Return sBufferCounts(DefaultBufferMilliseconds)
+    End Function
+
+
+    ''' <summary>
+    ''' The buffer if it is offered, else the default.
+    ''' </summary>
+    Public Shared Function CoerceBufferMilliseconds(bufferMilliseconds As Integer) As Integer
+        Return If(sBufferCounts.ContainsKey(bufferMilliseconds), bufferMilliseconds, DefaultBufferMilliseconds)
+    End Function
+
 
     ''' <remarks>Nothing when the device is not present.</remarks>
     Public Overrides Function FindEndpointId() As String

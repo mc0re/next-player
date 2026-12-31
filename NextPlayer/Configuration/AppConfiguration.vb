@@ -393,6 +393,34 @@ Public Class AppConfiguration
 #End Region
 
 
+#Region " KeepResampledBelowClipping dependency property "
+
+    Public Shared ReadOnly KeepResampledBelowClippingProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(KeepResampledBelowClipping), GetType(Boolean), GetType(AppConfiguration),
+        New PropertyMetadata(True, AddressOf KeepResampledBelowClippingChanged))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("Whether a file converted to its output device's sample rate is held at the volume where its peaks stay below full scale")>
+    Public Property KeepResampledBelowClipping As Boolean
+        Get
+            Return CBool(GetValue(KeepResampledBelowClippingProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(KeepResampledBelowClippingProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub KeepResampledBelowClippingChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        OutputDeviceHosts.KeepResampledBelowClipping = CBool(args.NewValue)
+        this.SaveIfNeeded(Function() this.KeepResampledBelowClipping)
+    End Sub
+
+#End Region
+
+
 #Region " ShowStartWaitMilliseconds dependency property "
 
     Public Shared ReadOnly ShowStartWaitMillisecondsProperty As DependencyProperty = DependencyProperty.Register(
@@ -421,6 +449,41 @@ Public Class AppConfiguration
 #End Region
 
 
+#Region " WaveOutBufferMilliseconds dependency property "
+
+    Public Shared ReadOnly WaveOutBufferMillisecondsProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(WaveOutBufferMilliseconds), GetType(Integer), GetType(AppConfiguration),
+        New PropertyMetadata(WaveOutAudioInterface.DefaultBufferMilliseconds, AddressOf WaveOutBufferMillisecondsChanged,
+                             AddressOf CoerceWaveOutBufferMilliseconds))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("The buffer of the Wave Out outputs [ms]: larger plays without gaps on a busy computer, smaller is heard sooner")>
+    Public Property WaveOutBufferMilliseconds As Integer
+        Get
+            Return CInt(GetValue(WaveOutBufferMillisecondsProperty))
+        End Get
+        Set(value As Integer)
+            SetValue(WaveOutBufferMillisecondsProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub WaveOutBufferMillisecondsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        WaveOutAudioInterface.BufferMilliseconds = CInt(args.NewValue)
+        OutputWarmUp.RequestRenew()
+        this.SaveIfNeeded(Function() this.WaveOutBufferMilliseconds)
+    End Sub
+
+
+    Private Shared Function CoerceWaveOutBufferMilliseconds(obj As DependencyObject, value As Object) As Object
+        Return WaveOutAudioInterface.CoerceBufferMilliseconds(CInt(value))
+    End Function
+
+#End Region
+
+
 #Region " Output device properties "
 
     ''' <summary>
@@ -428,6 +491,12 @@ Public Class AppConfiguration
     ''' </summary>
     Public ReadOnly Property ResamplingQualityList As IEnumerable(Of ResamplingQualities) =
         {ResamplingQualities.High, ResamplingQualities.Fast}
+
+
+    ''' <summary>
+    ''' The choices of <see cref="WaveOutBufferMilliseconds"/>.
+    ''' </summary>
+    Public ReadOnly Property WaveOutBufferList As IEnumerable(Of Integer) = WaveOutAudioInterface.GetBufferChoices()
 
 
     ''' <summary>
@@ -466,13 +535,13 @@ Public Class AppConfiguration
 
     Public Shared ReadOnly VolumeBlendMillisecondsProperty As DependencyProperty = DependencyProperty.Register(
         NameOf(VolumeBlendMilliseconds), GetType(Integer), GetType(AppConfiguration),
-        New PropertyMetadata(VolumeProvider.DefaultBlendMilliseconds, AddressOf VolumeBlendMillisecondsChanged))
+        New PropertyMetadata(DeviceInput.DefaultBlendMilliseconds, AddressOf VolumeBlendMillisecondsChanged))
 
 
     ''' <summary>
     ''' The value for the player threads, which cannot read the dependency property.
     ''' </summary>
-    Private mVolumeBlendMilliseconds As Integer = VolumeProvider.DefaultBlendMilliseconds
+    Private mVolumeBlendMilliseconds As Integer = DeviceInput.DefaultBlendMilliseconds
 
 
     Private Shared Sub VolumeBlendMillisecondsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
@@ -499,13 +568,13 @@ Public Class AppConfiguration
 
     Public Shared ReadOnly StopFadeMillisecondsProperty As DependencyProperty = DependencyProperty.Register(
         NameOf(StopFadeMilliseconds), GetType(Integer), GetType(AppConfiguration),
-        New PropertyMetadata(VolumeProvider.DefaultFadeMilliseconds, AddressOf StopFadeMillisecondsChanged))
+        New PropertyMetadata(DeviceInput.DefaultFadeMilliseconds, AddressOf StopFadeMillisecondsChanged))
 
 
     ''' <summary>
     ''' The value for the player threads, which cannot read the dependency property.
     ''' </summary>
-    Private mStopFadeMilliseconds As Integer = VolumeProvider.DefaultFadeMilliseconds
+    Private mStopFadeMilliseconds As Integer = DeviceInput.DefaultFadeMilliseconds
 
 
     Private Shared Sub StopFadeMillisecondsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
@@ -718,8 +787,8 @@ Public Class AppConfiguration
         this.EnvironmentName = env.Name
         InterfaceMapper.GetImplementation(Of ISpeechSynthesizer)().Setup()
 
-        ' If already loaded, change. If not, do that when loaded.
-        If this.CurrentActionCollection Is Nothing Then Return
+        ' If already loaded, change. If not, or while a playlist is being loaded, the playlist does it.
+        If this.CurrentActionCollection Is Nothing OrElse this.mIsPlaylistLoading Then Return
 
         this.CurrentActionCollection.EnvironmentName = env.Name
     End Sub
@@ -984,6 +1053,7 @@ Public Class AppConfiguration
         With My.Settings
             If Not .Upgraded Then
                 .Upgrade()
+                EnvironmentConfigurationSection.Upgrade()
                 .Upgraded = True
             End If
 
@@ -999,7 +1069,9 @@ Public Class AppConfiguration
             StopFadeMilliseconds = .StopFadeMilliseconds
             KeepOutputsAwake = .KeepOutputsAwake
             ResamplingQuality = .ResamplingQuality
+            KeepResampledBelowClipping = .KeepResampledBelowClipping
             ShowStartWaitMilliseconds = .ShowStartWaitMilliseconds
+            WaveOutBufferMilliseconds = .WaveOutBufferMilliseconds
             RecentPlaylistCount = .RecentPlaylistCount
 
             VoiceCommands.CopyFrom(.VoiceCommands)
@@ -1070,7 +1142,9 @@ Public Class AppConfiguration
             .StopFadeMilliseconds = StopFadeMilliseconds
             .KeepOutputsAwake = KeepOutputsAwake
             .ResamplingQuality = ResamplingQuality
+            .KeepResampledBelowClipping = KeepResampledBelowClipping
             .ShowStartWaitMilliseconds = ShowStartWaitMilliseconds
+            .WaveOutBufferMilliseconds = WaveOutBufferMilliseconds
             .VoiceControlFeedbackChannel = VoiceControlFeedbackChannel
             .VoiceControlFeedbackVoice = VoiceControlFeedbackVoice
             .IsVoiceFeedbackGeneral = True
@@ -1139,13 +1213,20 @@ Public Class AppConfiguration
 #Region " Environment methods "
 
     ''' <summary>
-    ''' Add the environments of a loaded playlist that this computer does not have, as copies of the current one.
+    ''' Set while a playlist being loaded switches the environment: the open playlist is not changed.
+    ''' </summary>
+    Private mIsPlaylistLoading As Boolean
+
+
+    ''' <summary>
+    ''' Add the environments of a loaded playlist that this computer does not have, as copies of the current one,
+    ''' and make <paramref name="envName"/> current.
     ''' </summary>
     ''' <remarks>
     ''' The local environments keep their settings and none is removed: the list stays bound to the settings window,
     ''' and the current environment stays in it.
     ''' </remarks>
-    Public Sub SetEnvironments(envList As IEnumerable(Of IPlaylistConfigurationItem)) Implements IConfiguration.SetEnvironments
+    Public Sub SetEnvironments(envList As IEnumerable(Of IPlaylistConfigurationItem), envName As String) Implements IConfiguration.SetEnvironments
         Dim current = If(mCurrentEnvironment, New AppEnvironmentConfiguration())
 
         If Not EnvironmentSettingsList.Contains(current) Then
@@ -1153,6 +1234,16 @@ Public Class AppConfiguration
         End If
 
         AppEnvironmentConfiguration.AddMissing(EnvironmentSettingsList, envList.Select(Function(e) e.Name), current)
+
+        If envName = EnvironmentName Then Return
+
+        mIsPlaylistLoading = True
+
+        Try
+            EnvironmentName = envName
+        Finally
+            mIsPlaylistLoading = False
+        End Try
     End Sub
 
 

@@ -98,14 +98,26 @@
 	</DataTemplate>
 	
 	
-	<!-- Sample rate and channels of a file in its editor; hidden while not known -->
+	<!-- Sample rate and channels of a file in its editor; hidden while not known. The tool tip tells the volume a
+	     resampled file is held at, once its true peak is measured and holds it below full volume -->
 	<Style x:Key="FileFormatTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MainTextStyle}">
 		<Setter Property="Margin" Value="8,0,4,0"/>
 		<Setter Property="VerticalAlignment" Value="Center"/>
 		<Setter Property="Opacity" Value="{DynamicResource SecondaryTextOpacity}"/>
-		<Setter Property="ToolTip" Value="Sample rate and channels of the file"/>
+		<Setter Property="ToolTip">
+			<Setter.Value>
+				<MultiBinding Converter="{StaticResource StringFormatConverter}"
+							  ConverterParameter="Sample rate and channels of the file\nVolume held at or below {0:p1} when resampled, if &quot;Keep resampled files below clipping&quot; is on">
+					<Binding Path="ResampledVolumeCeiling"/>
+				</MultiBinding>
+			</Setter.Value>
+		</Setter>
 
 		<Style.Triggers>
+			<DataTrigger Binding="{Binding ResampledVolumeCeiling}" Value="{x:Null}">
+				<Setter Property="ToolTip" Value="Sample rate and channels of the file"/>
+			</DataTrigger>
+
 			<DataTrigger Binding="{Binding FileSampleRate}" Value="0">
 				<Setter Property="Visibility" Value="Collapsed"/>
 			</DataTrigger>

@@ -213,6 +213,10 @@
 											  ToolTipService.ShowOnDisabled="True"
 											  AutomationProperties.AutomationId="ShowDevicesSwitch"
 											  AutomationProperties.Name="Show devices"/>
+
+								<!-- Buttons of the editor after the switches (Audio output: the help); the presenter's own data
+								     context is its content, hence the templated parent -->
+								<ContentPresenter ContentTemplate="{Binding PhysicalHeaderButtonsTemplate, RelativeSource={RelativeSource TemplatedParent}}"/>
 							</StackPanel>
 						</Grid>
 

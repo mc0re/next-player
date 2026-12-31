@@ -29,7 +29,8 @@ Thirty scenarios are described step by step in `.claude/tests/ui/smoke-tests.md`
   its items start by themselves one after another. In the same player S21 to S25: "fixed to channels" and a stereo
   file in 3D, a cross-fade started before the end, a pause in the middle of it, a main start that ends a pause, a
   pause during a volume effect.
-- S26 to S29 on `output/Output levels 3.tpl` (four outputs: output volume, output delay, a link taking both
+- S26 to S29 on `output/Output levels 3.tpl` (four outputs on two Wave Out devices, so that each has a meter of its
+  own: output volume, output delay, a link taking both
   channels of a stereo file; balance, stereo, 3D in Y and Z, sources outside the room) and S30 on
   `output/Output levels 4.tpl` (one output, mono and stereo), each in a player of its own: the outputs belong to
   the playlist's environment.
@@ -90,7 +91,12 @@ Thirty scenarios are described step by step in `.claude/tests/ui/smoke-tests.md`
      switches at opening links on / devices off, after "Show devices" links off / devices on).
    - S7 to S16: `baselines\output-mixer-round9\results.md` with `levels.txt` (2026-12-30, HEAD 1f02bac, same exe;
      all pass; S11 judges the mix). S8 trigger activated at 5000 ms and "Big Ben" at 00:02.
-   - S17 to S30 have not run since the output mixer: the last pass of all thirty is
+   - S17 to S29 on the mixer: `baselines\output-mixer-round16\` (2026-12-30, HEAD 943d760, exe 15:31:57; S7 and
+     S17 to S29 pass but S26, whose back right window caught the onset of a first sound 1.53 s late, judged since
+     from the first level line; `round19-*`: S17 to S21 pass with that shift, S22 and S25 failed on effects slower
+     than the sound on a heavily loaded machine, see the Backlog). S21 expects 0.7071 for "fixed to channels" and
+     S26 to S29 play on two Wave Out devices (a meter reads the mix of its device channel; `smoke-tests.md`).
+     Before the mixer the last pass of all thirty is
      `baselines\distance-panning-smoke-round5\` (2026-12-28, HEAD 16e09a0) with `levels.txt` to `levels4.txt`; the
      documented one before it `baselines\distance-panning-smoke-round3\` (2026-12-27, HEAD b012538: distance-based 3D
      panning at the room's default fall-off of 12 dB, effects gliding between updates, blend 30 ms, pause and stop

@@ -18,13 +18,18 @@ using PlayerTests;
 
 class Recorder : ITestDataWriter
 {
+    public static readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
     public readonly List<float> Samples = new List<float>();
+    public readonly List<double> ReadTimes = new List<double>();
+    public readonly List<int> ReadSizes = new List<int>();
     public int Reads, MinCount = int.MaxValue, MaxCount;
     public void Write(IChannel ph, float[] buffer, int offset, int requestedCount, int producedCount)
     {
         lock (Samples)
         {
             Reads++;
+            ReadTimes.Add(Clock.Elapsed.TotalMilliseconds);
+            ReadSizes.Add(requestedCount);
             MinCount = Math.Min(MinCount, producedCount);
             MaxCount = Math.Max(MaxCount, producedCount);
             for (int i = 0; i < producedCount; i++) Samples.Add(buffer[offset + i]);
@@ -74,6 +79,7 @@ static class Program
             {
                 InterfaceMapper.SetInstance<IVolumeConfiguration>(new TestConfig { VolumeBlendMilliseconds = 0 });
                 InterfaceMapper.SetInstance<IMessageLog>(new MessageLog(sSay));
+                if (mode == "run" && args.Length > 4) WaveOutAudioInterface.BufferMilliseconds = int.Parse(args[4]);
                 if (mode == "run") return Run(args[2], args[3]);
                 if (mode == "showstart") return ShowStart(args[2], args[3]);
                 if (mode == "keep") return Keep(args[2]);
@@ -130,7 +136,7 @@ static class Program
         var storage = CreateStorage(type, device, "1:0;1:10");
         storage.Physical[1].DeviceChannel = 2;
         var output = storage.Physical[0].AudioInterface;
-        int latency = output is WaveOutAudioInterface ? ((WaveOutAudioInterface)output).Latency
+        int latency = output is WaveOutAudioInterface ? WaveOutAudioInterface.BufferMilliseconds
             : output is WasapiAudioInterface ? ((WasapiAudioInterface)output).Latency : ((DirectSoundAudioInterface)output).Latency;
         sSay(string.Format("Output: Channels {0}, endpoint {1}, latency {2} ms", output.Channels, output.FindEndpointId(), latency));
         var hosts = new OutputDeviceHosts(Log);
@@ -143,17 +149,30 @@ static class Program
         var host = hosts.Acquire(storage.Physical[0]);
         sSay(string.Format("Host '{0}': format {1} ({2}), device in use: {3}/{4}", host.DeviceKey, host.WaveFormat,
             host.WaveFormat is WaveFormatExtensible ? "extensible" : "plain", storage.Physical[0].AudioInterface.IsDeviceInUse, storage.Physical[1].AudioInterface.IsDeviceInUse));
+        sSay(string.Format("Mixer: held reads {0}", host.Mixer.HeldReads));
         hosts.Release(host);
         Thread.Sleep(300);
         InterfaceMapper.SetInstance<IInputStreamProvider>(new TestInputStreamProvider(1, "0.0002 x 22050"));
         var pl2 = OpenAndPlay("File B.wav", storage.LastLogicalChannel, out ended2);
         if (!ended1.Wait(10000) || !ended2.Wait(10000)) sSay("files did not end");
         pl1.Dispose(); pl2.Dispose();
+        // As the window reports the show's end: a file opened while no show ran holds the devices until then
+        hosts.IsShowRunning = true; hosts.IsShowRunning = false;
         bool released = SpinWait.SpinUntil(() => !output.IsDeviceInUse, 5000);
         sSay(string.Format("Files ended, show not running: device released {0} at {1} ms", released, sClock.ElapsedMilliseconds));
 
         float[] s; lock (rec.Samples) s = rec.Samples.ToArray();
         int ch = host.WaveFormat.Channels, frames = s.Length / ch;
+        double[] times; int[] sizes; lock (rec.Samples) { times = rec.ReadTimes.ToArray(); sizes = rec.ReadSizes.ToArray(); }
+        var sizeMs = sizes.Select(n => Math.Round(1000.0 * n / ch / host.WaveFormat.SampleRate, 1)).Distinct().OrderBy(x => x);
+        sSay(string.Format("Device reads (while a sound plays): {0}, sizes {1} ms", sizes.Length, string.Join(" / ", sizeMs)));
+        int quick = 0; var gaps = new List<double>();
+        for (int i = 1; i < times.Length; i++) { double g = times[i] - times[i - 1]; gaps.Add(g); if (g < 3) quick++; }
+        gaps.Sort();
+        if (gaps.Count > 0)
+            sSay(string.Format("Read intervals: median {0:0.0} ms, min {1:0.0}, max {2:0.0}; back to back (< 3 ms): {3}; first 8 reads at {4}",
+                gaps[gaps.Count / 2], gaps[0], gaps[gaps.Count - 1], quick,
+                string.Join(", ", times.Take(8).Select(t => (t - times[0]).ToString("0.0")))));
         sSay(string.Format("Recorded {0} reads, {1}..{2} samples per read, {3} frames at {4} Hz, {5} channels",
             rec.Reads, rec.MinCount, rec.MaxCount, frames, host.WaveFormat.SampleRate, ch));
         int first0 = -1, first1 = -1;

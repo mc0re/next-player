@@ -16,7 +16,7 @@
       <DelayBefore>0</DelayBefore>
       <HasDuration>false</HasDuration>
       <Duration>0</Duration>
-      <Description>Test playlist of the UI smoke tests S26 to S29 (.claude/tests/ui/smoke-tests.md). Four outputs at the corners of the room: 1 front left (-1, 1), 2 front right (1, 1), 3 back left (-1, -1) at output volume 0.5, 4 back right (1, -1) with an output delay of 500 ms and a link that takes both channels of a stereo file (link panning 0). The room is 1 m to each side, front and back and 1 m high. One NEXT plays the whole list: every item plays 2.5 s, the next one starts 3 s after it, so one source at a time. The tones come from make-tones.ps1 (folder "tones" beside this file).</Description>
+      <Description>Test playlist of the UI smoke tests S26 to S29 (.claude/tests/ui/smoke-tests.md). Four outputs at the corners of the room: 1 front left (-1, 1), 2 front right (1, 1), 3 back left (-1, -1) at output volume 0.5, 4 back right (1, -1) with an output delay of 500 ms and a link that takes both channels of a stereo file (link panning 0). The front outputs play on the Wave Out default device, the back ones on Wave Out device 0 (on a machine with one device the same speakers): each output has a device channel and so a level meter of its own, since a meter reads the mix of its device channel. The room is 1 m to each side, front and back and 1 m high. One NEXT plays the whole list: every item plays 2.5 s, the next one starts 3 s after it, so one source at a time. The tones come from make-tones.ps1 (folder "tones" beside this file).</Description>
     </PlayerAction>
     <PlayerAction xsi:type="PlayerActionComment">
       <IsEnabled>true</IsEnabled>
@@ -294,7 +294,7 @@
             <IsEnabled>true</IsEnabled>
             <AudioInterface xsi:type="WaveOutAudioInterface">
               <Channels>2</Channels>
-              <DeviceNumber>-1</DeviceNumber>
+              <DeviceNumber>0</DeviceNumber>
             </AudioInterface>
             <DeviceChannel>1</DeviceChannel>
             <Volume>0.5</Volume>
@@ -310,7 +310,7 @@
             <IsEnabled>true</IsEnabled>
             <AudioInterface xsi:type="WaveOutAudioInterface">
               <Channels>2</Channels>
-              <DeviceNumber>-1</DeviceNumber>
+              <DeviceNumber>0</DeviceNumber>
             </AudioInterface>
             <DeviceChannel>2</DeviceChannel>
             <Volume>1</Volume>

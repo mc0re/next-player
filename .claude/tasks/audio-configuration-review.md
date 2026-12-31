@@ -99,7 +99,10 @@ characterise the text side as it was and stay green).
    audio outputs: nothing can be heard."), at load, on environment and channel changes. Audio only.
 2. / 3. `AppConfiguration.SetEnvironments` adds missing names as copies of the current environment
    (`AppEnvironmentConfiguration.AddMissing`), removes nothing, keeps the current one in the list;
-   `EnvironmentSelector` writes nothing when the drop-down has no selection.
+   `EnvironmentSelector` writes nothing when the drop-down has no selection. A loaded playlist opens with the current
+   environment only when it has it for this computer, else with its first one for this computer
+   (`PlayerActionCollection.ChooseEnvironmentName`, passed to `IConfiguration.SetEnvironments`; 2026-12-30): from
+   2026-12-29 to then a load kept a name the playlist lacked and added a default environment of it to the playlist.
 4. One-way device boxes for WASAPI and ASIO, the choice written by `SelectDeviceCommand`.
 5. "Make a copy" (`SettingsWindow.CreateCopyOfCurrentExecuted`) copies the local settings
    (`AppConfiguration.CloneCurrentEnvironment`) and the playlist's current environment for this computer

@@ -199,6 +199,8 @@ static class Program
 
         if (!ended.Wait(10000)) say("files did not end");
         foreach (var pl in players) pl.Dispose();
+        // As the window reports the show's end: a file opened while no show ran holds the devices until then
+        hosts.IsShowRunning = true; hosts.IsShowRunning = false;
 
         bool released = SpinWait.SpinUntil(() => !storage.Physical[0].AudioInterface.IsDeviceInUse, 5000);
         say(string.Format("Show not running, files ended: host closed and driver released: {0} ({1} ms)", released, sw.ElapsedMilliseconds));

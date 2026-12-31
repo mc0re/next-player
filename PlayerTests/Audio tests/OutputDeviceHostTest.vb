@@ -496,6 +496,60 @@ Public Class OutputDeviceHostTest
 
 
     <TestMethod>
+    Public Sub OutputDeviceHosts_ClearClipping_EmptiesAndListsAgain()
+        CreateDevice()
+        mHosts.IsShowRunning = True
+        Dim changes = 0
+
+        AddHandler mHosts.PropertyChanged,
+            Sub(s, a)
+                If a.PropertyName = NameOf(OutputDeviceHosts.ClippedOutputs) Then
+                    Interlocked.Increment(changes)
+                End If
+            End Sub
+
+        mStorage.Physical(0).LevelMeter.AddClipped(5)
+
+        Assert.IsTrue(SpinWait.SpinUntil(Function() mHosts.ClippedOutputs.Count = 1, 3000), "Not listed.")
+        Assert.IsTrue(SpinWait.SpinUntil(Function() CountClippingMessages() = 1, 3000), "No message.")
+
+        Dim before = Volatile.Read(changes)
+        mHosts.ClearClipping()
+
+        Assert.AreEqual(0, mHosts.ClippedOutputs.Count)
+        Assert.AreEqual(0L, mStorage.Physical(0).LevelMeter.ClippedSamples)
+        Assert.IsFalse(mStorage.Physical(0).LevelMeter.IsClipped)
+        Assert.AreEqual(before + 1, Volatile.Read(changes))
+
+        mStorage.Physical(0).LevelMeter.AddClipped(5)
+
+        Assert.IsTrue(SpinWait.SpinUntil(Function() mHosts.ClippedOutputs.Count = 1, 3000), "Not listed again.")
+        Assert.IsTrue(SpinWait.SpinUntil(Function() CountClippingMessages() = 2, 3000), "No second message.")
+        Assert.AreSame(mStorage.Physical(0), mHosts.ClippedOutputs(0).Output)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputDeviceHosts_ClearClipping_NoneListed_NoChange()
+        CreateDevice()
+        mHosts.IsShowRunning = True
+        Dim changes = 0
+
+        AddHandler mHosts.PropertyChanged,
+            Sub(s, a)
+                If a.PropertyName = NameOf(OutputDeviceHosts.ClippedOutputs) Then
+                    Interlocked.Increment(changes)
+                End If
+            End Sub
+
+        mHosts.ClearClipping()
+
+        Assert.AreEqual(0, Volatile.Read(changes))
+        Assert.AreEqual(0, mHosts.ClippedOutputs.Count)
+    End Sub
+
+
+    <TestMethod>
     Public Sub AudioPhysicalChannel_HostedTestTone_FollowsVolumeAndCloses()
         Dim outputs = CreateDevice()
 

@@ -82,7 +82,7 @@
 		<CommandBinding Command="{StaticResource RelativeVolumeUpCommand}" Executed="RelativeVolumeUpCommandExecuted" CanExecute="VolumeCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource RelativeVolumeDownCommand}" Executed="RelativeVolumeDownCommandExecuted" CanExecute="VolumeCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource PlaySampleCommand}" Executed="PlaySampleCommandExecuted"/>
-		<CommandBinding Command="{StaticResource MaxVolumeCommand}" Executed="MaxVolumeCommandExecuted" CanExecute="VolumeCommandCanExecute"/>
+		<CommandBinding Command="{StaticResource MaxVolumeCommand}" Executed="MaxVolumeCommandExecuted" CanExecute="MaxVolumeCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource VolumeUpCommand}" Executed="VolumeUpCommandExecuted" CanExecute="VolumeCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource VolumeDownCommand}" Executed="VolumeDownCommandExecuted" CanExecute="VolumeCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource PanningLeftCommand}" Executed="PanningLeftCommandExecuted" CanExecute="PanningCommandCanExecute"/>
@@ -93,6 +93,7 @@
 		<CommandBinding Command="{StaticResource CoordinateYUpCommand}" Executed="CoordinateYUpCommandExecuted" CanExecute="CoordinateCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource CoordinateZDownCommand}" Executed="CoordinateZDownCommandExecuted" CanExecute="CoordinateCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource CoordinateZUpCommand}" Executed="CoordinateZUpCommandExecuted" CanExecute="CoordinateCommandCanExecute"/>
+		<CommandBinding Command="{StaticResource ClearClippingCommand}" Executed="ClearClippingCommandExecuted"/>
 
 		<!-- Other commands -->
 		<CommandBinding Command="{StaticResource ShowSettingsCommand}" Executed="ShowSettingsCommandExecuted" CanExecute="NotLoadingCommandCanExecute"/>
@@ -306,6 +307,16 @@
 										 Converter={StaticResource ClippedOutputsTextConverter}, ConverterParameter=ToolTip}">
 						<Image DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,4,0"
 							   Source="{DynamicResource EffectTargetsWarningImage}"/>
+
+						<!-- Forgets the outputs that clipped, so a new clip shows again; takes no focus from the playlist -->
+						<Button x:Name="ClearClippingButton" DockPanel.Dock="Right"
+								Style="{DynamicResource SquareImageButtonStyle}"
+								Width="17" Height="17" Margin="4,0,0,0" VerticalAlignment="Center"
+								Focusable="False" IsTabStop="False"
+								Content="{DynamicResource ClearImage}"
+								Command="{StaticResource ClearClippingCommand}"
+								ToolTipService.ShowOnDisabled="True" ToolTip="Clear the clipping indicator"
+								AutomationProperties.AutomationId="ClearClippingButton"/>
 
 						<!-- Wraps where the pane is narrow, never taller than the clock -->
 						<TextBlock x:Name="ClippedOutputsText" Style="{DynamicResource ClippedOutputsTextStyle}"

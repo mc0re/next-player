@@ -27,9 +27,9 @@ Public Class AboutWindow
 
 #Region " Version read-only property "
 
-    Public ReadOnly Property Version As Version
+    Public ReadOnly Property Version As String
         Get
-            Return Assembly.GetExecutingAssembly().GetName().Version
+            Return GetVersionText()
         End Get
     End Property
 
@@ -61,6 +61,22 @@ Public Class AboutWindow
     Private Sub CloseWindowCommandExecuted(sender As Object, e As ExecutedRoutedEventArgs)
         DialogResult = True
     End Sub
+
+#End Region
+
+
+#Region " API "
+
+    ''' <summary>
+    ''' The version with the commit it was built from, "3.0.0 (85f75cc)", "+" after the hash when the build had local
+    ''' changes; the version alone when the build could not stamp it.
+    ''' </summary>
+    Public Shared Function GetVersionText() As String
+        Dim asm = Assembly.GetExecutingAssembly()
+        Dim stamped = asm.GetCustomAttribute(Of AssemblyInformationalVersionAttribute)()?.InformationalVersion
+
+        Return If(stamped, asm.GetName().Version.ToString(3))
+    End Function
 
 #End Region
 

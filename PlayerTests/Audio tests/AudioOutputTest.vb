@@ -101,14 +101,14 @@ Public Class AudioOutputTest
     ''' </summary>
     Private Shared Function CreateProvider(
         storage As TestAudioEnvironmentStorage, linkIdx As Integer, source As ISampleProvider,
-        Optional info As AudioPlaybackInfo = Nothing
-    ) As VolumeProvider
+        Optional info As AudioPlaybackInfo = Nothing, Optional heldReads As Integer = DeviceMixer.DefaultHeldReads
+    ) As TestLinkProvider
         info = If(info, New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed})
         Dim factory As New PanningCoefficientGeneratorFactory(storage.LastLogicalChannel, storage, source.WaveFormat.Channels)
         info.CoefficientGenerator = factory.Create(info)
         Dim lnk = storage.GetLinks(storage.LastLogicalChannel).ElementAt(linkIdx)
 
-        Return New VolumeProvider(source, info, lnk.Physical, lnk.Link)
+        Return New TestLinkProvider(source, info, lnk.Physical, lnk.Link, heldReads)
     End Function
 
 
@@ -117,19 +117,19 @@ Public Class AudioOutputTest
     ''' </summary>
     Private Shared Function CreateMixProvider(
         storage As TestAudioEnvironmentStorage, source As ISampleProvider, generator As ICoefficientGenerator
-    ) As VolumeProvider
+    ) As TestLinkProvider
         Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
         info.CoefficientGenerator = generator
         Dim lnk = storage.GetLinks(storage.LastLogicalChannel).ElementAt(0)
 
-        Return New VolumeProvider(source, info, lnk.Physical, lnk.Link)
+        Return New TestLinkProvider(source, info, lnk.Physical, lnk.Link)
     End Function
 
 
     ''' <summary>
     ''' One read of <see cref="ReadFrames"/> frames.
     ''' </summary>
-    Private Shared Function ReadOnce(provider As VolumeProvider) As Single()
+    Private Shared Function ReadOnce(provider As TestLinkProvider) As Single()
         Dim buf = New Single(ReadFrames * provider.WaveFormat.Channels - 1) {}
         Dim cnt = provider.Read(buf, 0, buf.Length)
 
@@ -140,7 +140,7 @@ Public Class AudioOutputTest
     ''' <summary>
     ''' Read the provider to its end.
     ''' </summary>
-    Private Shared Function ReadAll(provider As VolumeProvider) As List(Of Single)
+    Private Shared Function ReadAll(provider As TestLinkProvider) As List(Of Single)
         Dim res As New List(Of Single)()
         Dim chunk = ReadOnce(provider)
 
@@ -204,7 +204,7 @@ Public Class AudioOutputTest
     ''' </summary>
     Private Shared Function CreateStartedProvider(
         storage As TestAudioEnvironmentStorage, stream As TestInputStream
-    ) As VolumeProvider
+    ) As TestLinkProvider
         Dim provider = CreateProvider(storage, 0, stream.ToSampleProvider())
         ReadOnce(provider)
         ReadOnce(provider)
@@ -553,6 +553,30 @@ Public Class AudioOutputTest
 
 
     <TestMethod>
+    Public Sub VolumeProvider_PauseThreeHeldReads_FadedOutAfterThreeSilentReads()
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 10), heldReads:=3)
+        ReadOnce(provider)
+        ReadOnce(provider)
+
+        provider.Pause()
+        Assert.IsFalse(provider.IsFadedOut, "After Pause")
+
+        ReadOnce(provider)
+        Assert.IsFalse(provider.IsFadedOut, "After the fade")
+
+        ReadOnce(provider)
+        Assert.IsFalse(provider.IsFadedOut, "After one silent read")
+
+        ReadOnce(provider)
+        Assert.IsFalse(provider.IsFadedOut, "After two silent reads")
+
+        ReadOnce(provider)
+        Assert.IsTrue(provider.IsFadedOut, "After three silent reads")
+    End Sub
+
+
+    <TestMethod>
     Public Sub VolumeProvider_PausedReadIntoWaveBuffer_AllSilent()
         Dim storage As New TestAudioEnvironmentStorage("1")
         Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 10))
@@ -673,6 +697,36 @@ Public Class AudioOutputTest
         all.AddRange(second)
         all.AddRange(third)
         all.AddRange(fourth)
+        Assert.IsTrue(MaxStep(all.ToArray()) <= 0.001F, $"Largest step {MaxStep(all.ToArray())}")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub VolumeProvider_GlideThreeHeldReads_RampOverThreeReads()
+        UseConfig(30)
+        Dim storage As New TestAudioEnvironmentStorage("1")
+        Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
+        Dim provider = CreateProvider(storage, 0, CreateSource(ReadFrames * 12), info, heldReads:=3)
+        Dim first = ReadOnce(provider)
+
+        info.GlideMilliseconds = 100
+        info.Volume = 0.5F
+        info.CoefficientGenerator = New PanningCoefficientGeneratorFactory(storage.LastLogicalChannel, storage, 1).Create(info)
+        Dim second = ReadOnce(provider)
+        Dim third = ReadOnce(provider)
+        Dim fourth = ReadOnce(provider)
+        Dim fifth = ReadOnce(provider)
+
+        Assert.AreEqual(1 - 0.5 * 4410 / 13230, second.Last(), 0.01)
+        Assert.AreEqual(1 - 0.5 * 8820 / 13230, third.Last(), 0.01)
+        Assert.AreEqual(0.5, fourth.Last(), 0.01)
+        Assert.IsTrue(fifth.All(Function(s) Math.Abs(s - 0.5F) <= 0.0001F))
+
+        Dim all As New List(Of Single) From {first.Last()}
+        all.AddRange(second)
+        all.AddRange(third)
+        all.AddRange(fourth)
+        all.AddRange(fifth)
         Assert.IsTrue(MaxStep(all.ToArray()) <= 0.001F, $"Largest step {MaxStep(all.ToArray())}")
     End Sub
 
@@ -971,7 +1025,7 @@ Public Class AudioOutputTest
         Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
         info.CoefficientGenerator = New TestCoefficientGenerator(New ChannelModifier(10, {1.0F}))
         Dim lnk = storage.GetLinks(storage.LastLogicalChannel).ElementAt(0)
-        Dim provider As New VolumeProvider(source, info, lnk.Physical, lnk.Link)
+        Dim provider As New TestLinkProvider(source, info, lnk.Physical, lnk.Link)
         ReadOnce(provider)
 
         Dim all As New List(Of Single)()

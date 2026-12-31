@@ -5,12 +5,21 @@ Imports System.Windows
 Imports System.Windows.Controls
 Imports System.Windows.Controls.Primitives
 Imports System.Windows.Data
+Imports System.Windows.Interop
+Imports System.Windows.Media
+Imports System.Windows.Threading
 Imports WpfResources
 
 
 <TestClass>
 <TestCategory("Channel tables")>
 Public Class ChannelViewRulesTest
+
+    ''' <summary>
+    ''' WS_POPUP: a window that is never shown.
+    ''' </summary>
+    Private Const PopupWindowStyle As Integer = &H80000000
+
 
     <TestMethod>
     <DataRow(True, True, Nothing)>
@@ -167,6 +176,46 @@ Public Class ChannelViewRulesTest
 
 
     <TestMethod>
+    Public Sub ChannelLinkLanes_TakenOutOfTreeAndBack_Drawn()
+        RunOnSta(
+            Sub()
+                Dim rows As New ItemsControl() With {.ItemsSource = {"1", "2"}}
+                Dim laneColumns As New ColumnDefinitionList() From {
+                    New ColumnDefinition() With {.Width = GridLength.Auto, .Tag = ChannelViewRules.LinksTag}
+                }
+                Dim headerGrid As New CustomizableGrid() With {.ColumnDefList = laneColumns}
+                headerGrid.Children.Add(New Border() With {.Width = 40, .Height = 20})
+                Dim header As New Border() With {.Child = headerGrid}
+                Dim tables As New StackPanel()
+                tables.Children.Add(rows)
+                tables.Children.Add(header)
+                Dim lanes As New ChannelLinkLanes() With {.LogicalRows = rows, .Target = header}
+                Dim page As New Grid()
+                page.Children.Add(tables)
+                page.Children.Add(lanes)
+                Dim host As New ContentControl() With {.Content = page}
+                Dim parameters As New HwndSourceParameters("lanes") With {.Width = 200, .Height = 200, .WindowStyle = PopupWindowStyle}
+
+                Using source As New HwndSource(parameters)
+                    source.RootVisual = host
+                    PumpDispatcher()
+                    Assert.IsTrue(HasDrawing(lanes), "drawn when first loaded")
+
+                    host.Content = New TextBlock()
+                    PumpDispatcher()
+                    host.Content = page
+                    PumpDispatcher()
+
+                    Assert.IsTrue(HasDrawing(lanes), "drawn again when put back, as a tab brought back")
+                    source.RootVisual = Nothing
+                End Using
+
+                Dispatcher.CurrentDispatcher.InvokeShutdown()
+            End Sub)
+    End Sub
+
+
+    <TestMethod>
     Public Sub CustomizableGrid_HiddenTag_ColumnEmptyCellMeasured()
         RunOnSta(
             Sub()
@@ -219,6 +268,27 @@ Public Class ChannelViewRulesTest
     ''' </summary>
     Private Shared Sub AutomationToggle(button As ToggleButton)
         GetType(ToggleButton).GetMethod("OnToggle", BindingFlags.NonPublic Or BindingFlags.Instance).Invoke(button, Nothing)
+    End Sub
+
+
+    ''' <summary>
+    ''' Whether the element has drawn anything.
+    ''' </summary>
+    Private Shared Function HasDrawing(element As Visual) As Boolean
+        Dim drawing = VisualTreeHelper.GetDrawing(element)
+        Return drawing IsNot Nothing AndAlso drawing.Children.Count > 0
+    End Function
+
+
+    ''' <summary>
+    ''' Let the dispatcher run layout, Loaded and rendering.
+    ''' </summary>
+    Private Shared Sub PumpDispatcher()
+        For i = 1 To 3
+            Dispatcher.CurrentDispatcher.Invoke(
+                Sub()
+                End Sub, DispatcherPriority.ApplicationIdle)
+        Next
     End Sub
 
 

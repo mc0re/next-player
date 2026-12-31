@@ -14,6 +14,8 @@
       another one without the focus.
     - Block 3, S26 to S29: "Output levels 3.tpl" - four outputs (one with an output volume, one with an output delay
       and a link taking both channels of a stereo file): balance, stereo, 3D, sources outside the room; one "Next".
+      The front pair plays on the Wave Out default device, the back pair on Wave Out device 0: a meter reads the mix
+      of its device channel, so each output needs a device channel of its own to be judged alone.
     - Block 4, S30: "Output levels 4.tpl" - one output: a mono and a stereo file; one "Next".
     Blocks 3 and 4 need playlists of their own because the outputs belong to the playlist's environment.
     Use-OutputBlock (called by run-smoke.ps1 for an output scenario) plays the block's list once when it has not run
@@ -72,9 +74,11 @@ $script:StaticSections = @(
             @{ Key = 'H1'; Name = 'H at left output'; What = '3D (-1, 0, 0)'; P = 0.7071, 0.0070 }
             @{ Key = 'H2'; Name = 'H front right'; What = '3D (0.5, 1, 0)'; P = 0.2581, 0.6583 }
             @{ Key = 'H3'; Name = 'H centre'; What = '3D (0, 0, 0)'; P = 0.5, 0.5 }) }
+    # "Fixed to channels": factor 1 on every output, only the link counts (mono row: 1; stereo row at link balance -1 /
+    # 1: the file's left / right channel alone)
     @{ Id = 'S21'; Block = 2; Key = 'K'; Press = 'K'; End = $true; Shot = 'S21-fixed.png'; Items = @(
-            @{ Key = 'K1'; Name = 'K fixed mono'; What = 'fixed to channels, stored balance -1, a panning effect'; P = 0.5, 0.5 }
-            @{ Key = 'K2'; Name = 'K fixed stereo'; What = 'stereo, fixed to channels, stored balance 1'; P = 0.5, 0.25 }
+            @{ Key = 'K1'; Name = 'K fixed mono'; What = 'fixed to channels, stored balance -1, a panning effect'; P = 0.7071, 0.7071 }
+            @{ Key = 'K2'; Name = 'K fixed stereo'; What = 'stereo, fixed to channels, stored balance 1'; P = 0.7071, 0.3536 }
             @{ Key = 'K3'; Name = 'K stereo 3D left front'; What = 'stereo, 3D (-0.5, 0.5, 0)'; P = 0.7244, 0.1568; Rms = 0.3866, 0.0826 }
             @{ Key = 'K4'; Name = 'K stereo 3D front'; What = 'stereo, 3D (0, 1, 0)'; P = 0.5569, 0.4751; Rms = 0.3150, 0.2388 }) }
     @{ Id = 'S26'; Block = 3; Key = 'P'; Press = 'P'; Shot = 'S26-four-outputs.png'; Items = @(
@@ -362,7 +366,9 @@ function Invoke-StaticChain($d, [string]$Out, [string]$Press, [switch]$First) {
 
     for ($i = 0; $i -lt $items.Count; $i++) {
         $kind = if ($i -eq 0) { 'main' } else { 'parallel' }
-        $wait = if ($i -eq 0) { $script:PressWait } else { 5 }
+        # A parallel is due 3 s on the playlist clock, which follows the sound: on a loaded machine the sound of the
+        # item above takes longer than its length, so the wait is generous.
+        $wait = if ($i -eq 0) { $script:PressWait } else { 15 }
         $d.T[$items[$i].Key] = Wait-LogTime "Started $kind action '$([regex]::Escape($items[$i].Name))'\." $since $wait
         $since = $d.T[$items[$i].Key]
         if ($First -and $i -eq 0 -and -not (Test-Environment $d $since)) { return $false }
@@ -677,11 +683,21 @@ function Test-StaticSection($Sec, $Next) {
             Assert-True ($gap -ge 2.75 -and $gap -le $max) "log: Started parallel action '$($it.Name)' $(Format-Seconds $gap) s after '$($above.Name)' (3.0 plus the sound's delay: 2.75 to $(Format-Seconds $max)$(if ($max -gt 4) { ', the first start after the load' }))"
         }
 
+        # The first start after the load sounds late (the start delay in the backlog; 0.5 to 1.5 s since the output
+        # mixer): its windows follow its first level line, as if it had sounded 0.3 s after its start line
+        $shift = 0
+        $offset = if ($it.Key -eq $firstOfPass) { Get-Offset $t } else { $null }
+
+        if ($null -ne $offset -and $offset -gt 0.4) {
+            $shift = $offset - 0.3
+            $script:Info += "$($it.Name): first level line $(Format-Seconds $offset) s after the start line, its windows $(Format-Seconds $shift) s later"
+        }
+
         for ($ch = 1; $ch -le $it.P.Count; $ch++) {
             $peak = $it.P[$ch - 1]
             $rms = if ($it.Rms) { $it.Rms[$ch - 1] } elseif ($peak -gt 0) { [math]::Round($peak * $script:SineRms, 4) } else { $null }
             $late = if ($d.Delays) { $d.Delays[$ch - 1] } else { 0 }
-            Test-Level $t (0.75 + $late) (2 + $late) $ch $peak $rms "$($it.Name) ($($it.What))"
+            Test-Level $t (0.75 + $late + $shift) (2 + $late + $shift) $ch $peak $rms "$($it.Name) ($($it.What))"
         }
     }
 
@@ -1109,9 +1125,9 @@ function Add-OutputScenarios($Scenarios) {
             $d = $script:OL
             if (-not (Assert-Anchors @())) { return }
             Test-StaticSection (Get-StaticSection 'S21') $d.T.L1
-            # "K pan" sweeps from hard left to hard right while "K fixed mono" plays: every line stays in the centre
+            # "K pan" sweeps from hard left to hard right while "K fixed mono" plays: every line stays at factor 1 on both
             if ($d.T.K1) {
-                foreach ($ch in 1, 2) { Test-EveryNear $d.T.K1 0.75 2.25 $ch 0.5 'K fixed mono under the panning effect' }
+                foreach ($ch in 1, 2) { Test-EveryNear $d.T.K1 0.75 2.25 $ch 0.7071 'K fixed mono under the panning effect' }
             }
         }
     }

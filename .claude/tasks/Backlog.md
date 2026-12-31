@@ -59,6 +59,19 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   `keep-awake-during-playback.md`, Claus.
 - Output smoke test: is a loopback capture of the device wanted as well (proves what the device received, but
   depends on the device and its volume)? `output-smoke-test.md` (Open questions).
+- The environment drop-down of the settings window lists every environment name of every playlist opened since
+  2026-12-29 (`EnvironmentSelector.xaml` binds `AppConfiguration.EnvironmentSettingsList`, the per-computer settings,
+  which a load only extends: decision 2 of `audio-configuration-review.md`, "none removed"). Choosing a name the open
+  playlist lacks adds a default environment of that name (default device, default links) to the playlist
+  (`PlayerActionCollection.EnvironmentName` setter), which auto-save writes into the file: "НГ 2019.tpl" got "Headset"
+  and "Full room" for MC-ASPIRE that way (saved 2026-12-30 18:16; the example playlist's names). Options: (a) leave it;
+  (b) the drop-down lists only the open playlist's environments (any computer) and the current one, the local
+  settings of the others kept in `user.config` (recommended; data in `AppConfiguration`, binding Wendy's); (c) a load
+  replaces the local list again (the per-environment settings of the others are lost, as before 2026-12-29). The
+  junk environments of "НГ 2019.tpl" can be deleted in "Manage..." (not touched). Claus, 2026-12-30.
+- The current environment is not kept across a restart: `AppConfiguration.SaveSettings` does not write
+  `My.Settings.EnvironmentName` (`AppConfiguration.vb:1061-1078`), so every start opens "Default" (the app.config
+  default). On purpose or not? Reading, Claus, 2026-12-30.
 
 
 ## Playback and triggers
@@ -67,16 +80,8 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   deleted): nothing recomposes its volume chain, as `PlayerActionFile.Effects`'s setter now does for the panning
   chain (`PlayerActionFile.vb`, `Effects` setter and `SetEffectiveVolume`, which takes a value from an effect outside
   the list as it is). Reading while fixing the panning case, Claus.
-- `BackgroundWorkerPool` keeps its duplicate list in a `ConcurrentBag` and removes with `TryTake(workItem)`, which
-  takes any item (and overwrites the variable): a finished waveform request may stay "queued" for good and never be
-  asked again, while another one is forgotten. `Common/NET Utility/BackgroundWorkerPool.vb` (`Worker`). Reading,
-  Claus.
 - A `System.Timers.Timer` swallows every exception of its `Elapsed` handler without a trace: the PowerPoint refresh
   (`PlayerActionPowerPoint.RefreshTimerElapsed`, COM calls, no Try) can fail unnoticed. Reading, Claus.
-- With ASIO outputs an exception in the sample chain after `VolumeProvider.Read`'s own try block (for example its
-  "Read samples must be a multiple of channels") reaches NAudio's `AsioOut` buffer callback on the driver's thread;
-  whether NAudio catches it there (WaveOut, WASAPI and DirectSound do, and stop with `PlaybackStopped`) is not
-  verified: it may end the process. `AudioChannelLibrary/Sample providers/VolumeProvider.vb:279-282`. Reading, Claus.
 - Every start opens its output devices first, and the first start of the process opens them slowly: sound and play
   position both begin late by the open. `NAudioPlayer.OpenUnsafe` creates a new device player per link and `Init`s
   them one after the other on the player thread (`NextPlayer/Audio/NAudioPlayer.vb:674`, `waveOutOpen` for Wave
@@ -93,7 +98,17 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   end until the device has played out its buffers, and the dependant is 3 s from its start. No start ramp exists in
   the player (the tones have 10 ms fades). Proposed fix: open and close one output per device in the background
   when a playlist or environment is applied (removes the cold first open), optionally hold one silent output per
-  device open, and let the tick and the UI not wait for an open. Reading and runs, Claus.
+  device open, and let the tick and the UI not wait for an open. Reading and runs, Claus. Since the output mixer the
+  smoke runs see the first sound after a load 0.5 to 1.5 s after the start line (`offset tF1`/`tP1` in
+  `output-mixer\round12` to `round19`; 0.18 to 0.45 s in the distance-panning baselines with the warm-up); with
+  `Output levels 3.tpl`'s two Wave Out devices the warm-up at the load logged "1 output device(s)". Runs, Vibeke.
+  Both devices are warm: the line counts only the devices not opened before in the process (`OutputWarmUp.Run`,
+  `mWarmDevices`, `NextPlayer/Audio/OutputWarmUp.vb:271`), and the start-up environment's "Default device" had
+  opened the other one (keys `WaveOut -1` / `WaveOut 0`). Since stage 2 the late first sound comes from the show
+  start: unless "Keep shared devices open between shows" is on, it opens every device of the environment and the
+  first sound waits for all of them up to `OutputDeviceHosts.ShowStartWait` (1500 ms default,
+  `AudioChannelLibrary/Output hosts/OutputDeviceHosts.vb:340` to `373`); the 1.53 to 1.6 s offsets are that cap
+  reached on a loaded machine. Reading, Claus.
 - The smoke start waits only 10 s for the tool bar after the "Loaded playlist" log line: on a slow first start of a
   fresh copy (S1 took 78.7 s, S2 42.5 s in that run) S1 failed with "Timed out after 10 s waiting for the tool
   bar", alone and in the next whole run it passed in 28 s. `.claude/tests/ui/smoke-lib.ps1:392`. Run
@@ -122,7 +137,9 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   the same build passed under `ui-thread-faults`). `.claude/tests/ui/run-smoke.ps1:109`. Run 2026-12-25, Wendy.
 - The log has `UnhandledAppDomainException NAudio.MmException: InvalidParameter calling acmStreamClose at
   NAudio.Wave.Compression.AcmStream.Finalize()` (2026-12-23 15:22:46): an MP3 reader or ACM stream is left to the
-  finalizer instead of being disposed. Log, Vibeke.
+  finalizer instead of being disposed. Log, Vibeke. Still there on 2026-12-30 03:31:13, 3 s after a playlist load
+  (`C:\Temp\NextPlayer_024.log`): a reader of the load's background work (duration, format probe, waveform), not of
+  playback. Log, Claus.
 - `PlayerActionFile.Stop(True)` without a player takes the stop branch and resets the play position
   (`If intendedResume And mPlayer IsNot Nothing ... Else`). `PlayerActionFile.vb:740-745`. Reading, Rene.
 - `PlayerActionCollection.sIsUpdateEventEnabled` is Shared: while a playlist loads, the change events of the
@@ -143,9 +160,10 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
 - When the track whose parallels are on offer is deleted and "Next" becomes an effect row (now attached to the track
   above), only the global parallels are offered until the next main start: the offer reads the parallels of "Next",
   and an effect row owns none. `AudioPlaybackLibrary.OfferParallels`. Reading, Claus.
-- The two outputs of one source may take a volume step one buffer apart: each physical channel's `VolumeProvider`
-  takes its coefficients at its own `Read` (`AudioChannelLibrary/Sample providers/VolumeProvider.vb:296-301`), so an
-  effect tick between the left and the right read reaches one side a buffer later. Seen once in four runs of smoke
+- The two outputs of one source may take a volume step one buffer apart: each link's `LinkWriter` takes its
+  coefficients under its own lock at its own `Write` (`AudioChannelLibrary/Sample providers/LinkWriter.vb`, since the
+  output mixer one read for all links, but the writers still latch one after the other, and the change thread updates
+  them one after the other), so an effect tick between them reaches one side a buffer later. Seen once in four runs of smoke
   S12 (rising volume ramp on a centred main): `tB + 7.78 L 0.4344/0.2922 R 0.4062/0.2870`, next line equal peaks
   0.4906, RMS 0.3275 and 0.3128 (`C:\Temp\next-player\output-smoke\round2\full\levels.txt`). One effect step
   (about 0.6 dB) on one side for part of a second: probably inaudible; whether the panning effect shows the same is
@@ -184,8 +202,7 @@ three entries below are design notes that stay, by design, not changed:
   input ends after the fade; no caller does it, `PlayerActionFile` disposes after `Stop`); a seek of a hosted file
   jumps without a fade, as on the old path (`DeviceInput.ApplySeek`);
   `IsDeviceInUse` is set only on the outputs of the environment current when the host opens or closes
-  (`OutputDeviceHosts.SetDeviceInUse`); the audio path still allocates in `VolumeProvider` / `DelayedBuffer`
-  (stage 3).
+  (`OutputDeviceHosts.SetDeviceInUse`).
 - Stereo to one output at centre sums to 1.414 (constant-power panning of both channels into one speaker). By
   design, not changed; pinned by the panning tests. `SoundPositionUtility.vb`. Rene.
 - The 2D panning law loses level away from the centre: a mono file on one output gets 1.0 at balance 0 and 0.5
@@ -210,8 +227,6 @@ three entries below are design notes that stay, by design, not changed:
 - Whether an edit of the room in the position editor (stereo width, distance fall-off, walls) reaches a file that is
   playing at once depends on the environment raising `PropertyChanged` for it (`NAudioPlayer.AudioConfigChangedHandler`
   rebuilds the factory); not checked. At the latest the file's next start or position change uses it. Reading, Claus.
-- `VolumeProvider.HeadSize` (0.215 m) is declared and used nowhere. `AudioChannelLibrary/Sample providers/
-  VolumeProvider.vb:24`. Reading, Claus.
 - Resume during a cross-fade stalled once: after `Playback resumed: 4 action(s).` (12:26:31.384) the right output
   read a few samples (peak 0.1425 in the line at + 0.04 s), then neither output read anything for 1.06 s, then both
   went on from about where they stood (left 0.3875 before the pause, 0.365 at + 1.36 s). The "Resume playback"
@@ -239,13 +254,6 @@ three entries below are design notes that stay, by design, not changed:
   rest stays paused, and "Resume" does not resume it again (`PlayStopParallelCommandExecuted`; pinned by
   `PlayParallel_PausedParallel_StartsAgainPauseKept`). By design, not changed (user, 2026-12-27: restarting is
   fine). Wendy.
-- The audio thread allocates per sample while it mixes: `DelayedBuffer.Read` with a delay enumerates
-  `mBufferList.Skip(1)` (an enumerator per read, `AudioChannelLibrary/Sample providers/DelayedBuffer.vb:74`), and a
-  blend builds a new `ChannelModifierCollection` per frame (`VolumeProvider.ProcessAndWriteSamples`, through
-  `Transition`: a collection, a modifier and a coefficient array per frame). With the automatic 3D delays every
-  panning effect outside the audience area moves delays, and a moving delay reads two frames (once per output: a
-  multi-channel file in 3D is one modifier per output since its channels share the delays). No dropout seen (nothing
-  measured); a loop over the buffers and a reused transition would remove it. Reading, Claus.
 - An environment saved without outputs loads with the default outputs again: the file cannot tell it from a new
   environment (no marker, by the "no other format change" rule). `AudioEnvironmentStorage.vb` `AfterLoad`. Reading,
   Claus, 2026-12-29.
@@ -497,13 +505,8 @@ built.
   nothing (`NextPlayer/Skins/Buttons.xaml`, `ParallelPlayFileButtonStyle`). Reading, Wendy.
 - "Black and white", "next" row: the graph line of a panning effect row is white on white. Render
   `C:\Temp\next-player\paused-button\round1\after\bw-rows-PanningEffect-reference-on.png`, Wendy.
-- The manual is to be reworked as a whole later (user, 2026-12-25); until then it is not kept in step. Known gaps:
-  4.5 / 4.6 name the operations Multiply, Shift, Chain shift and show their pictures (now Apply to original / Apply
-  on top with the layer images), the quoted hint sentences in 4.6 (now a warning mark beside "Effect settings" whose
-  text says "not affected"), 4.4 has no "(Default)" on the panning bullet,
-  3.3 does not describe the add bar's groups and places, 6.3.2 "Audio libraries" describes the removed Media Player
-  mode and its switch (NAudio is the only player), 6.3.8 quotes the playlist setting "Update slides" with an "update
-  interval" (now the check box "Refresh the shown slide" with its "Interval" in minutes on the same row).
+- "Manage environments" opens at 438 x 250 px (96 DPI): the column "Environment" and the environment names are cut
+  to three letters, the computer columns need a horizontal scroll. Seen on the copy player 2026-12-31, Donald.
 - The settings dialog's tabs scroll (`ScrollViewerAutoStyle`), but their number fields take the mouse wheel whenever
   the pointer is over them (`MouseWheelActiveTrigger` `MouseOver` in `IntegerUpDownStyle` / `SingleUpDownStyle`,
   `NextPlayer/Skins/NumericUpDown.xaml:163`, `:173`): scrolling a tab past a field may change its value. The position
@@ -525,17 +528,19 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   MediaPlayPause pauses or resumes, MediaStop resets the playlist, "Resume" continues the parallels too, and the reset
   ends the slide show. Claus.
 - 4.7 Slide and 6.3.8 PowerPoint definition (video format, "Browse by individual", kiosk time-out, the three
-  buttons): PowerPoint was not run; the pictures of the slide row and the slide preview are the old ones.
+  buttons): PowerPoint was not run; the picture of the slide preview (4.7) is the old one.
 - 6.1: report templates "under Resources/Templates", edited with "Visual Studio 2013 Community Edition".
 - 6.3.4: what the drop-down at the bottom of the position editor ("Speakers only") shows per logical channel.
 - 6.3.6: the microphone set-up path "Control Panel, Sound, Recording" on current Windows.
-- Pictures kept without a check of the expanded state: the environment drop-down (6.3.1, could not be opened by UI
-  Automation), the print and export windows (6.1, 6.2: same layout, other numbers in the example).
-- The window overview in section 2 (pic006) shows the message list's "Loading ..." line with the path of the
-  playlist copy the picture was taken from (`C:\Temp\next-player\manual-panning\...`), not an installation path.
+- Pictures kept from before 3.0.0 (2026-12-31): the environment drop-down (6.3.1: UI Automation expands it and lists
+  its items, but its pop-up is no visible window to print; the list now has "Headset" before "Full room"), the print
+  and export windows (6.1, 6.2: same layout, other numbers in the example, the old system window frame), the slide
+  preview (4.7), the panning diagram (6.3.3.4). Not shown at all: "Manage environments" (see UI), the "Clipped:"
+  warning of section 5.1 (no honest way to make a channel clip in a run). Donald.
+- `NextPlayer/Resources/About.rtf` has no 3.0.0 entry in its change history (the last is 2.1.2), its feature list says
+  "Play effects (automatically change the volume)", and its last bullet "Adjust player colours" is shown outside the
+  list (About window of the 3.0.0 build). The file is edited in Word; text proposal in Donald's report of 2026-12-31.
   Donald.
-- The pictures pic006, pic109 and pic111 show the old system window frame (the windows have the skin's own frame
-  since `window-frame-and-startup.md`). Donald.
 
 
 ## Tests and code hygiene
@@ -555,6 +560,11 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   (post-build event, `GeometryVisualizers/GeometryVisualizers.vbproj:258-262`): a build of another branch or
   worktree replaces the user's installed visualizer, and the folder name is fixed to Visual Studio 2019 (the machine
   has Visual Studio 18). Build of a master worktree 2026-12-23, Steve.
+- The installer checks for an older framework than the player needs: launch condition ".NET Framework" with
+  `.NETFramework,Version=v4.5` and the bootstrapper prerequisite ".NET Framework 4.6"
+  (`SetupNextPlayer/SetupNextPlayer.vdproj:849`, `:909`), while the player targets v4.8: on a computer with 4.5 to
+  4.7.2 the installation succeeds and the player cannot start until 4.8 is installed. Read for the README's
+  requirements 2026-12-31, Donald; Steve.
 - `DrawingLibrary` is the one project with a `PackageReference` (HelixToolkit.Wpf); the others use
   `packages.config`. A fresh clone builds only after `msbuild -restore` or `nuget restore`; MSBuild alone fails with
   "Type 'HelixViewport3D' is not defined". Build of a master worktree 2026-12-23, Steve.
@@ -646,9 +656,32 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   name, only the `.bak`. `NextPlayer/Windows/PlayerWindow.xaml.vb` (`SavePlaylist`). Reading, Claus.
 - The printed voice command list (`Reports/Templates/Action list for voice.rdlc:1831`) appends the range only for
   parallel and item numbers: "Load a recent playlist by its number" shows no "1-N". Reading, Claus.
-- `TestAudioEnvironmentStorage` / `ParseLinkMapping` parse volumes, delays and pannings with the current culture: on a
-  comma culture "0.8" reads as 8. `PlayerTests/AudioLib helpers/TestAudioEnvironmentStorage.vb:82`,
-  `TestUtilities.vb:40`. Reading, Claus.
 - Flaky test: `Matches_ButtonFocused_True` failed once in a full run and passed three times alone; it depends on the
   keyboard focus, which another test run or the user at the machine can take. Probably the unidentified single
   failure of 2026-12-28. `PlayerTests/Common tests/OutsideTextKeyGestureTest.vb:43`. Full run of the merged tree.
+- `player.ps1`'s `Get-PlayerWindows` (`status`, `tree`, `invoke`, `shot -Window`) finds the player by UI
+  Automation's walk of the whole desktop (`RootElement.FindAll(Children, ProcessId)`, `.claude/scripts/player.ps1:196`),
+  which is as slow as the slowest program on the machine: 2026-12-30 it took 15 to 112 s or timed out (0x80131505)
+  with or without a player, while every window alone answered in under 0.9 s; presses of the smoke runner came up to
+  94 s late (S7, S23 to S25 lost). The machine was loaded by other sessions (an orphaned Git Bash `find / -name
+  mp4edit*` at one full core since 15:36, processor queue 300 to 490). `smoke-lib.ps1` now finds the windows by
+  `EnumWindows` on the process id plus `AutomationElement.FromHandle` (S7 then passed in 70 s); `player.ps1` should do
+  the same. Run (`output-mixer\round15`, `round16`), Vibeke; for Steve.
+- S26 waits only 5 s after the start line for "Started parallel action 'P balance -1'"
+  (`.claude/tests/ui/output/output-levels.ps1:134`, `Wait-LogTime`), but that trigger is 3 s on the playlist clock,
+  which follows the main's reader: it comes after the show-start wait (up to 1.5 s) plus 3 s of read sound. Round16
+  needed 4.75 s; in round17 and round18 (2026-12-30 17:16:58, 17:19:43) the main was still being read 7 s after its
+  start (level lines with sound up to the close) when the abort closed the player (`Stop-SmokePlayer` in the
+  `finally` of `Start-OutputBlock`, which is the "Keep-awake request released"): the trigger was not lost, the player
+  was closed before its time. Wait from the end of the main's sound, or longer. Reading of the runs, Claus; for
+  Vibeke and Steve.
+- On a starved machine the sound is stretched, and the playlist clock, its triggers and the effects with it: they
+  follow the play position of the main / target producer, which is its reader's position
+  (`AudioPlaybackLibrary.AdjustPlaybackTime`, `PlayerActionAutomation.UpdatePlayPosition`, both as before the mixer),
+  never the tick count or the wall clock. When the device thread is starved the reads come slower than real time
+  and what is heard has gaps: the 2.5 s tone of "P balance 0" gave level lines over 2.5 s in round16 but over 4 to
+  6 s in round17 / round18; round19's 10 s cross-fade (S22) and S25's fall ran at 50 to 75 %. A level line at full
+  RMS every 0.26 s does not prove gapless sound: a line averages whatever was read in its window. By design (the
+  clock follows what is played); `LateTickPlaybackTest` pins that late ticks lose no trigger and that effects follow
+  the target. The device threads are raised to MMCSS "Pro Audio" (2026-12-30) and the Wave Out buffer is a setting,
+  200 ms in 2 buffers by default (2026-12-31, `output-mixer.md`); WASAPI stays the sturdier choice for shows. Claus.

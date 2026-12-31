@@ -48,19 +48,21 @@ Public Class DeviceMixerTest
     End Function
 
 
-    Private Shared Function NewInput() As DeviceInput
-        Return New DeviceInput(WaveFormat.CreateIeeeFloatWaveFormat(44100, 2), "Test")
+    ''' <summary>
+    ''' An input of a mono source with the given samples.
+    ''' </summary>
+    Private Shared Function NewInput(samples As String) As DeviceInput
+        Return New DeviceInput(WaveFormat.CreateIeeeFloatWaveFormat(44100, 2), "Test", New TestInputStream(1, samples))
     End Function
 
 
     Private Function AddLink(
-        input As DeviceInput, samples As String, outputIdx As Integer, gain As Single, Optional delayMs As Single = 0
-    ) As VolumeProvider
+        input As DeviceInput, outputIdx As Integer, gain As Single, Optional delayMs As Single = 0
+    ) As LinkWriter
         Dim info As New AudioPlaybackInfo With {.Volume = 1, .PanningModel = PanningModels.Fixed}
         info.CoefficientGenerator = New TestCoefficientGenerator(New ChannelModifier(delayMs, {gain}))
 
-        Return input.AddLink(
-            New TestInputStream(1, samples), info, mStorage.Physical(outputIdx), mStorage.Links(outputIdx))
+        Return input.AddLink(info, mStorage.Physical(outputIdx), mStorage.Links(outputIdx))
     End Function
 
 
@@ -91,10 +93,10 @@ Public Class DeviceMixerTest
     <TestMethod>
     Public Sub DeviceMixer_TwoInputs_SumsSampleExact()
         Dim mixer = CreateMixer()
-        Dim inputA = NewInput()
-        AddLink(inputA, "0.25 x 10000", 0, 1)
-        Dim inputB = NewInput()
-        AddLink(inputB, "0.5 x 10000", 0, 0.5F)
+        Dim inputA = NewInput("0.25 x 10000")
+        AddLink(inputA, 0, 1)
+        Dim inputB = NewInput("0.5 x 10000")
+        AddLink(inputB, 0, 0.5F)
         Start(mixer, inputA)
         Start(mixer, inputB)
 
@@ -110,9 +112,9 @@ Public Class DeviceMixerTest
     <TestMethod>
     Public Sub DeviceMixer_TwoLinks_RoutedToTheirChannels()
         Dim mixer = CreateMixer()
-        Dim input = NewInput()
-        AddLink(input, "0.5 x 10000", 0, 0.5F)
-        AddLink(input, "0.5 x 10000", 1, 1)
+        Dim input = NewInput("0.5 x 10000")
+        AddLink(input, 0, 0.5F)
+        AddLink(input, 1, 1)
         Start(mixer, input)
 
         Dim buffer = ReadMix(mixer, 4410)
@@ -133,9 +135,9 @@ Public Class DeviceMixerTest
     <DataRow(4410)>
     Public Sub DeviceMixer_TwoChannelsOfOneInput_StartInTheSameFrame(readFrames As Integer)
         Dim mixer = CreateMixer()
-        Dim input = NewInput()
-        AddLink(input, "0 x 1000; 0.5 x 20000", 0, 1)
-        AddLink(input, "0 x 1000; 0.5 x 20000", 1, 1)
+        Dim input = NewInput("0 x 1000; 0.5 x 20000")
+        AddLink(input, 0, 1)
+        AddLink(input, 1, 1)
         Start(mixer, input)
 
         Dim left As New List(Of Single)()
@@ -162,9 +164,9 @@ Public Class DeviceMixerTest
 
         Assert.IsTrue(silence.All(Function(v) v = 0F))
 
-        Dim input = NewInput()
-        AddLink(input, "0.5 x 10000", 0, 1)
-        AddLink(input, "0.5 x 10000", 1, 1)
+        Dim input = NewInput("0.5 x 10000")
+        AddLink(input, 0, 1)
+        AddLink(input, 1, 1)
         Start(mixer, input)
 
         Dim buffer = ReadMix(mixer, 512)
@@ -177,9 +179,9 @@ Public Class DeviceMixerTest
     <TestMethod>
     Public Sub DeviceMixer_ChannelDelays_ExactToTheFrame()
         Dim mixer = CreateMixer()
-        Dim input = NewInput()
-        AddLink(input, "0 x 100; 1; 0 x 20000", 0, 1, 0)
-        AddLink(input, "0 x 100; 1; 0 x 20000", 1, 1, 10)
+        Dim input = NewInput("0 x 100; 1; 0 x 20000")
+        AddLink(input, 0, 1, 0)
+        AddLink(input, 1, 1, 10)
         Start(mixer, input)
 
         Dim buffer = ReadMix(mixer, 4410)
@@ -202,8 +204,8 @@ Public Class DeviceMixerTest
         Dim ended As New AutoResetEvent(False)
         AddHandler mixer.InputEnded, Sub(sender, endedInput) ended.Set()
 
-        Dim input = NewInput()
-        AddLink(input, "0.5 x 400000", 0, 1)
+        Dim input = NewInput("0.5 x 400000")
+        AddLink(input, 0, 1)
         Start(mixer, input)
         ReadMix(mixer, 4410)
 
@@ -241,10 +243,10 @@ Public Class DeviceMixerTest
     Public Sub DeviceMixer_Overs_CountedAndClamped(value As Single, expected As Single)
         Dim mixer = CreateMixer()
         Dim text = $"{value.ToString(CultureInfo.InvariantCulture)} x 10000"
-        Dim inputA = NewInput()
-        AddLink(inputA, text, 0, 1)
-        Dim inputB = NewInput()
-        AddLink(inputB, text, 0, 1)
+        Dim inputA = NewInput(text)
+        AddLink(inputA, 0, 1)
+        Dim inputB = NewInput(text)
+        AddLink(inputB, 0, 1)
         Start(mixer, inputA)
         Start(mixer, inputB)
 
@@ -262,8 +264,8 @@ Public Class DeviceMixerTest
     <TestMethod>
     Public Sub DeviceMixer_NaN_WritesZero()
         Dim mixer = CreateMixer()
-        Dim input = NewInput()
-        AddLink(input, "0.5 x 10000", 0, Single.NaN)
+        Dim input = NewInput("0.5 x 10000")
+        AddLink(input, 0, Single.NaN)
         Start(mixer, input)
 
         Dim buffer = ReadMix(mixer, 100)
@@ -276,10 +278,10 @@ Public Class DeviceMixerTest
     <TestMethod>
     Public Sub DeviceMixer_Meters_PerDeviceChannel()
         Dim mixer = CreateMixer()
-        Dim inputA = NewInput()
-        AddLink(inputA, "0.25 x 10000", 0, 1)
-        Dim inputB = NewInput()
-        AddLink(inputB, "0.5 x 10000", 1, 1)
+        Dim inputA = NewInput("0.25 x 10000")
+        AddLink(inputA, 0, 1)
+        Dim inputB = NewInput("0.5 x 10000")
+        AddLink(inputB, 1, 1)
         Start(mixer, inputA)
         Start(mixer, inputB)
 
@@ -307,8 +309,8 @@ Public Class DeviceMixerTest
             Assert.AreEqual(0F, BitConverter.ToSingle(bytes, idx * 4), $"Float {idx}")
         Next
 
-        Dim input = NewInput()
-        AddLink(input, "0.5 x 10000", 0, 1)
+        Dim input = NewInput("0.5 x 10000")
+        AddLink(input, 0, 1)
         Start(mixer, input)
         FillBytes(bytes)
 
@@ -323,8 +325,8 @@ Public Class DeviceMixerTest
     <TestMethod>
     Public Sub DeviceMixer_SeekWhilePlaying_AppliedAtNextRead()
         Dim mixer = CreateMixer()
-        Dim input = NewInput()
-        AddLink(input, "0.1 x 44100; 0.9 x 44100", 0, 1)
+        Dim input = NewInput("0.1 x 44100; 0.9 x 44100")
+        AddLink(input, 0, 1)
         Start(mixer, input)
 
         Assert.AreEqual(0.1F, ReadMix(mixer, 100)(0))
@@ -340,8 +342,8 @@ Public Class DeviceMixerTest
     <TestMethod>
     Public Sub DeviceMixer_Paused_SilentAndResumes()
         Dim mixer = CreateMixer()
-        Dim input = NewInput()
-        AddLink(input, "0.5 x 400000", 0, 1)
+        Dim input = NewInput("0.5 x 400000")
+        AddLink(input, 0, 1)
         Start(mixer, input)
         ReadMix(mixer, 4410)
 

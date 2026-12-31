@@ -244,7 +244,7 @@ $Scenarios.S3 = @{ Title = 'About dialog'; Body = {
         Start-Sleep -Milliseconds 500
         $texts = @(Get-Texts -Window 'About NexT Player' | ForEach-Object { $_.Name })
         Assert-True ($texts -contains 'NexT Player') 'application name shown'
-        $version = @($texts | Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' })
+        $version = @($texts | Where-Object { $_ -match '^\d+\.\d+\.\d+( \([0-9a-f]{7,}\+?\))?$' })
         Assert-True ($version.Count -eq 1) "version shown ($($version -join ','))"
         $doc = Find-One -Id 'AboutText' -Window 'About NexT Player'
         $about = $doc.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(2000)

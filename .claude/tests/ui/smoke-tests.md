@@ -231,9 +231,9 @@ The effects hold their last value. Comment rows head each section; the only numb
   median per channel; fewer than 2 lines is NOT VALID (the level log was starved: report the line times).
 - Tolerance: |median - expected| <= 0.01 + 0.03 x expected (0.5: 0.025, 0.25: 0.0175, 0.125: 0.0138). Expected 0
   means at most 0.01.
-- RMS is judged only where one source plays (marked "rms"). With two sources on the machine the peak of an output is
-  the larger one, but the RMS is that of all their samples together, the silent samples of a source panned away
-  included: no level of the mix.
+- A meter reads the mix of its device channel (one mixer per device since the output mixer): two sources on one
+  output, or two outputs on one device channel, give the peak and RMS of their sum. S11 judges such a mix; the
+  output scenarios otherwise play one source at a time and give each output a device channel of its own.
 - A ramp from one plateau value to another passes with at least 2 lines in Ta <= t <= Tb + 0.5 whose peak is more
   than the tolerance away from both plateau values, in order (falling: each at most the one before plus the
   tolerance; rising the other way). A jump gives one such line at most.
@@ -242,6 +242,10 @@ The effects hold their last value. Comment rows head each section; the only numb
 - End of a section: within 1.5 s after the anchor plus the file length a line with every peak 0.0000, then no line
   until the next anchor. Wait for that line before the next "Next": "Next" keeps parallels playing.
 - Report the offset of the first non-zero line after each main anchor; it tells whether 0.5 s allowance is enough.
+- S17 to S30: the first item of a pass sounds late (the start delay in the backlog; 0.5 to 1.5 s after its start
+  line since the output mixer, 0.2 to 0.45 s before). When its first level line comes more than 0.4 s after the
+  anchor, its windows move by (offset - 0.3) s, as if it had sounded 0.3 s after the anchor (an info line says so);
+  the levels, not the start delay, are judged there.
 
 ### S9 Silence before the start
 
@@ -548,8 +552,12 @@ takes both (the crests of 441 and 882 Hz fall on the same samples), RMS = the ro
 RMS values. Rules found there (3D: distance-based panning, `.claude/tasks/distance-based-panning.md`, harness
 `.claude\skills\ui-smoke\expected-gains\`, `gains-12.txt`, section "Smoke expectations"):
 
-- "Fixed to channels" sets the panning to 0 and the model to "Fixed": the gains are those of balance 0 (0.7071 per
-  output with two outputs); the stored balance, the coordinates and a panning effect are ignored.
+- "Fixed to channels" (the model "Fixed", user's decision of 2026-12-29, `multichannel-panning-review.md`): factor 1
+  on every output, so only the link counts (its ticks, balance and volume); the stored balance, the coordinates, the
+  output's X and a panning effect are ignored. The mono tone (mono row, one tick: 1) gives 0.7071 on each of the two
+  outputs; the stereo file's stereo row (two ticks) at link balance -1 gives the left channel alone (sqrt(1 - 0) /
+  sqrt(1 + 0) = 1, the right channel 0), at 1 the right channel alone: 0.7071 left, 0.3536 right. Up to output mixer
+  stage 2 balance 0 applied (0.7071 x 0.7071 = 0.5).
 - A stereo file in 3D: its channels are sources of their own, the environment's stereo width apart along X (default
   0.5 m; the playlists store none), each at 0.7071 (constant power), each with the gains of its own point. The
   link's mapping panning does not apply in 3D, so with the links of part 2 both outputs take both tones: left front
@@ -582,14 +590,14 @@ RMS values. Rules found there (3D: distance-based panning, `.claude/tasks/distan
 
    | Item | Left | Right |
    |---|---|---|
-   | K fixed mono (fixed to channels; stored balance -1, X -1) | 0.5000/0.3536 | 0.5000/0.3536 |
-   | K fixed stereo (fixed to channels; stored balance 1) | 0.5000/0.3536 | 0.2500/0.1768 |
+   | K fixed mono (fixed to channels; stored balance -1, X -1) | 0.7071/0.5000 | 0.7071/0.5000 |
+   | K fixed stereo (fixed to channels; stored balance 1) | 0.7071/0.5000 | 0.3536/0.2500 |
    | K stereo 3D left front (-0.5, 0.5, 0) | 0.7244/0.3866 | 0.1568/0.0826 |
    | K stereo 3D front (0, 1, 0) | 0.5569/0.3150 | 0.4751/0.2388 |
 
-   and every line of K fixed mono from 0.75 to 2.25 s is 0.5 +- 0.025 on both outputs (the panning effect would
-   take one of them to 0). End of K: the last line before tL1 is silent, 2.25 to 4 s after tK4. Evidence
-   `S21-fixed.png`.
+   and every line of K fixed mono from 0.75 to 2.25 s is 0.7071 +- 0.031 on both outputs (the panning effect would
+   take one of them to 0, balance 0 gains to 0.5). End of K: the last line before tL1 is silent, 2.25 to 4 s after
+   tK4. Evidence `S21-fixed.png`. The 3D rows keep 1/sqrt(2) per file channel: the links tick both channels.
 
 ### S22 Cross-fade started before the end (L)
 
@@ -670,15 +678,21 @@ left output 0.5 to 0.125.
 
 ### The four outputs (S26 to S29)
 
-`Output levels 3.tpl`, environment `Default`, every output a Wave Out interface of the default device (two outputs
-on each device channel, as in the example's "Full room"; each output is a stream of its own):
+`Output levels 3.tpl`, environment `Default`, every output a Wave Out interface: the front pair on the default device
+(-1), the back pair on device 0 (on a machine with one audio device the same speakers). Since the output mixer
+(stage 2) a level meter reads the mix of its device channel, not one output: with all four on the two channels of
+one device (the layout up to 2026-12-30, as in the example's "Full room") the front left and back left showed one
+sum (0.5 + 0.25 = 0.75) and the back right's 500 ms delay turned the 441 Hz tone (220.5 periods) against the front
+right's, cancelling it to 0 while both played. Two devices give each output a device channel and a meter of its own,
+so the scenarios still tell a wrong output volume, delay, link or 3D share apart by output. Each device is a stream
+of its own: the two pairs start up to a buffer apart.
 
-| Output | Position | Device channel | Output volume | Output delay | Link: stereo file | Link: mono file |
+| Output | Position | Device, channel | Output volume | Output delay | Link: stereo file | Link: mono file |
 |---|---|---|---|---|---|---|
-| 1 Front left | (-1, 1, 0) | 1 | 1 | 0 | panning -1 (left channel) | panning -1 |
-| 2 Front right | (1, 1, 0) | 2 | 1 | 0 | panning 1 (right channel) | panning 1 |
-| 3 Back left | (-1, -1, 0) | 1 | 0.5 | 0 | panning -1 | panning -1 |
-| 4 Back right | (1, -1, 0) | 2 | 1 | 500 ms | panning 0 (both channels, 0.7071 each) | panning 1 |
+| 1 Front left | (-1, 1, 0) | -1, 1 | 1 | 0 | panning -1 (left channel) | panning -1 |
+| 2 Front right | (1, 1, 0) | -1, 2 | 1 | 0 | panning 1 (right channel) | panning 1 |
+| 3 Back left | (-1, -1, 0) | 0, 1 | 0.5 | 0 | panning -1 | panning -1 |
+| 4 Back right | (1, -1, 0) | 0, 2 | 1 | 500 ms | panning 0 (both channels, 0.7071 each) | panning 1 |
 
 Room as in part 2. The first level line after the load must list `1 'Front left'; 2 'Front right'; 3 'Back left';
 4 'Back right'` (else NOT VALID). One `invoke 'Start next action "P balance 0"'` plays the whole list: ten items of
@@ -699,7 +713,8 @@ Room as in part 2. The first level line after the load must list `1 'Front left'
 | P 3D outside left (-2, 0, 0) | 0.2516/0.1779 | 0.0535/0.0378 | 0.1258/0.0890 | 0.0535/0.0378 |
 
 ("0": at most 0.01.) The first start after the load is slow (the start delay in the backlog): tP2 - tP1 = 4.06 and
-4.49 s were seen, so that one gap is only bounded by 5 s, the others by 4.
+4.49 s were seen (4.75 s with the two devices, 2026-12-30), so that one gap is only bounded by 5 s, the others by 4;
+the windows of P balance 0 follow its first level line ("Judging the lines").
 
 ### S26 Four outputs, output volume and delay (P1, P2)
 
@@ -756,12 +771,12 @@ and balance -1 is 0.5 +- 0.05 of balance 0 (by design, -6 dB). Evidence `S30-one
 - Whether the sound is right: listen once by hand after an NAudio upgrade.
 - S9 to S30 measure what the player hands to NAudio, not what the device plays: a wrong or muted device, the
   Windows volume, a driver that drops the stream, swapped left and right in the device or the cabling, and clicks
-  (also at a pause), distortion or an uneven fade by ear are not seen. Nor are: the mix of two sources on one output
-  or of two outputs on one device channel (the meter is per output and shows the larger peak of its sources, not the
-  sum, so clipping of the mix is missed), timing finer than half a second (the blend of 30 ms at a start or a change,
-  the 3D delays of a few milliseconds between outputs), the phase of an output or a link (the meter
-  takes |sample| and squares), the link's own volume and delay (the output's are covered in S26), and ASIO, WASAPI
-  and DirectSound.
+  (also at a pause), distortion or an uneven fade by ear are not seen. Nor are: the sum of two outputs on one device
+  channel (the meter reads the mix of its device channel, two sources on one output are judged in S11; S26 to S29
+  give each output a device channel of its own), the clip warning of the mix, timing finer than half a second (the
+  blend of 30 ms at a start or a change, the 3D delays of a few milliseconds between outputs), the phase of an output
+  or a link (the meter takes |sample| and squares), the link's own volume and delay (the output's are covered in
+  S26), and ASIO, WASAPI and DirectSound.
 - A seek while paused: the player has no seek control (the play-from mark only applies to the next start).
 - Limits of S17 to S30: stereo mappings only "one channel per side" and "both channels at panning 0"; one
   four-output layout (corners of the room, one height) and one single output; Z only above an output and at the

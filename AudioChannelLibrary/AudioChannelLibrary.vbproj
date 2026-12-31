@@ -183,16 +183,18 @@
       <DependentUpon>Settings.settings</DependentUpon>
       <DesignTimeSharedInput>True</DesignTimeSharedInput>
     </Compile>
-    <Compile Include="Sample providers\DelayedBuffer.vb" />
-    <Compile Include="Sample providers\DelayedBufferItem.vb" />
     <Compile Include="Sound utility\SoundPositionUtility.vb" />
-    <Compile Include="Sample providers\VolumeProvider.vb" />
+    <Compile Include="Sample providers\CoefficientSet.vb" />
     <Compile Include="Sample providers\DeviceInput.vb" />
-    <Compile Include="Sample providers\DeviceInputPart.vb" />
     <Compile Include="Sample providers\DeviceMixer.vb" />
+    <Compile Include="Sample providers\InputSource.vb" />
+    <Compile Include="Sample providers\LinkWriter.vb" />
     <Compile Include="Sample providers\ResamplingQualities.vb" />
     <Compile Include="Sample providers\SincResampler.vb" />
+    <Compile Include="Sample providers\TruePeakCache.vb" />
+    <Compile Include="Sample providers\TruePeakMeter.vb" />
     <Compile Include="Output hosts\ClippedOutput.vb" />
+    <Compile Include="Output hosts\DeviceThreadPriority.vb" />
     <Compile Include="Output hosts\IOutputDeviceHosts.vb" />
     <Compile Include="Output hosts\OutputDeviceHost.vb" />
     <Compile Include="Output hosts\OutputDeviceHosts.vb" />

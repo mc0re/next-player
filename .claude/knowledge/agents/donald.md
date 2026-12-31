@@ -53,6 +53,10 @@
 - Messages of the message list: `<name>: <what happened>.`; voice texts are short sentences ("Playing <name>.").
   `MessageLogControl.LogCommandExecuted` holds the texts of `CommandMessages`; `AddVoiceMessage` only speaks,
   `AddTextMessage` only writes.
+- Effect operations (2026-12-31, `EffectTypeControl.xaml`): Set / Apply to original / Apply on top / Bypass for both
+  effects; a new volume effect is "Apply on top", a new panning effect "Set" (left-to-right sweep). "Pause
+  playback" replaced Stop and pauses parallels, effects, texts and slides too; MediaStop is Reset, MediaPlayPause
+  toggles pause and resume.
 
 ## What carries meaning to code
 
@@ -92,6 +96,19 @@
 - Check after an edit: load with WPF in Windows PowerShell 5.1 (`powershell.exe -STA`, a `FlowDocument` and
   `TextRange.Load`), write `TextRange.Text` to a file and diff it with the text before; walk `List` / `ListItem`
   to see that bullets became list items; also load into `System.Windows.Forms.RichTextBox`.
+- Whole-manual rework for 3.0.0 (2026-12-31): the order of the sections stayed (moving a section with pictures
+  is impossible with the Edit tool); 6.3.2 is now "Audio output settings" (the Media Player section is gone), 6.3
+  lists the five Settings tabs. Open markers in the text read `[TO CHECK ...]`: grep them before a release (none
+  left after the picture pass of 2026-12-31).
+- "Stop by" in the file editor (and `StopPosition` in the `.tpl`) is the length cut from the end, not a position:
+  "Love letters" shows "Stop by 02:44.837" and plays 0:00-0:43. The mark lane accepts only StartPosition to
+  (duration - StopPosition).
+- Working method that held: `scratchpad\skeleton.ps1` writes the RTF without hex lines (a trailing space marked
+  `~SP`); read the exact lines with Read (offset) and pass several whole lines as `old_string` - the trailing
+  spaces match. Pitfalls: a literal space at a line end is lost (gave "Out ch– the"; put the space before the
+  control word on the next line); when the old text ended just before `\par }`, the new text must not add a `}`;
+  a temporary marker word (`DELETEFROMHERE`) helped to cut a long block in a second edit. Reading hex lines by
+  accident costs much context: grep `-n` the text first, then Read only those lines.
 - Text appended into a group that holds only punctuation (`{\rtlch ... \insrsidN .}`) has no `\loch\f31506` and
   renders in the serif default font: close that group and open one with `\hich\af31506\dbch\af31505\loch\f31506`.
   Only a page render shows this; the plain-text diff does not.
@@ -118,7 +135,40 @@
   (`C:\Temp\next-player\manual-panning\round1\scripts\make_playlists.py`: a 2D and a 3D panning effect after "Love
   letters" and "Flute music"; the `Source files` folder is copied beside `Playlists` so the relative paths work).
 
+- 3.0.0 picture pass (2026-12-31), scripts kept in `C:\Temp\next-player\manual-3\round1\scripts\` (the older
+  rounds' folders are gone: copy what is needed): `lib.ps1` (dot-sources the skill's `shot-lib.ps1`; `Sel`,
+  `Dump-Elements` = every element with type, name, tool tip, id and rect relative to the window, `Crop-Tip`,
+  `Save-FreshWindowShot` / `Save-WindowWithPopups` for dialogs, `Set-WindowBounds`), `crops.txt` + `crops.py` (crop
+  table: name shot x y w h; coordinates from the dumps), `overview.py` (numbered areas of section 2),
+  `extract_pictures.py`, `embed_pictures.py`, `contact.py` (contact sheets), `render.ps1` (FlowDocument pages to PNG),
+  `check.ps1` (rtf-check text diff, CR/LF, WPF image count), `make_pictures_tpl.py` (a long global parallel "Rain"
+  and a 3D panning effect "Fly over the audience" added to a copy), `recent.ps1` (a staged recent list).
+- Start the player once (`start.ps1`) and run short scripts against it: smoke-lib finds the running player by
+  `player.json`, so a script need not start or stop it.
+- Mixed DPI: the primary screen is 120 DPI (1536 x 864 logical), the second 96 DPI. The main window opens on the
+  primary, but Settings, About, the position editor open on the second; move them with `Set-WindowBounds` (it
+  corrects the TransformPattern units, which differ from the physical rects) before a shot, so the pictures share
+  the main window's scale. A Settings window resized without that grew to 3500 px.
+- `Save-WindowWithPopups` lays in only windows that UI Automation does not list as player windows (pop-ups);
+  otherwise an overlapping dialog is painted over the shot. The help pop-up "About output types and timing" needs
+  the dialog 1078 px high to fit.
+- Not shootable: a WPF ComboBox pop-up (the environment drop-down) - ExpandCollapse expands it and its items are
+  listed, but no visible window appears. Choosing a combo entry that opens a modal window ("Manage...") through
+  SelectionItemPattern times out, but the window does open and can be shot.
+- Parallel looks without the main line: a global parallel plays at once (and starts the playlist clock); "Pause
+  playback" then shows the paused arcs. A 1 s file is too short for a shot: use a long file in a playlist copy.
+- The copy player's recent list is `%LOCALAPPDATA%\MC\NextPlayer.exe_Url_jktqk5m0rvx4bltoqxsnfbytihevuhhv\
+  RecentPlaylists.xml`, shared by every `-Copy` run and read each time the list opens: back it up, write the list
+  for the picture (paths that exist, one that does not for "Not found", `IsPinned` + `PinnedAt`), restore after.
+
 ## Pictures of the manual
+
+- After the 3.0.0 pass: 147 numbered pictures (136 shown by WPF), file 8.55 MB. Nine pictures were inserted (Load list in 3.1,
+  parallel looks in 3.2.2, paused mark in 3.2.7, add list and panning icon in 3.3, Audio output tab with the help in
+  6.3.3, position editor in 6.3.4, Appearance tab in 6.3.7, About in 6.4): extract again before the next pass, the
+  numbers after each shifted. `embed_pictures.py` quantizes PNGs over 8 KB to 256 colours (no visible loss on these
+  screenshots, a third of the size) and writes 8 bit WMF fallbacks of at most 300 px.
+- The repository folder is `Docs/` (capital D, tracked as such): README links must say `Docs/images/...`.
 
 - 138 pictures in 256 `{\pict` groups (2026-12-25, after the panning pictures): an inline picture is `{\*\shppict{\pict ...\pngblip ...}}`
   followed by `{\nonshppict{\pict ...\wmetafile8 ...}}` (the WMF fallback, same goal size); a floating picture is a
@@ -130,7 +180,7 @@
   picture gets the MD5 of its PNG as uid. Hex lines are 128 characters, CRLF.
 - Old pictures: the default skin at about 100 %, small crops (icons 27 to 45 px, rows about 280 px wide), the window
   overview (pic006, areas tinted and numbered) on a transparent canvas of aspect 1.373.
-- Tools (scripts kept in `C:\Temp\next-player\manual-update\round1\scripts\`): `extract_pictures.py` (every group
+- Tools of the first rounds (their folders under `C:\Temp` are gone; the 3.0.0 pass rewrote them, see above): `extract_pictures.py` (every group
   to `picNNN.png` / `-fallback.wmf` plus `index.txt` with line, size and the text around), `embed_pictures.py`
   (replace by name, insert at a placeholder word copied from a template picture, WMF fallback generated as an 8 bit
   DIBSTRETCHBLT, shape boxes fitted, dry run without `--write`), `render-rtf.ps1` (FlowDocument pages to PNG, by

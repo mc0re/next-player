@@ -53,6 +53,7 @@
 	<RoutedUICommand x:Key="CoordinateYUpCommand" Text="Position back" />
 	<RoutedUICommand x:Key="CoordinateZDownCommand" Text="Position down" />
 	<RoutedUICommand x:Key="CoordinateZUpCommand" Text="Position up" />
+	<RoutedUICommand x:Key="ClearClippingCommand" Text="Clear the clipping indicator" />
 	
 	<RoutedUICommand x:Key="ReplaceFileCommand" Text="Replace" />
 	<RoutedUICommand x:Key="ShowSettingsCommand" Text="Settings" />

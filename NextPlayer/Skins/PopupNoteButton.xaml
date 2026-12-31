@@ -4,8 +4,8 @@
 	xmlns:themes="clr-namespace:Microsoft.Windows.Themes;assembly=PresentationFramework.Aero"
 	xmlns:res="http://nextplayer.nikitins.dk/Resources">
 
-	<!-- The image without a frame, the note in a pop-up under it with the look of a combo box drop-down. No pointer fade
-	     of its own: in the header of an expander the whole header fades. -->
+	<!-- The image without a frame, the note (a text, a template or both) in a pop-up under it with the look of a combo
+	     box drop-down. No pointer fade of its own: in the header of an expander the whole header fades. -->
 	<ControlTemplate x:Key="PopupNoteButtonTemplate" TargetType="{x:Type res:PopupNoteButton}">
 		<Grid Background="Transparent">
 			<ContentPresenter RecognizesAccessKey="True"
@@ -18,16 +18,27 @@
 				<themes:SystemDropShadowChrome x:Name="Shadow" Color="Transparent">
 					<Border BorderBrush="{DynamicResource FrameBrush}" BorderThickness="1"
 							Background="{DynamicResource BackgroundBrush}"
-							Padding="6,4" MaxWidth="250">
+							Padding="6,4">
 
-						<TextBlock Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap"
-								   Text="{TemplateBinding Note}"/>
+						<!-- A text note wraps as a 250 DIP wide pop-up; the note template sets its own width -->
+						<StackPanel>
+							<TextBlock x:Name="NoteText" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap"
+									   MaxWidth="236"
+									   Text="{TemplateBinding Note}"/>
+
+							<ContentControl x:Name="NoteContent" Focusable="False" IsTabStop="False"
+											ContentTemplate="{TemplateBinding NoteTemplate}"/>
+						</StackPanel>
 					</Border>
 				</themes:SystemDropShadowChrome>
 			</Popup>
 		</Grid>
 
 		<ControlTemplate.Triggers>
+			<Trigger Property="Note" Value="{x:Null}">
+				<Setter TargetName="NoteText" Property="Visibility" Value="Collapsed"/>
+			</Trigger>
+
 			<Trigger Property="HasDropShadow" SourceName="PART_Popup" Value="True">
 				<Setter Property="Margin" TargetName="Shadow" Value="0,0,5,5"/>
 				<Setter Property="Color" TargetName="Shadow" Value="#71000000"/>

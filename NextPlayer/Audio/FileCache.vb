@@ -88,12 +88,35 @@ Public Class FileCache
 #Region " Utility methods "
 
     Private Function CreateReaderStream(fileName As String) As WaveStream
-        Dim res As WaveStream = Nothing
         Dim strm = mDataCache.GetStreamInternal(fileName)
-		Dim ext = Path.GetExtension(fileName).ToLowerInvariant()
 
 		Try
-			Select Case ext
+			Dim res = CreateReader(strm, fileName)
+
+			If res Is Nothing Then
+				EraseEntry(fileName)
+				Throw New ArgumentException($"Unknown file extension for '{fileName}'")
+			End If
+
+			Return res
+
+		Catch
+			strm.Dispose()
+			Throw
+		End Try
+	End Function
+
+
+    ''' <summary>
+    ''' A reader of the stream by the file's extension, converted to PCM where NAudio cannot read it as samples;
+    ''' Nothing for an unknown extension.
+    ''' </summary>
+    ''' <remarks>On a failure the readers made are disposed, the stream is not.</remarks>
+    Private Shared Function CreateReader(strm As Stream, fileName As String) As WaveStream
+        Dim res As WaveStream = Nothing
+
+		Try
+			Select Case Path.GetExtension(fileName).ToLowerInvariant()
 				Case ".wav"
 					res = New WaveFileReader(strm)
 					If res.WaveFormat.Encoding <> WaveFormatEncoding.Pcm AndAlso res.WaveFormat.Encoding <> WaveFormatEncoding.IeeeFloat Then
@@ -106,10 +129,6 @@ Public Class FileCache
 
 				Case ".aiff"
 					res = New AiffFileReader(strm)
-
-				Case Else
-					EraseEntry(fileName)
-					Throw New ArgumentException($"Unknown file extension for '{fileName}'")
 			End Select
 
 			Return res
@@ -117,7 +136,6 @@ Public Class FileCache
 		Catch
 			' Release what was opened before the failure; the reader disposes the readers it wraps
 			res?.Dispose()
-			strm.Dispose()
 			Throw
 		End Try
 	End Function
@@ -164,6 +182,26 @@ Public Class FileCache
 
 	Public Function CreateStream(fileName As String) As WaveStream Implements IInputStreamProvider.CreateStream
 		Return CreateReaderStream(fileName)
+	End Function
+
+
+	''' <remarks>Any thread. The file's bytes are read into memory at once (decoding from memory is faster).</remarks>
+	Public Function CreateFileStream(fileName As String) As WaveStream Implements IInputStreamProvider.CreateFileStream
+		Dim strm As New MemoryStream(File.ReadAllBytes(fileName), False)
+
+		Try
+			Dim res = CreateReader(strm, fileName)
+
+			If res Is Nothing Then
+				strm.Dispose()
+			End If
+
+			Return res
+
+		Catch
+			strm.Dispose()
+			Throw
+		End Try
 	End Function
 
 

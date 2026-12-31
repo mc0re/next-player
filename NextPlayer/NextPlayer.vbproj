@@ -287,6 +287,7 @@
     <Compile Include="Configuration\RecentPlaylist.vb" />
     <Compile Include="Configuration\RecentPlaylistFileStore.vb" />
     <Compile Include="Configuration\RecentPlaylists.vb" />
+    <Compile Include="Configuration\UserConfigUpgrade.vb" />
     <Compile Include="Configuration\FollowActionTypes.vb" />
     <Compile Include="Configuration\SaveOnChangeAttribute.vb" />
     <Compile Include="Diagnostics\UnexpectedErrorLog.vb" />
@@ -796,6 +797,38 @@
     </FileAssociation>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
+  <!-- Commit stamp: AssemblyInformationalVersion "3.0.0 (85f75cc)", the version of CommonAssemblyInfo.vb and the short
+       hash of HEAD, with "+" after the hash when tracked files had local changes; the About window and the log show it.
+       Without git or outside a repository the attribute is left out. The file under obj is rewritten only when its
+       text changes, so an unchanged commit keeps the build incremental and a new one recompiles. -->
+  <Target Name="WriteCommitStamp" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <CommitStampFile>$(IntermediateOutputPath)CommitStamp.vb</CommitStampFile>
+      <CommitStampVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\..\CommonAssemblyInfo.vb')), '(?m)^&lt;Assembly: AssemblyVersion\("(\d+\.\d+\.\d+)').Groups[1].Value)</CommitStampVersion>
+      <CommitStampText />
+    </PropertyGroup>
+    <Exec Command="git rev-parse --short HEAD 2&gt;nul" WorkingDirectory="$(MSBuildProjectDirectory)" EchoOff="true" ConsoleToMSBuild="true" StandardOutputImportance="low" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="CommitStampHash" />
+      <Output TaskParameter="ExitCode" PropertyName="CommitStampHashExit" />
+    </Exec>
+    <Exec Condition="'$(CommitStampHashExit)' == '0'" Command="git --no-optional-locks status --porcelain --untracked-files=no 2&gt;nul" WorkingDirectory="$(MSBuildProjectDirectory)" EchoOff="true" ConsoleToMSBuild="true" StandardOutputImportance="low" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="CommitStampChanges" />
+      <Output TaskParameter="ExitCode" PropertyName="CommitStampChangesExit" />
+    </Exec>
+    <PropertyGroup Condition="'$(CommitStampHashExit)' == '0' And '$(CommitStampHash)' != '' And '$(CommitStampVersion)' != ''">
+      <CommitStampText>$(CommitStampVersion) ($(CommitStampHash))</CommitStampText>
+      <CommitStampText Condition="'$(CommitStampChangesExit)' != '0' Or '$(CommitStampChanges)' != ''">$(CommitStampVersion) ($(CommitStampHash)+)</CommitStampText>
+    </PropertyGroup>
+    <ItemGroup>
+      <CommitStampLine Include="' &lt;auto-generated&gt; Written by the WriteCommitStamp target of NextPlayer.vbproj &lt;/auto-generated&gt;" />
+      <CommitStampLine Include="&lt;Assembly: System.Reflection.AssemblyInformationalVersion(&quot;$(CommitStampText)&quot;)&gt;" Condition="'$(CommitStampText)' != ''" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(CommitStampFile)" Lines="@(CommitStampLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(CommitStampFile)" />
+      <FileWrites Include="$(CommitStampFile)" />
+    </ItemGroup>
+  </Target>
   <PropertyGroup>
     <PostBuildEvent>
     </PostBuildEvent>

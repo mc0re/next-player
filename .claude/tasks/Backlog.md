@@ -659,6 +659,11 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - Flaky test: `Matches_ButtonFocused_True` failed once in a full run and passed three times alone; it depends on the
   keyboard focus, which another test run or the user at the machine can take. Probably the unidentified single
   failure of 2026-12-28. `PlayerTests/Common tests/OutsideTextKeyGestureTest.vb:43`. Full run of the merged tree.
+- Flaky test: `OutputLevelReader_TwoLoudFilesOnOneOutput_Clipped` ("The mix did not reach full scale.") failed in 2 of
+  15 full Release runs while other test runs loaded the machine. Its 200 device reads follow the two starts without a
+  wait, so they can all pass before the second file is in the mix (probably); wait for both inputs (or for the
+  sum) instead of a read count. `PlayerTests/Audio tests/OutputDeviceHostsTest.vb:914-922`. Full runs 2027-01-01,
+  Claus.
 - `player.ps1`'s `Get-PlayerWindows` (`status`, `tree`, `invoke`, `shot -Window`) finds the player by UI
   Automation's walk of the whole desktop (`RootElement.FindAll(Children, ProcessId)`, `.claude/scripts/player.ps1:196`),
   which is as slow as the slowest program on the machine: 2026-12-30 it took 15 to 112 s or timed out (0x80131505)

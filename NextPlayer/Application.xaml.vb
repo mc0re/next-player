@@ -62,7 +62,7 @@ Class Application
             ReadFrom.AppSettings().
             CreateLogger()
         mLogPath = System.Configuration.ConfigurationManager.AppSettings(LogPathSetting)
-        mLogger.Information("Starting NextPlayer")
+        mLogger.Information("Starting NextPlayer {Version:l}", AboutWindow.GetVersionText())
         InterfaceMapper.SetInstance(mLogger)
         InterfaceMapper.SetInstance(Of IUnexpectedErrorReport)(Me)
         EventManager.RegisterClassHandler(GetType(PlayerWindow), FrameworkElement.LoadedEvent,

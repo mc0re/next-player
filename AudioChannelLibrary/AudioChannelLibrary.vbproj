@@ -191,6 +191,8 @@
     <Compile Include="Sample providers\LinkWriter.vb" />
     <Compile Include="Sample providers\ResamplingQualities.vb" />
     <Compile Include="Sample providers\SincResampler.vb" />
+    <Compile Include="Sample providers\TruePeakCache.vb" />
+    <Compile Include="Sample providers\TruePeakMeter.vb" />
     <Compile Include="Output hosts\ClippedOutput.vb" />
     <Compile Include="Output hosts\DeviceThreadPriority.vb" />
     <Compile Include="Output hosts\IOutputDeviceHosts.vb" />

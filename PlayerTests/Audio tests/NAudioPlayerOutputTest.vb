@@ -101,6 +101,7 @@ Public Class NAudioPlayerOutputTest
     Public Sub CleanupTest()
         mHosts.CloseAll()
         InterfaceMapper.SetInstance(Of IOutputDeviceHosts)(Nothing)
+        TruePeakCache.Default = New TruePeakCache()
     End Sub
 
 #End Region
@@ -565,6 +566,41 @@ Public Class NAudioPlayerOutputTest
 
         ' The second part of the file is four times as loud
         Assert.AreEqual(4 * beforeA(0), samplesA(0), 0.001, "Not at the second part.")
+        pl.Dispose()
+    End Sub
+
+
+    <TestMethod>
+    Public Sub NAudioPlayer_ResampledFileMeasured_InputHasCeiling()
+        Dim output As New TestFailingOutputInterface With {.DeviceKey = "A", .Channels = 2, .HostSampleRate = 48000}
+        CreateStorage(output)
+        InterfaceMapper.SetInstance(Of IInputStreamProvider)(New TestInputStreamProvider(1, "1 x 44100"))
+        TruePeakCache.Default = New TruePeakCache()
+        Assert.IsTrue(TruePeakCache.Default.Measure("Any name.wav", Date.Now))
+        Dim pl As New NAudioPlayer()
+        Dim events As New PlayerEvents(pl)
+
+        pl.Open("Any name.wav", 1)
+        Assert.IsTrue(events.WaitOpen(), events.Reason)
+
+        Assert.IsTrue(GetMixer(output).Inputs.Single().VolumeCeiling < 1F)
+        pl.Dispose()
+    End Sub
+
+
+    <TestMethod>
+    Public Sub NAudioPlayer_ResampledFileNotMeasured_NoCeiling()
+        Dim output As New TestFailingOutputInterface With {.DeviceKey = "A", .Channels = 2, .HostSampleRate = 48000}
+        CreateStorage(output)
+        InterfaceMapper.SetInstance(Of IInputStreamProvider)(New TestInputStreamProvider(1, "1 x 44100"))
+        TruePeakCache.Default = New TruePeakCache()
+        Dim pl As New NAudioPlayer()
+        Dim events As New PlayerEvents(pl)
+
+        pl.Open("Any name.wav", 1)
+        Assert.IsTrue(events.WaitOpen(), events.Reason)
+
+        Assert.AreEqual(Single.PositiveInfinity, GetMixer(output).Inputs.Single().VolumeCeiling)
         pl.Dispose()
     End Sub
 

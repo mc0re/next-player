@@ -474,6 +474,18 @@ Partial Friend NotInheritable Class MySettings
 
     <Global.System.Configuration.UserScopedSettingAttribute(),  _
      Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("True")>  _
+    Public Property KeepResampledBelowClipping() As Boolean
+        Get
+            Return CType(Me("KeepResampledBelowClipping"),Boolean)
+        End Get
+        Set
+            Me("KeepResampledBelowClipping") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
      Global.System.Configuration.DefaultSettingValueAttribute("1500")>  _
     Public Property ShowStartWaitMilliseconds() As Integer
         Get

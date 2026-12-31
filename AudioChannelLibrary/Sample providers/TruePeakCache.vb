@@ -1,0 +1,139 @@
+﻿Imports System.Collections.Concurrent
+Imports System.Threading
+Imports Common
+Imports NAudio.Wave
+
+
+''' <summary>
+''' The true peaks of the playlist's files (<see cref="TruePeakMeter"/>), measured in the background before they play
+''' and kept for the process: an input needs its file's peak before the first sample (<see cref="DeviceInput.VolumeCeiling"/>).
+''' </summary>
+''' <remarks>
+''' One file at a time on a thread of its own below normal priority; the files are read by the registered
+''' <see cref="IInputStreamProvider"/> (<see cref="IInputStreamProvider.CreateFileStream"/>: not into the playback cache).
+''' Kept per path and last write time: a file with another time is forgotten and measured again.
+''' </remarks>
+Public NotInheritable Class TruePeakCache
+
+#Region " Fields "
+
+    ''' <summary>
+    ''' The measured peaks by path, with the last write time of the file measured.
+    ''' </summary>
+    Private ReadOnly mPeaks As New ConcurrentDictionary(Of String, (Timestamp As Date, Peak As Single))(
+        StringComparer.OrdinalIgnoreCase)
+
+
+    ''' <summary>
+    ''' The thread that measures, started with the first request.
+    ''' </summary>
+    Private ReadOnly mWorker As Lazy(Of BackgroundWorkerPool(Of (FileName As String, Timestamp As Date)))
+
+#End Region
+
+
+#Region " Properties "
+
+    ''' <summary>
+    ''' The cache of the application; tests may replace it.
+    ''' </summary>
+    Public Shared Property [Default] As New TruePeakCache()
+
+#End Region
+
+
+#Region " Init and clean-up "
+
+    Public Sub New()
+        mWorker = New Lazy(Of BackgroundWorkerPool(Of (FileName As String, Timestamp As Date)))(
+            Function() New BackgroundWorkerPool(Of (FileName As String, Timestamp As Date))(1, AddressOf MeasureQueued))
+    End Sub
+
+#End Region
+
+
+#Region " API "
+
+    ''' <summary>
+    ''' Measure the file in the background, unless its peak for this last write time is known or being measured.
+    ''' </summary>
+    ''' <param name="timestamp">The file's last write time</param>
+    ''' <remarks>Any thread; returns at once.</remarks>
+    Public Sub Request(fileName As String, timestamp As Date)
+        If String.IsNullOrEmpty(fileName) Then Return
+
+        Dim known As (Timestamp As Date, Peak As Single)
+
+        If mPeaks.TryGetValue(fileName, known) Then
+            If known.Timestamp = timestamp Then Return
+
+            ' Another content: its peak no longer holds
+            mPeaks.TryRemove(fileName, known)
+        End If
+
+        mWorker.Value.QueueWorkItem(
+            (fileName, timestamp),
+            Function(r) String.Equals(r.FileName, fileName, StringComparison.OrdinalIgnoreCase) AndAlso r.Timestamp = timestamp)
+    End Sub
+
+
+    ''' <summary>
+    ''' The true peak of the file, when it was measured.
+    ''' </summary>
+    ''' <returns>False while the file is not measured (requested, being measured, or unreadable)</returns>
+    ''' <remarks>Any thread; no disk access.</remarks>
+    Public Function TryGetPeak(fileName As String, ByRef peak As Single) As Boolean
+        peak = 0
+        If String.IsNullOrEmpty(fileName) Then Return False
+
+        Dim known As (Timestamp As Date, Peak As Single)
+        If Not mPeaks.TryGetValue(fileName, known) Then Return False
+
+        peak = known.Peak
+        Return True
+    End Function
+
+
+    ''' <summary>
+    ''' Measure the file now, on this thread, and keep its peak.
+    ''' </summary>
+    ''' <returns>Whether the file could be read</returns>
+    Public Function Measure(fileName As String, timestamp As Date, Optional token As CancellationToken = Nothing) As Boolean
+        Dim provider = InterfaceMapper.GetImplementation(Of IInputStreamProvider)(True)
+        If provider Is Nothing Then Return False
+
+        Dim peak As Single
+
+        Try
+            Using reader = provider.CreateFileStream(fileName)
+                If reader Is Nothing Then Return False
+
+                peak = TruePeakMeter.Measure(reader.ToSampleProvider(), token)
+            End Using
+
+        Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex) AndAlso Not TypeOf ex Is OperationCanceledException
+            ' A file that cannot be read plays without a ceiling; its start reports the problem
+            Return False
+        End Try
+
+        mPeaks(fileName) = (timestamp, peak)
+        Return True
+    End Function
+
+#End Region
+
+
+#Region " Utility "
+
+    ''' <summary>
+    ''' Measure one requested file.
+    ''' </summary>
+    ''' <remarks>The worker's thread: below normal, the show's threads come first.</remarks>
+    Private Sub MeasureQueued(request As (FileName As String, Timestamp As Date), token As CancellationToken)
+        Thread.CurrentThread.Priority = ThreadPriority.BelowNormal
+        Measure(request.FileName, request.Timestamp, token)
+    End Sub
+
+#End Region
+
+End Class

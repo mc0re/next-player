@@ -162,6 +162,12 @@ Public NotInheritable Class LinkWriter
     ''' </summary>
     Private ReadOnly mIsReporting As Boolean
 
+
+    ''' <summary>
+    ''' The highest volume the source plays at on this device (<see cref="DeviceInput.VolumeCeiling"/>).
+    ''' </summary>
+    Private ReadOnly mVolumeCeiling As Single
+
 #End Region
 
 
@@ -240,11 +246,13 @@ Public NotInheritable Class LinkWriter
     ''' <param name="isReporting">
     ''' Whether problems are shown in the message list; not for the voice feedback, which would speak them again
     ''' </param>
+    ''' <param name="volumeCeiling">The highest effective volume of the source on this device; no limit by default</param>
     Friend Sub New(
         info As AudioPlaybackInfo, physical As AudioPhysicalChannel, link As AudioChannelLink, deviceRate As Integer,
-        sourceChannels As Integer, isReporting As Boolean
+        sourceChannels As Integer, isReporting As Boolean, Optional volumeCeiling As Single = Single.PositiveInfinity
     )
         mIsReporting = isReporting
+        mVolumeCeiling = volumeCeiling
         mPlaybackInfo = info
         mDestChannel = physical
         mAudioLink = link
@@ -482,7 +490,8 @@ Public NotInheritable Class LinkWriter
         If info Is Nothing OrElse link Is Nothing OrElse dest Is Nothing Then Return
 
         Dim isSilent = info.IsMuted OrElse Not link.IsEnabled OrElse Not dest.IsEnabled
-        Dim newCoef = If(isSilent, sSilence, info.CoefficientGenerator.Generate(dest.Channel).ToWholeFrames(mRate))
+        Dim newCoef = If(isSilent, sSilence,
+            LimitVolume(info.CoefficientGenerator.Generate(dest.Channel), info.Volume).ToWholeFrames(mRate))
         Dim glideMs = info.GlideMilliseconds
 
         ReportDelayOutOfRange(newCoef, dest)
@@ -493,6 +502,22 @@ Public NotInheritable Class LinkWriter
             mGlideMilliseconds = glideMs
         End SyncLock
     End Sub
+
+
+    ''' <summary>
+    ''' The coefficients scaled down to <see cref="mVolumeCeiling"/> when the effective volume they were made for lies
+    ''' above it; as they are otherwise.
+    ''' </summary>
+    ''' <param name="volume">The effective volume the generator baked in (the item's volume through its effects)</param>
+    ''' <remarks>
+    ''' A plain flat top: a volume curve below the ceiling is untouched, above it holds at the ceiling, and the change
+    ''' blends or glides as any other.
+    ''' </remarks>
+    Private Function LimitVolume(coef As ChannelModifierCollection, volume As Single) As ChannelModifierCollection
+        If Not (volume > mVolumeCeiling) Then Return coef
+
+        Return coef.Scale(mVolumeCeiling / volume)
+    End Function
 
 
     ''' <summary>

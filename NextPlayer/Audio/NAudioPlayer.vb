@@ -421,6 +421,24 @@ Public NotInheritable Class NAudioPlayer
 
 
     ''' <summary>
+    ''' Log how a resampled input of a file is kept below clipping: its volume ceiling, or that its peak is not known yet.
+    ''' </summary>
+    Private Sub LogVolumeCeiling(input As DeviceInput, truePeak As Single, physical As AudioPhysicalChannel)
+        If Not mIsMessageListUsed OrElse input.ResampledRate = 0 OrElse Not OutputDeviceHosts.KeepResampledBelowClipping Then Return
+
+        If truePeak <= 0 Then
+            Logger?.Debug("'{Item}' on the output device of '{PhysicalChannel}' is resampled from {Rate} Hz; " &
+                          "its true peak is not measured yet: no volume ceiling", input.Name, physical.Description, input.ResampledRate)
+        ElseIf input.VolumeCeiling < 1 Then
+            Logger?.Information("'{Item}' on the output device of '{PhysicalChannel}' is resampled from {Rate} Hz; " &
+                                "true peak {TruePeak:+0.00;-0.00} dBTP; its volume is held at or below {Ceiling:0.0} %",
+                                input.Name, physical.Description, input.ResampledRate, 20 * Math.Log10(truePeak),
+                                100 * input.VolumeCeiling)
+        End If
+    End Sub
+
+
+    ''' <summary>
     ''' Mark the outputs of the input stopped and raise MediaEnded when they were the last ones.
     ''' </summary>
     Private Sub InputStopped(input As DeviceInput, errorMessage As String)
@@ -770,9 +788,17 @@ Public NotInheritable Class NAudioPlayer
         Dim input As DeviceInput = Nothing
         Dim infos As New List(Of AudioPlayerInfo)()
 
+        ' Measured in the background after the load; not yet measured: no ceiling
+        Dim truePeak = 0F
+
+        If mIsMessageListUsed Then
+            TruePeakCache.Default.TryGetPeak(mFileName, truePeak)
+        End If
+
         Try
             reader = generateStreamFn.Invoke()
-            input = New DeviceInput(host.WaveFormat, inputName, reader, mIsMessageListUsed)
+            input = New DeviceInput(host.WaveFormat, inputName, reader, mIsMessageListUsed, truePeak)
+            LogVolumeCeiling(input, truePeak, links(0).Physical)
 
             For Each lnk In links
                 Dim info As New AudioPlayerInfo With {.Channel = lnk.Physical, .Link = lnk.Link, .Input = input}

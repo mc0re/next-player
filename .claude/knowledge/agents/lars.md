@@ -13,3 +13,5 @@
 - Edit tool trims trailing spaces of `new_string` (`others = ` lost its space): re-grep such lines. New files: Write, then PowerShell convert to BOM + CRLF.
 - `WaveformStorage.AddSampleListToCache` size uses `Let sl = Nothing` + ByRef TryGetTarget: reports 0 always (tests must not wait on SampleCacheSize).
 - `AppConfiguration.<Shared member>` from tests throws TypeInitializationException; test the setting through `GetSettingProperty` instead.
+- Output mixer tests: `TruePeakCache.Default` is static, reset it in cleanup; `NAudioPlayerOutputTest` reaches a 48 kHz host with `TestFailingOutputInterface With {.HostSampleRate = 48000}` and `GetMixer(output).Inputs.Single()`.
+- A test signal that starts and ends with a full-scale step overshoots at the edges in `TruePeakMeter` (quarter-rate sine measures 1.4328, not sqrt 2 = 1.4142).

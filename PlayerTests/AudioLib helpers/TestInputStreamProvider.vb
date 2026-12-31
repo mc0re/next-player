@@ -90,6 +90,18 @@ Public Class TestInputStreamProvider
 		Return New TestInputStream(mChannels, mSampleDef)
 	End Function
 
+
+	''' <summary>
+	''' A stream like <see cref="CreateStream"/>; not counted in <see cref="CreatedCount"/>.
+	''' </summary>
+	Public Function CreateFileStream(fileName As String) As WaveStream Implements IInputStreamProvider.CreateFileStream
+		If mChannels = 0 Then
+			Throw New FileNotFoundException()
+		End If
+
+		Return New TestInputStream(mChannels, mSampleDef)
+	End Function
+
 #End Region
 
 End Class

@@ -106,6 +106,17 @@ Public Class AudioSettingsTest
         Assert.AreEqual("False", pi.GetCustomAttribute(Of DefaultSettingValueAttribute)().Value)
     End Sub
 
+
+    <TestMethod>
+    Public Sub KeepResampledBelowClippingSetting_Default_True()
+        Dim pi = GetSettingProperty(NameOf(AppConfiguration.KeepResampledBelowClipping))
+
+        Assert.IsNotNull(pi)
+        Assert.IsNotNull(pi.GetCustomAttribute(Of UserScopedSettingAttribute)())
+        Assert.AreEqual(GetType(Boolean), pi.PropertyType)
+        Assert.AreEqual("True", pi.GetCustomAttribute(Of DefaultSettingValueAttribute)().Value)
+    End Sub
+
 #End Region
 
 End Class

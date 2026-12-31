@@ -393,6 +393,34 @@ Public Class AppConfiguration
 #End Region
 
 
+#Region " KeepResampledBelowClipping dependency property "
+
+    Public Shared ReadOnly KeepResampledBelowClippingProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(KeepResampledBelowClipping), GetType(Boolean), GetType(AppConfiguration),
+        New PropertyMetadata(True, AddressOf KeepResampledBelowClippingChanged))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("Whether a file converted to its output device's sample rate is held at the volume where its peaks stay below full scale")>
+    Public Property KeepResampledBelowClipping As Boolean
+        Get
+            Return CBool(GetValue(KeepResampledBelowClippingProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(KeepResampledBelowClippingProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub KeepResampledBelowClippingChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        OutputDeviceHosts.KeepResampledBelowClipping = CBool(args.NewValue)
+        this.SaveIfNeeded(Function() this.KeepResampledBelowClipping)
+    End Sub
+
+#End Region
+
+
 #Region " ShowStartWaitMilliseconds dependency property "
 
     Public Shared ReadOnly ShowStartWaitMillisecondsProperty As DependencyProperty = DependencyProperty.Register(
@@ -999,6 +1027,7 @@ Public Class AppConfiguration
             StopFadeMilliseconds = .StopFadeMilliseconds
             KeepOutputsAwake = .KeepOutputsAwake
             ResamplingQuality = .ResamplingQuality
+            KeepResampledBelowClipping = .KeepResampledBelowClipping
             ShowStartWaitMilliseconds = .ShowStartWaitMilliseconds
             RecentPlaylistCount = .RecentPlaylistCount
 
@@ -1070,6 +1099,7 @@ Public Class AppConfiguration
             .StopFadeMilliseconds = StopFadeMilliseconds
             .KeepOutputsAwake = KeepOutputsAwake
             .ResamplingQuality = ResamplingQuality
+            .KeepResampledBelowClipping = KeepResampledBelowClipping
             .ShowStartWaitMilliseconds = ShowStartWaitMilliseconds
             .VoiceControlFeedbackChannel = VoiceControlFeedbackChannel
             .VoiceControlFeedbackVoice = VoiceControlFeedbackVoice

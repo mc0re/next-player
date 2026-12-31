@@ -221,6 +221,12 @@
                         </Grid>
 
                         <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
+								Content="Keep resampled files below clipping"
+								ToolTip="When a file is converted to its output device's sample rate, hold its volume where its peaks stay below full scale. A resampled file may play slightly quieter"
+								ToolTipService.ShowOnDisabled="True"
+								IsChecked="{res:ConfigBinding KeepResampledBelowClipping}"/>
+
+                        <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
 								Content="Keep shared devices open between shows"
 								ToolTip="Hold the shared output devices of the environment open, playing silence, also while no show runs, so a wireless or USB device does not cut the beginning of the first sound. Not ASIO. Off: the devices are released at the reset"
 								ToolTipService.ShowOnDisabled="True"

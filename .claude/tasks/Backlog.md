@@ -315,6 +315,11 @@ built.
   every property change of the playlist; the value is the same instance, so it raises nothing (the playlist
   bindings follow the playlist's own `PropertyChanged`). Its list events no longer reach it.
   `NextPlayer/Configuration/AppConfiguration.vb:602`. Reading, Claus.
+- `BackgroundWorkerPool.Worker` removes a finished item from its duplicate list with `mWorkItemList.TryTake(workItem)`
+  (`Common/NET Utility/BackgroundWorkerPool.vb:152`, `:157`): `ConcurrentBag.TryTake` takes ANY item and overwrites
+  `workItem` with it, so the list can lose a still queued request (a duplicate of it is then queued again) and keep
+  the finished one (a new request for it is dropped as a duplicate). Affects every pool with a dedupe comparer (format
+  probe, duration, waveforms, true peaks). Reading, Claus.
 
 
 ## UI

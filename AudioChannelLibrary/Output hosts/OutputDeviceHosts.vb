@@ -155,6 +155,28 @@ Public NotInheritable Class OutputDeviceHosts
 #End Region
 
 
+#Region " KeepResampledBelowClipping shared property "
+
+    Private Shared sKeepResampledBelowClipping As Boolean = True
+
+
+    ''' <summary>
+    ''' Whether a resampled file plays at most at the volume where its true peak stays below full scale
+    ''' (<see cref="DeviceInput.VolumeCeiling"/>).
+    ''' </summary>
+    ''' <remarks>Set on any thread (the settings); applies to the sounds started afterwards.</remarks>
+    Public Shared Property KeepResampledBelowClipping As Boolean
+        Get
+            Return Volatile.Read(sKeepResampledBelowClipping)
+        End Get
+        Set(value As Boolean)
+            Volatile.Write(sKeepResampledBelowClipping, value)
+        End Set
+    End Property
+
+#End Region
+
+
 #Region " IsResampling read-only notifying property "
 
     ''' <summary>

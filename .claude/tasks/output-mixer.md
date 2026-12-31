@@ -2,8 +2,8 @@ Status: 2026-12-31 OPEN, stages 1 to 4 built (1 and 2 merged; 3 and 4 on `featur
 type plays through one device host per device, one reader per file per device, no allocation on the audio thread,
 `VolumeProvider` gone (unit-tested; checked silently on ASIO4ALL, Wave Out, DirectSound and WASAPI; played and measured
 on ASIO4ALL; not yet judged by ear); device threads raised to MMCSS "Pro Audio"; the "Clipped" mark by the clock has a
-clear button. Next: review and merge of stage 3/4;
-the user's listening checks (below); the user's word on the Wave Out latency and on the resampling overs (below).
+clear button; a resampled file is kept below clipping by its measured true peak (setting, on by default). Next: review
+and merge of stage 3/4; the user's listening checks (below); the user's word on the Wave Out latency (below).
 
 # One stream per output device, with a mixer in front
 
@@ -511,8 +511,86 @@ the real `InputSource` / `LinkWriter` / `DeviceMixer`, silently (`C:\Temp\next-p
   resampled and the overshoot is under about 1 dB - and suggests lowering the item by 1 dB (the mixer would keep the
   largest sample before the clamp per output); (c) the indicator ignores overs below some level (hides small real
   clipping too); (d) headroom for resampled inputs (changes their level against the others); (e) a soft limiter at the
-  mixer's output (against "no limiter", costs a little per sample, changes loud masters slightly). Recommended: (a)
-  now, (b) if the message should explain itself. The user decides.
+  mixer's output (against "no limiter", costs a little per sample, changes loud masters slightly). The user decided
+  (2026-12-31): a per-computer setting, below.
+
+## Keep resampled files below clipping (user decision 2026-12-31)
+
+Setting "Keep resampled files below clipping" (per computer, Audio output tab, on by default): a file the mixer
+resamples (file rate other than the device's mix rate) plays at most at its own no-clip volume, the lower of the item's
+volume and 1 / its true peak. 100 % stays the maximum; a file at 80 %, a quiet file and a file at the device's rate
+are untouched. Two files together can still clip (the indicator stays as it is); the link and panning law and "Set
+max volume" are not changed; no marker on the volume bar.
+
+- True peak = the peak of the curve between the samples, not of one resampler's output: the 48 kHz grid of a start at
+  0 hits a transient at one sub-sample phase, a start at another position (start position, mark, seek) at another, so
+  the resampler's own peak depends on where the file starts (round 27: "mack plus" 1.136 through the resampler from 0,
+  1.156 as the curve's peak; "5 min plus" 1.038 / 1.078). Measured by 8x oversampling (Kaiser-windowed sinc, 16 taps,
+  each phase normalised to unit gain) over every channel, max over channels; one value per file, independent of the
+  device's rate and the resampling quality. Groups of 32 positions whose window cannot beat the running peak (window
+  max x the filter's largest absolute sum) are skipped. The ceiling adds 0.1 dB for the resampler's ripple (Fast +0.05 dB
+  at 10 kHz, round 7) and the oversampling's grid: ceiling = 1 / (true peak x 1.0116).
+- When it is measured: in the background after the playlist load, for every file action whose file is reachable
+  (`PlayerActionFile.AfterLoad`, also an added, dropped or replaced file), one file at a time on one thread below normal
+  priority, the file read into memory (not into the playback cache) and decoded once; MP3, WAV, AIFF alike. Cost
+  (round 27, x86, one core): about 1 s per 3 minutes of MP3, most of it decoding (a 206 s MP3: 0.9 s decode + 0.6 s
+  measure; a 12 min MP3: 3.3 s). Kept in memory per file (path, last write time) for the whole process, over playlist
+  changes; a changed file is measured again. Measured whether the setting is on or not, so turning it on applies to the
+  next start of every measured file.
+- At play time `NAudioPlayer` takes the measured peak from the cache (no disk access) and gives it to each device's
+  input; the input applies the ceiling only when it resamples and the setting is on (read when the input is made:
+  sounds started afterwards). A file not yet measured plays without a ceiling (never a later start, never a step
+  during the play); the log says so (Debug).
+- Where: on the gain after the volume effects. Each link writer scales its coefficients by ceiling / effective volume
+  when the effective volume (the item's volume through its effects, `AudioPlaybackInfo.Volume`) is above the ceiling,
+  on the thread of the change (no change on the audio thread). The ceiling is a constant per file and device, so it is
+  a plain flat top: an effect curve below it is untouched, above it holds at the ceiling, blends and glides run as
+  before (no pumping, no steps). A static-only ceiling would let a fade-in above the item's volume clip again.
+- Per device: only the device that resamples the file gets the ceiling; the same file on a device at its own rate
+  plays as set. The reason for the ceiling is the resampler; two devices are two speaker systems whose levels are set
+  apart anyway, and the difference is at most the file's overshoot (about 1 dB in the files seen).
+- What the operator sees: nothing new in the window or the message list (quiet). The log has one line per input when
+  the ceiling is below 100 % ("'X' on the output device of 'Y' is resampled from 44100 Hz; true peak +1.26 dBTP; its
+  volume is held at or below 85.5 %"). Not built (possible later): a message-list line once per file and show; the
+  held volume in the file editor's tool tip.
+
+### As built
+
+- `TruePeakMeter` (AudioChannelLibrary, `Sample providers`): `Measure(source, token)`, streaming (4096-frame chunks,
+  per-channel sliding buffer, nothing held of the whole file). `TruePeakCache` (same folder): `Default`, `Request(file,
+  last write time)` (one `BackgroundWorkerPool` thread, BelowNormal), `Measure` (now), `TryGetPeak` (no disk). Files are
+  read by the new `IInputStreamProvider.CreateFileStream` (`FileCache`: the bytes into a `MemoryStream`, the same reader
+  and PCM conversion as the cache's streams). `PlayerActionFile.AfterLoad` requests every reachable file.
+- `DeviceInput(format, name, reader, isReporting, truePeak)` -> `VolumeCeiling` (`GetVolumeCeiling`: resampled, setting
+  on, peak known; `1 / (peak x ResampledPeakMargin)`, margin 1.0116 = 0.1 dB); each `LinkWriter` gets it and
+  `LimitVolume` scales its coefficients by ceiling / `AudioPlaybackInfo.Volume` (`ChannelModifierCollection.Scale`).
+  `NAudioPlayer.AddInput` takes the peak from `TruePeakCache.Default` (files only, not the voice feedback) and logs it
+  (`LogVolumeCeiling`).
+- Setting: `KeepResampledBelowClipping` (user setting, default True; `AppConfiguration` dependency property ->
+  `OutputDeviceHosts.KeepResampledBelowClipping`), check box "Keep resampled files below clipping" on the Audio output
+  tab below "Resampling quality". No `.tpl` change.
+- Measured silently (`C:\Temp\next-player\output-mixer\round27`: `peak\` cost of the estimates, `clip\Ceiling.cs` the
+  user's files through the real `DeviceInput` / `LinkWriter` / `DeviceMixer`, two outputs as in "НГ 2019", volume
+  1.00003; `clip\ceiling.txt`):
+
+| File | True peak (8x) | Ceiling | Measuring (Debug build) | 48 kHz High, off -> on | 48 kHz Fast, off -> on | 44.1 kHz |
+| --- | --- | --- | --- | --- | --- | --- |
+| let it snow - plus (35 s) | 1.0992 (+0.82 dBTP) | 89.9 % | 0.5 s | 119 / 216 -> 0 / 0 | 118 / 218 -> 0 / 0 | 0 / 0, no ceiling |
+| mack plus, "Синие" (51 s) | 1.1561 (+1.26 dBTP) | 85.5 % | 0.9 s | 488 / 683 -> 0 / 0 | 455 / 617 -> 0 / 0 | 0 / 0, no ceiling |
+| 5 min plus (206 s) | 1.0784 (+0.66 dBTP) | 91.7 % | 2.8 s | - | - | - |
+| Вальс (12 min) | 0.5849 (-4.66 dBTP) | none (169 %) | 5.3 s | - | - | - |
+
+  (samples above 1.0 per output; "on" from 0, 1.23, 7.78 and 13.0 s: 0 every time, largest sample 0.89 to 0.99.)
+  The resampler's own peak from 0 was lower (the user's 88 % for "Синие" = 1 / 1.136): the ceiling is set for any
+  start position, so it is 0.25 dB lower than that start alone needs.
+- Tests (category "Output mixer"): `TruePeakTest` (meter: a quarter-rate sine with full-scale samples measures sqrt(2),
+  low sine, silence, stereo, three frames, cancel; cache: measure, background request, other / same timestamp,
+  unreadable file), `VolumeCeilingTest` (ceiling resampled / not / setting off / peak unknown; the quarter-rate sine
+  resampled to 48 kHz at volume 1: 0 samples above 1.0 with the setting on, some with it off, High and Fast; volume
+  below the ceiling and not resampled: the same samples as with the setting off; above it: the same as volume =
+  ceiling; an effect raising the volume above it: no clipped sample), two in `NAudioPlayerOutputTest` (a measured
+  file on a 48 kHz host gets a ceiling, an unmeasured one none), the setting's default in `AudioSettingsTest`. The
+  allocation test of the mixer is unchanged and passes.
 
 ## Plan
 
@@ -572,6 +650,8 @@ runs (decided).
   10. The clip indication of the level bar shows only while clipping happens (with a short hold), not until the reset;
       the message-list line stays once per output and show, and names what was playing.
   11. Speaker names beside the channel numbers in the output editor: later, not now.
+- The user, 2026-12-31: "Clipping: do the setting, not option D" - a per-computer setting keeps a resampled file at
+  or below its own no-clip volume (section above); no marker on the volume bar, "Set max volume" unchanged.
 - The user, 2026-12-29 evening: the first-sound wait is a user setting (a maximum); the main window shows which
   outputs clipped during the show (Wendy; data `ClippedOutputs`); the sample rates of the devices and the files are
   shown (Wendy; data `DeviceSampleRate`, `FileSampleRate`, `FileChannelCount`).
@@ -586,5 +666,6 @@ runs (decided).
   nothing measurable, 250 and 300 ms no more than 200); WASAPI shared 50 ms is better still (99.7 %, 71 ms), ASIO4ALL
   never late (reads of 11.6 ms, about 26 ms change delay). Which value, and a setting for it (per computer or per
   output; files saved since stage 2 hold `<Latency>100</Latency>` for every Wave Out output)? Details in the Backlog.
-- A loud master resampled to the device rate clips by inter-sample peaks (above): leave it, or let the clipping
-  message name the cause?
+- Keep resampled files below clipping (above): whether the operator should see that a file is held (a message-list
+  line once per file and show, or the held volume in the editor), and whether to measure only while the setting is on
+  (today always, so switching it on applies at once).

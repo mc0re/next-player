@@ -1046,6 +1046,11 @@ Public Class PlayerActionFile
         End If
 
         AudioFileFormatProbe.Request(Me)
+
+        ' Before the first start, so a resampled file can be kept below clipping
+        If lastDate <> noDate Then
+            TruePeakCache.Default.Request(AbsFileToPlay, lastDate)
+        End If
     End Sub
 
 

@@ -792,6 +792,13 @@
   `StopFadeMilliseconds` (20, the input's raised cosine, resume fades in too); effect steps = Max(blend, playback tick
   100, 2 x largest read) (`LinkWriter.GetChangeFrames`); a link edit reuses the file's last `GlideMilliseconds` (sticky
   on `AudioPlaybackInfo`). Both settings are read when a sound starts.
+- True peak and the resampled-file ceiling (2026-12-31): `TruePeakMeter` / `TruePeakCache` (AudioChannelLibrary),
+  `DeviceInput.VolumeCeiling`, `LinkWriter.LimitVolume` on the change thread. The resampler's own peak depends on the
+  start position (grid phase); the curve's peak (8x) does not and lies 0.1-0.4 dB above it. Decoding dominates the
+  cost (NAudio `Mp3FileReader`: ~4 ms per second of audio from a `MemoryStream`, slower from a file path: open scans
+  frames); the 8x measure with group pruning adds ~3 ms per second (Debug VB). Silent check on the user's files:
+  `C:\Temp\next-player\output-mixer\round27\clip\build-run.ps1` (`Ceiling.cs`, seeks before `Play` give other grid
+  phases). `TestInputStreamProvider.CreateFileStream` does not count in `CreatedCount`.
 - Measuring a file's true peak and the mix of one item silently: `round22\clip\ClipCheck.cs` (Mp3FileReader as the
   player's `FileCache`, the real `DeviceInput` / `DeviceMixer` at a volume x0.5 so the peak before the clamp is
   measured / 0.5; the chain is linear). A master at full scale resampled 44.1 -> 48 kHz overshoots by its true peak.

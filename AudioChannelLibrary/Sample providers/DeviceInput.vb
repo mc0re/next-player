@@ -58,6 +58,13 @@ Public NotInheritable Class DeviceInput
 
 
     ''' <summary>
+    ''' The margin of <see cref="VolumeCeiling"/> above a resampled file's true peak (0.1 dB): the resampler's ripple and
+    ''' the error of the measured peak.
+    ''' </summary>
+    Public Const ResampledPeakMargin As Single = 1.0116F
+
+
+    ''' <summary>
     ''' Attached, not yet played: the mixer leaves it alone.
     ''' </summary>
     Private Const IdleRequest As Integer = 0
@@ -256,6 +263,14 @@ Public NotInheritable Class DeviceInput
 
 
     ''' <summary>
+    ''' The highest effective volume (the item's volume through its effects) the source plays at on this device: below
+    ''' 1 / its true peak when it is resampled and <see cref="OutputDeviceHosts.KeepResampledBelowClipping"/> was on when
+    ''' the input was made, so the resampled curve stays below full scale; <see cref="Single.PositiveInfinity"/> otherwise.
+    ''' </summary>
+    Public ReadOnly Property VolumeCeiling As Single
+
+
+    ''' <summary>
     ''' The device's sample rate.
     ''' </summary>
     Public ReadOnly Property DeviceRate As Integer
@@ -306,8 +321,17 @@ Public NotInheritable Class DeviceInput
     ''' </summary>
     ''' <param name="reader">The file's reader: moved by <see cref="Seek"/>; the caller disposes it</param>
     ''' <param name="isReporting">Whether problems are shown in the message list (<see cref="IsReporting"/>)</param>
-    Public Sub New(deviceFormat As WaveFormat, name As String, reader As WaveStream, Optional isReporting As Boolean = True)
+    ''' <param name="truePeak">
+    ''' The peak of the file's curve between the samples, over all its channels (<see cref="TruePeakMeter"/>); 0 when not
+    ''' known: then the input has no <see cref="VolumeCeiling"/>
+    ''' </param>
+    Public Sub New(
+        deviceFormat As WaveFormat, name As String, reader As WaveStream, Optional isReporting As Boolean = True,
+        Optional truePeak As Single = 0
+    )
         Me.New(deviceFormat, name, reader, reader?.ToSampleProvider(), isReporting)
+
+        VolumeCeiling = GetVolumeCeiling(truePeak, mSource.Resampler IsNot Nothing)
     End Sub
 
 
@@ -329,6 +353,7 @@ Public NotInheritable Class DeviceInput
         mFormat = deviceFormat
         Me.Name = name
         Me.IsReporting = isReporting
+        VolumeCeiling = Single.PositiveInfinity
         mSource = New InputSource(reader, source, deviceFormat.SampleRate, name, isReporting)
     End Sub
 
@@ -345,7 +370,7 @@ Public NotInheritable Class DeviceInput
     Public Function AddLink(info As AudioPlaybackInfo, physical As AudioPhysicalChannel, link As AudioChannelLink) As LinkWriter
         If mWriters IsNot Nothing Then Throw New InvalidOperationException("The input is attached already.")
 
-        Dim writer As New LinkWriter(info, physical, link, mSource.Rate, mSource.Channels, IsReporting)
+        Dim writer As New LinkWriter(info, physical, link, mSource.Rate, mSource.Channels, IsReporting, VolumeCeiling)
         mWriterList.Add(writer)
 
         Return writer
@@ -525,6 +550,18 @@ Public NotInheritable Class DeviceInput
     ''' </summary>
     Friend Shared Function LimitMilliseconds(value As Integer) As Integer
         Return Math.Max(0, Math.Min(value, MaxBlendMilliseconds))
+    End Function
+
+
+    ''' <summary>
+    ''' The <see cref="VolumeCeiling"/> of a source with the given true peak (0: not known).
+    ''' </summary>
+    ''' <remarks>Reads <see cref="OutputDeviceHosts.KeepResampledBelowClipping"/>.</remarks>
+    Friend Shared Function GetVolumeCeiling(truePeak As Single, isResampled As Boolean) As Single
+        If Not isResampled OrElse Not OutputDeviceHosts.KeepResampledBelowClipping Then Return Single.PositiveInfinity
+        If Not (truePeak > 0) OrElse Single.IsInfinity(truePeak) Then Return Single.PositiveInfinity
+
+        Return 1 / (truePeak * ResampledPeakMargin)
     End Function
 
 #End Region

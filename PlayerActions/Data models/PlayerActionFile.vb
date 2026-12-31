@@ -808,6 +808,79 @@ Public Class PlayerActionFile
 #End Region
 
 
+#Region " ResampledVolumeCeiling read-only notifying property "
+
+    Private mResampledVolumeCeiling As Single?
+
+
+    ''' <summary>
+    ''' The volume the file is held at or below on a device that resamples it, when "Keep resampled files below clipping"
+    ''' is on; Nothing while its true peak is not measured, and when the ceiling is not below full volume.
+    ''' </summary>
+    ''' <remarks>
+    ''' Not saved: measured in the background after <see cref="AfterLoad"/> (<see cref="TruePeakCache"/>, kept for the
+    ''' process); changes on the thread that loaded the action (the UI thread).
+    ''' </remarks>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    Public ReadOnly Property ResampledVolumeCeiling As Single?
+        Get
+            Return mResampledVolumeCeiling
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' Ask for the true peak of the file and take it now if it is known, or when its measurement has ended.
+    ''' </summary>
+    ''' <param name="timestamp">The file's last write time</param>
+    Private Sub RequestTruePeak(timestamp As Date)
+        Dim fileName = AbsFileToPlay
+        Dim context = SynchronizationContext.Current
+
+        TruePeakCache.Default.Request(
+            fileName, timestamp,
+            Sub()
+                If context Is Nothing Then
+                    TakeTruePeak(fileName)
+                Else
+                    context.Post(Sub(state) TakeTruePeak(fileName), Nothing)
+                End If
+            End Sub)
+
+        TakeTruePeak(fileName)
+    End Sub
+
+
+    ''' <summary>
+    ''' Set <see cref="ResampledVolumeCeiling"/> from the measured peak of the file; a file the action no longer plays
+    ''' is ignored.
+    ''' </summary>
+    Private Sub TakeTruePeak(fileName As String)
+        If Not String.Equals(fileName, AbsFileToPlay, StringComparison.OrdinalIgnoreCase) Then Return
+
+        Dim peak As Single
+        Dim ceiling As Single? = Nothing
+
+        If TruePeakCache.Default.TryGetPeak(fileName, peak) Then
+            Dim value = DeviceInput.GetResampledCeiling(peak)
+            If value < 1 Then ceiling = value
+        End If
+
+        SetResampledVolumeCeiling(ceiling)
+    End Sub
+
+
+    Private Sub SetResampledVolumeCeiling(value As Single?)
+        If Nullable.Equals(mResampledVolumeCeiling, value) Then Return
+
+        mResampledVolumeCeiling = value
+        RaisePropertyChanged(Function() ResampledVolumeCeiling)
+    End Sub
+
+#End Region
+
+
 #Region " CanSetPlayFromPosition read-only notifying property "
 
     ''' <summary>
@@ -1032,6 +1105,7 @@ Public Class PlayerActionFile
         If Not String.Equals(mFormatFileName, AbsFileToPlay, StringComparison.OrdinalIgnoreCase) Then
             mFormatFileName = Nothing
             SetFormatValues(0, 0)
+            SetResampledVolumeCeiling(Nothing)
         End If
 
         If Not isReachable Then
@@ -1048,8 +1122,10 @@ Public Class PlayerActionFile
         AudioFileFormatProbe.Request(Me)
 
         ' Before the first start, so a resampled file can be kept below clipping
-        If lastDate <> noDate Then
-            TruePeakCache.Default.Request(AbsFileToPlay, lastDate)
+        If lastDate = noDate Then
+            SetResampledVolumeCeiling(Nothing)
+        Else
+            RequestTruePeak(lastDate)
         End If
     End Sub
 

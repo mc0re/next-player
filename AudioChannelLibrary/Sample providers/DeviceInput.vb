@@ -559,6 +559,16 @@ Public NotInheritable Class DeviceInput
     ''' <remarks>Reads <see cref="OutputDeviceHosts.KeepResampledBelowClipping"/>.</remarks>
     Friend Shared Function GetVolumeCeiling(truePeak As Single, isResampled As Boolean) As Single
         If Not isResampled OrElse Not OutputDeviceHosts.KeepResampledBelowClipping Then Return Single.PositiveInfinity
+
+        Return GetResampledCeiling(truePeak)
+    End Function
+
+
+    ''' <summary>
+    ''' The highest volume of a resampled source with the given true peak that keeps it below clipping, whatever the
+    ''' setting; no limit when the peak is not known (0).
+    ''' </summary>
+    Public Shared Function GetResampledCeiling(truePeak As Single) As Single
         If Not (truePeak > 0) OrElse Single.IsInfinity(truePeak) Then Return Single.PositiveInfinity
 
         Return 1 / (truePeak * ResampledPeakMargin)

@@ -29,6 +29,13 @@ Public NotInheritable Class TruePeakCache
     ''' </summary>
     Private ReadOnly mWorker As Lazy(Of BackgroundWorkerPool(Of (FileName As String, Timestamp As Date)))
 
+
+    ''' <summary>
+    ''' Who waits for the end of a file's measurement, by path and last write time (<see cref="GetWaitKey"/>); under its
+    ''' own lock.
+    ''' </summary>
+    Private ReadOnly mWaiting As New Dictionary(Of String, List(Of Action))(StringComparer.OrdinalIgnoreCase)
+
 #End Region
 
 
@@ -58,18 +65,37 @@ Public NotInheritable Class TruePeakCache
     ''' Measure the file in the background, unless its peak for this last write time is known or being measured.
     ''' </summary>
     ''' <param name="timestamp">The file's last write time</param>
-    ''' <remarks>Any thread; returns at once.</remarks>
-    Public Sub Request(fileName As String, timestamp As Date)
+    ''' <param name="ended">
+    ''' Called when the measurement this request waits for has ended, also when the file could not be read; not called
+    ''' when the peak is known already (read it with <see cref="TryGetPeak"/> after the request)
+    ''' </param>
+    ''' <remarks>Any thread; returns at once. <paramref name="ended"/> runs on the measuring thread.</remarks>
+    Public Sub Request(fileName As String, timestamp As Date, Optional ended As Action = Nothing)
         If String.IsNullOrEmpty(fileName) Then Return
 
         Dim known As (Timestamp As Date, Peak As Single)
 
-        If mPeaks.TryGetValue(fileName, known) Then
-            If known.Timestamp = timestamp Then Return
+        ' With the end of a measurement under one lock: a peak stored after the check calls this request's callback
+        SyncLock mWaiting
+            If mPeaks.TryGetValue(fileName, known) Then
+                If known.Timestamp = timestamp Then Return
 
-            ' Another content: its peak no longer holds
-            mPeaks.TryRemove(fileName, known)
-        End If
+                ' Another content: its peak no longer holds
+                mPeaks.TryRemove(fileName, known)
+            End If
+
+            If ended IsNot Nothing Then
+                Dim key = GetWaitKey(fileName, timestamp)
+                Dim waiting As List(Of Action) = Nothing
+
+                If Not mWaiting.TryGetValue(key, waiting) Then
+                    waiting = New List(Of Action)()
+                    mWaiting.Add(key, waiting)
+                End If
+
+                waiting.Add(ended)
+            End If
+        End SyncLock
 
         mWorker.Value.QueueWorkItem(
             (fileName, timestamp),
@@ -126,13 +152,38 @@ Public NotInheritable Class TruePeakCache
 #Region " Utility "
 
     ''' <summary>
-    ''' Measure one requested file.
+    ''' Measure one requested file, then call those who wait for it.
     ''' </summary>
     ''' <remarks>The worker's thread: below normal, the show's threads come first.</remarks>
     Private Sub MeasureQueued(request As (FileName As String, Timestamp As Date), token As CancellationToken)
         Thread.CurrentThread.Priority = ThreadPriority.BelowNormal
-        Measure(request.FileName, request.Timestamp, token)
+        Dim key = GetWaitKey(request.FileName, request.Timestamp)
+        Dim waiting As List(Of Action) = Nothing
+
+        Try
+            Measure(request.FileName, request.Timestamp, token)
+        Finally
+            SyncLock mWaiting
+                If mWaiting.TryGetValue(key, waiting) Then
+                    mWaiting.Remove(key)
+                End If
+            End SyncLock
+        End Try
+
+        If waiting Is Nothing Then Return
+
+        For Each ended In waiting
+            ended()
+        Next
     End Sub
+
+
+    ''' <summary>
+    ''' The key of <see cref="mWaiting"/>: one measurement of one content of the file.
+    ''' </summary>
+    Private Shared Function GetWaitKey(fileName As String, timestamp As Date) As String
+        Return $"{timestamp.Ticks}|{fileName}"
+    End Function
 
 #End Region
 

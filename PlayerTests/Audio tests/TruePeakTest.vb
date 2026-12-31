@@ -212,6 +212,66 @@ Public Class TruePeakTest
         Assert.IsFalse(cache.TryGetPeak("a.wav", peak))
     End Sub
 
+
+    <TestMethod>
+    Public Sub TruePeakCache_RequestMeasured_EndedCalled()
+        InterfaceMapper.SetInstance(Of IInputStreamProvider)(New TestInputStreamProvider(1, "0.5 x 44100"))
+        Dim cache As New TruePeakCache()
+        Dim peak As Single
+
+        Using ended As New ManualResetEventSlim(False)
+            cache.Request("a.wav", New Date(2020, 1, 1), Sub() ended.Set())
+
+            Assert.IsTrue(ended.Wait(5000))
+        End Using
+
+        Assert.IsTrue(cache.TryGetPeak("a.wav", peak))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TruePeakCache_RequestUnreadable_EndedCalled()
+        InterfaceMapper.SetInstance(Of IInputStreamProvider)(New TestInputStreamProvider())
+        Dim cache As New TruePeakCache()
+        Dim peak As Single
+
+        Using ended As New ManualResetEventSlim(False)
+            cache.Request("a.wav", New Date(2020, 1, 1), Sub() ended.Set())
+
+            Assert.IsTrue(ended.Wait(5000))
+        End Using
+
+        Assert.IsFalse(cache.TryGetPeak("a.wav", peak))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TruePeakCache_RequestKnown_EndedNotCalled()
+        InterfaceMapper.SetInstance(Of IInputStreamProvider)(New TestInputStreamProvider(1, "0.5 x 44100"))
+        Dim cache As New TruePeakCache()
+        Dim calls = 0
+
+        Assert.IsTrue(cache.Measure("a.wav", New Date(2020, 1, 1)))
+
+        cache.Request("a.wav", New Date(2020, 1, 1), Sub() Interlocked.Increment(calls))
+        Thread.Sleep(200)
+
+        Assert.AreEqual(0, Volatile.Read(calls))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TruePeakCache_TwoRequestsSameFile_BothCalled()
+        InterfaceMapper.SetInstance(Of IInputStreamProvider)(New TestInputStreamProvider(1, "0.5 x 44100"))
+        Dim cache As New TruePeakCache()
+        Dim calls = 0
+
+        cache.Request("a.wav", New Date(2020, 1, 1), Sub() Interlocked.Increment(calls))
+        cache.Request("a.wav", New Date(2020, 1, 1), Sub() Interlocked.Increment(calls))
+
+        Assert.IsTrue(SpinWait.SpinUntil(Function() Volatile.Read(calls) = 2, 5000))
+    End Sub
+
 #End Region
 
 End Class

@@ -549,10 +549,14 @@ max volume" are not changed; no marker on the volume bar.
 - Per device: only the device that resamples the file gets the ceiling; the same file on a device at its own rate
   plays as set. The reason for the ceiling is the resampler; two devices are two speaker systems whose levels are set
   apart anyway, and the difference is at most the file's overshoot (about 1 dB in the files seen).
-- What the operator sees: nothing new in the window or the message list (quiet). The log has one line per input when
-  the ceiling is below 100 % ("'X' on the output device of 'Y' is resampled from 44100 Hz; true peak +1.26 dBTP; its
-  volume is held at or below 85.5 %"). Not built (possible later): a message-list line once per file and show; the
-  held volume in the file editor's tool tip.
+- What the operator sees (user, 2026-12-31): the tool tip of the file editor's sample rate and channels text
+  ("Playback control") gets a second line once the file is measured and its ceiling is below 100 %: "Volume held at or
+  below 85.5 % when resampled, if "Keep resampled files below clipping" is on" (whether the setting is on or not, and
+  whatever the device: the editor does not know which device resamples). Not measured or not held: the tool tip as
+  before. Nothing in the message list. The log has one line per input when the ceiling is below 100 % ("'X' on the
+  output device of 'Y' is resampled from 44100 Hz; true peak +1.26 dBTP; its volume is held at or below 85.5 %").
+- Measurements are not kept between sessions (decided 2026-12-31): nothing in the `.tpl` or the settings; every start
+  of the player measures the playlist's files again in the background.
 
 ### As built
 
@@ -561,6 +565,12 @@ max volume" are not changed; no marker on the volume bar.
   last write time)` (one `BackgroundWorkerPool` thread, BelowNormal), `Measure` (now), `TryGetPeak` (no disk). Files are
   read by the new `IInputStreamProvider.CreateFileStream` (`FileCache`: the bytes into a `MemoryStream`, the same reader
   and PCM conversion as the cache's streams). `PlayerActionFile.AfterLoad` requests every reachable file.
+- Tool tip: `PlayerActionFile.ResampledVolumeCeiling As Single?` (XmlIgnore, IgnoreForReport; Nothing = not measured
+  or not below 1; `DeviceInput.GetResampledCeiling(peak)`, whatever the setting). `AfterLoad` asks the cache with a
+  callback (`TruePeakCache.Request(file, time, ended)`: called on the measuring thread when that measurement ended,
+  also unreadable; not when the peak is known, then the action reads it at once); the action posts it to the
+  `SynchronizationContext` of the load, as the format probe does. `FileFormatTextStyle` (`Skins/PlayerActionControl.xaml`)
+  shows the second line through `StringFormatConverter` and a `{x:Null}` trigger.
 - `DeviceInput(format, name, reader, isReporting, truePeak)` -> `VolumeCeiling` (`GetVolumeCeiling`: resampled, setting
   on, peak known; `1 / (peak x ResampledPeakMargin)`, margin 1.0116 = 0.1 dB); each `LinkWriter` gets it and
   `LimitVolume` scales its coefficients by ceiling / `AudioPlaybackInfo.Volume` (`ChannelModifierCollection.Scale`).
@@ -585,7 +595,9 @@ max volume" are not changed; no marker on the volume bar.
   start position, so it is 0.25 dB lower than that start alone needs.
 - Tests (category "Output mixer"): `TruePeakTest` (meter: a quarter-rate sine with full-scale samples measures sqrt(2),
   low sine, silence, stereo, three frames, cancel; cache: measure, background request, other / same timestamp,
-  unreadable file), `VolumeCeilingTest` (ceiling resampled / not / setting off / peak unknown; the quarter-rate sine
+  unreadable file, the `ended` callback: measured, unreadable, known, two requests), `AudioFileFormatTest` (the
+  editor's ceiling: loud file measured before the load, quiet file, measured after the load = posted and notified, not
+  saved; unreadable file), `VolumeCeilingTest` (ceiling resampled / not / setting off / peak unknown; the quarter-rate sine
   resampled to 48 kHz at volume 1: 0 samples above 1.0 with the setting on, some with it off, High and Fast; volume
   below the ceiling and not resampled: the same samples as with the setting off; above it: the same as volume =
   ceiling; an effect raising the volume above it: no clipped sample), two in `NAudioPlayerOutputTest` (a measured
@@ -666,6 +678,5 @@ runs (decided).
   nothing measurable, 250 and 300 ms no more than 200); WASAPI shared 50 ms is better still (99.7 %, 71 ms), ASIO4ALL
   never late (reads of 11.6 ms, about 26 ms change delay). Which value, and a setting for it (per computer or per
   output; files saved since stage 2 hold `<Latency>100</Latency>` for every Wave Out output)? Details in the Backlog.
-- Keep resampled files below clipping (above): whether the operator should see that a file is held (a message-list
-  line once per file and show, or the held volume in the editor), and whether to measure only while the setting is on
-  (today always, so switching it on applies at once).
+- Keep resampled files below clipping (above): whether to measure only while the setting is on (today always, so
+  switching it on applies at once, and the editor's tool tip shows the held volume either way).

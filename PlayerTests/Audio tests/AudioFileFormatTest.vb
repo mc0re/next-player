@@ -14,6 +14,9 @@ Public Class AudioFileFormatTest
 
     Private mLog As TestMessageLog
 
+
+    Private mSavedPeaks As TruePeakCache
+
 #End Region
 
 
@@ -23,12 +26,15 @@ Public Class AudioFileFormatTest
     Public Sub InitTest()
         mLog = New TestMessageLog()
         InterfaceMapper.SetInstance(Of IMessageLog)(mLog)
+        mSavedPeaks = TruePeakCache.Default
+        TruePeakCache.Default = New TruePeakCache()
     End Sub
 
 
     <TestCleanup>
     Public Sub CleanupTest()
         InterfaceMapper.SetInstance(Of IInputStreamProvider)(FileCache.Instance)
+        TruePeakCache.Default = mSavedPeaks
     End Sub
 
 #End Region
@@ -96,6 +102,84 @@ Public Class AudioFileFormatTest
 
         Assert.AreEqual(0, action.FileSampleRate)
         Assert.AreEqual(0, action.FileChannelCount)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayerActionFile_LoudFileMeasuredBefore_CeilingAtOnce()
+        InterfaceMapper.SetInstance(Of IInputStreamProvider)(New TestInputStreamProvider(1, "1 x 44100"))
+        Dim path = GetTestFilePath("Wave sample.wav")
+        Dim action = CreateAction()
+        Dim peak As Single
+
+        Assert.IsTrue(TruePeakCache.Default.Measure(path, action.FileTimestamp))
+
+        action.AfterLoad(IO.Path.GetDirectoryName(path))
+
+        Assert.IsTrue(TruePeakCache.Default.TryGetPeak(path, peak))
+        Assert.IsTrue(action.ResampledVolumeCeiling.HasValue)
+        Assert.AreEqual(1 / (peak * DeviceInput.ResampledPeakMargin), action.ResampledVolumeCeiling.Value, 0.000001F)
+        Assert.IsTrue(action.ResampledVolumeCeiling.Value < 1)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayerActionFile_QuietFileMeasuredBefore_NoCeiling()
+        InterfaceMapper.SetInstance(Of IInputStreamProvider)(New TestInputStreamProvider(1, "0.5 x 44100"))
+        Dim path = GetTestFilePath("Wave sample.wav")
+        Dim action = CreateAction()
+        Dim peak As Single
+
+        Assert.IsTrue(TruePeakCache.Default.Measure(path, action.FileTimestamp))
+
+        action.AfterLoad(IO.Path.GetDirectoryName(path))
+
+        Assert.IsTrue(TruePeakCache.Default.TryGetPeak(path, peak))
+        Assert.IsNull(action.ResampledVolumeCeiling)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayerActionFile_LoudFileMeasuredAfterLoad_PostedAndNotified()
+        InterfaceMapper.SetInstance(Of IInputStreamProvider)(
+            New TestInputStreamProvider(1, "1 x 44100") With {.ReadFormatDelayMilliseconds = 2000})
+        Dim action = CreateAction()
+        Dim context As New TestSynchronizationContext()
+        Dim previous = SynchronizationContext.Current
+        Dim raised As New List(Of String)()
+
+        SynchronizationContext.SetSynchronizationContext(context)
+
+        Try
+            action.AfterLoad(String.Empty)
+        Finally
+            SynchronizationContext.SetSynchronizationContext(previous)
+        End Try
+
+        action.IsSaveNeeded = False
+
+        Assert.IsNull(action.ResampledVolumeCeiling)
+        Assert.IsTrue(SpinWait.SpinUntil(Function() context.Count = 1, 5000), "Nothing was posted.")
+        Assert.IsNull(action.ResampledVolumeCeiling)
+
+        AddHandler action.PropertyChanged, Sub(s, e) raised.Add(e.PropertyName)
+        context.RunAll()
+
+        Assert.IsTrue(action.ResampledVolumeCeiling.HasValue)
+        CollectionAssert.Contains(raised, NameOf(PlayerActionFile.ResampledVolumeCeiling))
+        Assert.IsFalse(action.IsSaveNeeded)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayerActionFile_FileUnreadable_NoCeiling()
+        InterfaceMapper.SetInstance(Of IInputStreamProvider)(New TestInputStreamProvider())
+        Dim action = CreateAction()
+
+        action.AfterLoad(String.Empty)
+        Thread.Sleep(300)
+
+        Assert.IsNull(action.ResampledVolumeCeiling)
     End Sub
 
 #End Region

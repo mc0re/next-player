@@ -3,8 +3,8 @@ type plays through one device host per device, one reader per file per device, n
 `VolumeProvider` gone (unit-tested; checked silently on ASIO4ALL, Wave Out, DirectSound and WASAPI; played and measured
 on ASIO4ALL; not yet judged by ear); device threads raised to MMCSS "Pro Audio"; the "Clipped" mark by the clock has a
 clear button; a resampled file is kept below clipping by its measured true peak (setting, on by default; the peak is
-saved in the playlist like the duration). Next: review
-and merge of stage 3/4; the user's listening checks (below); the user's word on the Wave Out latency (below).
+saved in the playlist like the duration); the Wave Out buffer is a per-computer setting (200 ms in 2 buffers by
+default, or 100 ms in 3). Next: review and merge of stage 3/4; the user's listening checks (below).
 
 # One stream per output device, with a mixer in front
 
@@ -184,7 +184,8 @@ Stage 1's fallback setting "One stream per sound" was removed in stage 2 (decisi
   converters by `Encoding = IeeeFloat` and would treat an extensible format as integers (IL of `SelectSampleConvertor`).
   `DeviceMixer` accepts plain and extensible float. WASAPI `DeviceId` and DirectSound `DeviceGuid` set `Channels` from
   the endpoint's mix format (also at load: the setter runs after the saved `Channels`); unknown endpoint: kept.
-- Latency: `WaveOutAudioInterface.Latency` (saved, default 100, in `NumberOfBuffers` = 3 buffers of 34 ms); WASAPI and
+- Latency: Wave Out by the per-computer setting "Wave Out buffer" (section "Wave Out buffer setting" below; stage 2
+  had a saved `WaveOutAudioInterface.Latency`, default 100 in 3 buffers); WASAPI and
   DirectSound default 50 for new outputs, saved values kept. NAudio's DirectSoundOut reads half buffers of the latency
   each: at 50 it queues up to 100 ms (measured reads of 50 ms).
 - Show start (decision 1): `IsShowRunning = True` opens a host per device of the enabled outputs; a sound of the show
@@ -453,6 +454,46 @@ per thread, blind to the other threads of the test run).
   load (mean / max): 100/3 93 / 387, 150/2 142 / 711, 150/3 128 / 369, 200/2 156 / 590, 250/2 195 / 488, 300/2
   230 / 570 ms. Add about 25 ms to the Wave Out figures for "heard" (engine and hardware, see round 24).
 
+## Wave Out buffer setting (user decision 2026-12-31)
+
+- Setting "Wave Out buffer" (per computer, `WaveOutBufferMilliseconds`, default 200): a drop-down on the Audio output
+  tab between "Longest wait for the other output devices" and "Resampling quality" (label left, value and "ms" in the
+  group's columns), items 100 and 200, automation id `WaveOutBuffer`, tool tip "Larger: fewer gaps when the computer
+  is busy; changes are heard about 65 ms later. Applies when an output device is next opened". The table
+  `WaveOutAudioInterface.sBufferCounts` gives the parts: 100 ms in 3 (reads of 34 ms), 200 ms in 2 (reads of 100 ms);
+  another value (a hand-edited `user.config`) counts as 200 (`CoerceBufferMilliseconds`, also the dependency property's
+  coerce). A third size is one more entry there.
+- Flow: `AppConfiguration.WaveOutBufferMilliseconds` -> `WaveOutAudioInterface.BufferMilliseconds` (shared, any thread)
+  -> `CreatePlayer` (`WaveOutEvent.DesiredLatency` / `NumberOfBuffers`), i.e. when a host opens its device. "Next
+  opening" in practice: the first sound or the show start after the reset (hosts close when the show has ended and
+  nothing plays), the warm-up, a device change. With "Keep shared devices open between shows" the change also asks
+  `OutputWarmUp.RequestRenew`: kept hosts that no sound holds reopen at once when no show runs; during a show they are
+  left (and keep the old size until the next renew: a device change or a restart). A change during playback is safe:
+  nothing reads the setting on the audio thread, a running device keeps its buffers.
+- `.tpl`: `WaveOutAudioInterface.Latency` is removed. Files of the stage 2 / 3 builds hold
+  `<AudioInterface xsi:type="WaveOutAudioInterface"><Channels>2</Channels><DeviceNumber>-1</DeviceNumber><Latency>100</Latency></AudioInterface>`;
+  the serializer skips the unknown element (no handler is registered), so they load; a saved file has the same element
+  without `<Latency>`. An earlier build of this branch reads such a file with its default 100; the released 2.x player
+  never knew the element. Tests: `WaveOutAudioInterface_SavedLatency_IgnoredAndLoads`, `_Serialized_NoLatency`.
+- Held reads (the Backlog's "two reads" assumption, fixed with it): `DeviceMixer.HeldReads` (set by the host from the
+  device player, `OutputDeviceHost.GetHeldReads`: Wave Out's `NumberOfBuffers`, else 2) reaches each input at attach
+  (`DeviceInput.Prepare(maxFrames, heldReads)`); `InputSource.HeldFrames` = held reads x largest read. A stop or pause
+  counts as faded out after `HeldFrames` of silence, and an effect glide lasts at least `HeldFrames`. Per type: Wave
+  Out its buffers (3 or 2: `WaveOutEvent` refills each completed buffer, after a stall all of them back to back);
+  WASAPI shared 2 (it holds at most its buffer, which is its largest, first read); DirectSound 2 (two halves);
+  ASIO 2 (double buffer, one callback per half).
+- Glide of an effect step = Max(blend 30, tick 100, `HeldFrames`): Wave Out 200/2 200 ms, Wave Out 100/3 102 ms,
+  WASAPI 50 100 ms, DirectSound 50 100 to 200 ms (200 when the input saw the first fill), ASIO 100 ms. The help pop-up
+  (`OutputTimingHelp`) has two Wave Out rows (200 ms buffer: about 175 ms, short gaps now and then when very busy;
+  100 ms: about 110 ms, gaps when very busy) and says "Effect curves are smoothed over about 100 ms (200 ms on Wave
+  Out with the 200 ms buffer)".
+- Real device, silent (`C:\Temp\next-player\output-mixer\round30\device-100`, `device-200`; the skill's `SharedHost.cs`
+  with a buffer argument): Realtek speakers at 48 kHz (resampled from 44.1). 100: the device read 34 ms (1632 frames)
+  every 32 ms (28 to 40), mixer held reads 3; 200: 100 ms (4800 frames) every 100 ms (91 to 105), held reads 2. Both:
+  link delay exact (480 frames), files ended, device released 60 to 80 ms after the show's end.
+- Screens: `round30\Audio-output.png` (dialog 1202 DIP), `round30\narrow\Audio-output.png` (480 DIP, the default width;
+  the dialog has no smaller minimum): the row lines up with its group.
+
 ## Timing of changes (code as of ee72f74)
 
 - "Blend of a start or a manual change" (`VolumeBlendMilliseconds`, default 30, `DeviceInput.vb:44`): the first read of
@@ -475,13 +516,15 @@ per thread, blind to the other threads of the test run).
 - Every change is taken at the start of the device's next read (`LinkWriter.Write` latch, `LinkWriter.vb:325-330`;
   `DeviceInput.Read` request, `DeviceInput.vb:443`) and is heard after the audio already queued: the change delay of
   the tables, then the blend, fade or glide runs.
-- Per output type at today's settings (largest read -> glide; change delay): Wave Out 100/3 34 ms -> 100 ms; 84 ms
+- Per output type at today's settings (largest read -> glide; change delay): Wave Out 200/2 (default since the
+  setting) 100 ms -> 200 ms; 149 ms (+ ~25 engine); Wave Out 100/3 34 ms -> 102 ms (3 held reads); 84 ms
   (+ ~25 engine). WASAPI shared 50: first read 50 ms, then ~10 ms -> 100 ms; 71 ms including the engine (round 24).
   DirectSound 50: reads of 50 ms, the first fill 100 ms in some runs -> 100 or 200 ms; 50..100 ms expected (its
   position is unreliable). ASIO: the driver's preferred buffer (ASIO4ALL 512 frames = 11.6 ms) -> 100 ms; 26 ms
   inferred; an interface at 256 / 512 frames and 48 kHz reads 5.3 / 10.7 ms and reacts in about 8-12 / 16-22 ms (half a
   buffer + one buffer + a converter offset; inferred) -> 100 ms.
-- Whether 2 x the read is still needed: yes while effect values are applied at read boundaries. The mixer reads every
+- Whether the held reads (2, Wave Out's buffer count) are still needed: yes while effect values are applied at read
+  boundaries. The mixer reads every
   input once per device read, so updates reach the stream in steps of whole reads, exactly as with the old providers;
   a device that returns two (Wave Out 100/3: up to three) buffers at once puts two reads between two latches, and a
   glide shorter than the gap holds (the staircase seen in the loopback before the glide). It only lengthens the glide
@@ -679,6 +722,8 @@ runs (decided).
   10. The clip indication of the level bar shows only while clipping happens (with a short hold), not until the reset;
       the message-list line stays once per output and show, and names what was playing.
   11. Speaker names beside the channel numbers in the output editor: later, not now.
+- The user, 2026-12-31: the Wave Out buffer as a drop-down (per computer), 100 ms in 3 buffers or 200 ms in 2,
+  default 200 ms (section "Wave Out buffer setting"); the saved per-output `Latency` is no longer used.
 - The user, 2026-12-31: "Clipping: do the setting, not option D" - a per-computer setting keeps a resampled file at
   or below its own no-clip volume (section above); no marker on the volume bar, "Set max volume" unchanged.
 - The user, 2026-12-29 evening: the first-sound wait is a user setting (a maximum); the main window shows which
@@ -687,13 +732,5 @@ runs (decided).
 
 ## Open questions
 
-- A starved machine (processor queue 300 to 490, 2026-12-30 smoke rounds 17 to 19) stretched the sound, and the
-  playlist clock, the triggers and the effects with it, since they follow the reader (as before the mixer). The
-  100 ms / 3-buffer Wave Out output of decision 6 tolerates a starved device thread less than the 300 ms before.
-  The device threads are raised now (user, 2026-12-30). Measured (round 24, above): 200 ms in 2 buffers is the
-  sturdiest Wave Out size under load (96 %) at about 65 ms more delay than 100/3 (confirmed in round 25; 150 ms gains
-  nothing measurable, 250 and 300 ms no more than 200); WASAPI shared 50 ms is better still (99.7 %, 71 ms), ASIO4ALL
-  never late (reads of 11.6 ms, about 26 ms change delay). Which value, and a setting for it (per computer or per
-  output; files saved since stage 2 hold `<Latency>100</Latency>` for every Wave Out output)? Details in the Backlog.
 - Keep resampled files below clipping (above): whether to measure only while the setting is on (today always, so
   switching it on applies at once, and the editor's tool tip shows the held volume either way).

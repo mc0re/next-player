@@ -113,6 +113,9 @@
     <Setting Name="ShowStartWaitMilliseconds" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">1500</Value>
     </Setting>
+    <Setting Name="WaveOutBufferMilliseconds" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">200</Value>
+    </Setting>
     <Setting Name="VoiceControlFeedbackChannel" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">0</Value>
     </Setting>

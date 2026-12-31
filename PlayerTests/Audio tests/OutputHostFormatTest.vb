@@ -222,11 +222,39 @@ Public Class OutputHostFormatTest
 
 
     <TestMethod>
-    Public Sub WaveOutAudioInterface_New_Latency100()
-        Dim output As New WaveOutAudioInterface()
+    Public Sub WaveOutAudioInterface_Default_200InTwoBuffers()
+        Assert.AreEqual(200, WaveOutAudioInterface.DefaultBufferMilliseconds)
+        Assert.AreEqual(2, WaveOutAudioInterface.GetNumberOfBuffers(200))
+    End Sub
 
-        Assert.AreEqual(100, output.Latency)
-        Assert.AreEqual(3, WaveOutAudioInterface.NumberOfBuffers)
+
+    <TestMethod>
+    <DataRow(100, 3)>
+    <DataRow(200, 2)>
+    <DataRow(150, 2)>
+    Public Sub WaveOutAudioInterface_GetNumberOfBuffers_Table(bufferMs As Integer, buffers As Integer)
+        Assert.AreEqual(buffers, WaveOutAudioInterface.GetNumberOfBuffers(bufferMs))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub WaveOutAudioInterface_BufferChoices_100And200()
+        CollectionAssert.AreEqual({100, 200}, WaveOutAudioInterface.GetBufferChoices().ToArray())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub WaveOutAudioInterface_BufferNotOffered_Default()
+        Try
+            WaveOutAudioInterface.BufferMilliseconds = 150
+            Assert.AreEqual(200, WaveOutAudioInterface.BufferMilliseconds)
+
+            WaveOutAudioInterface.BufferMilliseconds = 100
+            Assert.AreEqual(100, WaveOutAudioInterface.BufferMilliseconds)
+
+        Finally
+            WaveOutAudioInterface.BufferMilliseconds = WaveOutAudioInterface.DefaultBufferMilliseconds
+        End Try
     End Sub
 
 
@@ -247,13 +275,12 @@ Public Class OutputHostFormatTest
 
 
     <TestMethod>
-    Public Sub WaveOutAudioInterface_OldXmlWithoutLatency_Loads100()
+    Public Sub WaveOutAudioInterface_OldXmlWithoutLatency_Loads()
         Dim xml = "<WaveOutAudioInterface><Channels>4</Channels><DeviceNumber>50</DeviceNumber>" &
                   "<DeviceName>Gone</DeviceName></WaveOutAudioInterface>"
 
         Dim loaded = Deserialize(Of WaveOutAudioInterface)(xml)
 
-        Assert.AreEqual(100, loaded.Latency)
         Assert.AreEqual(4, loaded.Channels)
         Assert.AreEqual(50, loaded.DeviceNumber)
         Assert.AreEqual("Gone", loaded.DeviceName)
@@ -261,23 +288,25 @@ Public Class OutputHostFormatTest
 
 
     <TestMethod>
-    Public Sub WaveOutAudioInterface_Serialized_LatencyLast()
-        Dim xml = Serialize(New WaveOutAudioInterface With {.DeviceNumber = 50, .DeviceName = "Gone"})
+    Public Sub WaveOutAudioInterface_SavedLatency_IgnoredAndLoads()
+        Dim xml = "<WaveOutAudioInterface><Channels>4</Channels><DeviceNumber>50</DeviceNumber>" &
+                  "<DeviceName>Gone</DeviceName><Latency>100</Latency></WaveOutAudioInterface>"
 
-        Dim names = XDocument.Parse(xml).Root.Elements().Select(Function(e) e.Name.LocalName).ToArray()
+        Dim loaded = Deserialize(Of WaveOutAudioInterface)(xml)
 
-        CollectionAssert.AreEqual({"Channels", "DeviceNumber", "DeviceName", "Latency"}, names)
+        Assert.AreEqual(4, loaded.Channels)
+        Assert.AreEqual(50, loaded.DeviceNumber)
+        Assert.AreEqual("Gone", loaded.DeviceName)
     End Sub
 
 
     <TestMethod>
-    Public Sub WaveOutAudioInterface_Latency80_RoundTrips()
-        Dim xml = Serialize(New WaveOutAudioInterface With {.DeviceNumber = 50, .Latency = 80})
+    Public Sub WaveOutAudioInterface_Serialized_NoLatency()
+        Dim xml = Serialize(New WaveOutAudioInterface With {.DeviceNumber = 50, .DeviceName = "Gone"})
 
-        Dim loaded = Deserialize(Of WaveOutAudioInterface)(xml)
+        Dim names = XDocument.Parse(xml).Root.Elements().Select(Function(e) e.Name.LocalName).ToArray()
 
-        Assert.AreEqual(80, loaded.Latency)
-        Assert.AreEqual(50, loaded.DeviceNumber)
+        CollectionAssert.AreEqual({"Channels", "DeviceNumber", "DeviceName"}, names)
     End Sub
 
 
@@ -292,19 +321,27 @@ Public Class OutputHostFormatTest
 
 
     <TestMethod>
-    Public Sub WaveOutAudioInterface_CreatePlayer_LatencyInThreeBuffers()
+    <DataRow(100, 3)>
+    <DataRow(200, 2)>
+    Public Sub WaveOutAudioInterface_CreatePlayer_BufferOfSetting(bufferMs As Integer, buffers As Integer)
         If WaveOut.DeviceCount = 0 Then Assert.Inconclusive("No Wave Out device on this machine.")
 
-        Dim output As New WaveOutAudioInterface With {.Latency = 80}
+        Try
+            WaveOutAudioInterface.BufferMilliseconds = bufferMs
+            Dim output As New WaveOutAudioInterface()
 
-        Using player = output.CreatePlayer()
-            Dim eventPlayer = TryCast(player, WaveOutEvent)
+            Using player = output.CreatePlayer()
+                Dim eventPlayer = TryCast(player, WaveOutEvent)
 
-            Assert.IsNotNull(eventPlayer)
-            Assert.AreEqual(80, eventPlayer.DesiredLatency)
-            Assert.AreEqual(3, eventPlayer.NumberOfBuffers)
-            Assert.AreEqual(-1, eventPlayer.DeviceNumber)
-        End Using
+                Assert.IsNotNull(eventPlayer)
+                Assert.AreEqual(bufferMs, eventPlayer.DesiredLatency)
+                Assert.AreEqual(buffers, eventPlayer.NumberOfBuffers)
+                Assert.AreEqual(-1, eventPlayer.DeviceNumber)
+            End Using
+
+        Finally
+            WaveOutAudioInterface.BufferMilliseconds = WaveOutAudioInterface.DefaultBufferMilliseconds
+        End Try
     End Sub
 
 

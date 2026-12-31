@@ -187,6 +187,22 @@ Public NotInheritable Class OutputWarmUp
 
 
     ''' <summary>
+    ''' Open the shared devices kept open between shows anew at the next run: how a device is opened has changed.
+    ''' </summary>
+    ''' <remarks>Any thread; does nothing before <see cref="Start"/>. Hosts a sound holds, or any while the show runs, are left as they are.</remarks>
+    Public Shared Sub RequestRenew()
+        Dim inst = sInstance
+        If inst Is Nothing Then Return
+
+        SyncLock inst.mRunLock
+            inst.mIsRenewNeeded = True
+        End SyncLock
+
+        Request()
+    End Sub
+
+
+    ''' <summary>
     ''' Open and close one output of each device the enabled physical channels use, ASIO and the devices a host holds
     ''' open left out.
     ''' </summary>

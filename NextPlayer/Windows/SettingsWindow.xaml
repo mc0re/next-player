@@ -200,6 +200,26 @@
                         </Grid>
 
                         <Grid Style="{DynamicResource SettingRowStyle}"
+							  ToolTip="Larger: fewer gaps when the computer is busy; changes are heard about 65 ms later. Applies when an output device is next opened">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioValue"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="AudioUnit"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Style="{DynamicResource LabelForTextBoxStyle}" TextWrapping="Wrap"
+										Text="Wave Out buffer"/>
+
+                            <ComboBox Grid.Column="1" Style="{DynamicResource ComboBoxStyle}" VerticalAlignment="Center"
+									  AutomationProperties.AutomationId="WaveOutBuffer"
+									  AutomationProperties.Name="Wave Out buffer in milliseconds"
+									  ItemsSource="{res:ConfigBinding WaveOutBufferList, Mode=OneTime}"
+									  SelectedItem="{res:ConfigBinding WaveOutBufferMilliseconds}"/>
+
+                            <ContentControl Grid.Column="2" Style="{DynamicResource NumberUnitStyle}" Content="ms"/>
+                        </Grid>
+
+                        <Grid Style="{DynamicResource SettingRowStyle}"
 							  ToolTip="How a sound is converted when its sample rate differs from its output device's. High: full quality, about 4 % of a processor core per stereo sound. Fast: about half of that, the highest notes up to 2.5 dB quieter">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>

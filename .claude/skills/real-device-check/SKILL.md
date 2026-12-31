@@ -32,10 +32,12 @@ copy, not the product.
 ## Part 1: silent, any device
 
 - `SharedHost.cs` (Wave Out, DirectSound, WASAPI shared):
-  - `run <out-dir> <waveout|directsound|wasapi> <device: number | guid | endpoint id | default>` - a mono file at
-    -80 dBFS on the device's two channels, the second link 10 ms later, a second file 300 ms after; writes reads per
-    callback, the first non-zero frame per channel (offset = the link delay in frames) and when the device is
-    released.
+  - `run <out-dir> <waveout|directsound|wasapi> <device: number | guid | endpoint id | default> [<Wave Out buffer
+    ms>]` - a mono file at -80 dBFS on the device's two channels, the second link 10 ms later, a second file 300 ms
+    after; writes reads per callback, the read sizes and intervals the device asked for while sounds played, the
+    mixer's held reads, the first non-zero frame per channel (offset = the link delay in frames) and when the device
+    is released. The buffer argument sets `WaveOutAudioInterface.BufferMilliseconds` (100 or 200; measured
+    2026-12-31: reads of 34 ms every ~32 ms with 3 held, reads of 100 ms every ~100 ms with 2 held).
   - `showstart <out-dir> <endpoint A> <endpoint B>` - a show sound on A while B opens (WASAPI): the first-sound wait.
   - `keep <out-dir> <endpoint>` - keep-open on, a sound, a device refresh, keep-open off.
 - `AsioHost.cs` (ASIO4ALL): `run <out-dir>` two files at once on the driver's two channels; `probe` open, init, play

@@ -502,6 +502,7 @@
 					<RowDefinition Height="Auto"/>
 					<RowDefinition Height="Auto"/>
 					<RowDefinition Height="Auto"/>
+					<RowDefinition Height="Auto"/>
 				</Grid.RowDefinitions>
 
 				<TextBlock Style="{DynamicResource ColumnHeaderStyle}" HorizontalAlignment="Left" Margin="0,0,8,2"
@@ -526,17 +527,24 @@
 						   Text="Very sturdy"/>
 
 				<TextBlock Grid.Row="3" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
-						   Text="Wave Out"/>
+						   Text="Wave Out, 200 ms buffer"/>
 				<TextBlock Grid.Row="3" Grid.Column="1" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
-						   Text="about 110 ms"/>
+						   Text="about 175 ms"/>
 				<TextBlock Grid.Row="3" Grid.Column="2" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2"
-						   Text="Gaps when the computer is very busy"/>
+						   Text="Short gaps now and then when the computer is very busy"/>
 
 				<TextBlock Grid.Row="4" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
-						   Text="Direct Sound"/>
+						   Text="Wave Out, 100 ms buffer"/>
 				<TextBlock Grid.Row="4" Grid.Column="1" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
-						   Text="50–100 ms"/>
+						   Text="about 110 ms"/>
 				<TextBlock Grid.Row="4" Grid.Column="2" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2"
+						   Text="Gaps when the computer is very busy"/>
+
+				<TextBlock Grid.Row="5" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
+						   Text="Direct Sound"/>
+				<TextBlock Grid.Row="5" Grid.Column="1" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2,8,2"
+						   Text="50–100 ms"/>
+				<TextBlock Grid.Row="5" Grid.Column="2" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,2"
 						   Text="Not for shows: it fell silent for seconds at a time and started slowly. Use WASAPI instead"/>
 			</Grid>
 
@@ -565,7 +573,7 @@
 
 				<TextBlock Grid.Row="2" Style="{DynamicResource MainTextStyle}" Margin="0,1,6,1" Text="•"/>
 				<TextBlock Grid.Row="2" Grid.Column="1" Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Margin="0,1"
-						   Text="Effect curves are smoothed over about 100&#160;ms"/>
+						   Text="Effect curves are smoothed over about 100&#160;ms (200&#160;ms on Wave Out with the 200&#160;ms buffer)"/>
 			</Grid>
 		</StackPanel>
 	</DataTemplate>

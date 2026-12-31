@@ -449,6 +449,41 @@ Public Class AppConfiguration
 #End Region
 
 
+#Region " WaveOutBufferMilliseconds dependency property "
+
+    Public Shared ReadOnly WaveOutBufferMillisecondsProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(WaveOutBufferMilliseconds), GetType(Integer), GetType(AppConfiguration),
+        New PropertyMetadata(WaveOutAudioInterface.DefaultBufferMilliseconds, AddressOf WaveOutBufferMillisecondsChanged,
+                             AddressOf CoerceWaveOutBufferMilliseconds))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("The buffer of the Wave Out outputs [ms]: larger plays without gaps on a busy computer, smaller is heard sooner")>
+    Public Property WaveOutBufferMilliseconds As Integer
+        Get
+            Return CInt(GetValue(WaveOutBufferMillisecondsProperty))
+        End Get
+        Set(value As Integer)
+            SetValue(WaveOutBufferMillisecondsProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub WaveOutBufferMillisecondsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        WaveOutAudioInterface.BufferMilliseconds = CInt(args.NewValue)
+        OutputWarmUp.RequestRenew()
+        this.SaveIfNeeded(Function() this.WaveOutBufferMilliseconds)
+    End Sub
+
+
+    Private Shared Function CoerceWaveOutBufferMilliseconds(obj As DependencyObject, value As Object) As Object
+        Return WaveOutAudioInterface.CoerceBufferMilliseconds(CInt(value))
+    End Function
+
+#End Region
+
+
 #Region " Output device properties "
 
     ''' <summary>
@@ -456,6 +491,12 @@ Public Class AppConfiguration
     ''' </summary>
     Public ReadOnly Property ResamplingQualityList As IEnumerable(Of ResamplingQualities) =
         {ResamplingQualities.High, ResamplingQualities.Fast}
+
+
+    ''' <summary>
+    ''' The choices of <see cref="WaveOutBufferMilliseconds"/>.
+    ''' </summary>
+    Public ReadOnly Property WaveOutBufferList As IEnumerable(Of Integer) = WaveOutAudioInterface.GetBufferChoices()
 
 
     ''' <summary>
@@ -1030,6 +1071,7 @@ Public Class AppConfiguration
             ResamplingQuality = .ResamplingQuality
             KeepResampledBelowClipping = .KeepResampledBelowClipping
             ShowStartWaitMilliseconds = .ShowStartWaitMilliseconds
+            WaveOutBufferMilliseconds = .WaveOutBufferMilliseconds
             RecentPlaylistCount = .RecentPlaylistCount
 
             VoiceCommands.CopyFrom(.VoiceCommands)
@@ -1102,6 +1144,7 @@ Public Class AppConfiguration
             .ResamplingQuality = ResamplingQuality
             .KeepResampledBelowClipping = KeepResampledBelowClipping
             .ShowStartWaitMilliseconds = ShowStartWaitMilliseconds
+            .WaveOutBufferMilliseconds = WaveOutBufferMilliseconds
             .VoiceControlFeedbackChannel = VoiceControlFeedbackChannel
             .VoiceControlFeedbackVoice = VoiceControlFeedbackVoice
             .IsVoiceFeedbackGeneral = True

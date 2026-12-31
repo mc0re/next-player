@@ -16,7 +16,7 @@ Public Class FileUtility
 	''' </param>
 	''' <returns>Absolute path (e.g. "C:\Playlists\Perf\mp3\audio.mp3")</returns>
 	''' <remarks>
-	''' A file on another share saved by an older version as a URI ("file://server/share/a.mp3") gives its UNC path.
+	''' A file saved by an older version as a URI ("file://server/share/a.mp3", "file:///E:/a.mp3") gives its path.
 	''' </remarks>
 	Public Shared Function RelPathToAbsolute(
 		relPath As String, rootPath As String, ByRef modifDate As DateTime, ByRef isReachable As Boolean
@@ -28,7 +28,7 @@ Public Class FileUtility
 		Dim savedUri As Uri = Nothing
 
 		If relPath.StartsWith("file:", StringComparison.OrdinalIgnoreCase) AndAlso
-			Uri.TryCreate(relPath, UriKind.Absolute, savedUri) AndAlso savedUri.IsUnc Then
+			Uri.TryCreate(relPath, UriKind.Absolute, savedUri) AndAlso savedUri.IsFile Then
 			relPath = savedUri.LocalPath
 		End If
 
@@ -58,7 +58,10 @@ Public Class FileUtility
 	''' <summary>
 	''' Convert absolute path to relative (relative to rootPath).
 	''' </summary>
-	''' <remarks>A file on another share than the root stays its UNC path (a URI would not load).</remarks>
+	''' <remarks>
+	''' A file the root reaches by no relative path (another share) stays its absolute path (a URI would not load); one
+	''' on another drive is saved as "E:/a.mp3".
+	''' </remarks>
 	Public Shared Function AbsPathToRelative(absPath As String, rootPath As String) As String
 		Static ds As String = Path.DirectorySeparatorChar
 
@@ -68,7 +71,7 @@ Public Class FileUtility
 		Dim uriRoot As New Uri(rootPath)
 		Dim uriFile As New Uri(absPath)
 		Dim relativeUri = uriRoot.MakeRelativeUri(uriFile)
-		If uriFile.IsUnc AndAlso relativeUri.IsAbsoluteUri Then Return absPath
+		If relativeUri.IsAbsoluteUri Then Return absPath
 
 		Return Uri.UnescapeDataString(relativeUri.ToString())
 	End Function

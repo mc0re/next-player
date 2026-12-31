@@ -1,4 +1,5 @@
 Imports System.Collections.ObjectModel
+Imports System.Globalization
 
 
 Public Class TestDataBuffer
@@ -58,12 +59,12 @@ Public Class TestDataBuffer
 
             Dim seed = (
                     From d In multiple(0).Split(","c)
-                    Select Single.Parse(d)
+                    Select Single.Parse(d, CultureInfo.InvariantCulture)
                     ).ToList()
 
             Dim count = 1
             For Each mult In multiple.Skip(1)
-                count *= Integer.Parse(mult)
+                count *= Integer.Parse(mult, CultureInfo.InvariantCulture)
             Next
 
             For idx = 1 To count

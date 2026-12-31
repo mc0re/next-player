@@ -652,9 +652,6 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   name, only the `.bak`. `NextPlayer/Windows/PlayerWindow.xaml.vb` (`SavePlaylist`). Reading, Claus.
 - The printed voice command list (`Reports/Templates/Action list for voice.rdlc:1831`) appends the range only for
   parallel and item numbers: "Load a recent playlist by its number" shows no "1-N". Reading, Claus.
-- `TestAudioEnvironmentStorage` / `ParseLinkMapping` parse volumes, delays and pannings with the current culture: on a
-  comma culture "0.8" reads as 8. `PlayerTests/AudioLib helpers/TestAudioEnvironmentStorage.vb:82`,
-  `TestUtilities.vb:40`. Reading, Claus.
 - Flaky test: `Matches_ButtonFocused_True` failed once in a full run and passed three times alone; it depends on the
   keyboard focus, which another test run or the user at the machine can take. Probably the unidentified single
   failure of 2026-12-28. `PlayerTests/Common tests/OutsideTextKeyGestureTest.vb:43`. Full run of the merged tree.

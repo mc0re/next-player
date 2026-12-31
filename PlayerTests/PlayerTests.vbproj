@@ -355,6 +355,7 @@
     <Compile Include="Common tests\EnvironmentConfigurationTest.vb" />
     <Compile Include="Common tests\UserConfigUpgradeTest.vb" />
     <Compile Include="Common tests\WorkerErrorTest.vb" />
+    <Compile Include="Common tests\TestHelperCultureTest.vb" />
     <Compile Include="Common tests\UnreachableFileTest.vb" />
     <Compile Include="Common tests\TestStorageItem.vb" />
     <Compile Include="Common tests\TextChannelTest.vb" />

@@ -1,4 +1,5 @@
-﻿Imports AudioChannelLibrary
+﻿Imports System.Globalization
+Imports AudioChannelLibrary
 Imports Common
 
 
@@ -79,10 +80,10 @@ Public Class TestAudioEnvironmentStorage
 
         Dim parts = def.Split(":"c)
         Dim partIdx = 1
-        lnk.Volume = Single.Parse(parts(0))
+        lnk.Volume = Single.Parse(parts(0), CultureInfo.InvariantCulture)
 
         If parts.Length > 1 Then
-            lnk.Delay = Single.Parse(parts(1))
+            lnk.Delay = Single.Parse(parts(1), CultureInfo.InvariantCulture)
             partIdx += 1
         End If
 

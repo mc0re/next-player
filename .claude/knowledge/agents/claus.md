@@ -571,6 +571,15 @@
   thread. NAudio's `WdlResampler` allocates a new input buffer after every `Reset` (about 2 KB: `ResamplePrepare`
   `newarr` when `m_samples_in_rsinbuf` is 0), i.e. on each seek of a resampled input; NAudio's MP3 decoder allocates
   per frame. Measure only around `mixer.Read`: coefficient changes allocate on the change thread.
+- The counter is not moved by garbage collections of other threads (probed on 4.8.1 x64 and x86, workstation
+  concurrent and not, server GC; gen0, gen2, background; the measuring thread waiting or running:
+  `C:\Temp\next-player\alloc-flake\` and the scratch `gcp\Spin.cs` pattern). `DeviceInput_SteadyMixerReads_AllocateNothing`
+  showed one read of 328 bytes once on CI (read 130); 15 local full Release runs (x64, 9 of them three at a time) and
+  ~550 runs of its body (in and outside the suite, with allocating / collecting threads) never did. The test now runs
+  its schedule twice and tolerates one allocating read per run that the other run does not repeat. A reflection
+  snapshot of the mixer's object graph before each read, diffed after an allocating one, names the field that got a
+  new array (the probe of 2027-01-01, not kept). A spinning thread (`Thread.SpinWait` in a tight loop) starves every
+  GC of the test host: never use one as stress.
 - `git hash-object --no-filters` of a CRLF working copy stores CRLF in the index (whole-file diffs of the LF-stored
   `.vbproj` files): hash `tr -d '\r' < file | git hash-object -w --stdin --no-filters` instead.
 

@@ -657,11 +657,6 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - Flaky test: `Matches_ButtonFocused_True` failed once in a full run and passed three times alone; it depends on the
   keyboard focus, which another test run or the user at the machine can take. Probably the unidentified single
   failure of 2026-12-28. `PlayerTests/Common tests/OutsideTextKeyGestureTest.vb:43`. Full run of the merged tree.
-- The examples of a test filter and a test name in `.claude/CLAUDE.md` (`FullyQualifiedName~DelayedBuffer`,
-  `DelayedBuffer_MaxZero_ReuseBuffers`) and `.claude/agents/telma.md:49` name the `DelayedBuffer` tests, which went
-  with the class in output mixer stage 3; names that exist now: `FullyQualifiedName~InputSourceTest`,
-  `InputSource_DelayBeforeStart_Zero`. Configuration files: left for the user's word (`player.ps1`'s header is
-  fixed). Claus.
 - `player.ps1`'s `Get-PlayerWindows` (`status`, `tree`, `invoke`, `shot -Window`) finds the player by UI
   Automation's walk of the whole desktop (`RootElement.FindAll(Children, ProcessId)`, `.claude/scripts/player.ps1:196`),
   which is as slow as the slowest program on the machine: 2026-12-30 it took 15 to 112 s or timed out (0x80131505)

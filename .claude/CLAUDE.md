@@ -45,7 +45,7 @@ all the actions):
   `.claude/scripts/check-redirects.ps1`. The tests need `Tests.runsettings` (MSTest 4 ignores the binding
   redirects without it); `player.ps1 test` passes it.
 - `player.ps1 test [filter] [-Coverage]` - both MSTest assemblies with `vstest.console.exe`, about a minute for
-  all the tests (more than 500); `filter` is a vstest test case filter (`"FullyQualifiedName~DelayedBuffer"`). `-Coverage` prints the
+  all the tests (more than 500); `filter` is a vstest test case filter (`"FullyQualifiedName~InputSourceTest"`). `-Coverage` prints the
   line coverage per production assembly and writes `C:\Temp\next-player\TestResults\coverage.cobertura.xml`.
   The tests run from the last build: build first.
 - `player.ps1 start [playlist.tpl] [-Owner <name>]`, `status`, `tree [depth] [-All]`, `invoke <text>`,
@@ -140,7 +140,7 @@ commands (`<CommandName> command`), `INotifyPropertyChanged implementation` (the
   uses. No mocking library: test doubles are hand-written classes named `Test<Thing>` under
   `PlayerTests/AudioLib helpers` and `PlayerTests/Utility` (`TestTimeService`, `TestWavePlayer`,
   `TestMessageLog`, `TestPlaylistUtility`); reuse them before adding one.
-- Names: `<Subject>_<Case>[_<Result>]` (`DelayedBuffer_MaxZero_ReuseBuffers`, `Polygon2D_OnePoints_Throws`); results
+- Names: `<Subject>_<Case>[_<Result>]` (`InputSource_DelayBeforeStart_Zero`, `Polygon2D_OnePoints_Throws`); results
   `Ok`, `Throws`. A flat list of methods, two empty lines between them, no documentation comments.
 - New test files go into the matching folder of `PlayerTests` (`Audio tests`, `Common tests`, `Geometry tests`,
   `Layout tests`) and must be added to `PlayerTests.vbproj` (`<Compile Include="..." />`): classic projects do not

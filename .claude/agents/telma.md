@@ -46,7 +46,7 @@ owns it (Claus or Wendy).
   (`TestTimeService` for time, `TestWavePlayer` and the test output interfaces for audio, `TestMessageLog`,
   `TestPlaylistUtility` to build playlists, implementations registered through `InterfaceMapper`), and add a
   `Test<Thing>` class in the same style when one is missing. Names: `<Subject>_<Case>[_<Result>]`, for example
-  `DelayedBuffer_MaxZero_ReuseBuffers`; a flat list; no doc comments on test methods. A new test file must be added
+  `InputSource_DelayBeforeStart_Zero`; a flat list; no doc comments on test methods. A new test file must be added
   to `PlayerTests.vbproj`. Avoid tests that only assert a double was called.
 - Fast, deterministic and silent: time from `TestTimeService` instead of waiting, no real audio device, no
   dialogs, no PowerPoint, temporary files under `Path.GetTempPath()` that the test deletes. Remember that

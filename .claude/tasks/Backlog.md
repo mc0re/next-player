@@ -505,13 +505,8 @@ built.
   nothing (`NextPlayer/Skins/Buttons.xaml`, `ParallelPlayFileButtonStyle`). Reading, Wendy.
 - "Black and white", "next" row: the graph line of a panning effect row is white on white. Render
   `C:\Temp\next-player\paused-button\round1\after\bw-rows-PanningEffect-reference-on.png`, Wendy.
-- The manual is to be reworked as a whole later (user, 2026-12-25); until then it is not kept in step. Known gaps:
-  4.5 / 4.6 name the operations Multiply, Shift, Chain shift and show their pictures (now Apply to original / Apply
-  on top with the layer images), the quoted hint sentences in 4.6 (now a warning mark beside "Effect settings" whose
-  text says "not affected"), 4.4 has no "(Default)" on the panning bullet,
-  3.3 does not describe the add bar's groups and places, 6.3.2 "Audio libraries" describes the removed Media Player
-  mode and its switch (NAudio is the only player), 6.3.8 quotes the playlist setting "Update slides" with an "update
-  interval" (now the check box "Refresh the shown slide" with its "Interval" in minutes on the same row).
+- "Manage environments" opens at 438 x 250 px (96 DPI): the column "Environment" and the environment names are cut
+  to three letters, the computer columns need a horizontal scroll. Seen on the copy player 2026-12-31, Donald.
 - The settings dialog's tabs scroll (`ScrollViewerAutoStyle`), but their number fields take the mouse wheel whenever
   the pointer is over them (`MouseWheelActiveTrigger` `MouseOver` in `IntegerUpDownStyle` / `SingleUpDownStyle`,
   `NextPlayer/Skins/NumericUpDown.xaml:163`, `:173`): scrolling a tab past a field may change its value. The position
@@ -533,17 +528,19 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   MediaPlayPause pauses or resumes, MediaStop resets the playlist, "Resume" continues the parallels too, and the reset
   ends the slide show. Claus.
 - 4.7 Slide and 6.3.8 PowerPoint definition (video format, "Browse by individual", kiosk time-out, the three
-  buttons): PowerPoint was not run; the pictures of the slide row and the slide preview are the old ones.
+  buttons): PowerPoint was not run; the picture of the slide preview (4.7) is the old one.
 - 6.1: report templates "under Resources/Templates", edited with "Visual Studio 2013 Community Edition".
 - 6.3.4: what the drop-down at the bottom of the position editor ("Speakers only") shows per logical channel.
 - 6.3.6: the microphone set-up path "Control Panel, Sound, Recording" on current Windows.
-- Pictures kept without a check of the expanded state: the environment drop-down (6.3.1, could not be opened by UI
-  Automation), the print and export windows (6.1, 6.2: same layout, other numbers in the example).
-- The window overview in section 2 (pic006) shows the message list's "Loading ..." line with the path of the
-  playlist copy the picture was taken from (`C:\Temp\next-player\manual-panning\...`), not an installation path.
+- Pictures kept from before 3.0.0 (2026-12-31): the environment drop-down (6.3.1: UI Automation expands it and lists
+  its items, but its pop-up is no visible window to print; the list now has "Headset" before "Full room"), the print
+  and export windows (6.1, 6.2: same layout, other numbers in the example, the old system window frame), the slide
+  preview (4.7), the panning diagram (6.3.3.4). Not shown at all: "Manage environments" (see UI), the "Clipped:"
+  warning of section 5.1 (no honest way to make a channel clip in a run). Donald.
+- `NextPlayer/Resources/About.rtf` has no 3.0.0 entry in its change history (the last is 2.1.2), its feature list says
+  "Play effects (automatically change the volume)", and its last bullet "Adjust player colours" is shown outside the
+  list (About window of the 3.0.0 build). The file is edited in Word; text proposal in Donald's report of 2026-12-31.
   Donald.
-- The pictures pic006, pic109 and pic111 show the old system window frame (the windows have the skin's own frame
-  since `window-frame-and-startup.md`). Donald.
 
 
 ## Tests and code hygiene
@@ -563,6 +560,11 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   (post-build event, `GeometryVisualizers/GeometryVisualizers.vbproj:258-262`): a build of another branch or
   worktree replaces the user's installed visualizer, and the folder name is fixed to Visual Studio 2019 (the machine
   has Visual Studio 18). Build of a master worktree 2026-12-23, Steve.
+- The installer checks for an older framework than the player needs: launch condition ".NET Framework" with
+  `.NETFramework,Version=v4.5` and the bootstrapper prerequisite ".NET Framework 4.6"
+  (`SetupNextPlayer/SetupNextPlayer.vdproj:849`, `:909`), while the player targets v4.8: on a computer with 4.5 to
+  4.7.2 the installation succeeds and the player cannot start until 4.8 is installed. Read for the README's
+  requirements 2026-12-31, Donald; Steve.
 - `DrawingLibrary` is the one project with a `PackageReference` (HelixToolkit.Wpf); the others use
   `packages.config`. A fresh clone builds only after `msbuild -restore` or `nuget restore`; MSBuild alone fails with
   "Type 'HelixViewport3D' is not defined". Build of a master worktree 2026-12-23, Steve.

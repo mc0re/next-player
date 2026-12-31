@@ -206,6 +206,26 @@ Public MustInherit Class ChannelEditorControlBase
 #End Region
 
 
+#Region " PhysicalHeaderButtonsTemplate dependency property "
+
+	Public Shared ReadOnly PhysicalHeaderButtonsTemplateProperty As DependencyProperty = DependencyProperty.Register(
+		NameOf(PhysicalHeaderButtonsTemplate), GetType(DataTemplate),
+		GetType(ChannelEditorControlBase))
+
+
+	<Category("Common Properties"), Description("DataTemplate for buttons after the switches over the physical table's header")>
+	Public Property PhysicalHeaderButtonsTemplate As DataTemplate
+		Get
+			Return CType(GetValue(PhysicalHeaderButtonsTemplateProperty), DataTemplate)
+		End Get
+		Set(value As DataTemplate)
+			SetValue(PhysicalHeaderButtonsTemplateProperty, value)
+		End Set
+	End Property
+
+#End Region
+
+
 #Region " LinkCellTemplate attached dependency property "
 
 	Public Shared ReadOnly LinkCellTemplateProperty As DependencyProperty = DependencyProperty.RegisterAttached(

@@ -4,7 +4,8 @@ Imports System.Windows.Media
 
 
 ''' <summary>
-''' A button that shows its <see cref="Note"/> in a pop-up under it; a click, Enter or Space opens and closes it.
+''' A button that shows its <see cref="Note"/>, or the content of its <see cref="NoteTemplate"/>, in a pop-up under it;
+''' a click, Enter or Space opens and closes it.
 ''' </summary>
 ''' <remarks>
 ''' The pop-up never takes the mouse capture, so the first click elsewhere still reaches its target. It closes with
@@ -68,6 +69,26 @@ Public Class PopupNoteButton
         End Get
         Set(value As Boolean)
             SetValue(IsNoteOpenProperty, value)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " NoteTemplate dependency property "
+
+    Public Shared ReadOnly NoteTemplateProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(NoteTemplate), GetType(DataTemplate), GetType(PopupNoteButton),
+        New PropertyMetadata(Nothing))
+
+
+    <Category("Common Properties"), Description("Content of the pop-up below the note, for more than a text")>
+    Public Property NoteTemplate As DataTemplate
+        Get
+            Return CType(GetValue(NoteTemplateProperty), DataTemplate)
+        End Get
+        Set(value As DataTemplate)
+            SetValue(NoteTemplateProperty, value)
         End Set
     End Property
 
@@ -186,6 +207,19 @@ Public Class PopupNoteButton
         If IsNoteOpen Then SetCurrentValue(IsNoteOpenProperty, False)
     End Sub
 
+
+    ''' <summary>
+    ''' The left edge of the pop-up relative to the button's, in layout units: 0 while the pop-up fits between the
+    ''' button's left edge and the window's right edge, else moved left until it ends at the window's right edge, but
+    ''' never past the window's left edge.
+    ''' </summary>
+    Public Shared Function GetNoteOffset(noteWidth As Double, buttonLeft As Double, windowWidth As Double) As Double
+        Dim overflow = buttonLeft + noteWidth - windowWidth
+        If overflow <= 0 Then Return 0
+
+        Return -Math.Min(overflow, buttonLeft)
+    End Function
+
 #End Region
 
 
@@ -216,11 +250,22 @@ Public Class PopupNoteButton
 
 
     ''' <summary>
-    ''' The pop-up below the button, its left edge at the button's: "Bottom" would align it right on a system set for
-    ''' right-handed pen input (menu drop alignment).
+    ''' The pop-up below the button, its left edge at the button's unless that would take it past the window's right
+    ''' edge: "Bottom" would align it right on a system set for right-handed pen input (menu drop alignment).
     ''' </summary>
-    Private Shared Function PlacePopup(popupSize As Size, targetSize As Size, offset As Point) As CustomPopupPlacement()
-        Return {New CustomPopupPlacement(New Point(0, targetSize.Height), PopupPrimaryAxis.Horizontal)}
+    ''' <remarks>The sizes come in the units of the pop-up (device pixels where the screen is scaled).</remarks>
+    Private Function PlacePopup(popupSize As Size, targetSize As Size, offset As Point) As CustomPopupPlacement()
+        Dim scale = If(ActualWidth > 0, targetSize.Width / ActualWidth, 1.0)
+        Dim root = If(mWindow IsNot Nothing AndAlso VisualTreeHelper.GetChildrenCount(mWindow) > 0,
+            TryCast(VisualTreeHelper.GetChild(mWindow, 0), FrameworkElement), Nothing)
+        Dim x = 0.0
+
+        If root IsNot Nothing AndAlso root.IsAncestorOf(Me) Then
+            Dim left = TransformToAncestor(root).Transform(New Point()).X
+            x = GetNoteOffset(popupSize.Width / scale, left, root.ActualWidth) * scale
+        End If
+
+        Return {New CustomPopupPlacement(New Point(x, targetSize.Height), PopupPrimaryAxis.Horizontal)}
     End Function
 
 

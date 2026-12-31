@@ -151,6 +151,19 @@
   automation name: `ExpanderControlTemplate` passes the expander's `AutomationProperties.Name` to it. A Button inside
   the header `ToggleButton` handles its own click (the expander does not fold) but fades with the header on hover.
   UI Automation: `Find-Ui -Id 'UnaffectedTargetsMark'`, `InvokePattern.Invoke` toggles the pop-up.
+- `PopupNoteButton.NoteTemplate`: a pop-up with more than a text (a table): the template's `NoteText` (wraps at
+  236 = the old 250 DIP pop-up) is collapsed while `Note` is Nothing, the `NoteContent` content control (not a
+  `ContentPresenter`: in a Button's template it would alias the button's own Content, the image) shows the template;
+  the template sets its own width. Placement: left-aligned under the button, moved left by `GetNoteOffset` so it ends
+  at the right edge of the window's root visual (live at 480 DIP: frame ended at the window edge, the transparent
+  shadow margin 5 DIP past it); WPF itself keeps it on the screen.
+- Audio output help ("?" after the switches, `OutputTimingHelp`, tool tip "About output types and timing"): the
+  button comes from `ChannelEditorControlBase.PhysicalHeaderButtonsTemplate` (a `ContentPresenter` in the switch panel,
+  bound through `TemplatedParent`), set only by `AudioOutputEditorStyle`; the table is `AudioOutputHelpTemplate` in
+  `AudioOutputEditorControl.xaml`. Switch panel: 2 x 27 + 27 = 81 DIP over the three button columns (3 x 31 = 93).
+  Off-screen render with the pop-up laid where it opens: `C:\Temp\next-player\output-mixer\round26\scripts\render-help.ps1`;
+  live: `live-help.ps1` there (copy player of a scratch exe, `Invoke` on the button, Settings + pop-up printed into
+  one picture with their rectangles). A second Invoke closes it.
 - `EffectTargetControl` toggles switched off by UI Automation `TogglePattern.Toggle` looked unpressed but the mark
   (`HasUnaffectedTargets`) stayed: not followed up; to get a state without the mark use a playlist whose targets
   play in the effect's mode.

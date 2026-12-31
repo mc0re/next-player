@@ -80,10 +80,6 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   deleted): nothing recomposes its volume chain, as `PlayerActionFile.Effects`'s setter now does for the panning
   chain (`PlayerActionFile.vb`, `Effects` setter and `SetEffectiveVolume`, which takes a value from an effect outside
   the list as it is). Reading while fixing the panning case, Claus.
-- `BackgroundWorkerPool` keeps its duplicate list in a `ConcurrentBag` and removes with `TryTake(workItem)`, which
-  takes any item (and overwrites the variable): a finished waveform request may stay "queued" for good and never be
-  asked again, while another one is forgotten. `Common/NET Utility/BackgroundWorkerPool.vb` (`Worker`). Reading,
-  Claus.
 - A `System.Timers.Timer` swallows every exception of its `Elapsed` handler without a trace: the PowerPoint refresh
   (`PlayerActionPowerPoint.RefreshTimerElapsed`, COM calls, no Try) can fail unnoticed. Reading, Claus.
 - Every start opens its output devices first, and the first start of the process opens them slowly: sound and play
@@ -315,11 +311,6 @@ built.
   every property change of the playlist; the value is the same instance, so it raises nothing (the playlist
   bindings follow the playlist's own `PropertyChanged`). Its list events no longer reach it.
   `NextPlayer/Configuration/AppConfiguration.vb:602`. Reading, Claus.
-- `BackgroundWorkerPool.Worker` removes a finished item from its duplicate list with `mWorkItemList.TryTake(workItem)`
-  (`Common/NET Utility/BackgroundWorkerPool.vb:152`, `:157`): `ConcurrentBag.TryTake` takes ANY item and overwrites
-  `workItem` with it, so the list can lose a still queued request (a duplicate of it is then queued again) and keep
-  the finished one (a new request for it is dropped as a duplicate). Affects every pool with a dedupe comparer (format
-  probe, duration, waveforms, true peaks). Reading, Claus.
 
 
 ## UI

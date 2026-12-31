@@ -18,9 +18,9 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
 
 
     ''' <summary>
-    ''' A collection of the items in the queue and in the works.
+    ''' The items in the queue and in the works, to drop duplicate requests; guarded by <see cref="mLock"/>.
     ''' </summary>
-    Private ReadOnly mWorkItemList As New ConcurrentBag(Of TItem)()
+    Private ReadOnly mWorkItemList As New List(Of TItem)()
 
 
     ''' <summary>
@@ -42,7 +42,7 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
 
 
     ''' <summary>
-    ''' Guards <see cref="mDisposed"/> and the adding to the queue against a dispose on another thread.
+    ''' Guards <see cref="mDisposed"/>, <see cref="mWorkItemList"/> and the adding to the queue against a dispose on another thread.
     ''' </summary>
     Private ReadOnly mLock As New Object()
 
@@ -149,17 +149,27 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
                     Throw
 
                 Catch ex As Exception When Not RepeatedErrorFilter.IsFatal(ex)
-                    mWorkItemList.TryTake(workItem)
+                    Forget(workItem)
                     ReportFailure(ex)
                     Continue While
                 End Try
 
-                mWorkItemList.TryTake(workItem)
+                Forget(workItem)
             End While
 
         Catch ex As OperationCanceledException
             ' Shut down
         End Try
+    End Sub
+
+
+    ''' <summary>
+    ''' Take a finished item off the list of queued ones, so it can be asked for again.
+    ''' </summary>
+    Private Sub Forget(workItem As TItem)
+        SyncLock mLock
+            mWorkItemList.Remove(workItem)
+        End SyncLock
     End Sub
 
 

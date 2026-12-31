@@ -398,6 +398,14 @@
   configuration section without the user's files: `OpenMappedExeConfiguration` on a temp file that declares the
   section (`EnvironmentConfigurationTest`; `ConfigurationManager` is ambiguous with `NextPlayer.ConfigurationManager`).
   `.tpl` files never held the option (`PlaylistEnvironmentConfiguration`).
+- A new `AssemblyVersion` means a new `user.config` folder (`...\NextPlayer.exe_Url_<hash>\<version>\`).
+  `My.Settings.Upgrade()` carries only `userSettings`; `EnvironmentConfigurationSection.Upgrade()` (called in the same
+  `Not .Upgraded` branch of `LoadSettings`) copies `EnvironmentSection` by XML from the newest older version folder
+  (`UserConfigUpgrade.CarrySection`, validated with `EnvironmentConfigurationSection.Validate` =
+  `DeserializeSection` on a fresh instance). No other section lives in `user.config`; `RecentPlaylists.xml` sits in
+  the parent folder and needs nothing. A live check of an environment carry-over needs environment names the
+  playlist does not have: the playlist's environments are recreated locally with defaults, which hides the loss.
+  Seed an extra version folder (`2.9.0.0`) beside the `-Copy` run's (`jktqk5m0...`) instead of editing its 2.1.2.0.
 - `InvalidateProperty` of a dependency property whose value is the same instance raises nothing.
 
 - A per-computer setting needs four places: `My Project/Settings.settings`, `Settings.Designer.vb` (generated, edit

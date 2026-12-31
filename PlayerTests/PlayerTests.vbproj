@@ -353,6 +353,7 @@
     <Compile Include="Common tests\ClippedOutputsTextTest.vb" />
     <Compile Include="Common tests\SampleRateTextTest.vb" />
     <Compile Include="Common tests\EnvironmentConfigurationTest.vb" />
+    <Compile Include="Common tests\UserConfigUpgradeTest.vb" />
     <Compile Include="Common tests\WorkerErrorTest.vb" />
     <Compile Include="Common tests\UnreachableFileTest.vb" />
     <Compile Include="Common tests\TestStorageItem.vb" />

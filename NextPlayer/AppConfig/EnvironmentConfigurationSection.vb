@@ -1,4 +1,6 @@
 ﻿Imports System.Configuration
+Imports System.IO
+Imports System.Xml
 
 
 Public Class EnvironmentConfigurationSection
@@ -84,6 +86,33 @@ Public Class EnvironmentConfigurationSection
 
 		config.Save(ConfigurationSaveMode.Modified)
 		System.Configuration.ConfigurationManager.RefreshSection(EnvSectionName)
+	End Sub
+
+#End Region
+
+
+#Region " Upgrade "
+
+	''' <summary>
+	''' Take the section over from the user settings of the newest older version, which <c>My.Settings.Upgrade</c>
+	''' leaves behind.
+	''' </summary>
+	''' <remarks>
+	''' At start, before the section is read. A failure is logged, never thrown: the section then has the defaults.
+	''' </remarks>
+	Public Shared Sub Upgrade()
+		UserConfigUpgrade.CarrySection(OpenConfig().FilePath, EnvSectionName, AddressOf Validate)
+	End Sub
+
+
+	''' <summary>
+	''' Throw when this version cannot load <paramref name="sectionXml"/>, the XML of the section.
+	''' </summary>
+	Public Shared Sub Validate(sectionXml As String)
+		Using reader = XmlReader.Create(New StringReader(sectionXml))
+			Dim section As New EnvironmentConfigurationSection()
+			section.DeserializeSection(reader)
+		End Using
 	End Sub
 
 #End Region

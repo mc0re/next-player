@@ -1012,6 +1012,7 @@ Public Class AppConfiguration
         With My.Settings
             If Not .Upgraded Then
                 .Upgrade()
+                EnvironmentConfigurationSection.Upgrade()
                 .Upgraded = True
             End If
 

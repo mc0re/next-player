@@ -82,7 +82,7 @@
 		<CommandBinding Command="{StaticResource RelativeVolumeUpCommand}" Executed="RelativeVolumeUpCommandExecuted" CanExecute="VolumeCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource RelativeVolumeDownCommand}" Executed="RelativeVolumeDownCommandExecuted" CanExecute="VolumeCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource PlaySampleCommand}" Executed="PlaySampleCommandExecuted"/>
-		<CommandBinding Command="{StaticResource MaxVolumeCommand}" Executed="MaxVolumeCommandExecuted" CanExecute="VolumeCommandCanExecute"/>
+		<CommandBinding Command="{StaticResource MaxVolumeCommand}" Executed="MaxVolumeCommandExecuted" CanExecute="MaxVolumeCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource VolumeUpCommand}" Executed="VolumeUpCommandExecuted" CanExecute="VolumeCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource VolumeDownCommand}" Executed="VolumeDownCommandExecuted" CanExecute="VolumeCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource PanningLeftCommand}" Executed="PanningLeftCommandExecuted" CanExecute="PanningCommandCanExecute"/>

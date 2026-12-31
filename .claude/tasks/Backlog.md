@@ -9,6 +9,16 @@ One entry: what happens, where (`file:line`), how it was found (test, harness, r
 
 Not defects: things waiting for the user's word or for a free moment. An entry leaves when decided or done.
 
+- Before tagging `v3.0.0`: the new assembly version moves the user settings to a new folder
+  (`%LOCALAPPDATA%\MC\NextPlayer.exe_Url_<hash>\3.0.0.0\user.config`; the folder is named after `AssemblyVersion`,
+  not the informational version, so the commit stamp does not move it). `My.Settings.Upgrade()`
+  (`NextPlayer/Configuration/AppConfiguration.vb:1013`) carries the `My.Settings` values over, but not the
+  `EnvironmentSection` of the same file (`NextPlayer/AppConfig/EnvironmentConfigurationSection.vb:54`): the named
+  environments ("Headset", "Full room": window position, splits, edit / position / voice switches) fall back to one
+  default environment on the first start of 3.0.0, also for an installed 2.x upgraded by the msi. Fix: on
+  `Not .Upgraded`, copy the section from the newest older version folder. Found by reading and by the user's
+  `user.config` files (all `2.1.2.0`, with environments); a probe exe showed the folder follows `AssemblyVersion`.
+  Steve, 2026-12-31.
 - Relative volume: "down" raises the other actions while they can take it and lowers the selected action only
   for the rest (seen in the live run: "This action lowered by 4.8%."). To be confirmed by the user, or "down" does
   nothing then. Below the maxima up-then-down leaves everything one step louder with the ratios restored.

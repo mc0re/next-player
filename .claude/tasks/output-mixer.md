@@ -1,4 +1,4 @@
-Status: 2026-12-30 OPEN, stages 1 to 4 built (1 and 2 merged; 3 and 4 on `feature/output-mixer-stage3`): every output
+Status: 2026-12-31 OPEN, stages 1 to 4 built (1 and 2 merged; 3 and 4 on `feature/output-mixer-stage3`): every output
 type plays through one device host per device, one reader per file per device, no allocation on the audio thread,
 `VolumeProvider` gone (unit-tested; checked silently on ASIO4ALL, Wave Out, DirectSound and WASAPI; played and measured
 on ASIO4ALL; not yet judged by ear); device threads raised to MMCSS "Pro Audio"; the "Clipped" mark by the clock has a
@@ -422,6 +422,72 @@ per thread, blind to the other threads of the test run).
   beats plain for every Wave Out size but 300/2; 200/2 raised against 100/3 raised is a clear gain (Welch t about 2.6),
   200/2 against 200/3 or 300/2 is within the noise. Round 22 had found a smaller gain of the raise for 100/3 (66 -> 79 %).
 
+## Wave Out 150 and 250 ms, and ASIO4ALL (round 25, 2026-12-31)
+
+- Same method (`C:\Temp\next-player\output-mixer\round25`: `Lat.cs` with an `asio` mode, `run.ps1`, `table.ps1`,
+  `table.txt`, `results.csv`), build of `NextPlayer\bin\Debug` as of 2026-12-30 18:55 (`DeviceThreadPriority`
+  included), 8 interleaved rounds, all raised except the 100/3 reference; ASIO4ALL last in each block. ASIO has no device
+  position: "played" is the read rate, its change delay = the wait for the next callback + the output latency the
+  driver reports (891 frames = 20.2 ms here; 512 in a single earlier run), inferred, not measured at the device.
+
+| Variant | Read / queued | Played under load, mean (min..max) | Runs with an under-run (load) | Worst lateness (load), mean (max) | Longest silence (load), mean (max) | Change delay, no load, mean (min..max) | Effect glide |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Wave Out 100/3 plain | 34 / 102 ms | 51.7 % (33.6..60.4) | 8 of 8 | 2909 ms (4017) | 324 ms (453) | 84 ms (60..102) | 100 ms |
+| Wave Out 100/3 (today) | 34 / 102 ms | 90.8 % (76.4..96.9) | 8 of 8 | 425 ms (1013) | 142 ms (529) | 84 ms (60..102) | 100 ms |
+| Wave Out 150/2 | 75 / 150 ms | 87.6 % (43.2..99.9) | 8 of 8 | 600 ms (3008) | 221 ms (561) | 111 ms (66..150) | 150 ms |
+| Wave Out 150/3 | 50 / 150 ms | 94.2 % (89.3..97.8) | 8 of 8 | 234 ms (704) | 171 ms (310) | 124 ms (58..190) | 100 ms |
+| Wave Out 200/2 | 100 / 200 ms | 96.0 % (90.3..99.4) | 5 of 8 | 140 ms (687) | 115 ms (186) | 149 ms (95..200) | 200 ms |
+| Wave Out 250/2 | 125 / 250 ms | 94.5 % (76.2..99.8) | 3 of 8 | 144 ms (922) | 192 ms (530) | 186 ms (117..250) | 250 ms |
+| Wave Out 300/2 | 150 / 300 ms | 96.4 % (86.0..99.8) | 3 of 8 | 142 ms (935) | 141 ms (387) | 224 ms (146..300) | 300 ms |
+| ASIO4ALL 512 frames | 11.6 ms / driver 20.2 ms | 100.4 % (reads), no late read | 0 of 8 | 0 | read gap max 14 ms | 26 ms (20..33), inferred | 100 ms |
+
+- Noise: rounds 7 and 8 were worse for every variant (the user's player warmed devices up at 01:00, the desktop locked
+  at 01:03), so the variants were compared per round against 100/3 raised: 200/2 +5.2 points (paired t 2.8), 300/2
+  +5.6 (t 2.2) are outside the noise, modestly; 150/3 +3.4 (t 1.5), 250/2 +3.7 (t 1.4) and 150/2 -3.2 (t -0.6, one run
+  at 43 %) are not. No pair among 150 to 300 ms differs beyond the noise in "played"; the 2-buffer sizes from 200 ms
+  had fewer runs with an under-run (3 to 5 of 8 against 8 of 8) and a lower worst lateness. The raise again counts most
+  (100/3 plain -39 points, t -20). 150 ms buys nothing measurable over 100/3; 200/2 stays the best Wave Out choice
+  (96.0 % in both rounds). Without load only 150/3 had an under-run (1 run of 8).
+- Under load a fresh Wave Out open takes 0.5-0.7 s to sound at every size; without load 32-40 ms. Change delays under
+  load (mean / max): 100/3 93 / 387, 150/2 142 / 711, 150/3 128 / 369, 200/2 156 / 590, 250/2 195 / 488, 300/2
+  230 / 570 ms. Add about 25 ms to the Wave Out figures for "heard" (engine and hardware, see round 24).
+
+## Timing of changes (code as of ee72f74)
+
+- "Blend of a start or a manual change" (`VolumeBlendMilliseconds`, default 30, `DeviceInput.vb:44`): the first read of
+  a link blends from silence (`LinkWriter.Write`, `LinkWriter.vb:336-338`), and every change without an effect glide
+  (manual volume `PlayerActionFile.vb:169` -> `SetEffectiveVolume(Nothing, ..)` -> glide 0; mute, balance, X/Y/Z,
+  position mode, channel; a link or output edit) blends over it (`GetChangeFrames`, `LinkWriter.vb:546-552`).
+- "Fade of pause and stop" (`StopFadeMilliseconds`, default 20, `DeviceInput.vb:51`): raised-cosine fade of the whole
+  input, all links at once (`InputSource.ComputeFade`, `InputSource.vb:433-450`): pause and stop fade out, resume fades
+  in from 0 (`InputSource.Read`, `ComputeFade` with target 1). It never touches effects.
+- Effect glide: an update by a running effect (`SetEffectiveVolume` / `SetEffectivePosition` with a sender,
+  `PlayerActionFile.vb:473`, `:571`) sets `GlideMilliseconds` = `EffectStepMilliseconds` = the playback tick
+  (`AppConfiguration.vb:184-187`, default 100 ms, `:155`); the writer glides over Max(blend, glide, 2 x the largest read
+  of the input) (`LinkWriter.vb:549-551`). So the 30 ms blend is only a floor for effects (it counts when set above the
+  tick); the 20 ms fade has no part in it.
+- A link or output edit takes `AudioPlaybackInfo.GlideMilliseconds` as the file's last `SetPlaybackInfo` left it
+  (`LinkWriter.vb:486`, `PlayerActionFile.vb:1299`): while an effect drives the file such an edit glides like an effect
+  step (100 ms or more), otherwise 30 ms. Harmless; not changed.
+- Both settings are read when a sound's input and links are made (`LinkWriter.vb:267-270`, `InputSource.vb:207-209`):
+  a changed value applies to sounds started afterwards.
+- Every change is taken at the start of the device's next read (`LinkWriter.Write` latch, `LinkWriter.vb:325-330`;
+  `DeviceInput.Read` request, `DeviceInput.vb:443`) and is heard after the audio already queued: the change delay of
+  the tables, then the blend, fade or glide runs.
+- Per output type at today's settings (largest read -> glide; change delay): Wave Out 100/3 34 ms -> 100 ms; 84 ms
+  (+ ~25 engine). WASAPI shared 50: first read 50 ms, then ~10 ms -> 100 ms; 71 ms including the engine (round 24).
+  DirectSound 50: reads of 50 ms, the first fill 100 ms in some runs -> 100 or 200 ms; 50..100 ms expected (its
+  position is unreliable). ASIO: the driver's preferred buffer (ASIO4ALL 512 frames = 11.6 ms) -> 100 ms; 26 ms
+  inferred; an interface at 256 / 512 frames and 48 kHz reads 5.3 / 10.7 ms and reacts in about 8-12 / 16-22 ms (half a
+  buffer + one buffer + a converter offset; inferred) -> 100 ms.
+- Whether 2 x the read is still needed: yes while effect values are applied at read boundaries. The mixer reads every
+  input once per device read, so updates reach the stream in steps of whole reads, exactly as with the old providers;
+  a device that returns two (Wave Out 100/3: up to three) buffers at once puts two reads between two latches, and a
+  glide shorter than the gap holds (the staircase seen in the loopback before the glide). It only lengthens the glide
+  for reads above half the tick (Wave Out 150/2 and larger, DirectSound's first fill); a longer glide costs lag, not
+  smoothness. Shorter would need the effect value per stream position (computed on the audio thread from the play
+  position) or a glide adapted to the frames between the last two latches; not planned.
+
 ## A loud file clipped after resampling (user report, 2026-12-30)
 
 "НГ 2019.tpl", item 20 "Жёлтые - let it snow - plus" (parallel, `let it snow - plus.mp3`, volume 1.00003052, fixed to
@@ -516,8 +582,9 @@ runs (decided).
   playlist clock, the triggers and the effects with it, since they follow the reader (as before the mixer). The
   100 ms / 3-buffer Wave Out output of decision 6 tolerates a starved device thread less than the 300 ms before.
   The device threads are raised now (user, 2026-12-30). Measured (round 24, above): 200 ms in 2 buffers is the
-  sturdiest Wave Out size under load (96 %) at about 65 ms more delay than 100/3; WASAPI shared 50 ms is better still
-  (99.7 %, 71 ms). Which value, and a setting for it (per computer or per output; files saved since stage 2 hold
-  `<Latency>100</Latency>` for every Wave Out output)? Details in the Backlog.
+  sturdiest Wave Out size under load (96 %) at about 65 ms more delay than 100/3 (confirmed in round 25; 150 ms gains
+  nothing measurable, 250 and 300 ms no more than 200); WASAPI shared 50 ms is better still (99.7 %, 71 ms), ASIO4ALL
+  never late (reads of 11.6 ms, about 26 ms change delay). Which value, and a setting for it (per computer or per
+  output; files saved since stage 2 hold `<Latency>100</Latency>` for every Wave Out output)? Details in the Backlog.
 - A loud master resampled to the device rate clips by inter-sample peaks (above): leave it, or let the clipping
   message name the cause?

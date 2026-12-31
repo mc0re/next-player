@@ -782,6 +782,16 @@
   with 2-3 s stalls and a 2-3 s start.
 - `InputSource.IsFadedOut` and `LinkWriter.GetChangeFrames` assume a device holds at most two reads; Wave Out with 3
   buffers holds three.
+- Round 25 (`output-mixer\round25`): `Lat.exe play asio raised <s> <csv> 0 0 <tag> <round>` runs ASIO4ALL silently on an
+  STA thread (no device position: read rate, and change delay = next callback + `AsioOut.PlaybackLatency`, which
+  ASIO4ALL reported as 891 frames in the run, 512 once before); `table.ps1` = the per-variant table + Welch t; compare
+  variants PAIRED per round (rounds 7-8 were worse for all: a foreign device warm-up / screen lock). WaveOutEvent read =
+  ceil(latency / buffers) ms (150/2 = 75, 150/3 = 50, 250/2 = 125). A foreground PowerShell wait is moved to the
+  background after 180 s: wait with `sleep 175` in Bash calls instead.
+- Change timing in code: start blend and manual changes = `VolumeBlendMilliseconds` (30); pause / resume / stop =
+  `StopFadeMilliseconds` (20, the input's raised cosine, resume fades in too); effect steps = Max(blend, playback tick
+  100, 2 x largest read) (`LinkWriter.GetChangeFrames`); a link edit reuses the file's last `GlideMilliseconds` (sticky
+  on `AudioPlaybackInfo`). Both settings are read when a sound starts.
 - Measuring a file's true peak and the mix of one item silently: `round22\clip\ClipCheck.cs` (Mp3FileReader as the
   player's `FileCache`, the real `DeviceInput` / `DeviceMixer` at a volume x0.5 so the peak before the clamp is
   measured / 0.5; the chain is linear). A master at full scale resampled 44.1 -> 48 kHz overshoots by its true peak.

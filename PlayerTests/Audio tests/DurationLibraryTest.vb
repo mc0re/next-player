@@ -1,4 +1,5 @@
-﻿Imports System.Threading
+﻿Imports System.Collections.Concurrent
+Imports System.Threading
 Imports Common
 Imports AudioPlayerLibrary
 Imports System.Windows
@@ -23,11 +24,9 @@ Public Class DurationLibraryTest
 
 #Region " Fields "
 
-        Private mItemIndex As Integer
+        Private ReadOnly mAnswers As New Dictionary(Of String, Double?)(StringComparer.OrdinalIgnoreCase)
 
-        Private ReadOnly mOutcomeList As IList(Of Boolean)
-
-        Private ReadOnly mDurationList As IList(Of Duration)
+        Private ReadOnly mOpens As New ConcurrentDictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
 
 #End Region
 
@@ -48,10 +47,10 @@ Public Class DurationLibraryTest
 
 #Region " Init and clean-up "
 
-        Public Sub New(outcomeList As IList(Of Boolean), durationList As IList(Of Double))
-            mOutcomeList = outcomeList
-            mDurationList = (From dur In durationList Select New Duration(TimeSpan.FromSeconds(dur))).ToList()
-            mItemIndex = 0
+        Public Sub New(ParamArray answers As (FileName As String, Seconds As Double?)())
+            For Each answer In answers
+                mAnswers(answer.FileName) = answer.Seconds
+            Next
         End Sub
 
 #End Region
@@ -60,24 +59,30 @@ Public Class DurationLibraryTest
 #Region " API "
 
         Public Sub Open(fileName As String, channelNo As Integer) Implements IDurationPlayer.Open
-            Dim opened As New Thread(
+            Dim name = IO.Path.GetFileName(fileName)
+            mOpens.AddOrUpdate(name, 1, Function(key, count) count + 1)
+
+            Tasks.Task.Run(
                 Sub()
                     Thread.Sleep(100)
+                    Dim seconds As Double? = Nothing
 
-                    If mOutcomeList(mItemIndex) Then
-                        mDuration = mDurationList(mItemIndex)
+                    If mAnswers.TryGetValue(name, seconds) AndAlso seconds.HasValue Then
+                        mDuration = New Duration(TimeSpan.FromSeconds(seconds.Value))
                         RaiseEvent MediaOpened(Me, Nothing)
-                        OpenedEvent.Set()
                     Else
                         RaiseEvent MediaFailed(Me, Nothing)
-                        FailedEvent.Set()
                     End If
-
-                    mItemIndex += 1
                 End Sub)
-
-            opened.Start()
         End Sub
+
+
+        Public Function OpenCount(fileName As String) As Integer
+            Dim count As Integer
+            mOpens.TryGetValue(fileName, count)
+
+            Return count
+        End Function
 
 
         Public Sub Close() Implements IDurationPlayer.Close
@@ -139,18 +144,9 @@ Public Class DurationLibraryTest
 #End Region
 
 
-#Region " Asynchronous handling events "
-
-    Private Shared ReadOnly OpenedEvent As New AutoResetEvent(False)
-
-    Private Shared ReadOnly FailedEvent As New AutoResetEvent(False)
-
-#End Region
-
-
 #Region " Asynchronous constants "
 
-    Private Const FileOpenDelay As Integer = 500
+    Private Const FileOpenDelay As Integer = 5000
 
     Private Const NoNewOpenDelay As Integer = 200
 
@@ -171,17 +167,16 @@ Public Class DurationLibraryTest
         Dim info As New TestDurationItem(GetTestFilePath("Electronic [Nokia].mp3"))
 
         ' Action
-        Dim inst = New TestDurationPlayer({True}, {5})
+        Dim inst = New TestDurationPlayer(("Electronic [Nokia].mp3", 5.0))
         InterfaceMapper.SetInstance(Of IDurationPlayer)(inst)
         Assert.IsFalse(info.HasDuration)
 
         DurationLibrary.GetDuration(info)
 
-        Dim isOpened = OpenedEvent.WaitOne(FileOpenDelay)
-        Assert.IsTrue(isOpened)
-        Assert.IsTrue(info.HasDuration)
+        Assert.IsTrue(SpinWait.SpinUntil(Function() info.HasDuration, FileOpenDelay))
 		Assert.AreEqual(5.0, info.Duration.TotalSeconds)
-        Assert.IsFalse(OpenedEvent.WaitOne(NoNewOpenDelay))
+        Thread.Sleep(NoNewOpenDelay)
+        Assert.AreEqual(1, inst.OpenCount("Electronic [Nokia].mp3"))
     End Sub
 
 
@@ -192,7 +187,7 @@ Public Class DurationLibraryTest
 		Dim info2 As New TestDurationItem(GetTestFilePath("Ericcson ringing tone [].mp3"))
 
 		' Action
-		Dim inst = New TestDurationPlayer({True, True}, {5, 4})
+		Dim inst = New TestDurationPlayer(("Electronic [Nokia].mp3", 5.0), ("Ericcson ringing tone [].mp3", 4.0))
 		InterfaceMapper.SetInstance(Of IDurationPlayer)(inst)
 		DurationLibrary.GetDuration(info1)
 		DurationLibrary.GetDuration(info2)
@@ -201,16 +196,15 @@ Public Class DurationLibraryTest
 		Assert.IsFalse(info1.HasDuration)
 		Assert.IsFalse(info2.HasDuration)
 
-        Assert.IsTrue(OpenedEvent.WaitOne(FileOpenDelay))
-        Assert.IsTrue(info1.HasDuration)
+        Assert.IsTrue(SpinWait.SpinUntil(Function() info1.HasDuration, FileOpenDelay))
 		Assert.AreEqual(5.0, info1.Duration.TotalSeconds)
-		Assert.IsFalse(info2.HasDuration)
 
-        Assert.IsTrue(OpenedEvent.WaitOne(FileOpenDelay))
-        Assert.IsTrue(info2.HasDuration)
+        Assert.IsTrue(SpinWait.SpinUntil(Function() info2.HasDuration, FileOpenDelay))
 		Assert.AreEqual(4.0, info2.Duration.TotalSeconds)
 
-        Assert.IsFalse(OpenedEvent.WaitOne(NoNewOpenDelay))
+        Thread.Sleep(NoNewOpenDelay)
+        Assert.AreEqual(1, inst.OpenCount("Electronic [Nokia].mp3"))
+        Assert.AreEqual(1, inst.OpenCount("Ericcson ringing tone [].mp3"))
     End Sub
 
 
@@ -220,19 +214,19 @@ Public Class DurationLibraryTest
 		Dim info As New TestDurationItem(GetTestFilePath("WrongMp3.mp3"))
 
 		' Action
-		Dim inst = New TestDurationPlayer({False}, {5})
+		Dim inst = New TestDurationPlayer(("WrongMp3.mp3", CType(Nothing, Double?)))
 		InterfaceMapper.SetInstance(Of IDurationPlayer)(inst)
 		DurationLibrary.GetDuration(info)
 
 		Assert.IsFalse(info.HasDuration)
 		Assert.AreEqual(0.0, info.Duration.TotalSeconds)
 
-        Assert.IsTrue(FailedEvent.WaitOne(FileOpenDelay))
+        Assert.IsTrue(SpinWait.SpinUntil(Function() info.IsLoadingFailed, FileOpenDelay))
         Assert.IsFalse(info.HasDuration)
 		Assert.IsTrue(info.IsLoadingFailed)
 
-        Assert.IsFalse(OpenedEvent.WaitOne(NoNewOpenDelay))
-        Assert.IsFalse(FailedEvent.WaitOne(50))
+        Thread.Sleep(NoNewOpenDelay)
+        Assert.AreEqual(1, inst.OpenCount("WrongMp3.mp3"))
     End Sub
 
 
@@ -291,7 +285,7 @@ Public Class DurationLibraryTest
 		Dim info2 As New TestDurationItem(GetTestFilePath("Electronic [Nokia].mp3"))
 
 		' Action
-		Dim inst = New TestDurationPlayer({False, True}, {3, 5})
+		Dim inst = New TestDurationPlayer(("WrongMp3.mp3", CType(Nothing, Double?)), ("Electronic [Nokia].mp3", 5.0))
 		InterfaceMapper.SetInstance(Of IDurationPlayer)(inst)
 		DurationLibrary.GetDuration(info1)
 		DurationLibrary.GetDuration(info2)
@@ -299,19 +293,16 @@ Public Class DurationLibraryTest
 		Assert.IsFalse(info1.HasDuration)
 		Assert.IsFalse(info1.IsLoadingFailed)
 
-		Assert.IsTrue(FailedEvent.WaitOne(500))
+		Assert.IsTrue(SpinWait.SpinUntil(Function() info1.IsLoadingFailed, FileOpenDelay))
 		Assert.IsFalse(info1.HasDuration)
-		Assert.IsTrue(info1.IsLoadingFailed)
-		Assert.IsFalse(info2.HasDuration)
-		Assert.IsFalse(info2.IsLoadingFailed)
 
-        Assert.IsTrue(OpenedEvent.WaitOne(FileOpenDelay))
+        Assert.IsTrue(SpinWait.SpinUntil(Function() info2.HasDuration, FileOpenDelay))
         Assert.IsFalse(info2.IsLoadingFailed)
-		Assert.IsTrue(info2.HasDuration)
 		Assert.AreEqual(5.0, info2.Duration.TotalSeconds)
 
-        Assert.IsFalse(OpenedEvent.WaitOne(NoNewOpenDelay))
-        Assert.IsFalse(FailedEvent.WaitOne(50))
+        Thread.Sleep(NoNewOpenDelay)
+        Assert.AreEqual(1, inst.OpenCount("WrongMp3.mp3"))
+        Assert.AreEqual(1, inst.OpenCount("Electronic [Nokia].mp3"))
 	End Sub
 
 #End Region

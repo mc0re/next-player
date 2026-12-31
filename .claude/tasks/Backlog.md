@@ -658,11 +658,6 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
 - Flaky test: `Matches_ButtonFocused_True` failed once in a full run and passed three times alone; it depends on the
   keyboard focus, which another test run or the user at the machine can take. Probably the unidentified single
   failure of 2026-12-28. `PlayerTests/Common tests/OutsideTextKeyGestureTest.vb:43`. Full run of the merged tree.
-- Flaky tests: `Duration_OneFile_Error` and `Duration_TwoFile_ErrorOk` failed once in a full run on a busy machine
-  (2026-12-30) and passed in the runs before and after: they wait 500 ms for an outcome their test player signals after
-  100 ms on a thread of its own, and passed at 375 to 484 ms. That thread also indexes `mOutcomeList(mItemIndex)` after
-  its test has moved on: every full run (master too) prints an `Unhandled Exception: ArgumentOutOfRangeException` from
-  `TestDurationPlayer` (`PlayerTests/Audio tests/DurationLibraryTest.vb:67`). Full runs of output mixer stage 3, Claus.
 - The examples of a test filter and a test name in `.claude/CLAUDE.md` (`FullyQualifiedName~DelayedBuffer`,
   `DelayedBuffer_MaxZero_ReuseBuffers`), `.claude/agents/telma.md:49` and the header of `.claude/scripts/player.ps1`
   name the `DelayedBuffer` tests, which went with the class in output mixer stage 3 (the history tests are

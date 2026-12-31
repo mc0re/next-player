@@ -594,8 +594,8 @@
   (raised cosine, `StopFadeMilliseconds`, default 20) and then returns full-length silence without reading the
   source, so the device keeps running and the reader holds where the fade ended (counts as played; a resume does
   not set the position again, `PlayerActionFile.Start` sets it only for a prepared start). `Stop` / `Dispose` fade
-  first (`FadeOutThen`, a `DispatcherTimer` on the player thread polls `VolumeProvider.IsFadedOut` = never read, or
-  faded and then twice the largest read of silence read; 2 s fallback) and close later; `Dispose` closes at once when
+  first (`FadeOutThen`, a `DispatcherTimer` on the player thread polls `DeviceInput.IsFadedOut` = never read, or
+  faded and then the device's held reads of silence read; 2 s fallback) and close later; `Dispose` closes at once when
   nothing sounds. `Execute` drops an action the closing player cancels (`OperationCanceledException When
   HasShutdownStarted`).
 - NAudio passes the device buffer to `ISampleProvider.Read` as a `WaveBuffer` (byte array seen as Single):
@@ -658,8 +658,10 @@
 - "Warm-up: N output device(s)" counts only devices not yet opened in the process (`mWarmDevices`; keys
   `WaveOut -1` and `WaveOut 0` differ; a fresh channel's Wave Out device is 0). The first sound of a show waits for
   every device the show start opens, up to `OutputDeviceHosts.ShowStartWait` (1500 ms): first-sound offsets near
-  1.5 s on a loaded machine are that cap. Since stage 2 Wave Out plays 100 ms in 3 buffers (before: NAudio's 300 ms
-  in 2); `Latency` is saved per output, not in the UI.
+  1.5 s on a loaded machine are that cap. Wave Out's buffer is the per-computer setting `WaveOutBufferMilliseconds`
+  (200 ms in 2 buffers by default, or 100 ms in 3; table `WaveOutAudioInterface.sBufferCounts`, shared
+  `BufferMilliseconds` read by `CreatePlayer`); the per-output `Latency` of stage 2 is removed (old `.tpl` elements are
+  skipped by the serializer: no `UnknownElement` handler anywhere).
 - Smoke S26 to S29 (`Output levels 3.tpl`): its four outputs sit on the two channels of one Wave Out device, so since
   the mixer each pair reads the same mix (sums; the 500 ms delay cancels the 441 Hz tone). Judge them by the sums, not
   by the per-output values of the playlist's description. When UI Automation is slow (FindAll timeouts), only the
@@ -809,8 +811,16 @@
   cursor + racy `bytesPlayed`) goes backwards: not usable. Under load the MMCSS raise helps Wave Out a lot (100/3: 42 ->
   90 %, 200/2: 83 -> 96 %); 200/2 raised was the sturdiest Wave Out size, WASAPI 50 raised 99.7 %, DirectSound 63 %
   with 2-3 s stalls and a 2-3 s start.
-- `InputSource.IsFadedOut` and `LinkWriter.GetChangeFrames` assume a device holds at most two reads; Wave Out with 3
-  buffers holds three.
+- Held reads: `DeviceMixer.HeldReads` (host sets it from the device player, `OutputDeviceHost.GetHeldReads`: Wave Out's
+  `NumberOfBuffers`, else 2) -> `DeviceInput.Prepare(maxFrames, heldReads)` -> `InputSource.HeldFrames`; the fade-out
+  wait (`IsFadedOut`) and the effect glide (`LinkWriter.GetChangeFrames`) use it. Silent check of what a Wave Out device
+  asks for: the skill's `SharedHost.cs run <dir> waveout default <100|200>` prints read sizes, intervals and held reads.
+- A `-Copy` player's settings dialog keeps its own size: for a narrow shot set `SettingsWindowWidth` in the copy's
+  `user.config` (`NextPlayer.exe_Url_jktqk5m0...\3.0.0.0`; back it up and restore), then `settings-tabs.ps1`.
+- Flaky-test pattern: a shared background queue (`DurationLibrary`) serves requests of earlier test classes with the
+  player the current test registered; answer by file name, wait for the item's state, never on Shared events.
+- `.claude/CLAUDE.md` and `.claude/agents/*.md` are configuration: an agent's request is not enough to edit them (left
+  for the user's word).
 - Round 25 (`output-mixer\round25`): `Lat.exe play asio raised <s> <csv> 0 0 <tag> <round>` runs ASIO4ALL silently on an
   STA thread (no device position: read rate, and change delay = next callback + `AsioOut.PlaybackLatency`, which
   ASIO4ALL reported as 891 frames in the run, 512 once before); `table.ps1` = the per-variant table + Welch t; compare

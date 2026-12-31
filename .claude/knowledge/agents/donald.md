@@ -53,6 +53,10 @@
 - Messages of the message list: `<name>: <what happened>.`; voice texts are short sentences ("Playing <name>.").
   `MessageLogControl.LogCommandExecuted` holds the texts of `CommandMessages`; `AddVoiceMessage` only speaks,
   `AddTextMessage` only writes.
+- Effect operations (2026-12-31, `EffectTypeControl.xaml`): Set / Apply to original / Apply on top / Bypass for both
+  effects; a new volume effect is "Apply on top", a new panning effect "Set" (left-to-right sweep). "Pause
+  playback" replaced Stop and pauses parallels, effects, texts and slides too; MediaStop is Reset, MediaPlayPause
+  toggles pause and resume.
 
 ## What carries meaning to code
 
@@ -92,6 +96,16 @@
 - Check after an edit: load with WPF in Windows PowerShell 5.1 (`powershell.exe -STA`, a `FlowDocument` and
   `TextRange.Load`), write `TextRange.Text` to a file and diff it with the text before; walk `List` / `ListItem`
   to see that bullets became list items; also load into `System.Windows.Forms.RichTextBox`.
+- Whole-manual rework for 3.0.0 (2026-12-31): the order of the sections stayed (moving a section with pictures
+  is impossible with the Edit tool); 6.3.2 is now "Audio output settings" (the Media Player section is gone), 6.3
+  lists the five Settings tabs. Open markers in the text read `[TO CHECK ...]` (6.3.2 Wave Out buffer, 6.3.3.1
+  Wave Out timing, 6.4 version): grep them before a release.
+- Working method that held: `scratchpad\skeleton.ps1` writes the RTF without hex lines (a trailing space marked
+  `~SP`); read the exact lines with Read (offset) and pass several whole lines as `old_string` - the trailing
+  spaces match. Pitfalls: a literal space at a line end is lost (gave "Out ch– the"; put the space before the
+  control word on the next line); when the old text ended just before `\par }`, the new text must not add a `}`;
+  a temporary marker word (`DELETEFROMHERE`) helped to cut a long block in a second edit. Reading hex lines by
+  accident costs much context: grep `-n` the text first, then Read only those lines.
 - Text appended into a group that holds only punctuation (`{\rtlch ... \insrsidN .}`) has no `\loch\f31506` and
   renders in the serif default font: close that group and open one with `\hich\af31506\dbch\af31505\loch\f31506`.
   Only a page render shows this; the plain-text diff does not.

@@ -2,10 +2,12 @@ name: Build and test NexT player
 
 # Restore, build Debug and Release, run the unit tests, and on Release build the installer.
 # Artifacts: the test results of both configurations, the Release build output, the installer.
+# A pushed tag vX.Y.Z also publishes a GitHub release of that installer (job "release").
 
 on:
   push:
     branches: [ "master", "feature/*" ]
+    tags: [ "v*" ]
   pull_request:
     branches: [ "master" ]
   workflow_dispatch:
@@ -13,9 +15,10 @@ on:
 permissions:
   contents: read
 
+# One run per branch or tag: a newer push cancels the older run, except on a tag (a release is never cut short)
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 defaults:
   run:
@@ -147,3 +150,82 @@ jobs:
       with:
         name: setup
         path: ${{ runner.temp }}\setup
+
+  # A tag vX.Y.Z, once both legs passed: the release of the Release leg's installer, with generated notes
+  release:
+    name: release
+    needs: build
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: windows-2025
+
+    # the only job that writes: it creates the release and uploads its files
+    permissions:
+      contents: write
+
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Download installer
+      uses: actions/download-artifact@v8
+      with:
+        name: setup
+        path: setup
+
+    # The tag, the installer project, the assemblies and the built msi must all name the same version
+    - name: Check version
+      run: |
+        if ($env:TAG -match '^v(\d+\.\d+\.\d+)$') { $version = $Matches[1] }
+        else { "::error::The tag $env:TAG is not of the form vX.Y.Z."; exit 1 }
+        $failed = $false
+
+        $vdproj = Get-Content SetupNextPlayer\SetupNextPlayer.vdproj -Raw
+        $productVersion = [regex]::Match($vdproj, '"ProductVersion" = "8:([^"]*)"').Groups[1].Value
+        if ($productVersion -ne $version) { "::error::SetupNextPlayer.vdproj has ProductVersion '$productVersion', the tag $env:TAG."; $failed = $true }
+
+        $assemblyInfo = Get-Content CommonAssemblyInfo.vb -Raw
+        foreach ($attribute in 'AssemblyVersion', 'AssemblyFileVersion') {
+            $value = [regex]::Match($assemblyInfo, "(?m)^<Assembly: $attribute\(""([^""]*)""\)>").Groups[1].Value
+            if ($value -ne "$version.0") { "::error::CommonAssemblyInfo.vb has $attribute '$value', the tag $env:TAG needs '$version.0'."; $failed = $true }
+        }
+
+        $msi = (Resolve-Path setup\SetupNextPlayer.msi).Path
+        $installer = New-Object -ComObject WindowsInstaller.Installer
+        $database = $installer.OpenDatabase($msi, 0)
+        $view = $database.OpenView("SELECT Value FROM Property WHERE Property = 'ProductVersion'")
+        $view.Execute()
+        $msiVersion = $view.Fetch().StringData(1)
+        $view.Close()
+        if ($msiVersion -ne $version) { "::error::SetupNextPlayer.msi has ProductVersion '$msiVersion', the tag $env:TAG."; $failed = $true }
+
+        if ($failed) { exit 1 }
+        "VERSION=$version" >> $env:GITHUB_ENV
+        "Version ${version}: tag, SetupNextPlayer.vdproj, CommonAssemblyInfo.vb and SetupNextPlayer.msi agree."
+
+    # setup.exe looks for SetupNextPlayer.msi beside itself: it goes out zipped with the msi under its own name
+    - name: Publish release
+      run: |
+        $files = @("NextPlayer-$env:VERSION.msi")
+        Copy-Item setup\SetupNextPlayer.msi $files[0]
+
+        if (Test-Path setup\setup.exe) {
+            $files += "NextPlayer-$env:VERSION-setup.zip"
+            Compress-Archive -Path setup\* -DestinationPath $files[1]
+        }
+
+        Get-Item $files | ForEach-Object { "$($_.Name) $($_.Length)" }
+
+        # A re-run finds the release of its first attempt: replace the files, keep the notes
+        gh release view $env:TAG --repo $env:GITHUB_REPOSITORY *> $null
+        if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG @files --repo $env:GITHUB_REPOSITORY --clobber
+        } else {
+            gh release create $env:TAG @files --repo $env:GITHUB_REPOSITORY --verify-tag --title "NexT Player $env:VERSION" --generate-notes
+        }
+        if ($LASTEXITCODE -ne 0) { "::error::gh could not publish the release $env:TAG."; exit 1 }
+
+        "Release [$env:TAG]($env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/tag/$env:TAG): $($files -join ', ')" >> $env:GITHUB_STEP_SUMMARY

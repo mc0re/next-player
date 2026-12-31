@@ -1,5 +1,7 @@
-Status: DONE 2026-12-25, both matrix legs green on GitHub, the installer included
-(https://github.com/mc0re/next-player/actions/runs/51585096409). What no run has shown yet (Open) is in `Backlog.md`.
+Status: 2026-12-31. Build and test DONE 2026-12-25, both matrix legs green on GitHub, the installer included
+(https://github.com/mc0re/next-player/actions/runs/51585096409). The release job (a tag `vX.Y.Z` publishes a GitHub
+release) is written and linted, its two PowerShell steps ran locally with `gh` replaced; no tag run yet: the first
+tag `v3.0.0` is its test. What no run has shown yet (Open) is in `Backlog.md`.
 
 # CI pipeline (GitHub Actions)
 
@@ -8,15 +10,16 @@ Status: DONE 2026-12-25, both matrix legs green on GitHub, the installer include
 
 A push to `master` or `feature/*`, a pull request to `master` and a manual start (`workflow_dispatch`) restore, build
 Debug and Release, run the unit tests, and keep the test results, the Release build output and the installer as
-artifacts. The pipeline is green only for the right reasons: what cannot run on a hosted runner is left out by
-name, never ignored by a "continue on error".
+artifacts. A pushed tag `vX.Y.Z` does the same and then publishes the GitHub release `vX.Y.Z` with the installer.
+The pipeline is green only for the right reasons: what cannot run on a hosted runner is left out by name, never
+ignored by a "continue on error".
 
 
 ## What the workflow does
 
-`.github/workflows/dotnet-desktop.yml`, one job `build` with the matrix Debug / Release on `windows-2025` (Visual
+`.github/workflows/dotnet-desktop.yml`, job `build` with the matrix Debug / Release on `windows-2025` (Visual
 Studio 2022 Enterprise 17.14 with the Installer Projects extension 3.0), `fail-fast: false`, one run per ref at a
-time (`concurrency`, an older run is cancelled), `contents: read`.
+time (`concurrency`: an older run of the same branch is cancelled, a tag run never), `contents: read`.
 
 1. `actions/checkout@v7`, `microsoft/setup-msbuild@v3` (MSBuild on the PATH, its errors as annotations).
 2. Restore: `msbuild NextPlayer.sln -t:Restore -p:RestorePackagesConfig=true`: the `packages.config` projects and
@@ -31,6 +34,26 @@ time (`concurrency`, an older run is cancelled), `contents: read`.
    `devenv.com NextPlayer.sln /Build "Release|Any CPU" /Project SetupNextPlayer\SetupNextPlayer.vdproj`. The
    project writes to `..\..\Setup` (a sibling of the checkout); the step checks that `SetupNextPlayer.msi` exists,
    copies the folder and uploads it as `setup`. devenv's error lines become annotations.
+
+The commit stamp: `NextPlayer.vbproj` (target `WriteCommitStamp`, before `CoreCompile`) writes
+`obj\<cfg>\CommitStamp.vb` with `AssemblyInformationalVersion("3.0.0 (<short hash>)")` from `CommonAssemblyInfo.vb`
+and `git rev-parse --short HEAD`; `actions/checkout` gives a real repository (shallow is enough), so the release
+build carries the tag's commit. A `+` after the hash would mean tracked files changed before the compile.
+
+### Job `release` (tags `v*` only)
+
+`needs: build` (both legs green), `if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')`,
+`windows-2025`, `permissions: contents: write` for this job only (the workflow default stays `contents: read`).
+
+1. Checkout (for the version files), `actions/download-artifact@v8` of `setup` (the Release leg's installer).
+2. Check version: the tag must be `vX.Y.Z`; `ProductVersion` of the `.vdproj` must be `X.Y.Z`, `AssemblyVersion`
+   and `AssemblyFileVersion` of `CommonAssemblyInfo.vb` `X.Y.Z.0`, and the `ProductVersion` in the built
+   `SetupNextPlayer.msi` (Windows Installer COM, Property table) `X.Y.Z`; every mismatch is an `::error::`, then exit 1.
+3. Publish: `NextPlayer-X.Y.Z.msi` (a renamed copy: the msi installs on its own); when the project wrote a
+   `setup.exe`, also `NextPlayer-X.Y.Z-setup.zip` with the whole setup folder (`setup.exe` looks for
+   `SetupNextPlayer.msi` beside itself, so that name stays inside the zip). `gh release create <tag> --verify-tag
+   --title "NexT Player X.Y.Z" --generate-notes` with `GITHUB_TOKEN`; on a re-run, when the release exists already,
+   `gh release upload --clobber` replaces the files and keeps the notes.
 
 Times of the green run: restore about 50 s, build 18 s, tests 47 s (Debug) and 21 s (Release), installer 74 s;
 about 3 minutes per leg.
@@ -60,6 +83,13 @@ about 3 minutes per leg.
 - `/Platform:x64` as in `player.ps1`: the test assemblies and `NextPlayer` are AnyCPU in `Any CPU` (the x86 target
   is only the `x86` solution platform).
 - `auto-approve.yml` is unchanged (`hmarr/auto-approve-action@v4` is the latest release).
+- The release is a job of its own after `build`: only it gets `contents: write`, it publishes only when both legs
+  passed, and it takes the installer the Release leg built and tested instead of building again. `gh` (on the image)
+  with `GITHUB_TOKEN` instead of a release action: no third-party action with write access, no personal token.
+- The version is checked in the release job, after the build: a wrong tag costs one build (about 4 minutes) and
+  publishes nothing; the tag can be deleted and pushed again.
+- `cancel-in-progress` is false for tags: a branch push never shares a group with a tag (the group is the ref), and a
+  tag pushed again must not leave a half-published release.
 
 
 ## What was wrong before
@@ -74,7 +104,8 @@ about 3 minutes per leg.
 ## Open
 
 - Not shown by a run: a `pull_request` run (a PR from a `feature/*` branch starts two runs, push and pull request),
-  `workflow_dispatch` (needs the workflow on the default branch), a run on `master`.
+  `workflow_dispatch` (needs the workflow on the default branch), a run on `master`, a tag run and its release (the
+  COM read of the msi, `download-artifact@v8`, `gh release create --generate-notes` on the runner).
 - The `.msi` was not downloaded or installed (artifacts need a login); its content is what the `.vdproj` says.
 - The installer project's bootstrapper asks for the .NET Framework 4.6 prerequisite, which neither the runner nor
   this machine has in `ClickOnce Bootstrapper\Packages`; the build passed, whatever devenv said about it is only in

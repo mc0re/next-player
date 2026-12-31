@@ -83,6 +83,34 @@
 - vstest `/TestCaseFilter:` takes category names with spaces in one PowerShell argument
   (`"/TestCaseFilter:$env:TEST_FILTER"`), `&` joins the conditions.
 - In PowerShell, `git commit -F -` with a here-string does not pipe; write the message to a file and pass its path.
+- actionlint is not installed: the Windows zip from `rhysd/actionlint` releases (check the sha256 against
+  `*_checksums.txt`) into the scratchpad lints workflows in a second. Python has `yaml` for structure checks.
+- A job's PowerShell steps can be mirrored locally: cut the `run: |` blocks out with Python `yaml`, prepend a `gh`
+  function shim that prints its arguments and sets `$global:LASTEXITCODE`, set `GITHUB_ENV`, `GITHUB_STEP_SUMMARY`,
+  `GITHUB_REPOSITORY`, run each with `pwsh -File` and load `GITHUB_ENV` between steps. A fake msi: copy one from
+  `C:\Windows\Installer`, then `UPDATE Property SET Value = ...` through `WindowsInstaller.Installer`
+  (`OpenDatabase(path, 1)`, `Commit()`); the COM object works from PowerShell 7 with plain method calls.
+
+## Versions, commit stamp and releases
+
+- The version is in `CommonAssemblyInfo.vb` (linked into 13 projects) and `ProductVersion` of the `.vdproj` (with a
+  new `ProductCode` and `PackageCode`, same `UpgradeCode`; `RemovePreviousVersions` is on). `ApplicationVersion` in
+  `NextPlayer.vbproj` is ClickOnce publishing only (unused). `CommonAssemblyInfo.vb` has a commented
+  `' <Assembly: AssemblyVersion("1.0.*")>` above the real one: anchor regexes at the line start (`(?m)^<Assembly:`).
+- The user settings folder (`...\NextPlayer.exe_Url_<hash>\<version>\`) follows `AssemblyVersion`, not the
+  informational version (probe exe with both set, `OpenExeConfiguration(PerUserRoamingAndLocal).FilePath`).
+- Commit stamp: target `WriteCommitStamp` in `NextPlayer.vbproj` (before `CoreCompile`), `obj\<cfg>\CommitStamp.vb`
+  written with `WriteOnlyWhenDifferent` (a second build leaves the exe untouched). `Exec` with `ConsoleToMSBuild`,
+  `IgnoreExitCode`, `IgnoreStandardErrorWarningFormat` (a git `warning:` line would become an MSBuild warning) and
+  `2>nul`. No repository is simulated with `GIT_DIR` set to a missing folder, no git by filtering `PATH`. Any tracked
+  change (also a `.md`) gives the `+`; devenv rebuilds NextPlayer when the stamp text changed.
+- A Release build of the solution always reports one warning, MSB4078 (the `.vdproj` is in the Release solution
+  configuration and MSBuild skips it); Debug has 0.
+- Local `devenv.com ... /Project SetupNextPlayer\SetupNextPlayer.vdproj` (VS 18, Installer Projects extension
+  present) fails with `HRESULT = '8000000A'` while validating: it needs `DisableOutOfProcBuild.exe`, which changes the
+  user's Visual Studio setting; not run without the user's word. The CI runner runs it.
+- `actions/download-artifact@v8` (ESM, digest mismatch is an error) reads `upload-artifact@v7` zips; the release job
+  takes the `setup` artifact and publishes with `gh` and `GITHUB_TOKEN` (job-level `contents: write`).
 
 ## Running the player (`.claude/scripts/player.ps1`)
 

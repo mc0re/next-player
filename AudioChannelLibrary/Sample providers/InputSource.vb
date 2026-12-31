@@ -79,6 +79,12 @@ Friend NotInheritable Class InputSource
 
 
     ''' <summary>
+    ''' How many of the largest reads the device holds queued.
+    ''' </summary>
+    Private mHeldReads As Integer = DeviceMixer.DefaultHeldReads
+
+
+    ''' <summary>
     ''' The name of the input, for the message of a failing reader.
     ''' </summary>
     Private ReadOnly mName As String
@@ -164,12 +170,23 @@ Friend NotInheritable Class InputSource
 
 
     ''' <summary>
-    ''' The largest read so far, in frames: a device holds at most two of them.
+    ''' The largest read so far, in frames.
     ''' </summary>
     ''' <remarks>Any thread.</remarks>
     Public ReadOnly Property MaxReadFrames As Integer
         Get
             Return Volatile.Read(mMaxReadFrames)
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' The frames the device may hold queued: <see cref="MaxReadFrames"/> times the reads it holds.
+    ''' </summary>
+    ''' <remarks>Any thread.</remarks>
+    Public ReadOnly Property HeldFrames As Integer
+        Get
+            Return Volatile.Read(mHeldReads) * Volatile.Read(mMaxReadFrames)
         End Get
     End Property
 
@@ -215,7 +232,7 @@ Friend NotInheritable Class InputSource
 #Region " API "
 
     ''' <summary>
-    ''' Whether nothing is left to hear: never read, or faded out after a pause or stop and then twice the largest read
+    ''' Whether nothing is left to hear: never read, or faded out after a pause or stop and then <see cref="HeldFrames"/>
     ''' held silent.
     ''' </summary>
     ''' <param name="isFadeOutRequested">Whether a pause or stop is asked for now</param>
@@ -223,15 +240,17 @@ Friend NotInheritable Class InputSource
     Public Function IsFadedOut(isFadeOutRequested As Boolean) As Boolean
         If Not Volatile.Read(mHasOutput) Then Return True
 
-        Return isFadeOutRequested AndAlso Volatile.Read(mSilentFrames) >= 2 * Volatile.Read(mMaxReadFrames)
+        Return isFadeOutRequested AndAlso Volatile.Read(mSilentFrames) >= HeldFrames
     End Function
 
 
     ''' <summary>
-    ''' Size the buffers for reads of up to <paramref name="maxFrames"/>.
+    ''' Size the buffers for reads of up to <paramref name="maxFrames"/>, of which the device holds <paramref name="heldReads"/>.
     ''' </summary>
     ''' <remarks>Before the audio thread reads.</remarks>
-    Public Sub Prepare(maxFrames As Integer)
+    Public Sub Prepare(maxFrames As Integer, Optional heldReads As Integer = DeviceMixer.DefaultHeldReads)
+        Volatile.Write(mHeldReads, Math.Max(DeviceMixer.DefaultHeldReads, heldReads))
+
         Dim frames = Math.Max(1, maxFrames)
 
         _History = New Single(GetCapacityFrames(frames) * Channels - 1) {}

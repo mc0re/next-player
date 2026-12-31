@@ -326,7 +326,7 @@ Public NotInheritable Class OutputDeviceHost
                     $"The output device of '{Description}' now runs at {mixer.WaveFormat.SampleRate} Hz with {mixer.WaveFormat.Channels} channel(s).")
             End If
 
-            input.Prepare(mixer.MaxReadFrames)
+            input.Prepare(mixer.MaxReadFrames, mixer.HeldReads)
             input.Host = Me
             input.Mixer = mixer
             mixer.Add(input)
@@ -462,6 +462,8 @@ Public NotInheritable Class OutputDeviceHost
             ReplaceMixer(format)
         End If
 
+        mMixer.HeldReads = GetHeldReads(pl)
+
         If IsDevicePlayer(pl) Then
             Dim playerType = pl.GetType().Name
             mThreadPriority = New DeviceThreadPriority(
@@ -523,6 +525,17 @@ Public NotInheritable Class OutputDeviceHost
     Private Shared Function IsDevicePlayer(pl As IWavePlayer) As Boolean
         Return TypeOf pl Is WaveOutEvent OrElse TypeOf pl Is DirectSoundOut OrElse
             TypeOf pl Is WasapiOut OrElse TypeOf pl Is AsioOut
+    End Function
+
+
+    ''' <summary>
+    ''' How many reads the device player may hold queued: its buffers for Wave Out, else <see cref="DeviceMixer.DefaultHeldReads"/>.
+    ''' </summary>
+    Friend Shared Function GetHeldReads(pl As IWavePlayer) As Integer
+        Dim waveOut = TryCast(pl, WaveOutEvent)
+        If waveOut Is Nothing Then Return DeviceMixer.DefaultHeldReads
+
+        Return Math.Max(DeviceMixer.DefaultHeldReads, waveOut.NumberOfBuffers)
     End Function
 
 

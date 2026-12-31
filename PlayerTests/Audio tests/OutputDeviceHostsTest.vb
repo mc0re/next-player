@@ -4,6 +4,7 @@ Imports System.Text.RegularExpressions
 Imports System.Threading
 Imports AudioChannelLibrary
 Imports Common
+Imports NAudio.Wave
 Imports NextPlayer
 
 
@@ -954,6 +955,23 @@ Public Class OutputDeviceHostsTest
         Assert.IsTrue(SpinWait.SpinUntil(Function() mHosts.ClippedOutputs.Count = 1, 3000), "Not listed.")
         CollectionAssert.AreEqual({"Loud A", "Loud B"}, mHosts.ClippedOutputs(0).ItemNames.ToArray())
         Assert.AreEqual("'Loud A', 'Loud B'", mHosts.ClippedOutputs(0).ItemText)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(2, 2)>
+    <DataRow(3, 3)>
+    Public Sub OutputDeviceHost_WaveOutBuffers_HeldReads(buffers As Integer, heldReads As Integer)
+        Using player As New WaveOutEvent With {.NumberOfBuffers = buffers}
+            Assert.AreEqual(heldReads, OutputDeviceHost.GetHeldReads(player))
+        End Using
+    End Sub
+
+
+    <TestMethod>
+    Public Sub OutputDeviceHost_OtherPlayer_TwoHeldReads()
+        Assert.AreEqual(2, OutputDeviceHost.GetHeldReads(New TestFailingWavePlayer()))
+        Assert.AreEqual(2, OutputDeviceHost.GetHeldReads(Nothing))
     End Sub
 
 #End Region

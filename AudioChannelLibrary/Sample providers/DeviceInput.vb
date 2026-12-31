@@ -302,7 +302,7 @@ Public NotInheritable Class DeviceInput
 
     ''' <summary>
     ''' Whether nothing of the input is left to hear: never read, or paused or stopped and faded out, and then the device
-    ''' has read twice its largest read in silence.
+    ''' has read in silence all it holds (<see cref="InputSource.HeldFrames"/>).
     ''' </summary>
     ''' <remarks>Any thread.</remarks>
     Friend ReadOnly Property IsFadedOut As Boolean
@@ -437,14 +437,14 @@ Public NotInheritable Class DeviceInput
 #Region " Mixer API "
 
     ''' <summary>
-    ''' Fix the links and prepare the buffers for reads of up to <paramref name="maxFrames"/>.
+    ''' Fix the links and prepare the buffers for reads of up to <paramref name="maxFrames"/>, of which the device holds <paramref name="heldReads"/>.
     ''' </summary>
     ''' <remarks>Called by the host when the input is attached, before the audio thread can see it.</remarks>
-    Friend Sub Prepare(maxFrames As Integer)
+    Friend Sub Prepare(maxFrames As Integer, Optional heldReads As Integer = DeviceMixer.DefaultHeldReads)
         If mWriterList.Count = 0 Then Throw New InvalidOperationException("The input has no link.")
 
         mWriters = mWriterList.ToArray()
-        mSource.Prepare(Math.Max(maxFrames, DefaultReadFrames))
+        mSource.Prepare(Math.Max(maxFrames, DefaultReadFrames), heldReads)
     End Sub
 
 

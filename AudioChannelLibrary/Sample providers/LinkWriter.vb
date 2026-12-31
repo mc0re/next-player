@@ -346,7 +346,7 @@ Public NotInheritable Class LinkWriter
             StartBlend(curCoef, mBlendFrames)
         ElseIf isChanged Then
             SetBlendedNow(mSpareSet)
-            StartBlend(curCoef, GetChangeFrames(glideMs, source.MaxReadFrames))
+            StartBlend(curCoef, GetChangeFrames(glideMs, source.HeldFrames))
         End If
 
         Dim isAudible = curCoef.Count > 0 OrElse mIsBlending
@@ -565,15 +565,16 @@ Public NotInheritable Class LinkWriter
     ''' effect) until the next update can be heard.
     ''' </summary>
     ''' <remarks>
-    ''' Audio thread. A glide lasts at least two of the largest reads: a device that hands back its two buffers together
-    ''' reads twice in a row, and a glide shorter than that would hold between the updates (a staircase).
+    ''' Audio thread. A glide lasts at least what the device holds (<see cref="InputSource.HeldFrames"/>): a device that
+    ''' hands back its buffers together reads them back to back, and a shorter glide would hold between the updates (a
+    ''' staircase).
     ''' </remarks>
-    Private Function GetChangeFrames(glideMs As Integer, maxReadFrames As Integer) As Integer
+    Private Function GetChangeFrames(glideMs As Integer, heldFrames As Integer) As Integer
         If glideMs <= 0 Then Return mBlendFrames
 
         Return Math.Max(
             Math.Max(mBlendFrames, DeviceInput.MillisecondsToFrames(DeviceInput.LimitMilliseconds(glideMs), mRate)),
-            2 * maxReadFrames)
+            heldFrames)
     End Function
 
 

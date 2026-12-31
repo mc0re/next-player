@@ -67,6 +67,12 @@ Public NotInheritable Class DeviceMixer
     ''' </summary>
     Private Const ReadWaitMilliseconds As Integer = 200
 
+
+    ''' <summary>
+    ''' How many of its reads a device holds queued unless it says otherwise: two buffers, or the two halves of one.
+    ''' </summary>
+    Public Const DefaultHeldReads As Integer = 2
+
 #End Region
 
 
@@ -154,6 +160,27 @@ Public NotInheritable Class DeviceMixer
         Get
             Return Volatile.Read(mMaxReadFrames)
         End Get
+    End Property
+
+#End Region
+
+
+#Region " HeldReads property "
+
+    Private mHeldReads As Integer = DefaultHeldReads
+
+
+    ''' <summary>
+    ''' How many of its largest reads the device may hold queued and read back to back; at least <see cref="DefaultHeldReads"/>.
+    ''' </summary>
+    ''' <remarks>Set by the host when it opens the device, before inputs are attached; read on any thread.</remarks>
+    Public Property HeldReads As Integer
+        Get
+            Return Volatile.Read(mHeldReads)
+        End Get
+        Set(value As Integer)
+            Volatile.Write(mHeldReads, Math.Max(DefaultHeldReads, value))
+        End Set
     End Property
 
 #End Region

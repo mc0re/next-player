@@ -66,12 +66,13 @@ Public Class TestLinkProvider
 
 #Region " Init and clean-up "
 
-    Public Sub New(source As ISampleProvider, info As AudioPlaybackInfo, physical As AudioPhysicalChannel, link As AudioChannelLink)
+    Public Sub New(source As ISampleProvider, info As AudioPlaybackInfo, physical As AudioPhysicalChannel, link As AudioChannelLink,
+                   Optional heldReads As Integer = DeviceMixer.DefaultHeldReads)
         WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(source.WaveFormat.SampleRate, physical.AudioInterface.Channels)
         mPhysical = physical
         mInput = New DeviceInput(WaveFormat, "Test", source)
         mWriter = mInput.AddLink(info, physical, link)
-        mInput.Prepare(4410)
+        mInput.Prepare(4410, heldReads)
         mInput.Play()
         mTestWriter = InterfaceMapper.GetImplementation(Of ITestDataWriter)(True)
     End Sub

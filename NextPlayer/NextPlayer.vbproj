@@ -803,7 +803,7 @@
   <Target Name="WriteCommitStamp" BeforeTargets="CoreCompile">
     <PropertyGroup>
       <CommitStampFile>$(IntermediateOutputPath)CommitStamp.vb</CommitStampFile>
-      <CommitStampVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\..\CommonAssemblyInfo.vb')), 'AssemblyVersion\("(\d+\.\d+\.\d+)').Groups[1].Value)</CommitStampVersion>
+      <CommitStampVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\..\CommonAssemblyInfo.vb')), '(?m)^&lt;Assembly: AssemblyVersion\("(\d+\.\d+\.\d+)').Groups[1].Value)</CommitStampVersion>
       <CommitStampText />
     </PropertyGroup>
     <Exec Command="git rev-parse --short HEAD 2&gt;nul" WorkingDirectory="$(MSBuildProjectDirectory)" EchoOff="true" ConsoleToMSBuild="true" StandardOutputImportance="low" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">

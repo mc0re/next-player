@@ -477,8 +477,20 @@
   roots remembered until the next load or a chosen file; tests replace `Default`). Never `Task.Wait` on the UI thread
   for it: an STA wait pumps COM, and UI Automation calls ran inside the playlist load (27 s instead of 9 s while a UI
   script polled); `SpinWait.SpinUntil(task.IsCompleted)` does not pump.
-- `Uri.MakeRelativeUri` gives an absolute URI for a file on another share ("file://server/share/a.mp3") and "D:/x" for
-  another drive; `Path.GetFullPath` refuses the first. `FileUtility` now writes the UNC path and reads old URIs.
+- `Uri.MakeRelativeUri` (.NET Framework 4.8, probed in Windows PowerShell) gives an absolute URI for a file on another
+  share ("file://server/share/a.mp3") and a RELATIVE "E:/x%20y.mp3" for another drive (also a mapped one): saved as
+  "E:/x y.mp3", it loads through `Path.Combine`. `Path.GetFullPath` refuses "file:" values ("The given path's format is
+  not supported"). `FileUtility` writes the absolute path for any absolute relative URI and reads any `file:` URI
+  (UNC or drive) as its local path; round trips in `UnreachableFileTest` (Cyrillic, "[]", "#", "%20" in names).
+- `AfterLoad(String.Empty)` (added, dropped, replaced files) never reads the file time: `RelPathToAbsolute` returns
+  early, `lastDate` stays `Date.MinValue` (Backlog). A test that needs the real time passes the folder as the root.
+- Background results per action: `AudioFileFormatProbe` and the true peak (`TruePeakCache.Request(file, time, ended)`
+  + `PlayerActionFile.RequestTruePeak`) capture `SynchronizationContext.Current` at the request and post the result;
+  without a context they apply on the worker. `TestSynchronizationContext` is not thread-safe: keep a second worker's
+  post away while a test reads `Count` (the format probe's `ReadFormatDelayMilliseconds = 2000`).
+- Tool tip text of a style checked off-screen: `offscreen-style-check`'s `app-load.ps1` with a C# fake data context,
+  read `TextBlock.ToolTip` after `Dispatcher.Invoke(DataBind)` (a `ToolTip` cannot be rendered inside a `Border`).
+  `{0:p1}` through `StringFormatConverter` follows the thread culture ("85.5%" in that process).
 - The player is not single-instance (no mutex): a double-click on a `.tpl` (installer's file type, `"%1"`) starts a
   second process. A `.tpl` dropped on the playlist becomes a file action, it is not opened. The command line's
   first argument replaces the last playlist at start-up (`LoadStartPlaylist`), unnormalized.

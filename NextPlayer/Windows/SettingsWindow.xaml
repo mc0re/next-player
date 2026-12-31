@@ -232,7 +232,7 @@
 								ToolTipService.ShowOnDisabled="True"
 								IsChecked="{res:ConfigBinding KeepOutputsAwake}"/>
 
-                        <local:AudioOutputEditorControl Style="{DynamicResource AudioOutputEditorStyle}"
+                        <local:AudioOutputEditorControl Style="{DynamicResource AudioOutputEditorStyle}" Margin="0,8,0,0"
 													ShowLinkEditorCommand="{StaticResource ShowLinkEditorCommand}"
 													ShowLinks="{local:SettingBinding AudioOutputShowLinks}"
 													ShowDevices="{local:SettingBinding AudioOutputShowDevices}"/>

@@ -179,6 +179,11 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   thread (`PlayerActionPowerPoint.Start` -> `OpenApplication`): the sound of a track whose slide starts with it is late
   by as long as PowerPoint takes. `PlayerActions/Audio manager/AudioManager.vb:747-766`. Reading (start-position
   defect), Claus.
+- An added, dropped or replaced file never gets its file time: those paths call `AfterLoad(String.Empty)`, and
+  `FileUtility.RelPathToAbsolute` returns at once for an empty root (`Common/NET Utility/FileUtility.vb:26`) without
+  the time, so `FileTimestamp` becomes `Date.MinValue` (saved so) and the next load measures duration and true peak
+  again (the time now differs). Found when two tests of the editor's ceiling failed with an empty root (2026-12-31),
+  Claus.
 
 
 ## Audio output, channels and 3D

@@ -8,6 +8,11 @@ description: Check an edit of the NexT Player manual (NextPlayer/Resources/Local
 The manual is hand-made RTF: pure ASCII, CRLF line ends. `AboutWindow.xaml.vb` shows it with
 `TextRange.Load(stream, DataFormats.Rtf)` into a WPF `FlowDocument`, so that reader decides what works, not Word.
 
+The text of the About tab, `NextPlayer/Resources/About.rtf` (its "Abbreviated change history" gets a line per
+release), was saved by Word but is edited and checked the same way: no Word and no conversion needed. A history
+line is a copy of its neighbour: `\par \hich\af37\dbch\af31505\loch\f37 <version>\tab <text>`, with an empty `\par`
+line between two entries.
+
 ## Editing
 
 - Copy the formatting of a neighbour: a heading from a heading of the same level, a body paragraph from a body

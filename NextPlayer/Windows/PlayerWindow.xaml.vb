@@ -1630,6 +1630,14 @@ Class PlayerWindow
         WaveformStorage.ForceUpdate(dlg.FileName, Dispatcher)
     End Sub
 
+
+    ''' <summary>
+    ''' Count the stop of the file action in the next kind (from start, length, from end); the stop stays where it is.
+    ''' </summary>
+    Private Sub NextStopKindCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        GetSelectedItem(Of PlayerActionFile)(args.Parameter)?.SelectNextStopKind()
+    End Sub
+
 #End Region
 
 

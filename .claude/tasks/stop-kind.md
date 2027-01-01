@@ -1,5 +1,6 @@
-Status: 2027-01-01, model, file format, conversions and the time boxes' hours done and tested (Claus); next: the view
-(Wendy): the clickable kind label, the box bound to the value in the kind, the row's visibility.
+Status: 2027-01-01, model, file format, conversions, the time boxes' hours (Claus) and the editor's stop row (Wendy)
+done, built and tested (2459 / 2459), checked off-screen in four skins and live in a copy player; next: the manual
+(Donald: the sentences and pictures listed under "Manual"), the user's look at the row.
 
 # Stop position in three kinds
 
@@ -74,17 +75,44 @@ next kind (from start, length, from end, round again); the time shown is convert
 - Tests: `PlayerTests/Audio tests/StopKindTest.vb` (33 methods, 44 cases with the data rows), converter cases in
   `ConverterTest.vb`; the full run 2459 / 2459 on 2027-01-01.
 
-## Open for Wendy (the view)
+## As built (the view)
 
-- `PlayerActionControl.xaml`, row "Start and stop positions as text" (lines ~263-280): the stop label and box are
-  visible by `HasStop` (not `StopPositionMilliseconds`); the box binds `StopValue` (two-way, same converter and
-  format); the label shows the kind and is clickable - it calls `SelectNextStopKind()` of the shown action (a routed
-  command in the window or a click handler; the editor's other handlers take `Playlist.SelectedItem`, see Anna's
-  notes). Label words and whether small switches stay beside it are Anna's / the user's (user: "clicking on the text
-  label would cycle through the modes - possibly with switches still shown and working, or without them").
-- The waveform overlay keeps binding `StopPosition` (two-way, counted from the end): no change needed.
+- `NextPlayer/Skins/PlayerActionControl.xaml`, row "Start and stop positions as text" of `PlayerActionFileTemplate`:
+  six columns (start label, start box, star, stop label, switches, stop box); the stop part is visible by `HasStop`.
+  - The label is a `Button` `StopKindLabel` (`LabelButtonStyle`, `Skins/Buttons.xaml`: no frame, no fill, hand cursor,
+    content fades under the pointer, keyboard focusable) holding the three words "Stop at" / "Play for" / "Cut end" in
+    one cell (the one not in use `Hidden`, so the cell is as wide as the longest and the text's left edge stays put).
+    Command `NextStopKindCommand` (`Skins/Commands.xaml`, bound in `PlayerWindow.xaml`, handler
+    `NextStopKindCommandExecuted` calls `SelectNextStopKind()` of the passed action). Tool tip "Switch to the next stop
+    kind"; automation id `StopKindLabel`, name = the word shown (template triggers).
+  - Three `RadioButton`s in `ToggleImageSettingButtonStyle`, `Height` 24 / `Padding` 3 (frame 22, image 16, as "Replace
+    file" and the mark buttons), bound to `StopKind`: `DelayAfterStartImage`, the new `PlayLengthImage` (two-headed
+    arrow, `Skins/Graphics.xaml`, delay type region), `DelayBeforeEndImage`. Tool tips "Stop at this position", "Play
+    for this long", "Stop this long before the end"; ids `StopKindFromStart`, `StopKindLength`, `StopKindFromEnd`,
+    names "Stop at", "Play for", "Cut end".
+  - The box `StopBox` binds `StopValue` two-way with `{0:mm\:ss\.fff}` (both boxes keep that parameter: the converter
+    puts the hours in front when there are any). Tool tip by kind: "Stop position", "Playing time from the start
+    position", "Time cut off the end", each "(minutes:seconds.milliseconds)".
+- Widths (DIP, 100 %): the row needs 300.6 with a stop and no hours, 335.1 with hours in both boxes (the room at the
+  window's minimum with the editor's scroll bar is 336); 26 high with a stop (the switches), 19.7 with the start only.
+  Gaps: 2 before the label (only used up at the minimum with hours), label to switch frame 3, switch frame to box 3.
+- A first stop: dragging the stop line in (the overlay writes `StopPosition`) on a file without a stop sets "length":
+  the row appears as "Play for". An old file's stop shows as "Cut end".
+- The waveform overlay keeps binding `StopPosition` (two-way, counted from the end).
 - Voice / keys: none decided.
+
+## Manual (for Donald; `NextPlayer/Resources/LocalHelp.rtf`, not changed)
+
+- 4.4 Audio file, bullet "See the waveform, change the cut-off settings (drag the lines from the ends of the waveform
+  or enter the values directly)": add the three kinds (label words, switches, a click on the label goes to the next
+  kind, the number is converted, "Play for" is the default and moves with the start position).
+- 4.4, first bullet "Change the referred file (all settings including cut-off are retained)": with the kinds the cut
+  from the end, the stop point or the length is kept, whichever kind the stop has.
+- Pictures that show the file editor with a stop set ("Stop by" and its box) need a new shot: the main-window picture
+  of section 3 and any file-editor picture of section 4 (not mapped from the RTF; check in Word).
 
 ## Open questions
 
 - None for the model. The stop kind is not printed in the reports (they print the stop counted from the end).
+- View: whether the label should look clickable at rest too (today only the hand cursor and the fade under the
+  pointer show it).

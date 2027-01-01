@@ -59,6 +59,7 @@
 		<CommandBinding Command="{StaticResource ListItemUpCommand}" Executed="ListItemUpCommandExecuted" CanExecute="ListModificationCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource ListItemDownCommand}" Executed="ListItemDownCommandExecuted" CanExecute="ListModificationCommandCanExecute"/>
 		<CommandBinding Command="{StaticResource ReplaceFileCommand}" Executed="ReplaceFileCommandExecuted" CanExecute="ReplaceFileCommandCanExecute"/>
+		<CommandBinding Command="{StaticResource NextStopKindCommand}" Executed="NextStopKindCommandExecuted"/>
 		
 		<!-- Playlist control commands -->
 		<CommandBinding Command="{StaticResource SetActiveCommand}" Executed="SetActiveCommandExecuted" CanExecute="IsSelectionPlayableCommandCanExecute"/>

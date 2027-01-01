@@ -199,8 +199,7 @@ three entries below are design notes that stay, by design, not changed:
   above it (a playlist from a machine with more channels) plays nothing and no message says why
   (`DeviceInput.AddToMix`); `CheckDevice` could report it (Telma, reading).
 - Output mixer stage 1, left open (Claus, 2026-12-29): a hosted file cannot be played again after `NAudioPlayer.Stop` (the
-  input ends after the fade; no caller does it, `PlayerActionFile` disposes after `Stop`); a seek of a hosted file
-  jumps without a fade, as on the old path (`DeviceInput.ApplySeek`);
+  input ends after the fade; no caller does it, `PlayerActionFile` disposes after `Stop`);
   `IsDeviceInUse` is set only on the outputs of the environment current when the host opens or closes
   (`OutputDeviceHosts.SetDeviceInUse`).
 - Stereo to one output at centre sums to 1.414 (constant-power panning of both channels into one speaker). By
@@ -240,9 +239,6 @@ three entries below are design notes that stay, by design, not changed:
   cross-fade wait the same way. Since the pause fix the devices are never paused (the outputs fade and keep reading
   silence) and a resume sets no position, so this path is gone; effects still `Execute` on the UI thread (entry
   below). Watch S23 for it.
-- A seek during playback moves the readers at once (`NAudioPlayer.SetPositionUnsafe`): the waveform jumps, a click
-  like the cut of a pause. Not changed. Recommendation: fade out (the provider's `Pause`), move the readers while
-  the output is silent, fade in. `NextPlayer/Audio/NAudioPlayer.vb` (`Position` setter). Reading, Claus.
 - Abrupt cuts left: a file started again while its player is still open (`PrepareStartAt` reuses the player,
   `OpenUnsafe` closes its outputs at once) and a new voice-feedback phrase (`PlayUnsafe`) cut what plays without a
   fade. Rare; `NAudioPlayer.vb` `OpenUnsafe` / `PlayUnsafe`. Reading, Claus.
@@ -558,11 +554,6 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   (post-build event, `GeometryVisualizers/GeometryVisualizers.vbproj:258-262`): a build of another branch or
   worktree replaces the user's installed visualizer, and the folder name is fixed to Visual Studio 2019 (the machine
   has Visual Studio 18). Build of a master worktree 2026-12-23, Steve.
-- The installer checks for an older framework than the player needs: launch condition ".NET Framework" with
-  `.NETFramework,Version=v4.5` and the bootstrapper prerequisite ".NET Framework 4.6"
-  (`SetupNextPlayer/SetupNextPlayer.vdproj:849`, `:909`), while the player targets v4.8: on a computer with 4.5 to
-  4.7.2 the installation succeeds and the player cannot start until 4.8 is installed. Read for the README's
-  requirements 2026-12-31, Donald; Steve.
 - `DrawingLibrary` is the one project with a `PackageReference` (HelixToolkit.Wpf); the others use
   `packages.config`. A fresh clone builds only after `msbuild -restore` or `nuget restore`; MSBuild alone fails with
   "Type 'HelixViewport3D' is not defined". Build of a master worktree 2026-12-23, Steve.
@@ -634,9 +625,7 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   `EnvironmentSelector.vb`, `ManageEnvironmentsWindow.xaml.vb`, `NamedEnvironmentInfo.vb`, `SettingsWindow.xaml.vb`
   ("Make a copy"). `audio-configuration-review.md` (end of file).
 - CI, not shown by any run: a `pull_request` run, `workflow_dispatch`, a run on `master`; the `.msi` artifact was never
-  downloaded or installed; the installer's bootstrapper asks for the .NET Framework 4.6 prerequisite, which is not in
-  the runner's `ClickOnce Bootstrapper\Packages` (what devenv said about it is only in the log, which needs a login).
-  `ci-pipeline.md` (Open), Steve.
+  downloaded or installed. `ci-pipeline.md` (Open), Steve.
 - No smoke scenario for "Create a new playlist" and the recent playlists: load a playlist, then "New"; the list after
   two loads and a restart. `recent-playlists.md`, Vibeke.
 - `shot-lib.ps1` `New-PlaylistCopy` copies the working copy of `All features example.tpl`, which may hold the user's

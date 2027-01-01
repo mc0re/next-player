@@ -114,6 +114,7 @@
     <Compile Include="Audio library\PlaybackStatus.vb" />
     <Compile Include="Audio library\PlaylistSnapshot.vb" />
     <Compile Include="Audio library\PlaylistStructureData.vb" />
+    <Compile Include="Audio library\StartChecks.vb" />
     <Compile Include="Audio library\TimerTickResult.vb" />
     <Compile Include="Audio library\TriggerReference.vb" />
     <Compile Include="Duration library\DurationLibrary.vb" />

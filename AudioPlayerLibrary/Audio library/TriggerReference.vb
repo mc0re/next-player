@@ -158,15 +158,27 @@ Public NotInheritable Class TriggerReference
     ''' minus what has been played since the start position.
     ''' </summary>
     ''' <param name="currentTime">Current, usually playlist, time</param>
-    ''' <remarks>Reads the action's play position: the player and the operator move it.</remarks>
+    ''' <remarks>Reads the action's play position now: for a caller on the thread that owns the action.</remarks>
     Public Sub CalculateEndTime(currentTime As Double)
-        mBaseTime = currentTime
-
-        If Action IsNot Nothing Then
-            mBasePosition = Action.PlayPosition
-            _StartTime = currentTime - (mBasePosition - mValues.StartPosition).TotalMilliseconds
+        If Action Is Nothing Then
+            mBaseTime = currentTime
+            UpdateEndTime()
+        Else
+            CalculateEndTime(currentTime, Action.PlayPosition)
         End If
+    End Sub
 
+
+    ''' <summary>
+    ''' Move the base to the given play position: the end is now plus what is left to play, the start is now minus
+    ''' what has been played since the start position.
+    ''' </summary>
+    ''' <param name="currentTime">Current, usually playlist, time</param>
+    ''' <param name="position">The play position of the action at <paramref name="currentTime"/></param>
+    Friend Sub CalculateEndTime(currentTime As Double, position As TimeSpan)
+        mBaseTime = currentTime
+        mBasePosition = position
+        _StartTime = currentTime - (mBasePosition - mValues.StartPosition).TotalMilliseconds
         UpdateEndTime()
     End Sub
 

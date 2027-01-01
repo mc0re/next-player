@@ -101,17 +101,20 @@ Public Class PlaybackStatusReportTest
 
 
     <TestMethod>
-    Public Sub AdvancePlaylistTime_StartedAfterFirstTick_ReportedOnNextTick()
+    Public Sub ActionsStarted_StartedAfterFirstTick_PlayingReportedWithIt()
         CreatePlaylist("PA:60")
-        mDriver.Library.Play(Item("A"), ExecutionTypes.MainContinuePrev)
+        Dim actions = mDriver.Library.Play(Item("A"), ExecutionTypes.MainContinuePrev)
         Dim first = mDriver.Library.AdvancePlaylistTime(0)
         Producer("A").PrepareStart()
         Producer("A").Start()
         Dim second = mDriver.Library.AdvancePlaylistTime(100)
+        Dim isChanged = mDriver.Library.ActionsStarted(actions.StartNumbers)
         Dim third = mDriver.Library.AdvancePlaylistTime(100)
 
         Assert.IsFalse(first.IsStatusChanged)
-        Assert.IsTrue(second.IsStatusChanged)
+        Assert.IsFalse(second.IsStatusChanged)
+        Assert.IsTrue(isChanged)
+        Assert.IsTrue(mDriver.Library.PlaybackStatus.IsPlaying)
         Assert.IsFalse(third.IsStatusChanged)
     End Sub
 

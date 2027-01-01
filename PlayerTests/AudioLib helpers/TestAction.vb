@@ -158,7 +158,17 @@ Friend MustInherit Class TestAction
     End Property
 
 
+    Private mIsActive As Boolean
+
     Public Property IsActive As Boolean Implements IPlayerAction.IsActive
+        Get
+            CheckThread(NameOf(IsActive))
+            Return mIsActive
+        End Get
+        Set(value As Boolean)
+            mIsActive = value
+        End Set
+    End Property
 
 
     Private mIsEnabled As Boolean = True
@@ -174,7 +184,17 @@ Friend MustInherit Class TestAction
     End Property
 
 
+    Private mIsPlaying As Boolean
+
     Public Property IsPlaying As Boolean Implements IPlayerAction.IsPlaying
+        Get
+            CheckThread(NameOf(IsPlaying))
+            Return mIsPlaying
+        End Get
+        Set(value As Boolean)
+            mIsPlaying = value
+        End Set
+    End Property
 
 
     Private mName As String
@@ -190,7 +210,17 @@ Friend MustInherit Class TestAction
     End Property
 
 
+    Private mPlayPosition As TimeSpan
+
     Public Property PlayPosition As TimeSpan Implements IPlayerAction.PlayPosition
+        Get
+            CheckThread(NameOf(PlayPosition))
+            Return mPlayPosition
+        End Get
+        Set(value As TimeSpan)
+            mPlayPosition = value
+        End Set
+    End Property
 
 
     Private mStartPosition As TimeSpan
@@ -303,9 +333,14 @@ Friend MustInherit Class TestAction
     End Sub
 
 
-    Public Sub UpdatePlayPosition() Implements IPlayerAction.UpdatePlayPosition
+    ''' <summary>
+    ''' As a playing item reads its own playback: on the worker, without the guard.
+    ''' </summary>
+    Public Function UpdatePlayPosition() As TimeSpan? Implements IPlayerAction.UpdatePlayPosition
+        If Not mIsPlaying Then Return Nothing
 
-    End Sub
+        Return mPlayPosition
+    End Function
 
 #End Region
 

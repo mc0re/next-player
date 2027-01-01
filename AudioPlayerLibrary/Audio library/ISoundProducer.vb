@@ -57,7 +57,8 @@ Public Interface ISoundProducer
     ''' Automatically generated effects, not visible in the UI.
     ''' </summary>
     ''' <remarks>
-    ''' A list never changed once set: the playback worker sets a new one, any thread reads the one it finds.
+    ''' A list never changed once set: the UI thread sets the one the library made
+    ''' (<see cref="AudioActions.GeneratedEffects"/>), any thread reads the one it finds.
     ''' </remarks>
     Property GeneratedEffects As IReadOnlyList(Of ISoundAutomation)
 
@@ -78,13 +79,20 @@ Public Interface ISoundProducer
 
 
     ''' <summary>
-    ''' Whether the sound can be started now: False when its source is missing.
+    ''' Whether the sound can be started now: not when its source is missing or does not answer.
     ''' </summary>
     ''' <remarks>
-    ''' Called by the library on its worker thread before a start; may read the disk. When it returns False the item
-    ''' is marked and the operator is told.
+    ''' Called by the library on its worker thread before a start; may read the disk, changes nothing on the item.
+    ''' A sound that cannot start is reported on the UI thread (<see cref="ReportCannotStart"/>).
     ''' </remarks>
-    Function CheckCanStart() As Boolean
+    Function CheckCanStart() As StartChecks
+
+
+    ''' <summary>
+    ''' The library has passed over this sound: mark it and tell the operator what its check found.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread, while the actions of the library are applied.</remarks>
+    Sub ReportCannotStart(check As StartChecks)
 
 
     ''' <summary>

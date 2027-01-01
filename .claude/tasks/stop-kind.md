@@ -1,7 +1,6 @@
 Status: 2027-01-01, model, file format, conversions, the time boxes' hours (Claus), the editor's stop row (Wendy),
-the printed report in the kind and the label's dotted underline (Claus) done, built and tested (2476 / 2476), checked
-off-screen in four skins, the report rendered silently; next: the manual (Donald: the sentences and pictures listed
-under "Manual"), the user's look at the row.
+the printed report in the kind, the label's dotted underline (Claus) and the manual (Donald) done, built and tested
+(2476 / 2476), checked off-screen in four skins, the report rendered silently; next: only the user's look at the row.
 
 # Stop position in three kinds
 
@@ -124,15 +123,16 @@ next kind (from start, length, from end, round again); the time shown is convert
   row height, label width and every position are unchanged (off-screen, four skins, three widths; only the underline's
   pixels differ). Hover fade and hand cursor stay. Renders `C:\Temp\next-player\stop-kind\round3\after\`.
 
-## Manual (for Donald; `NextPlayer/Resources/LocalHelp.rtf`, not changed)
+## Manual (`NextPlayer/Resources/LocalHelp.rtf`)
 
-- 4.4 Audio file, bullet "See the waveform, change the cut-off settings (drag the lines from the ends of the waveform
-  or enter the values directly)": add the three kinds (label words, switches, a click on the label goes to the next
-  kind, the number is converted, "Play for" is the default and moves with the start position).
-- 4.4, first bullet "Change the referred file (all settings including cut-off are retained)": with the kinds the cut
-  from the end, the stop point or the length is kept, whichever kind the stop has.
-- Pictures that show the file editor with a stop set ("Stop by" and its box) need a new shot: the main-window picture
-  of section 3 and any file-editor picture of section 4 (not mapped from the RTF; check in Word).
+- 4.4 Audio file, bullet "See the waveform and set the start and stop points": drag the lines in, the times appear
+  above the waveform once set, 0 removes a point; three sub-bullets with the switch icons ("Stop at", "Play for" with
+  "the default for a file without a stop", "Cut end" with "the stops of a playlist saved by an older version"), and
+  one on the label click, the switches, the conversion (the 60 s example above) and the report "Transcript".
+- 4.4, first bullet: "all settings are retained; a stop keeps what its kind counts: the stop point of "Stop at", the
+  playing time of "Play for", the cut of "Cut end"".
+- Pictures: the waveform group of 4.4 ("Undiscovered creature" with "Play for 02:06.040") and the window overview of
+  section 2 (the same action in the editor) were retaken from a copy player, idle.
 
 ## Open questions
 

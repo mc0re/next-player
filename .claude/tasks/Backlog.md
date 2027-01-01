@@ -523,14 +523,12 @@ built.
 ## Manual
 
 - Consider splitting the manual into several files (user, 2027-01-01). `NextPlayer/Resources/LocalHelp.rtf` is one
-  file of about 8.5 MB with 126 embedded pictures; to work out: how the About window would load and link the parts,
+  file of about 8.7 MB with about 150 embedded pictures; to work out: how the About window would load and link the parts,
   what the split follows (the numbered sections, text apart from pictures), and what it does to the start-up time
   and the size of the build.
-- Pictures behind the text since 2027-01-01 (Donald): the window overview of section 2 (area 9 shows "Presentation
-  is not opened." without the "Warning: " the list now puts before it). Section 6.3.6 Voice commands has no picture
-  of the Voice control tab; with the "(none)" channel, the line under the box and the "Speak" row one would help.
-  6.3.3.1 does not describe the number beside the "Output level" bar (the held peak: one decimal above -1 dB, whole
-  decibels below, "0.0 dB" at full scale).
+- The window overview of section 2 shows the player idle since 2027-01-01 (clock 00:00:00, "Now: No action"): it was
+  retaken without sound. A shot during playback would show area 6 and the clock at work; it needs a run that may
+  play (or a silent device). Donald.
 
 What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be checked in the update of 2026-12-25
 (Donald; UI Automation run with `-Copy`, no PowerPoint, no playback):

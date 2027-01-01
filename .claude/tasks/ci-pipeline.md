@@ -1,7 +1,8 @@
-Status: 2027-01-01. Build and test DONE 2026-12-25, both matrix legs green on GitHub, the installer included
+Status: DONE 2027-01-01. Build and test since 2026-12-25, both matrix legs green on GitHub, the installer included
 (https://github.com/mc0re/next-player/actions/runs/51585096409). The release job (a tag `vX.Y.Z` publishes a GitHub
 release) ran for the tag `v3.0.0`: the release carries `NextPlayer-3.0.0.msi` and `NextPlayer-3.0.0-setup.zip`. The
-installer now requires the .NET Framework 4.8 (was 4.5 / 4.6), not yet built by a run. What no run has shown yet
+installer requires the .NET Framework 4.8 (was 4.5 / 4.6) and builds with it
+(https://github.com/mc0re/next-player/actions/runs/53210688298; the `.msi` was not installed). What no run has shown yet
 (Open) is in `Backlog.md`.
 
 # CI pipeline (GitHub Actions)

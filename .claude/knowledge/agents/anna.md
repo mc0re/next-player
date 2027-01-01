@@ -60,6 +60,28 @@
   no button and no "set from current position".
 - `StopPosition` counts from the end of the file. A stopped file rests at `StartPosition`; a paused one keeps its
   position.
+- The row ("Start and stop positions as text" in `PlayerActionFileTemplate`), measured at 100 % on the real styles:
+  "Start at" 42.1 + 4, "Stop by" 44.8 + 4, "Stop" 26.8 + 4, a `mm:ss.fff` box 63.1 x 19.7 (about 17 more with hours);
+  the row needs 221 and is 19.7 high. Its `SharedSizeGroup`s have no scope in the editor and act as `Auto`. With
+  neither value set the row is not there; it appears (and the waveform shrinks by its height) at the first drag.
+- Room inside "Playback control": 454 at a window of 800 (the test runs), 353 at the minimum of 700 - which is what a
+  new installation opens with (the stored default width, 680, is below `MinWidth`) - and 336 when the editor shows
+  its scroll bar (system width, 17). The expander adds 20 to its content's width.
+- The fields' format `{0:mm\:ss\.fff}` drops the hours: 01:10:00 shows as "10:00.000" and an edit of the field then
+  stores ten minutes (`TimeSpanFormatConverter`; without a parameter it adds the hours by itself). Harmless for a
+  start position, not for a stop counted from the start of a long file.
+- Stop kinds (from start / length / from end), sketch `C:\Temp\next-player\stop-kind\round1\` (`overview.png`,
+  `overview-125.png`, `rows.png`, `skins.png`, `icons.png`, `icons-zoom-small.png`, `icons-zoom-large.png`): label
+  "Stop", three flat image switches, the time box. Sizes with a precedent each: `Height` 32 / `Padding` 5 = frame
+  30, image 20 (every image switch); 28 / 4 = frame 26 (the X / Y / Z text switch); 24 / 3 = frame 22, image 16 (the
+  editor's small square buttons, which also stand beside a time box in the bottom line). A setting toggle of height
+  H takes H + 2, its frame is H - 2. Groups 102 / 90 / 78, the row needs 308 / 296 / 284 and is 34 / 30 / 26 high;
+  a label that opens a three-row list instead needs 231 to 236 and no height. All fit 336. Recommended: frame 22.
+- Images for the kinds, judged at 16 to 20 px: `DelayAfterStartImage` and `DelayBeforeEndImage` (bar and arrow:
+  counted from the start, counted back from the end - the same meaning as in the delay type group) with a plain
+  two-headed arrow between them (`M 0,0 H 100 M 30,-30 L 0,0 L 30,30 M 70,-30 L 100,0 L 70,30`) are three distinct
+  shapes. Failed: a two-headed arrow between two bars (a blob), an arrow from bar to bar (too close to the first
+  image), a line between two bars (the letter H), a frame with a solid part (a toggle or a battery).
 
 ## Commands, keys, voice
 
@@ -352,6 +374,19 @@
   `[Math]::Min(1, x)` takes the integer overload (write `1.0`); `-File ... -Arg a,b,c` passes one string (split it);
   the first measure pass applies the templates, so measure again before taking the size; one Chrome render per Bash
   call (Chrome may wait out its `timeout`).
+- Variants of one row or control at real size, with the real styles: `C:\Temp\next-player\stop-kind\round1\src\`
+  (`render.ps1 -Bin <copy> -Out <cells>`: every variant is a XAML string parsed with `XamlReader.Parse` after
+  `app-load.ps1` - real `RadioButton`s, text boxes, an `Expander` around a cut of the group, candidate
+  `DrawingImage`s in the root's resources with `Pen="{DynamicResource PlaylistIconPen}"` -, one PNG per cell, skin
+  and DPI (96 = 100 %, 120 = 125 %), `index.tsv` with the sizes and `metrics.tsv` with the rectangles of the named
+  parts and the width the row's `Auto` columns need; `build.js` lays the cells out as sheets with captions, a
+  pointer and a tool tip, real size or enlarged with `image-rendering: pixelated`; `render.sh <page> <width>`
+  renders a sheet and cuts its empty bottom). Four skins and two DPIs of 143 cells take two minutes. Pitfalls:
+  measure, lay out once, `InvalidateMeasure`, measure again before taking the size (the first desired height was 5
+  short and cut the last line); give a toggle an explicit `Width` (its width is bound to its height); a pop-up is
+  drawn as a `Canvas` child with a `themes:SystemDropShadowChrome` (`Canvas.Right` aligns it to a right edge). The
+  copy of the build output for `-Bin`: `C:\Temp\next-player\run\Debug` (what `start -Copy` runs), copied again to
+  the scratchpad - no build needed and nothing in the tree is locked.
 - Real screenshots of every action editor and settings tab in the three skins:
   `C:\Temp\next-player\bw-toggles\round1\after\<skin>-NN-<screen>.png` (at 125 %). Look there before starting the
   player; a few lines of `System.Drawing` (`GetPixel` along one row, printing the colour runs) measure a frame or a

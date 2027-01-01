@@ -175,22 +175,22 @@
 			<Image Grid.Row="0"
 				   Source="{DynamicResource MainLineContinueImage}"
 				   Visibility="{Binding ExecutionType, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=MainContinuePrev}"
-				   ToolTip="Main, continue all previous"/>
+				   ToolTip="Main line, previous actions play on"/>
 
 			<Image Grid.Row="0"
 				   Source="{DynamicResource MainLineStopImage}"
 				   Visibility="{Binding ExecutionType, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=MainStopPrev}"
-				   ToolTip="Main, stop main previous"/>
+				   ToolTip="Main line, stop previous main line actions"/>
 
 			<Image Grid.Row="0"
 				   Source="{DynamicResource MainLineStopAllImage}"
 				   Visibility="{Binding ExecutionType, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=MainStopAll}"
-				   ToolTip="Main, stop all previous"/>
+				   ToolTip="Main line, stop all previous actions"/>
 
 			<Image Grid.Row="0"
 				   Source="{DynamicResource MainCrossFadeImage}"
 				   Visibility="{Binding ExecutionType, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=MainCrossFade}"
-				   ToolTip="Main, crossfade with previous main"/>
+				   ToolTip="Main line, cross-fade with previous main line actions"/>
 
 			<!-- Delay type -->
             <Grid Grid.Row="1" Grid.Column="0">

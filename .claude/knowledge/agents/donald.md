@@ -58,11 +58,30 @@
   playback" replaced Stop and pauses parallels, effects, texts and slides too; MediaStop is Reset, MediaPlayPause
   toggles pause and resume.
 
+- Mix switches (editor `SetParallelControl.xaml`, row icons `ActionStatusIndicator.xaml`, same texts in both):
+  "Main line, previous actions play on" / "... stop previous main line actions" / "... stop all previous actions" /
+  "... cross-fade with previous main line actions", "Parallel line"; never "timeline" in user text (only the skin's
+  `Timeline*` brushes and the skin editor row "Timeline"). "Cross-fade" with a hyphen, as the manual.
+- The environment window and its tips say "environment" (never "configuration") and "computer" (never "machine").
+- Save (Ctrl+S) always opens the file dialog: tool tip "Save the playlist under a new name"; voice description
+  "Save playlist under a new name"; manual 3.1 the same. Automatic saving is a setting (`SavePlaylistOnChange`),
+  so a text must not promise it.
+- The `Text` of the routed commands in `Skins/Commands.xaml` is shown nowhere (no binding reads it); the voice tab
+  shows the second column of `CommandList.vb`. `StopActionCommand` "Stop" is the selected action's stop ("Stop
+  this"), not the operator's pause (`StopCommand` "Pause").
+- Axes: +X right, +Y "In front", +Z "Above" (position editor). The Z voice descriptions follow that; the Y pair does
+  not (Backlog, for Claus).
+- A report is not kept anywhere but the session transcript (`%USERPROFILE%\.claude\projects\C--Dev-next-player\
+  *.jsonl`, searchable with `Select-String`): put lists of slips left for later into `Backlog.md`, not only the report.
+
 ## What carries meaning to code
 
 - Button tool tips: `player.ps1 invoke` and the UI scripts find buttons by the exact text; run scripts under
   `C:\Temp\next-player\<task>\round<N>\scripts\` also look up `HelpText` (tool tip) of other elements, e.g. the skin
   editor row. Grep `.claude` and `C:\Temp\next-player\<task>` before changing one.
+- Check box captions are UI Automation names: smoke S2 finds "Allow drag-and-drop in the playlist"
+  (`.claude/tests/ui/run-smoke.ps1`). The picture scripts of the manual (`manual-3\round1\scripts\s1a.ps1`, `s1n.ps1`)
+  crop by tool tip: update them with a tool tip change.
 - Voice phrases (third column of `Common/Voice commands/CommandList.vb`) are recognised; the second column is only a
   description. Command keys, `AutomationId`s and `CommandMessages` member names are code.
 - `TestMessageLog` records `CommandMessages` names and arguments, not texts, so message texts can change freely.

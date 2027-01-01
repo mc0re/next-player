@@ -367,7 +367,7 @@ built.
 - Combo box items without a readable name: the output device selector says `AudioChannelLibrary.WaveOutInterfaceInfo`,
   the environment selector ends with `System.Windows.Controls.ComboBoxItem` and two `WpfResources.NamedCommand`
   (UI Automation names, i.e. what a screen reader says). Run, Vibeke.
-- The delay field of a cross-fade item carries the tool tip "Cross fade duration", but it is the start delay
+- The delay field of a cross-fade item carries the tool tip "Cross-fade duration", but it is the start delay
   (`DelayBefore`, shown as "Start + 00:07" in the row). Run, Vibeke.
 - The message list drops a line equal to the one before it (`MessageLogControl.AddTextMessage`, `mLastLine`,
   `WpfResources/Controls/MessageLogControl.vb:511`): "Storm: playing from the mark at 01:45." shows once for a
@@ -390,13 +390,19 @@ built.
   playing colour around the dot" without the gap; needs its own small template. `NextPlayer/Skins/Buttons.xaml`
   (`ParallelPlayingEffectTemplate`). Wendy.
 - A text action with "Scroll" and "Hide" on and a hide time of 0 hides the text at the first tick of its timer,
-  although the tool tip says "Hide the text after this period (0 means 'forever')"; without "Scroll" a 0 keeps it
+  although the tool tip says "Hide the text after this time; 0 never hides it"; without "Scroll" a 0 keeps it
   shown. `PlayerActions/Data models/PlayerActionText.vb:287, 366`. Reading, not run, Donald.
-- Voice command descriptions (second column, shown in the "Voice control" tab): `CoordinateZDownCommand` /
-  `CoordinateZUpCommand` say "Move the sound location up" / "down" for the phrases "Position down" / "Position up",
-  and the Y pair reads "forward" for `YDown` while the position editor calls +Y "In front".
-  `Common/Voice commands/CommandList.vb:36-41`. Which direction is meant needs Claus; the phrases (third column) are
-  recognised and stay. Reading, Donald.
+- Voice command "Position forward" (`CoordinateYDownCommand`) lowers Y, and "Position back" (`CoordinateYUpCommand`)
+  raises it, while the position editor calls +Y "In front" (`AudioPositionEditorWindow.xaml:169`): spoken
+  "forward" moves the sound towards "Behind (-Y)", unless "forward" means towards the audience (downstage).
+  The routed command texts (`Commands.xaml:52-53`) and descriptions (`CommandList.vb:45-46`) follow the phrases.
+  Either the handlers swap (`PlayerWindow.xaml.vb:1935-1958`) or the phrases do (a default phrase is in users'
+  saved settings: needs a `sFormerDefaults` entry). Reading, Donald; for Claus.
+- Wording left after the pass of 2027-01-01 (tool tips are found by scripts: grep `.claude` first): "Add playlist
+  item" (the items are "actions"), "Reset the list" against the voice "Reset playlist", "Remove selected action"
+  on the command "Delete" (`NextPlayer/Windows/PlayerWindow.xaml:218, 262, 410`). "Speakers only" and the
+  room-division drop-down of the position editor (`AudioPositionEditorWindow.xaml:146`) describe the old triangle
+  model that playback no longer uses: a design question, not wording. Reading, Donald.
 - Loading the playlist at start-up blocks the UI thread for 5 to 20 s on this machine (the window does not answer,
   Windows may mark it "Not responding"); the window now shows the empty player in the skin's colours meanwhile.
   `NextPlayer/Windows/PlayerWindow.xaml.vb` (`LoadStartPlaylist`, `LoadPlaylist`). Start-up capture of task

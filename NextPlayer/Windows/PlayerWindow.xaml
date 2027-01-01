@@ -175,7 +175,7 @@
 				
 				<Button Grid.Column="2" Style="{DynamicResource SquareImageButtonStyle}"
 						Content="{DynamicResource SaveFileImage}"
-						ToolTipService.ShowOnDisabled="True" ToolTip="Save the playlist in a new file"
+						ToolTipService.ShowOnDisabled="True" ToolTip="Save the playlist under a new name"
 						Command="{StaticResource SavePlaylistCommand}"/>
 				
 				<Button Grid.Column="4" Style="{DynamicResource SquareImageButtonStyle}"

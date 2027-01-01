@@ -53,7 +53,7 @@
   clean before).
 - Skin editor rows (`FontEditorControl`) have no automation peer: neither the row nor its tool tip is in the UI
   Automation tree; judge them from a screenshot. Editor time fields: the start and stop fields have no tool tip,
-  the delay field ("Cross fade duration") has the same `mm:ss.fff` text, so pick a field by an empty `HelpText`.
+  the delay field ("Cross-fade duration") has the same `mm:ss.fff` text, so pick a field by an empty `HelpText`.
 - To leave a template part out of the "Now" or "Next" panel: the panels are `ContentControl`s with the row
   templates and no `PlaylistItem` ancestor (`DataTrigger` on the ancestor being `{x:Null}` hits both panels); the
   "Next" one is named `NextActionPresenter`, so a `DataTrigger` on `Name` of the nearest `ContentControl` ancestor
@@ -247,7 +247,7 @@
   `StopFadeMilliseconds` of `IVolumeConfiguration`) Add-Type fails; a patched copy is in
   `C:\Temp\next-player\paused-icon\round3\scripts\app-load.ps1`. Unresolved (no
   `IConfiguration`, unit tests) the value is `UnsetValue`, which `BooleanToVisibilityConverter` counts as true.
-- The row waveform is enabled only with "Allow click on progress bar in playlist" (`IsPositionChangeEnabled`, per
+- The row waveform is enabled only with "Allow click on the waveform in the playlist" (`IsPositionChangeEnabled`, per
   environment, off in a fresh settings file: the `-Copy` runs); the editor waveform is not gated.
 
 - Routed commands: key in `Skins/Commands.xaml`, binding in `PlayerWindow.xaml`, handlers in

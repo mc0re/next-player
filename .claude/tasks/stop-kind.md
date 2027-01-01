@@ -1,6 +1,6 @@
-Status: 2027-01-01, model, file format, conversions, the time boxes' hours (Claus), the editor's stop row (Wendy),
+Status: DONE 2027-01-01, model, file format, conversions, the time boxes' hours (Claus), the editor's stop row (Wendy),
 the printed report in the kind, the label's dotted underline (Claus) and the manual (Donald) done, built and tested
-(2476 / 2476), checked off-screen in four skins, the report rendered silently; next: only the user's look at the row.
+(2476 / 2476), checked off-screen in four skins, the report rendered silently; on `master`. Left: the user's look at the row.
 
 # Stop position in three kinds
 

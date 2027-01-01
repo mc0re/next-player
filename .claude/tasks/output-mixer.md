@@ -1,10 +1,10 @@
-Status: 2026-12-31 OPEN, stages 1 to 4 built (1 and 2 merged; 3 and 4 on `feature/output-mixer-stage3`): every output
+Status: DONE 2027-01-01, stages 1 to 4 built and on `master`: every output
 type plays through one device host per device, one reader per file per device, no allocation on the audio thread,
 `VolumeProvider` gone (unit-tested; checked silently on ASIO4ALL, Wave Out, DirectSound and WASAPI; played and measured
 on ASIO4ALL; not yet judged by ear); device threads raised to MMCSS "Pro Audio"; the "Clipped" mark by the clock has a
 clear button; a resampled file is kept below clipping by its measured true peak (setting, on by default; the peak is
 saved in the playlist like the duration); the Wave Out buffer is a per-computer setting (200 ms in 2 buffers by
-default, or 100 ms in 3). Next: review and merge of stage 3/4; the user's listening checks (below).
+default, or 100 ms in 3). Left: the user's listening checks (below; `Backlog.md` points here).
 
 # One stream per output device, with a mixer in front
 

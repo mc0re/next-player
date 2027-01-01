@@ -1,7 +1,8 @@
-Status: 2026-12-31. Build and test DONE 2026-12-25, both matrix legs green on GitHub, the installer included
+Status: 2027-01-01. Build and test DONE 2026-12-25, both matrix legs green on GitHub, the installer included
 (https://github.com/mc0re/next-player/actions/runs/51585096409). The release job (a tag `vX.Y.Z` publishes a GitHub
-release) is written and linted, its two PowerShell steps ran locally with `gh` replaced; no tag run yet: the first
-tag `v3.0.0` is its test. What no run has shown yet (Open) is in `Backlog.md`.
+release) ran for the tag `v3.0.0`: the release carries `NextPlayer-3.0.0.msi` and `NextPlayer-3.0.0-setup.zip`. The
+installer now requires the .NET Framework 4.8 (was 4.5 / 4.6), not yet built by a run. What no run has shown yet
+(Open) is in `Backlog.md`.
 
 # CI pipeline (GitHub Actions)
 
@@ -104,9 +105,15 @@ about 3 minutes per leg.
 ## Open
 
 - Not shown by a run: a `pull_request` run (a PR from a `feature/*` branch starts two runs, push and pull request),
-  `workflow_dispatch` (needs the workflow on the default branch), a run on `master`, a tag run and its release (the
-  COM read of the msi, `download-artifact@v8`, `gh release create --generate-notes` on the runner).
-- The `.msi` was not downloaded or installed (artifacts need a login); its content is what the `.vdproj` says.
-- The installer project's bootstrapper asks for the .NET Framework 4.6 prerequisite, which neither the runner nor
-  this machine has in `ClickOnce Bootstrapper\Packages`; the build passed, whatever devenv said about it is only in
-  the log (needs a login to read).
+  `workflow_dispatch` (needs the workflow on the default branch), a run on `master`. The tag run of `v3.0.0` passed
+  and published the release (its job logs need a login).
+- The released `.msi` and `setup.exe` are public (release assets need no login) and were read, not installed: the
+  `.msi` has `VSDFrameworkVersion` `v4.5` (3.0.0), the `setup.exe` no prerequisite.
+- The installer requires the .NET Framework 4.8: the launch condition of the `.msi` and the bootstrapper prerequisite
+  of `setup.exe`. A bootstrapper package missing from `ClickOnce Bootstrapper\Packages` does not fail the build: the
+  3.0.0 `setup.exe` was built while the runner had no package for the 4.6 then named, and it carries no prerequisite
+  at all. This machine has `DotNetFX48`, and the runner has the components that install it here
+  (`Microsoft.Component.ClickOnce`, `Microsoft.Net.Component.4.8.SDK`); not yet shown by a run. To check a run's
+  `setup.exe`: its embedded configuration (UTF-16) names `.NETFramework,Version=v4.8` when the prerequisite is in.
+  The launch condition is checked at install time only by the `.msi` (custom action `CheckFX`, property
+  `VSDFrameworkVersion`); no installation on a computer without 4.8 was tried.

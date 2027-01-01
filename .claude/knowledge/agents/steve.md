@@ -111,6 +111,23 @@
   user's Visual Studio setting; not run without the user's word. The CI runner runs it.
 - `actions/download-artifact@v8` (ESM, digest mismatch is an error) reads `upload-artifact@v7` zips; the release job
   takes the `setup` artifact and publishes with `gh` and `GITHUB_TOKEN` (job-level `contents: write`).
+- Release assets download without a login (`github.com/mc0re/next-player/releases/download/<tag>/<file>`), unlike
+  run artifacts: the published `.msi` and `setup.exe` can be inspected. `.msi` tables through
+  `WindowsInstaller.Installer` in PowerShell 7: `$r.StringData($i)` with an `[int]` in a `for` loop (a pipeline `$_`
+  gives garbage after the first column); Windows PowerShell 5.1 returned empty cells.
+- Framework requirement of the installer (4.8 since 2027-01-01): launch condition `FrameworkVersion`
+  `.NETFramework,Version=v4.8`, `InstallUrl` `http://go.microsoft.com/fwlink/?LinkId=2085155` (the 4.8 web
+  installer, the same link as the `DotNetFX48` package's HomeSite; the extension's default for a new condition is
+  LinkId=863262, the 4.7.2 installer), `AllowLaterVersions` FALSE as VS writes it; bootstrapper item
+  `{EDC2488A-8267-493A-A98E-7D9C3B36CDF3}:.NETFramework,Version=v4.8`, Name from the package's `en\Package.xml`
+  `DisplayName`. In the `.msi` it becomes property `VSDFrameworkVersion` checked by the custom action `CheckFX`
+  (`DPCA.dll`), not the `LaunchCondition` table (empty).
+- Bootstrapper packages: `C:\Program Files (x86)\Microsoft SDKs\ClickOnce Bootstrapper\Packages` (registry
+  `HKLM\SOFTWARE\WOW6432Node\Microsoft\GenericBootstrapper`): here `DotNetFX35SP1`, `462`, `47`, `471`, `472`, `48`,
+  `481`; no `DotNetFX46`. A package missing at build is left out of `setup.exe` without failing the build (the 3.0.0
+  `setup.exe` has no prerequisite at all; its configuration is UTF-16 text in the exe, a prerequisite shows as
+  `.NETFramework,Version=v4.x`). The runner image lists `Microsoft.Component.ClickOnce` and
+  `Microsoft.Net.Component.4.8.SDK`, which install `DotNetFX48` here.
 
 ## Running the player (`.claude/scripts/player.ps1`)
 

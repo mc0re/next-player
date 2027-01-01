@@ -181,19 +181,10 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
 
 ## Audio output, channels and 3D
 
-Voice feedback routing, Rene's reading 2027-01-01 (fixes proposed to the user, not decided):
-- An unset feedback channel (0, the default) speaks on logical channel 1, the main channel: every recognised phrase,
-  "rejected", the confirmations. `NextPlayer/Audio/NAudioPlayer.vb:712` (`If(channelNo = 0, 1, channelNo)`);
-  proposed: 0 means no spoken feedback, a "(none)" row in the box (`SpeechSynthesizerControl.Speak`).
-- The feedback channel is a number per computer into the playlist's channels: in another playlist or environment
-  it may be a room channel (no notice), or missing (silent, a log line only, `NAudioPlayer.vb:725`, `:753`).
-  `VoiceControlLibrary/Skins/VoiceConfiguration.xaml:83`, `AppConfiguration.vb:679-688`. Open: tie feedback to a
-  device per computer instead.
-- A playlist saved before 2026-12-29 has Wave Out numbers without names: at its first load an output takes the name
-  of whatever device holds the number, silently. `WaveOutAudioInterface.vb:79`, `:278`. Proposed: a message at load.
-- `SpeechSynthesizerControl.Setup` (`:50`) drops the voice `NAudioPlayer` without `Dispose`: one idle "Player thread"
-  per environment or voice change with a phrase in between.
-- The synthesis runs on the UI thread (`SpeechSynthesizerControl.vb:72`); a long text may delay "Next". Not measured.
+- Voice feedback: a chosen feedback channel that is a room channel in another playlist or environment gets no
+  message-list notice; only the text under the box in the settings ("Plays on ...") shows it (the user kept the
+  feedback on a logical channel, 2027-01-01). The "Test voice feedback" button stays disabled while "Allow voice
+  control" is off, although lists asked for are spoken then (`SettingsWindow.xaml.vb:231`). Claus, voice routing.
 
 The entries of Rene's review of the audio part (2026-12-24) are fixed on `feature/review-fixes`; the first
 three entries below are design notes that stay, by design, not changed:

@@ -545,7 +545,9 @@
   lead, drops the data), so sounds and the clock run and end; host `IsSilent` -> `DeviceMixer.IsMeasured` False.
   Test seams: Friend `CheckDevice(names)` and `CreateDevicePlayer(names)` (a `WaveOutEvent` is safe to create and
   dispose without `Init`). The `DeviceNumber` setter fills `DeviceName` from the device now at the number: a nameless
-  old file gets a name at the load when its number is present.
+  old file gets a name at the load when its number is present; `TakeNameFromNumber` (Friend, cleared by any
+  `DeviceName` set) lets `AudioEnvironmentStorage.AfterLoad` say "Output 'X' uses device 'Y'." once. A test must not
+  assume a device (CI has none): the name of number 0 here is `New WaveOutAudioInterface With {.DeviceNumber = 0}.DeviceName`.
 - `OutputDeviceHosts.HostClosed` releases `IsDeviceInUse` of every output whose CURRENT key has no open host
   (`ReleaseUnheldOutputs`): comparing with the closing host's key left outputs "in use" after a key change.
 - The real interfaces need `Application.Current` (their constructors post to the dispatcher) and WaveOut queries the
@@ -983,6 +985,24 @@
   `TestVoiceConfiguration` is the settings double. The smoke's `Get-LogErrors` allows the example's message-list
   warnings by text (`$ExpectedLogWarnings` in `smoke-lib.ps1`); add a new always-present warning there.
 - A new `IMessageLog` member breaks the C# `MessageLog` classes of `.claude/skills/real-device-check/*.cs`: add it there.
+  The implementations: `MessageLogControl`, `TestMessageLog`, `TestLogger`, the inner class of
+  `NotificationCollectionTest`, the three skill `.cs`. `LogInformation` = a list-only line, never spoken, not logged
+  (`MessageListLog` writes only warnings and errors); `TestMessageLog.Informations` records it.
+- Voice feedback (2027-01-01): channel 0 = none, nothing rendered (`SpeechSynthesizerControl.Speak`) or played
+  (`NAudioPlayer.PlayUnsafe`). `Speak` no longer checks "Allow voice control": `MessageFeedback.IsSpoken` does (a list
+  asked for passes it). Phrases render on pool threads chained by `ContinueWith` (`mLastPhrase`, `WhenSpoken()` for
+  tests), the synthesizer under `mSynthLock`, the prompt built on the UI thread (reads the voice setting). Measured
+  silently (32-bit Windows PowerShell, memory stream): the command list (807 chars, 76 s of speech) 210-250 ms, a short
+  phrase 6-7 ms, the first phrase of a process 62 ms. `Setup` disposes the voice player.
+- `VoiceFeedbackRoute` (AudioChannelLibrary) is the one rule for "can the feedback be heard" (`Check`, texts);
+  `PlayerActionCollection.ReportVoiceFeedbackRoute` runs beside `ReportSilentChannels` (environment set, its
+  `AudioOutput`, logical channel changes), keyed by environment and text. The box's text is a `MultiBinding` with
+  `res:VoiceConfigBindingExtension` / `res:PlaylistBindingExtension` elements (parameterless ctor, then `Path` set raw:
+  works) and `VoiceFeedbackOutputsConverter`. No button or menu binds `WhatCanISayCommand` / `ListTriggersCommand`: the
+  lists are asked for by voice only.
+- A `-Copy` player's settings: `%LOCALAPPDATA%\MC\NextPlayer.exe_Url_jktqk5m0...\3.0.0.0\user.config`; a shot with a
+  setting changed = back up, regex the `<setting name=...><value>`, run `settings-tabs.ps1`, restore in `finally`
+  (scratch `shot-channel1.ps1` pattern).
 - Position commands: `NextPlayer.PositionMoves` maps the command names to axis and sign (+Y = in front =
   "Position forward" = `CoordinateYDownCommand`: the names are settings keys and stay).
 - Committing while a Lars edits shared files (`.vbproj`, Backlog) races: commit before handing over the next task,

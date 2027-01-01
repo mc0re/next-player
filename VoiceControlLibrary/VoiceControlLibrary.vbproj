@@ -125,6 +125,10 @@
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\AudioChannelLibrary\AudioChannelLibrary.vbproj">
+      <Project>{63b765ba-0cd8-47b7-b04e-71f1d7a7846c}</Project>
+      <Name>AudioChannelLibrary</Name>
+    </ProjectReference>
     <ProjectReference Include="..\Common\Common.vbproj">
       <Project>{6cc6bb6d-6251-4e5c-a607-5cd8df63ae7c}</Project>
       <Name>Common</Name>

@@ -511,6 +511,7 @@
     <Compile Include="AudioLib helpers\TestCoefficientGenerator.vb" />
     <Compile Include="Geometry tests\Room3DStereoWidthTest.vb" />
     <Compile Include="Geometry tests\Room3DTest.vb" />
+    <Compile Include="Audio tests\VoiceFeedbackRouteTest.vb" />
     <Compile Include="Audio tests\WaveOutDeviceListTest.vb" />
     <Compile Include="AudioLib helpers\TestFailingOutputInterface.vb" />
     <Compile Include="AudioLib helpers\TestFailingWavePlayer.vb" />

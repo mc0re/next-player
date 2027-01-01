@@ -68,6 +68,7 @@ Public Class AudioEnvironmentTest
         AudioPhysicalChannel.StopAllTestSounds()
         ' Other tests expect no configuration (SkinEditorControlTest)
         InterfaceMapper.SetInstance(Of IConfiguration)(Nothing)
+        InterfaceMapper.SetInstance(Of IVoiceConfiguration)(Nothing)
     End Sub
 
 
@@ -573,6 +574,72 @@ Public Class AudioEnvironmentTest
         Assert.AreEqual(1, mLog.Warnings.Count, String.Join("; ", mLog.Warnings))
         StringAssert.Contains(mLog.Warnings(0), "has no audio outputs")
         Assert.AreEqual(0, mLog.AudioErrors.Count, String.Join("; ", mLog.AudioErrors))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Playlist_VoiceFeedbackNoChannel_InformationOncePerEnvironment()
+        InterfaceMapper.SetInstance(Of IVoiceConfiguration)(New TestVoiceConfiguration With {.IsVoiceControlEnabled = True})
+        Dim list = PlayerActionCollection.CreateEmpty()
+        list.AudioLogicalChannels.CreateNewChannel()
+
+        CType(list, IPlaylist).EnvironmentName = "Show"
+
+        Dim expected = "Voice feedback is not spoken: no feedback channel is chosen (Settings, Voice control)."
+        CollectionAssert.AreEqual({expected, expected}, mLog.Informations)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Playlist_VoiceFeedbackChannelMissing_OneWarning()
+        InterfaceMapper.SetInstance(Of IVoiceConfiguration)(
+            New TestVoiceConfiguration With {.IsVoiceControlEnabled = True, .VoiceControlFeedbackChannel = 9})
+        Dim list = PlayerActionCollection.CreateEmpty()
+        list.AudioLogicalChannels.CreateNewChannel()
+
+        Dim warnings = mLog.Warnings.Where(Function(w) w.StartsWith("Voice feedback")).ToList()
+        CollectionAssert.AreEqual(
+            {"Voice feedback channel 9 is not in this playlist: the feedback is not spoken."}, warnings)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Playlist_VoiceFeedbackNoOutputs_Warned()
+        Dim voice As New TestVoiceConfiguration With {.IsVoiceControlEnabled = True}
+        InterfaceMapper.SetInstance(Of IVoiceConfiguration)(voice)
+        Dim list = PlayerActionCollection.CreateEmpty()
+
+        voice.VoiceControlFeedbackChannel = 2
+        Dim added = list.AudioLogicalChannels.CreateNewChannel()
+
+        Assert.AreEqual(2, added.Channel)
+        Dim warnings = mLog.Warnings.Where(Function(w) w.StartsWith("Voice feedback")).ToList()
+        CollectionAssert.AreEqual(
+            {$"Voice feedback channel 2 '{added.Description}' has no outputs in environment 'Default': the feedback is not spoken."},
+            warnings)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Playlist_VoiceFeedbackVoiceControlOff_NoNotice()
+        InterfaceMapper.SetInstance(Of IVoiceConfiguration)(New TestVoiceConfiguration With {.IsVoiceControlEnabled = False})
+        Dim list = PlayerActionCollection.CreateEmpty()
+        list.AudioLogicalChannels.CreateNewChannel()
+
+        Assert.AreEqual(0, mLog.Informations.Count)
+        Assert.AreEqual(0, mLog.Warnings.Where(Function(w) w.StartsWith("Voice feedback")).Count())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Playlist_VoiceFeedbackPlays_NoNotice()
+        InterfaceMapper.SetInstance(Of IVoiceConfiguration)(
+            New TestVoiceConfiguration With {.IsVoiceControlEnabled = True, .VoiceControlFeedbackChannel = 1})
+        Dim list = PlayerActionCollection.CreateEmpty()
+        list.AudioLogicalChannels.CreateNewChannel()
+
+        Assert.AreEqual(0, mLog.Informations.Count)
+        Assert.AreEqual(0, mLog.Warnings.Where(Function(w) w.StartsWith("Voice feedback")).Count())
     End Sub
 
 

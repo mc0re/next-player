@@ -104,6 +104,22 @@ Public Class PlaybackSnapshotThreadTest
         Assert.IsTrue(mList(0).IsPlaying)
     End Sub
 
+
+    <TestMethod>
+    Public Sub CrossFade_GeneratedFades_SetOnOwnerThread()
+        CreatePlaylist("PA PB-S2")
+        Edit(Sub() CType(mList(1), TestAction).ExecutionType = ExecutionTypes.MainCrossFade)
+        OnWorker(Function() mLib.Play(mList(0), ExecutionTypes.MainContinuePrev, ManualStarts.PlayNext, Nothing))
+        TestTimeService.CurrentTime += 3000
+        OnWorker(Function() mLib.AdvancePlaylistTime(3000).Actions)
+        Dim generated = CType(mList(0), ISoundProducer).GeneratedEffects.Count
+        OnWorker(Function() mLib.Reset())
+
+        Assert.AreEqual("", Violations())
+        Assert.AreEqual(1, generated)
+        Assert.AreEqual(0, CType(mList(0), ISoundProducer).GeneratedEffects.Count)
+    End Sub
+
 #End Region
 
 
@@ -132,6 +148,14 @@ Public Class PlaybackSnapshotThreadTest
     ''' </summary>
     Private Function OnWorker(operation As Func(Of AudioActions)) As AudioActions
         Dim actions = Task.Run(operation).Result
+
+        For Each pair In actions.GeneratedEffects
+            pair.Key.GeneratedEffects = pair.Value
+        Next
+
+        For Each pair In actions.CannotStart
+            pair.Key.ReportCannotStart(pair.Value)
+        Next
 
         For Each act In actions.Pausing
             act.Stop(True)

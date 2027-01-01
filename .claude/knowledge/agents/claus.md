@@ -311,6 +311,21 @@
   attribute: use `GetCustomAttribute(Of T)()`.
 - `Enumerable.ToList` on an `ICollection` uses `CopyTo`, and not even that for an empty one: a failing test list
   must throw there too and must not be empty.
+- Stop kinds (task `stop-kind.md`): the truth is `mStopKind` (Nothing = never chosen) + `mStopValue` + `mHasStop`
+  (under `mStopLock`: the player thread reads `StopPosition` in `UpdatePlayPosition`); `StopPosition` (from the end) is
+  computed from them, the duration and the start position, and its setter is the waveform's stop line. Saved:
+  `<StopPosition>` always (older players), plus `<StopFromStart>` / `<StopLength>` after it; the kind element wins in
+  any order because `StopPositionMilliseconds`' setter ignores a chosen kind counted from the start (that also keeps
+  `PlayerAction.Clone`, which copies properties in reflection order, right). `New PlayerActionFile(file)` chooses
+  Length; the serializer's constructor chooses nothing.
+- `StartStopOverlayControl` writes `StopPosition` back through its two-way binding after every layout (pixel round
+  trip, whole ms): a model setter must return on an equal value, or a layout pass would edit the playlist.
+- A stop line at the end while the file plays: `UpdatePlayPosition` stops only for a cut > 0. With cut 0 it would
+  stop when the reader reaches the duration, 0.3-0.6 s before the buffered sound has played out.
+- The standalone `XmlSerializer(GetType(PlayerActionFile))` writes `xmlns:xsd` before `xmlns:xsi` on the root; a
+  byte-identical test string must too (`StopKindTest.OldXml`).
+- `TimeSpanFormatConverter`: `{3}` = whole hours, put before a `{0:mm` format when there are hours (the boxes, the row's
+  duration and the tool tips used to drop them; `ConvertBack` already parsed "hh:mm:ss.fff").
 
 ## Playlist change events
 

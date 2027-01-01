@@ -387,9 +387,24 @@
 - The only `MessageBox` with a Yes/No choice is the delete confirmation; other removals (environment, channel, link,
   marks) ask nothing, except changed mapping rows (below). A WPF `MessageBox` default button: the five-argument
   overload (`defaultResult`).
-- The skinned question is `ContentModifiedWindow` (frame skinned, buttons not: Backlog): three buttons, or two with
-  `IsDiscardShown = False`; `IsSaveDefault = False` makes Cancel the Enter button. Used for the playlist and skin saves
-  and for "Remove the mapping rows for N channels?" (`ChannelLinkEditorWindow.AskToRemoveRows`).
+- The skinned question is `ContentModifiedWindow`: three buttons, or two with `IsDiscardShown = False`;
+  `IsSaveDefault = False` makes Cancel the Enter button. Used for the playlist and skin saves and for "Remove the
+  mapping rows for N channels?" (`ChannelLinkEditorWindow.AskToRemoveRows`). Frame `ResizeMode="NoResize"` (no
+  minimize / maximize, no grips), `SizeToContent="Height"`, width 300; buttons right-aligned in a `UniformGrid`
+  (equal widths; collapsed Discard not counted), `x:Name` Save/Discard/CancelButton for tests.
+- Dialog text buttons: `DialogButtonStyle` (`Skins/Buttons.xaml`, based on `RectButtonStyle`, height 30 as the link
+  editor's, `MinWidth` 80, no focus visual). The Enter button (`IsDefaulted`, or `IsKeyboardFocused`) gets a 2 DIP
+  frame in `RectButtonTextBrush`, padding 4,2 instead of 5,3 so the text stays put; in Black and white only the
+  thickness tells (frame and text both white). `IsDefaulted` needs the keyboard focus in the active window: off-screen
+  and in tests call the private `Button.UpdateIsDefaulted(focus)` by reflection (focus = any non-button element of
+  the tree -> the default is defaulted; focus = another button -> not). Tests `ContentModifiedWindowTest`; a compiled
+  window can be created in a test (`New ContentModifiedWindow(Nothing)`, `ResourceAssembly` set, `FindName`).
+- Render of the question in every skin and form, states enter / tab / inactive, button rectangles, tool tips, default
+  / cancel flags: `C:\Temp\next-player\mapping-confirm\round2\scripts\render-question.ps1 -Bin <copy> -Out <dir>
+  [-FixedHeight 50 for the old fixed window] [-Proto content.xaml -Override dict.xaml]` (a new layout tried on the old
+  build), sheets `make-sheets.ps1`; live, silent: `question-live.ps1` beside it (link editor, question shot, Esc and
+  Enter posted to the question's HWND as WM_KEYDOWN/UP: both arrive and close it with Cancel; the script-started copy
+  player's dialog was the foreground window, so `IsDefaulted` showed).
 - Asking before a bound model change: bind with `UpdateSourceTrigger=Explicit`, catch the control's change in the
   window (a routed event bubbling out of a `DataTemplate` of a dictionary without code: `[AddHandler](IntegerUpDown.
   ValueChangedEvent, ...)` in the window constructor, the field picked by `x:Name`), defer the question with

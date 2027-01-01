@@ -385,6 +385,28 @@
 	</Style>
 
 	
+	<!-- Text button of a dialog. The button Enter presses (the default one, or the one with the keyboard focus) has a
+	     frame of 2 DIP in its text colour; the padding gives the extra 1 DIP back, so the text stays in place. -->
+	<Style x:Key="DialogButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource RectButtonStyle}">
+		<Setter Property="Height" Value="30"/>
+		<Setter Property="MinWidth" Value="80"/>
+		<Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+
+		<Style.Triggers>
+			<Trigger Property="IsDefaulted" Value="True">
+				<Setter Property="BorderBrush" Value="{DynamicResource RectButtonTextBrush}"/>
+				<Setter Property="BorderThickness" Value="2"/>
+				<Setter Property="Padding" Value="4,2"/>
+			</Trigger>
+			<Trigger Property="IsKeyboardFocused" Value="True">
+				<Setter Property="BorderBrush" Value="{DynamicResource RectButtonTextBrush}"/>
+				<Setter Property="BorderThickness" Value="2"/>
+				<Setter Property="Padding" Value="4,2"/>
+			</Trigger>
+		</Style.Triggers>
+	</Style>
+
+
 	<!-- Secondary button with image -->
 	<Style x:Key="SquareImageButtonStyle" TargetType="{x:Type ButtonBase}" BasedOn="{StaticResource RectButtonStyle}">
 		<Setter Property="ContentTemplate" Value="{DynamicResource ImageButtonContentTemplate}"/>

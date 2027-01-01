@@ -3,7 +3,9 @@
 		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 		xmlns:res="http://nextplayer.nikitins.dk/Resources"
         Title="Attention"
-		Height="85" Width="300"
+		Width="300"
+		SizeToContent="Height"
+		ResizeMode="NoResize"
 		ShowInTaskbar="False"
 		DataContext="{Binding RelativeSource={RelativeSource Self}}"
 		Background="{DynamicResource BackgroundBrush}"
@@ -16,20 +18,23 @@
     </Window.Resources>
 
 
-    <DockPanel>
-        <UniformGrid Rows="1" DockPanel.Dock="Bottom">
-            <Button Click="SaveButton_Click" IsDefault="{Binding IsSaveDefault}" Content="{Binding SaveCaption}"
+    <DockPanel Margin="4,2,4,4">
+        <UniformGrid Rows="1" DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="SaveButton" Style="{DynamicResource DialogButtonStyle}" Margin="6,0,0,0"
+                    Click="SaveButton_Click" IsDefault="{Binding IsSaveDefault}" Content="{Binding SaveCaption}"
                     ToolTip="{Binding SaveToolTip}" ToolTipService.ShowOnDisabled="True"/>
 
-            <Button Click="DiscardButton_Click" Content="{Binding DiscardCaption}"
+            <Button x:Name="DiscardButton" Style="{DynamicResource DialogButtonStyle}" Margin="6,0,0,0"
+                    Click="DiscardButton_Click" Content="{Binding DiscardCaption}"
                     Visibility="{Binding IsDiscardShown, Converter={StaticResource BooleanToVisibilityConverter}}"
                     ToolTip="{Binding DiscardToolTip}" ToolTipService.ShowOnDisabled="True"/>
 
-            <Button IsCancel="True" IsDefault="{Binding IsSaveDefault, Converter={StaticResource BooleanNotConverter}}"
+            <Button x:Name="CancelButton" Style="{DynamicResource DialogButtonStyle}" Margin="6,0,0,0"
+                    IsCancel="True" IsDefault="{Binding IsSaveDefault, Converter={StaticResource BooleanNotConverter}}"
                     Content="Cancel"
                     ToolTip="{Binding CancelToolTip}" ToolTipService.ShowOnDisabled="True"/>
         </UniformGrid>
 
-        <TextBlock HorizontalAlignment="Center" Text="{Binding Message}"/>
+        <TextBlock Style="{DynamicResource MainTextStyle}" TextWrapping="Wrap" Text="{Binding Message}"/>
     </DockPanel>
 </Window>

@@ -410,6 +410,7 @@
     <Compile Include="Common tests\EffectGraphTest.vb" />
     <Compile Include="Common tests\ActionStatusIndicatorTest.vb" />
     <Compile Include="Common tests\ParallelPlayButtonTest.vb" />
+    <Compile Include="Common tests\ContentModifiedWindowTest.vb" />
     <Compile Include="Common tests\AddFlyoutTest.vb" />
     <Compile Include="Common tests\PlaylistAddMarkTest.vb" />
     <Compile Include="Common tests\PopupNoteButtonTest.vb" />

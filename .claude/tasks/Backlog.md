@@ -318,10 +318,6 @@ built.
 
 ## UI
 
-- The question dialog `ContentModifiedWindow` (playlist save, skin save, removing mapping rows) has unstyled system
-  buttons (white, blue default frame) in every skin and offers minimize / maximize in its frame
-  (`NextPlayer/Windows/ContentModifiedWindow.xaml:21-31`, no `Style` on the buttons, no `ResizeMode`). Live shot
-  `C:\Temp\next-player\mapping-confirm\round1\question-default.png`, Wendy.
 - The file editor's remaining time (`PlayerAction.PlayRemaining`, `PlayerActions/Data models/PlayerAction.vb:654`,
   shown right of the mark field in `NextPlayer/Skins/PlayerActionControl.xaml`) counts to the end of the file, not to
   the stop: with a stop set it shows more than will play. Reading during the stop kinds, Claus.
@@ -667,6 +663,12 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   wait, so they can all pass before the second file is in the mix (probably); wait for both inputs (or for the
   sum) instead of a read count. `PlayerTests/Audio tests/OutputDeviceHostsTest.vb:914-922`. Full runs 2027-01-01,
   Claus.
+- Flaky tests under load: `BackgroundWorkerPool_ItemsFromTwoThreads_EachQueuedAgainAfterItsEnd` ("Item 2",
+  `PlayerTests/Common tests/WorkerErrorTest.vb:221`), `PlayerActionFile_AfterLoadFileChanged_MeasuredAndReplaced` and
+  `PlayerActionFile_ReplacedWithoutRoot_TimeSetAndMeasured` ("The measuring thread did not answer.", a 5 s wait,
+  `PlayerTests/Audio tests/SavedTruePeakTest.vb:263`) failed in a full run that took 6.4 minutes instead of about one
+  (machine loaded by other sessions); an earlier full run that hour had one other failure. All three pass alone.
+  Full runs 2027-01-02, Wendy.
 - `player.ps1`'s `Get-PlayerWindows` (`status`, `tree`, `invoke`, `shot -Window`) finds the player by UI
   Automation's walk of the whole desktop (`RootElement.FindAll(Children, ProcessId)`, `.claude/scripts/player.ps1:196`),
   which is as slow as the slowest program on the machine: 2026-12-30 it took 15 to 112 s or timed out (0x80131505)

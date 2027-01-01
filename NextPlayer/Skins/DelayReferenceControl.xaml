@@ -16,13 +16,13 @@
 						 GroupName="DelayReference"
 						 IsChecked="{Binding DelayReference, ConverterParameter={x:Static audio:DelayReferences.LastAction}, Converter={StaticResource EnumToTrueFalseConverter}}"
 						 Content="{DynamicResource DelayReferenceActionImage}"
-						 ToolTip="Delay refers to the last started action: &#x0a;- above this item &#x0a;- on the same line, if parallel &#x0a;- or on the main line"/>
+						 ToolTip="Delay refers to the last action above this one on the same line (main or parallel)"/>
 
 			<RadioButton Style="{DynamicResource DelayReferenceSwitchStyle}"
 						 GroupName="DelayReference"
 						 IsChecked="{Binding DelayReference, ConverterParameter={x:Static audio:DelayReferences.LastProducer}, Converter={StaticResource EnumToTrueFalseConverter}}"
 						 Content="{DynamicResource DelayReferenceProducerImage}"
-						 ToolTip="Delay refers to the last started producer: &#x0a;- above this item &#x0a;- on the same line, if parallel &#x0a;- or on the main line"/>
+						 ToolTip="Delay refers to the last producer above this one on the same line (main or parallel)"/>
 
             <RadioButton Style="{DynamicResource DelayReferenceSwitchStyle}"
 						 GroupName="DelayReference"

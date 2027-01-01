@@ -12,36 +12,36 @@
 						 GroupName="ExecutionType"
 						 Content="{DynamicResource MainLineContinueImage}"
 						 IsChecked="{Binding ExecutionType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=MainContinuePrev}"
-						 ToolTip="Main timeline, continue all previous"/>
+						 ToolTip="Main line, previous actions play on"/>
 
 			<RadioButton Style="{DynamicResource TimelineSwitchStyle}"
 						 GroupName="ExecutionType"
 						 Content="{DynamicResource MainLineStopImage}"
 						 IsChecked="{Binding ExecutionType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=MainStopPrev}"
-						 ToolTip="Main timeline, stop main previous"/>
+						 ToolTip="Main line, stop previous main line actions"/>
 
 			<RadioButton Style="{DynamicResource TimelineSwitchStyle}"
 						 GroupName="ExecutionType"
 						 Content="{DynamicResource MainLineStopAllImage}"
 						 IsChecked="{Binding ExecutionType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=MainStopAll}"
-						 ToolTip="Main timeline, stop all previous"/>
+						 ToolTip="Main line, stop all previous actions"/>
 
 			<RadioButton Style="{DynamicResource TimelineSwitchStyle}"
 						 GroupName="ExecutionType"
 						 Content="{DynamicResource MainCrossFadeImage}"
 						 IsChecked="{Binding ExecutionType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=MainCrossFade}"
-						 ToolTip="Main timeline, crossfade with previous main"/>
+						 ToolTip="Main line, cross-fade with previous main line actions"/>
 
 			<RadioButton Style="{DynamicResource TimelineSwitchStyle}"
 						 GroupName="ExecutionType"
 						 Content="{DynamicResource ParallelLineImage}"
 						 IsChecked="{Binding ExecutionType, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter=Parallel}"
-						 ToolTip="This action is on a parallel timeline"/>
+						 ToolTip="Parallel line"/>
 
 			<TextBox Style="{DynamicResource TextBoxStyle}"
 					 Visibility="{Binding ExecutionType, Converter={StaticResource EnumToVisibleCollapsedConverter}, ConverterParameter=MainCrossFade}"
 					 Text="{Binding DelayBefore, Converter={StaticResource TimeSpanFormatConverter}}"
-                     ToolTip="Cross fade duration"/>
+                     ToolTip="Cross-fade duration"/>
 		</DockPanel>
 	</ControlTemplate>
 

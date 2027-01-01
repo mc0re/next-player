@@ -54,7 +54,7 @@
   About: `About NexT Player`, document `AboutText`.
 - The editor follows the producer while "Follow: Producer" is checked, and "Reset the list" checks it again;
   uncheck after the reset, then select another row and back to get the selected action into the editor.
-- Delay field of an action in the editor: an Edit without tip (cross-fade items: tip `Cross fade duration`); it
+- Delay field of an action in the editor: an Edit without tip (cross-fade items: tip `Cross-fade duration`); it
   commits on losing the focus (send Tab).
 
 ## Sampling during playback

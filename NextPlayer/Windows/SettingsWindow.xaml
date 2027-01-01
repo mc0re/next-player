@@ -59,7 +59,7 @@
                             <Button DockPanel.Dock="Right" Style="{DynamicResource SquareImageButtonStyle}"
 								Content="{DynamicResource UpdateFileImage}" Height="22"
 							    Command="{StaticResource UpdateFileCommand}" CommandParameter="{Binding}"
-								ToolTip="Update thumbnails (only needed if the presentation files names are the same)"/>
+								ToolTip="Update thumbnails (needed only when the presentation changed under the same file name)"/>
 
                             <Button DockPanel.Dock="Right" Style="{DynamicResource SquareImageButtonStyle}"
 								Content="{DynamicResource OpenApplicationImage}" Height="22"
@@ -127,11 +127,13 @@
                         <res:EnvironmentSelector Style="{DynamicResource EnvironmentSelectorStyle}" Padding="2,4">
                             <StackPanel>
 								<CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
-										Content="Allow click on progress bar in playlist"
+										Content="Allow click on the waveform in the playlist"
+										ToolTip="A click on the waveform of a playlist row moves the playback position"
 										IsChecked="{res:ConfigBinding IsPositionChangeEnabled}"/>
 
 								<CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
-										Content="Allow drag-and-drop on playlist"
+										Content="Allow drag-and-drop in the playlist"
+										ToolTip="Rearrange actions and add files by dragging them in the playlist"
 										IsChecked="{res:ConfigBinding IsEditEnabled}"/>
                             </StackPanel>
                         </res:EnvironmentSelector>

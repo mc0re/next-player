@@ -202,7 +202,7 @@ $Scenarios.S2 = @{ Title = 'Settings dialog: audio channels and output devices';
         Wait-Window 'Settings'
         Select-UiItem -Name 'Playlist settings' -Window 'Settings'
         Start-Sleep -Milliseconds 500
-        $null = Find-One -Name 'Allow drag-and-drop on playlist' -Type 'CheckBox' -Window 'Settings'
+        $null = Find-One -Name 'Allow drag-and-drop in the playlist' -Type 'CheckBox' -Window 'Settings'
         $checks = @(Find-Ui -Type 'CheckBox' -Window 'Settings' | ForEach-Object { $_.Current.Name })
         Assert-True (@($checks -like 'Use NAudio*').Count -eq 0) "no 'Use NAudio' check box: the output always goes through NAudio (check boxes: $($checks -join ', '))"
         Select-UiItem -Name 'Audio output' -Window 'Settings'

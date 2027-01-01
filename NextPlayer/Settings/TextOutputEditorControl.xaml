@@ -106,7 +106,7 @@
 					CommandParameter="{Binding}"
 					Content="{StaticResource DeleteWindowImage}"
 					ToolTipService.ShowOnDisabled="True"
-					ToolTip="Delete window definition"/>
+					ToolTip="Delete channel"/>
         </res:CustomizableGrid>
     </DataTemplate>
 

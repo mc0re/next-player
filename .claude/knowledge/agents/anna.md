@@ -37,7 +37,7 @@
   `TrackOverlay` and an `IndicatorOverlay` data template laid over the track.
 - A left click or drag calls `ProgressValueChanged`, only when `IsIndicatorMoveable`. For a waveform that is
   `IsPlaying`: a click on a stopped or paused file does nothing but select the row. Paused counts as not playing.
-- The row waveform is disabled altogether unless the environment setting "Allow click on progress bar in playlist"
+- The row waveform is disabled altogether unless the environment setting "Allow click on the waveform in the playlist"
   (`IsPositionChangeEnabled`) is on; the editor waveform is always enabled.
 - Right click (when moveable) sets `Value = DefaultValue`: 100 % volume, centre panning - the manual documents it.
   On a waveform it sets the control's value to 0 without seeking.
@@ -84,7 +84,7 @@
   before the selected row (at the end without a selection), select the new row and leave the focus on the pressed
   button (no `SetPlaylistInFocus`; Space then presses the button again). Other ways in: files dropped from Explorer
   (`PlaylistControl.DropHandler`; a dropped text becomes a comment; Ctrl+drag copies a row), allowed by the
-  environment setting "Allow drag-and-drop on playlist" (`IsEditEnabled`, default on), which does not lock the
+  environment setting "Allow drag-and-drop in the playlist" (`IsEditEnabled`, default on), which does not lock the
   buttons.
 - All six add commands go through one helper, `AddItemToList(idx, act)` (insert at `idx`, append when negative,
   select): one rule for every type, also for buttons, keys and voice. "Before the selection, then select the new
@@ -300,7 +300,7 @@
   `DrawingImage` built from the live brushes), a skin value set on `$skin` after `Load-Skin`; render at 288 DPI and
   at 120 DPI (real size). Examples: `C:\Temp\next-player\skin-colours\round1\src\render-*.ps1`. Needs a copy of
   `bin\Debug`, no build.
-- Per-environment safety switches exist ("Allow click on progress bar in playlist", "Allow drag-and-drop on
+- Per-environment safety switches exist ("Allow click on the waveform in the playlist", "Allow drag-and-drop in the
   playlist", `SettingsWindow.xaml`); the kinds of configuration are in `NextPlayer/Configuration/Readme.txt`.
 
 ## Working without the player

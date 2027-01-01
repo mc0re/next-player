@@ -690,7 +690,7 @@
                                  Grid.Column="1"
 								 IsEnabled="{Binding Scroll}"
 								 Text="{Binding ScrollStart, Converter={StaticResource TimeSpanFormatConverter}}"
-                                 ToolTip="How long to wait before start scrolling"/>
+                                 ToolTip="How long to wait before the scrolling starts"/>
 
                         <TextBox Style="{DynamicResource TextBoxStyle}"
                                  Grid.Column="2"
@@ -710,7 +710,7 @@
 								 IsEnabled="{Binding AutoHide}"
                                  Margin="7,0"
 								 Text="{Binding AutoHidePeriod, Converter={StaticResource TimeSpanFormatConverter}}"
-                                 ToolTip="Hide the text after this period (0 means 'forever')"/>
+                                 ToolTip="Hide the text after this time; 0 never hides it"/>
 
                         <Slider Grid.Row="1" Grid.ColumnSpan="3" Margin="7,0"
                                 Visibility="{Binding Scroll, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"

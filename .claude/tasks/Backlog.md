@@ -548,10 +548,9 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   and export windows (6.1, 6.2: same layout, other numbers in the example, the old system window frame), the slide
   preview (4.7), the panning diagram (6.3.3.4). Not shown at all: "Manage environments" (see UI), the "Clipped:"
   warning of section 5.1 (no honest way to make a channel clip in a run). Donald.
-- `NextPlayer/Resources/About.rtf` has no 3.0.0 entry in its change history (the last is 2.1.2), its feature list says
-  "Play effects (automatically change the volume)", and its last bullet "Adjust player colours" is shown outside the
-  list (About window of the 3.0.0 build). The file is edited in Word; text proposal in Donald's report of 2026-12-31.
-  Donald.
+- `NextPlayer/Resources/About.rtf`: its feature list says "Play effects (automatically change the volume)", and its
+  last bullet "Adjust player colours" is shown outside the list (About window of the 3.0.0 build). Plain RTF edits,
+  see the `rtf-check` skill. Donald.
 
 
 ## Tests and code hygiene

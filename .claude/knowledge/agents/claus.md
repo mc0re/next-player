@@ -546,7 +546,7 @@
   Test seams: Friend `CheckDevice(names)` and `CreateDevicePlayer(names)` (a `WaveOutEvent` is safe to create and
   dispose without `Init`). The `DeviceNumber` setter fills `DeviceName` from the device now at the number: a nameless
   old file gets a name at the load when its number is present; `TakeNameFromNumber` (Friend, cleared by any
-  `DeviceName` set) lets `AudioEnvironmentStorage.AfterLoad` say "Output 'X' uses device 'Y'." once. A test must not
+  `DeviceName` set) lets `AudioEnvironmentStorage.AfterLoad` say "Physical channel 'X' uses device 'Y'." once. A test must not
   assume a device (CI has none): the name of number 0 here is `New WaveOutAudioInterface With {.DeviceNumber = 0}.DeviceName`.
 - `OutputDeviceHosts.HostClosed` releases `IsDeviceInUse` of every output whose CURRENT key has no open host
   (`ReleaseUnheldOutputs`): comparing with the closing host's key left outputs "in use" after a key change.

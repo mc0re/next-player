@@ -585,8 +585,24 @@
 	</Style>
 
 
-	<!-- A label that is clicked (the stop kind of the file editor): no frame and no fill, the text in the label's look;
-	     under the pointer the hand and the faded content say it can be clicked -->
+	<!-- The dotted underline of a clicked label's text (TextDecorations of its text blocks), in the text colour; it lies
+	     in the line's descent, so the label keeps its size -->
+	<TextDecorationCollection x:Key="LabelButtonUnderline">
+		<TextDecoration Location="Underline" PenThicknessUnit="Pixel">
+			<TextDecoration.Pen>
+				<Pen Brush="{DynamicResource MainTextBrush}" Thickness="1">
+					<Pen.DashStyle>
+						<DashStyle Dashes="1 2"/>
+					</Pen.DashStyle>
+				</Pen>
+			</TextDecoration.Pen>
+		</TextDecoration>
+	</TextDecorationCollection>
+
+
+	<!-- A label that is clicked (the stop kind of the file editor): no frame and no fill, the text in the label's look
+	     with a dotted underline (LabelButtonUnderline); under the pointer the hand and the faded content say it can be
+	     clicked -->
 	<ControlTemplate x:Key="LabelButtonTemplate" TargetType="{x:Type ButtonBase}">
 		<Border Background="Transparent" Padding="{TemplateBinding Padding}">
 			<ContentPresenter x:Name="contentPresenter"

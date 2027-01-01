@@ -324,6 +324,18 @@
   stop when the reader reaches the duration, 0.3-0.6 s before the buffered sound has played out.
 - The standalone `XmlSerializer(GetType(PlayerActionFile))` writes `xmlns:xsd` before `xmlns:xsi` on the root; a
   byte-identical test string must too (`StopKindTest.OldXml`).
+- Reports: `ReportDataMirror.CopyFields` copies same-named properties and runs the `AddPropertyMap` mappers (computed
+  texts like `StopText`, `StartText`, `OperationType`). Silent render of a template (no viewer): a C# exe compiled INTO
+  a copy of the build output with `NextPlayer.exe.config` beside it (`C:\Temp\next-player\stop-kind\round3\
+  RenderReport.cs`: fakes from `PlayerTests.dll` by reflection, `LocalReport.Render("IMAGE", PNG DeviceInfo)`). From
+  PowerShell it fails: the expression host loads in a sandbox domain that probes the host exe's folder only
+  (ReportViewer.Common 10.0.0.0 not found), and `ExecuteReportInCurrentAppDomain` needs legacy CAS. An exe needs an
+  `AssemblyProduct` attribute (`PlaylistMetadata` reads it from the entry assembly).
+- `wt-run.ps1` keeps the files' times: a `PreserveNewest` content file (the `.rdlc` templates) edited before a build of
+  the worktree's HEAD is not copied by the next build; touch it in the worktree.
+- `x:Shared="False"` breaks the tests that parse the skin dictionaries with `XamlReader` ("can be used only in compiled
+  resource dictionaries"). A `TextDecorationCollection` resource whose `Pen` has `{DynamicResource MainTextBrush}` works
+  shared by several text blocks (resolved, follows the skins: brushes change in place).
 - `TimeSpanFormatConverter`: `{3}` = whole hours, put before a `{0:mm` format when there are hours (the boxes, the row's
   duration and the tool tips used to drop them; `ConvertBack` already parsed "hh:mm:ss.fff").
 
@@ -1011,10 +1023,11 @@
   phrase 6-7 ms, the first phrase of a process 62 ms. `Setup` disposes the voice player.
 - `VoiceFeedbackRoute` (AudioChannelLibrary) is the one rule for "can the feedback be heard" (`Check`, texts);
   `PlayerActionCollection.ReportVoiceFeedbackRoute` runs beside `ReportSilentChannels` (environment set, its
-  `AudioOutput`, logical channel changes), keyed by environment and text. The box's text is a `MultiBinding` with
-  `res:VoiceConfigBindingExtension` / `res:PlaylistBindingExtension` elements (parameterless ctor, then `Path` set raw:
-  works) and `VoiceFeedbackOutputsConverter`. No button or menu binds `WhatCanISayCommand` / `ListTriggersCommand`: the
-  lists are asked for by voice only.
+  `AudioOutput`, logical channel changes), keyed by environment and text. The line under the box ("Plays on ...",
+  `GetOutputsText`, `VoiceFeedbackOutputsConverter`) was removed (user, 2027-01-01): the notices say it. A
+  `MultiBinding` with `res:VoiceConfigBindingExtension` / `res:PlaylistBindingExtension` elements (parameterless ctor,
+  then `Path` set raw) works. No button or menu binds `WhatCanISayCommand` / `ListTriggersCommand`: the lists are
+  asked for by voice only.
 - A `-Copy` player's settings: `%LOCALAPPDATA%\MC\NextPlayer.exe_Url_jktqk5m0...\3.0.0.0\user.config`; a shot with a
   setting changed = back up, regex the `<setting name=...><value>`, run `settings-tabs.ps1`, restore in `finally`
   (scratch `shot-channel1.ps1` pattern).

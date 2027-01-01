@@ -1,6 +1,7 @@
-Status: 2027-01-01, model, file format, conversions, the time boxes' hours (Claus) and the editor's stop row (Wendy)
-done, built and tested (2459 / 2459), checked off-screen in four skins and live in a copy player; next: the manual
-(Donald: the sentences and pictures listed under "Manual"), the user's look at the row.
+Status: 2027-01-01, model, file format, conversions, the time boxes' hours (Claus), the editor's stop row (Wendy),
+the printed report in the kind and the label's dotted underline (Claus) done, built and tested (2476 / 2476), checked
+off-screen in four skins, the report rendered silently; next: the manual (Donald: the sentences and pictures listed
+under "Manual"), the user's look at the row.
 
 # Stop position in three kinds
 
@@ -69,9 +70,10 @@ next kind (from start, length, from end, round again); the time shown is convert
   `StopPositionMilliseconds > 0`), the mark (`IsInPlayedPart`: `IsPlayFromPositionUsable`, `UsablePlayFromPosition`,
   "Ended before mark"), `PlayFromMarkRules.CanSetAtPlayPosition`, the library (`ActionValues.StopPosition` ->
   `GetPlayedLength`, `TriggerReference.UpdateEndTime`: after / before end triggers, generated fade-outs, cross-fades),
-  the waveform overlay and the mark lane (`PlayPositionControl.xaml`, `PlayerActionControl.xaml`), the reports
-  (`ReportPlayerAction.StopPosition`, `Transcript.rdlc`). `PlayRemaining` (the editor's remaining time) never read the
-  stop: it counts to the end of the file, as before.
+  the waveform overlay and the mark lane (`PlayPositionControl.xaml`, `PlayerActionControl.xaml`). `PlayRemaining`
+  (the editor's remaining time) never read the stop: it counts to the end of the file, as before (Backlog).
+- The words "Stop at" / "Play for" / "Cut end" live in one place, `StopKindNames` (`StopKindNames.vb`, `GetName`); the
+  editor takes them with `{x:Static act:StopKindNames...}`.
 - Tests: `PlayerTests/Audio tests/StopKindTest.vb` (33 methods, 44 cases with the data rows), converter cases in
   `ConverterTest.vb`; the full run 2459 / 2459 on 2027-01-01.
 
@@ -101,6 +103,27 @@ next kind (from start, length, from end, round again); the time shown is convert
 - The waveform overlay keeps binding `StopPosition` (two-way, counted from the end).
 - Voice / keys: none decided.
 
+## As built (the printed report)
+
+- `Reports/Templates/Transcript.rdlc` prints a file's start and stop as the editor shows them, one row each under the
+  action: "Start at 00:36.507", then "Stop at 02:42.815" / "Play for 02:06.308" / "Cut end 00:19.311" (hours in
+  front when there are any: "Play for 01:20:00.000"); no row without a start position or without a stop (`HasStop`).
+  Before: "Start at position 00:36.507" and "Stop at position" with the point computed in the template.
+- The texts come from `ReportPlayerAction.StartText` / `StopText` (`GetStartText`, `GetStopText`, `FormatTime`: the
+  editor's `{0:mm\:ss\.fff}` with the hours; a test pins it to `TimeSpanFormatConverter`). `StartPosition` and
+  `StopPosition` stay in the data set for other templates.
+- The export writes the playlist itself (`Playlist.Save`), so it carries `<StopFromStart>` / `<StopLength>` already.
+- Silent render of the report (no viewer, no player): `C:\Temp\next-player\stop-kind\round3\RenderReport.cs`, compiled
+  into a copy of the build output (the report's expression host loads in a sandbox domain that probes the exe's
+  folder only); picture `round3\report\transcript-page1.png`.
+
+## As built (the label looks clickable)
+
+- The three words of `StopKindLabel` carry `TextDecorations="{DynamicResource LabelButtonUnderline}"`
+  (`Skins/Buttons.xaml`: a dotted underline, pen 1 DIP, dashes "1 2", `MainTextBrush`). It lies in the line's descent:
+  row height, label width and every position are unchanged (off-screen, four skins, three widths; only the underline's
+  pixels differ). Hover fade and hand cursor stay. Renders `C:\Temp\next-player\stop-kind\round3\after\`.
+
 ## Manual (for Donald; `NextPlayer/Resources/LocalHelp.rtf`, not changed)
 
 - 4.4 Audio file, bullet "See the waveform, change the cut-off settings (drag the lines from the ends of the waveform
@@ -113,6 +136,4 @@ next kind (from start, length, from end, round again); the time shown is convert
 
 ## Open questions
 
-- None for the model. The stop kind is not printed in the reports (they print the stop counted from the end).
-- View: whether the label should look clickable at rest too (today only the hand cursor and the fade under the
-  pointer show it).
+- None.

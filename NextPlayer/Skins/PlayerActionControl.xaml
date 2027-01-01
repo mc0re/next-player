@@ -285,10 +285,13 @@
 
 							<Grid>
 								<TextBlock Style="{DynamicResource MainTextStyle}" Text="{x:Static act:StopKindNames.FromStart}"
+										   TextDecorations="{DynamicResource LabelButtonUnderline}"
 										   Visibility="{Binding StopKind, Converter={StaticResource EnumToVisibleHiddenConverter}, ConverterParameter=FromStart}"/>
 								<TextBlock Style="{DynamicResource MainTextStyle}" Text="{x:Static act:StopKindNames.Length}"
+										   TextDecorations="{DynamicResource LabelButtonUnderline}"
 										   Visibility="{Binding StopKind, Converter={StaticResource EnumToVisibleHiddenConverter}, ConverterParameter=Length}"/>
 								<TextBlock Style="{DynamicResource MainTextStyle}" Text="{x:Static act:StopKindNames.FromEnd}"
+										   TextDecorations="{DynamicResource LabelButtonUnderline}"
 										   Visibility="{Binding StopKind, Converter={StaticResource EnumToVisibleHiddenConverter}, ConverterParameter=FromEnd}"/>
 							</Grid>
 						</Button>

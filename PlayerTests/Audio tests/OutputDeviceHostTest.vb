@@ -771,8 +771,8 @@ Public Class OutputDeviceHostTest
 
 
     Private Function CountClippingMessages() As Integer
-        SyncLock mLog.AudioErrors
-            Return mLog.AudioErrors.Where(Function(m) m.Contains("is clipping")).Count()
+        SyncLock mLog.Warnings
+            Return mLog.Warnings.Where(Function(m) m.Contains("is clipping")).Count()
         End SyncLock
     End Function
 

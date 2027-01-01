@@ -552,7 +552,7 @@ Public Class PlaylistControl
                             "Cannot convert key '{0}'", args.Text)
                     End Try
                 Else
-                    InterfaceMapper.GetImplementation(Of IMessageLog)().LogKeyError(
+                    InterfaceMapper.GetImplementation(Of IMessageLog)().LogWarning(
                         "The application is not ready for key '{0}'", args.Text)
                 End If
         End Select

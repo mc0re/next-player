@@ -452,7 +452,7 @@ Public Class WaveOutAudioInterface
         Try
             Return WaveOut.GetCapabilities(deviceNumber).Channels
         Catch ex As Exception
-            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogWarning(
                 "Wave Out device {0} cannot be read: {1}", deviceNumber, ex.Message)
             Return fallback
         End Try

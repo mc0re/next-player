@@ -545,18 +545,19 @@ Public Class AudioEnvironmentTest
     Public Sub Playlist_LogicalChannelWithoutLink_WarnedOnce()
         Dim list = PlayerActionCollection.CreateEmpty()
         Dim st = list.CurrentEnvironment.AudioOutput
-        Assert.AreEqual(0, mLog.AudioErrors.Count, String.Join("; ", mLog.AudioErrors))
+        Assert.AreEqual(0, mLog.Warnings.Count, String.Join("; ", mLog.Warnings))
 
         Dim logical = list.AudioLogicalChannels.CreateNewChannel()
         st.Links(0).Volume = 0.5F
 
-        Assert.AreEqual(1, mLog.AudioErrors.Count)
-        StringAssert.Contains(mLog.AudioErrors(0), $"Logical channel {logical.Channel}")
+        Assert.AreEqual(1, mLog.Warnings.Count)
+        StringAssert.Contains(mLog.Warnings(0), $"Logical channel {logical.Channel}")
 
         Dim lnk = st.Links.CreateNewLink(logical.Channel, 1)
         st.Links.DeleteLink(lnk)
 
-        Assert.AreEqual(2, mLog.AudioErrors.Count)
+        Assert.AreEqual(2, mLog.Warnings.Count)
+        Assert.AreEqual(0, mLog.AudioErrors.Count, String.Join("; ", mLog.AudioErrors))
     End Sub
 
 
@@ -569,8 +570,9 @@ Public Class AudioEnvironmentTest
             st.Physical.RemoveChannel(ph.Channel)
         Next
 
-        Assert.AreEqual(1, mLog.AudioErrors.Count, String.Join("; ", mLog.AudioErrors))
-        StringAssert.Contains(mLog.AudioErrors(0), "has no audio outputs")
+        Assert.AreEqual(1, mLog.Warnings.Count, String.Join("; ", mLog.Warnings))
+        StringAssert.Contains(mLog.Warnings(0), "has no audio outputs")
+        Assert.AreEqual(0, mLog.AudioErrors.Count, String.Join("; ", mLog.AudioErrors))
     End Sub
 
 

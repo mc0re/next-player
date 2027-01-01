@@ -66,6 +66,13 @@
 
 
     ''' <summary>
+    ''' Report a problem the player works around (<see cref="MessageLevels.Warning"/>). The Log...Error members report
+    ''' errors; <see cref="LogTriggerMessage"/> and <see cref="LogLicenseWarning"/> report warnings.
+    ''' </summary>
+    Sub LogWarning(format As String, ParamArray args() As Object)
+
+
+    ''' <summary>
     ''' Report that a command is executed successfully. Pass on parameters if needed.
     ''' </summary>
     Sub LogCommandExecuted(message As CommandMessages, ParamArray args() As Object)

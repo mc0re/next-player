@@ -227,8 +227,8 @@ Public Class AudioOutputTest
         ' Limited to 1000 ms: the source starts after 44100 frames and is played out to its end
         Assert.AreEqual(44100, output.FindIndex(Function(s) s <> 0))
         Assert.AreEqual(88200 + 44100, output.Count)
-        Assert.AreEqual(1, mLog.AudioErrors.Count)
-        StringAssert.Contains(mLog.AudioErrors(0), "1500")
+        Assert.AreEqual(1, mLog.Warnings.Count)
+        StringAssert.Contains(mLog.Warnings(0), "1500")
     End Sub
 
 
@@ -243,7 +243,7 @@ Public Class AudioOutputTest
         Assert.AreEqual(441, output.FindIndex(Function(s) s <> 0))
         Assert.AreEqual(ReadFrames + 441, output.Count)
         Assert.AreEqual(1, output.Last(), 0.0001)
-        Assert.AreEqual(0, mLog.AudioErrors.Count)
+        Assert.AreEqual(0, mLog.Warnings.Count)
     End Sub
 
 
@@ -257,8 +257,8 @@ Public Class AudioOutputTest
         Dim output = ReadAll(provider)
 
         Assert.IsTrue(output.All(Function(s) s = 0))
-        Assert.AreEqual(1, mLog.AudioErrors.Count)
-        StringAssert.Contains(mLog.AudioErrors(0), "device channel 3")
+        Assert.AreEqual(1, mLog.Warnings.Count)
+        StringAssert.Contains(mLog.Warnings(0), "device channel 3")
     End Sub
 
 

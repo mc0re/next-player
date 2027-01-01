@@ -589,7 +589,7 @@ Public NotInheritable Class OutputDeviceHosts
 
         If Not isNew Then Return
 
-        InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
+        InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogWarning(
             "Sounds at {0} Hz are resampled to {1} Hz for the output device of '{2}'.", rate, input.DeviceRate, host.Description)
     End Sub
 
@@ -792,11 +792,11 @@ Public NotInheritable Class OutputDeviceHosts
 
         For Each item In found
             If item.ItemText.Length = 0 Then
-                log?.LogAudioError(
+                log?.LogWarning(
                     "Output '{0}' is clipping: the sounds on it add up to more than full scale. Lower their volume.",
                     item.Output.Description)
             Else
-                log?.LogAudioError(
+                log?.LogWarning(
                     "Output '{0}' is clipping while {1} {2}: the sounds on it add up to more than full scale. Lower their volume.",
                     item.Output.Description, item.ItemText, If(item.ItemNames.Count = 1, "plays", "play"))
             End If

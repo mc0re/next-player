@@ -65,6 +65,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -98,6 +99,29 @@
 								  ItemTemplate="{DynamicResource VoiceSelectorTemplate}"
 								  SelectedValue="{res:VoiceConfigBinding VoiceControlFeedbackVoice}"
 								  ItemsSource="{res:VoiceConfigBinding SynthesizedVoices, Mode=OneWay}"/>
+
+                        <TextBlock Grid.Column="0" Grid.Row="2" Style="{DynamicResource LabelForTextBoxStyle}"
+								   Text="Speak"/>
+
+                        <WrapPanel Grid.Column="1" Grid.Row="2" Grid.ColumnSpan="2" Margin="{DynamicResource SettingRowMargin}">
+                            <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}" Margin="0,0,12,0"
+                                      Content="Errors"
+                                      ToolTip="Speak errors, beginning with &quot;Error&quot;"
+                                      ToolTipService.ShowOnDisabled="True"
+                                      IsChecked="{res:VoiceConfigBinding VoiceFeedbackErrors}"/>
+
+                            <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}" Margin="0,0,12,0"
+                                      Content="Warnings"
+                                      ToolTip="Speak warnings, beginning with &quot;Warning&quot;"
+                                      ToolTipService.ShowOnDisabled="True"
+                                      IsChecked="{res:VoiceConfigBinding VoiceFeedbackWarnings}"/>
+
+                            <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
+                                      Content="Confirmations"
+                                      ToolTip="Speak confirmations and other information; lists asked for by voice are always spoken"
+                                      ToolTipService.ShowOnDisabled="True"
+                                      IsChecked="{res:VoiceConfigBinding VoiceFeedbackConfirmations}"/>
+                        </WrapPanel>
                     </Grid>
             </Border>
 

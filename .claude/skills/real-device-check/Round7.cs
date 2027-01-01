@@ -77,6 +77,7 @@ class MessageLog : IMessageLog
     public void LogLicenseWarning(string f, params object[] a) { }
     public void LogFileError(string f, params object[] a) { Line("file", f, a); }
     public void LogAudioError(string f, params object[] a) { Line("audio", f, a); }
+    public void LogWarning(string f, params object[] a) { Line("warning", f, a); }
     public void LogPowerPointError(string f, params object[] a) { }
     public void LogTriggerInfo(IEnumerable<TriggerSummary> l) { }
     public void LogDurationWork(bool w) { }

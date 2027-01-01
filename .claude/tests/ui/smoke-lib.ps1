@@ -502,8 +502,17 @@ function Get-LogSince([Nullable[datetime]]$Since = $script:StartTime, [Nullable[
 }
 
 
+# Message-list warnings the example playlists give on any machine: not failures (all other warnings and errors are)
+$script:ExpectedLogWarnings = @('is linked to no output', 'Presentation is not opened', 'PowerPoint is not running')
+
+
 function Get-LogErrors([Nullable[datetime]]$Since = $script:StartTime, [Nullable[datetime]]$Until) {
-    Get-LogSince $Since $Until | Where-Object { $_ -match '\[(ERR|FTL|WRN)\]|Exception' }
+    # [ERR], [FTL] and exception lines, and [WRN] lines other than the expected message-list warnings
+    Get-LogSince $Since $Until | Where-Object {
+        $line = $_
+        ($line -match '\[(ERR|FTL)\]|Exception') -or
+        ($line -match '\[WRN\]' -and -not ($script:ExpectedLogWarnings | Where-Object { $line.Contains($_) }))
+    }
 }
 
 

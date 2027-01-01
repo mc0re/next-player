@@ -273,10 +273,6 @@ three entries below are design notes that stay, by design, not changed:
   figures (and reads its files into the file cache) after `PlaylistCaches.Clear`: the cache size then includes files
   of the old list until the next switch. `NextPlayer/Waveform/WaveformStorage.vb` (`EnqueueTask`, `ClearCache`).
   Reading, Claus.
-- The message list has no level: warnings ("Logical channel N 'x' is linked to no output in environment 'y': it
-  cannot be heard.", clipping, resampling) go through `IMessageLog.LogAudioError` like errors, are spoken by the voice
-  feedback, and are not in the Serilog log. The smoke check S1 accepts the "linked to no output" warning by its
-  text (`.claude/tests/ui/run-smoke.ps1`). Reading, Claus.
 - The duration measuring and the file format probe open each file separately (`DurationLibrary` through the player
   and the file cache, `AudioFileFormatProbe` from the file header). Could be one probe. Reading, Claus.
 

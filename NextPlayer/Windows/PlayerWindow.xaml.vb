@@ -2193,6 +2193,18 @@ Class PlayerWindow
 #End Region
 
 
+#Region " Message list events "
+
+    ''' <summary>
+    ''' Write the warnings and errors of the message list to the log.
+    ''' </summary>
+    Private Sub MessageShownHandler(sender As Object, args As MessageShownEventArgs) Handles MessageLogger.MessageShown
+        MessageListLog.Write(mLogger, args.Level, args.Text)
+    End Sub
+
+#End Region
+
+
 #Region " Mouse event handlers "
 
     Private Shared Function GetActionFromEventSource(sender As Object) As PlayerAction

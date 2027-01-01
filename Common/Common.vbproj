@@ -81,6 +81,7 @@
     <Compile Include="Interfaces\ISpeechSynthesizer.vb" />
     <Compile Include="Interfaces\ITimeService.vb" />
     <Compile Include="Interfaces\IVoicePlayer.vb" />
+    <Compile Include="Interfaces\MessageLevels.vb" />
     <Compile Include="Interfaces\VoiceMessages.vb" />
     <Compile Include="NET Utility\BucketList.vb" />
     <Compile Include="NET Utility\PowerRequest.vb" />
@@ -206,6 +207,7 @@
     <Compile Include="Voice commands\CommandFlags.vb" />
     <Compile Include="Voice commands\CommandList.vb" />
     <Compile Include="Voice commands\CommandParameterTypes.vb" />
+    <Compile Include="Voice commands\MessageFeedback.vb" />
     <Compile Include="Interfaces\IEffectDurationConfiguration.vb" />
     <Compile Include="NET Utility\InterfaceMapper.vb" />
     <Compile Include="Interfaces\IVolumeConfiguration.vb" />

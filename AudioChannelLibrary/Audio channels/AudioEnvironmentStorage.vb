@@ -77,7 +77,7 @@ Public Class AudioEnvironmentStorage
             Dim problem = ph.AudioInterface.CheckDevice()
             If problem Is Nothing Then Continue For
 
-            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogWarning(
                 "Output '{0}': {1}", ph.Description, problem)
         Next
     End Sub

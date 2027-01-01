@@ -54,7 +54,10 @@ to `round<N>\no-wasapi\`) for such a build.
   is missing or does not apply; the reasons are listed); the exit code is 1 then as well.
 - Every scenario also fails when the player crashes (Windows "Application Error" or ".NET Runtime" event for
   `NextPlayer.exe` since the scenario started) or when `C:\Temp\NextPlayer.log` gets an `[ERR]`, `[WRN]` or
-  exception line in that time. The log is shared: a player another agent runs at the same time can add lines.
+  exception line in that time. Warnings of the message list are in the log too (`[WRN] Message list: ...`); those
+  the example playlists give on any machine are allowed by their text (`$ExpectedLogWarnings` in `smoke-lib.ps1`: a
+  logical channel linked to no output, the presentation not opened, PowerPoint not running). The log is shared: a
+  player another agent runs at the same time can add lines.
 - After a crash the next scenario starts a new player.
 
 ## Scenarios

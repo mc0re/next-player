@@ -8,12 +8,15 @@ Public Class MessageLogControl
     Inherits Control
     Implements IMessageLog
 
-    <Flags>
-    Private Enum LogDestinations
-        MessageBox = 1
-        Speech = 2
-        All = 3
-    End Enum
+#Region " MessageShown event "
+
+    ''' <summary>
+    ''' A line from an <see cref="IMessageLog"/> member was added to the list.
+    ''' </summary>
+    ''' <remarks>UI thread; once per line shown (a line equal to the one before it is not shown again).</remarks>
+    Public Event MessageShown As EventHandler(Of MessageShownEventArgs)
+
+#End Region
 
 
 #Region " Fields "
@@ -301,83 +304,91 @@ Public Class MessageLogControl
 #Region " IMessageLog implementation "
 
     Public Sub ClearLog(reason As String, shortReason As String) Implements IMessageLog.ClearLog
-        AddMessage(LogDestinations.MessageBox, "--- " & reason)
-        AddMessage(LogDestinations.Speech, shortReason)
+        AddTextMessage(MessageLevels.Information, "--- " & reason)
+        AddVoiceMessage(MessageLevels.Information, shortReason)
     End Sub
 
 
     Public Sub LogKeyError(format As String, ParamArray args() As Object) Implements IMessageLog.LogKeyError
-        AddText(format, args)
+        AddText(MessageLevels.Error, format, args)
     End Sub
 
 
     Public Sub LogFileError(format As String, ParamArray args() As Object) Implements IMessageLog.LogFileError
-        AddText(format, args)
+        AddText(MessageLevels.Error, format, args)
     End Sub
 
 
     Public Sub LogAudioError(format As String, ParamArray args() As Object) Implements IMessageLog.LogAudioError
-        AddText(format, args)
+        AddText(MessageLevels.Error, format, args)
+    End Sub
+
+
+    Public Sub LogWarning(format As String, ParamArray args() As Object) Implements IMessageLog.LogWarning
+        AddText(MessageLevels.Warning, format, args)
     End Sub
 
 
     Public Sub LogLicenseWarning(format As String, ParamArray args() As Object) Implements IMessageLog.LogLicenseWarning
-        AddText(format, args)
+        AddText(MessageLevels.Warning, format, args)
     End Sub
 
 
     Public Sub LogVoiceInfo(message As VoiceMessages, ParamArray args() As Object) Implements IMessageLog.LogVoiceInfo
+        Dim level = MessageFeedback.GetLevel(message)
+
         Select Case message
             Case VoiceMessages.ErrorInStartListening
-                AddTextMessage(String.Format("Error when preparing voice recognition: {0}.", args))
-                AddVoiceMessage("Error when preparing voice recognition")
+                AddTextMessage(level, String.Format("Error when preparing voice recognition: {0}.", args))
+                AddVoiceMessage(level, "Error when preparing voice recognition")
 
             Case VoiceMessages.ErrorInGrammar
-                AddTextMessage(String.Format("Error when building grammar: {0}.", args))
-                AddVoiceMessage("Error when building grammar")
+                AddTextMessage(level, String.Format("Error when building grammar: {0}.", args))
+                AddVoiceMessage(level, "Error when building grammar")
 
             Case VoiceMessages.CommandNotFound
-                AddTextMessage(String.Format("Command '{0}' not found.", args))
-                AddVoiceMessage(String.Format("Command '{0}' not found.", args))
+                AddTextMessage(level, String.Format("Command '{0}' not found.", args))
+                AddVoiceMessage(level, String.Format("Command '{0}' not found.", args))
 
             Case VoiceMessages.RecognitionStarted
-                AddTextMessage("Voice recognition started.")
-                AddVoiceMessage("Voice recognition started.")
+                AddTextMessage(level, "Voice recognition started.")
+                AddVoiceMessage(level, "Voice recognition started.")
 
             Case VoiceMessages.RecognitionStopped
-                AddTextMessage("Voice recognition stopped.")
-                AddVoiceMessage("Voice recognition stopped.")
+                AddTextMessage(level, "Voice recognition stopped.")
+                AddVoiceMessage(level, "Voice recognition stopped.")
 
             Case VoiceMessages.RecognitionUpdated
-                AddTextMessage("Voice commands updated.")
-                AddVoiceMessage("Voice commands updated.")
+                AddTextMessage(level, "Voice commands updated.")
+                AddVoiceMessage(level, "Voice commands updated.")
 
             Case VoiceMessages.CommandRecognized
-                AddTextMessage(String.Format("Voice command recognized '{0}', confidence {1:F2}.", args))
-                AddVoiceMessage(CStr(args(0)))
+                AddTextMessage(level, String.Format("Voice command recognized '{0}', confidence {1:F2}.", args))
+                AddVoiceMessage(level, CStr(args(0)))
 
             Case VoiceMessages.CommandRecognizedNoConfirmation
-                AddTextMessage(String.Format("Voice command recognized '{0}', confidence {1:F2}.", args))
+                AddTextMessage(level, String.Format("Voice command recognized '{0}', confidence {1:F2}.", args))
 
             Case VoiceMessages.CommandNotInList
-                AddTextMessage(String.Format("Voice command '{0}' not found in the list.", args))
-                AddVoiceMessage(String.Format("'{0}' not found.", args))
+                AddTextMessage(level, String.Format("Voice command '{0}' not found in the list.", args))
+                AddVoiceMessage(level, String.Format("'{0}' not found.", args))
 
             Case VoiceMessages.CommandRejected
-                AddTextMessage(String.Format("Voice command '{0}' rejected, confidence {1:F2}.", args))
-                AddVoiceMessage(String.Format("'{0}' rejected.", args))
+                AddTextMessage(level, String.Format("Voice command '{0}' rejected, confidence {1:F2}.", args))
+                AddVoiceMessage(level, String.Format("'{0}' rejected.", args))
 
             Case VoiceMessages.YieldCommandList
-                AddVoiceMessage(String.Format("Possible commands: {0}", args))
+                AddVoiceMessage(level, String.Format("Possible commands: {0}", args), isRequested:=True)
 
             Case VoiceMessages.YieldTriggerList
-                AddVoiceMessage(String.Format("Current triggers: {0}", GenerateTriggersList()))
+                AddVoiceMessage(level, String.Format("Current triggers: {0}", GenerateTriggersList()), isRequested:=True)
 
             Case VoiceMessages.NoItemSelected
-                AddVoiceMessage("No item is selected in the playlist, command ignored.")
+                AddTextMessage(level, "No item is selected in the playlist, command ignored.")
+                AddVoiceMessage(level, "No item is selected in the playlist, command ignored.")
 
             Case Else
-                AddTextMessage(String.Format("Unknown voice message '{0}'.", message))
+                AddTextMessage(MessageLevels.Error, String.Format("Unknown voice message '{0}'.", message))
         End Select
     End Sub
 
@@ -418,12 +429,12 @@ Public Class MessageLogControl
 
 
     Public Sub LogTriggerMessage(format As String, ParamArray args() As Object) Implements IMessageLog.LogTriggerMessage
-        AddText(format, args)
+        AddText(MessageLevels.Warning, format, args)
     End Sub
 
 
     Public Sub LogPowerPointError(format As String, ParamArray args() As Object) Implements IMessageLog.LogPowerPointError
-        AddText(format, args)
+        AddText(MessageLevels.Error, format, args)
     End Sub
 
 
@@ -443,79 +454,81 @@ Public Class MessageLogControl
 
 
     Public Sub LogCommandExecuted(message As CommandMessages, ParamArray args() As Object) Implements IMessageLog.LogCommandExecuted
+        Dim level = MessageFeedback.GetLevel(message)
+
         Select Case message
             Case CommandMessages.VolumeSet
-                AddVoiceMessage(String.Format("Volume {0:F2}.", args))
+                AddVoiceMessage(level, String.Format("Volume {0:F2}.", args))
 
             Case CommandMessages.PanningSet
-                AddVoiceMessage(String.Format("Panning {0:F2}.", args))
+                AddVoiceMessage(level, String.Format("Panning {0:F2}.", args))
 
             Case CommandMessages.CoordinateXSet
-                AddVoiceMessage(String.Format("X {0:F2}.", args))
+                AddVoiceMessage(level, String.Format("X {0:F2}.", args))
 
             Case CommandMessages.CoordinateYSet
-                AddVoiceMessage(String.Format("Y {0:F2}.", args))
+                AddVoiceMessage(level, String.Format("Y {0:F2}.", args))
 
             Case CommandMessages.CoordinateZSet
-                AddVoiceMessage(String.Format("Z {0:F2}.", args))
+                AddVoiceMessage(level, String.Format("Z {0:F2}.", args))
 
             Case CommandMessages.Started
-                AddVoiceMessage(String.Format("Playing {0}.", args))
+                AddVoiceMessage(level, String.Format("Playing {0}.", args))
 
             Case CommandMessages.StartPassive
-                AddVoiceMessage("Waiting for command or time.")
+                AddVoiceMessage(level, "Waiting for command or time.")
 
             Case CommandMessages.Stopped
-                AddVoiceMessage(String.Format("Stopped {0}.", args))
+                AddVoiceMessage(level, String.Format("Stopped {0}.", args))
 
             Case CommandMessages.Paused
-                AddVoiceMessage("Playlist paused.")
+                AddVoiceMessage(level, "Playlist paused.")
 
             Case CommandMessages.Selected
-                AddVoiceMessage(String.Format("Selected {0}, {1}.", args))
+                AddVoiceMessage(level, String.Format("Selected {0}, {1}.", args))
 
             Case CommandMessages.StartedFromMark
-                AddTextMessage(String.Format("{0}: playing from the mark at {1:mm\:ss}.", args))
-                AddVoiceMessage(String.Format("Playing {0} from the mark.", args))
+                AddTextMessage(level, String.Format("{0}: playing from the mark at {1:mm\:ss}.", args))
+                AddVoiceMessage(level, String.Format("Playing {0} from the mark.", args))
 
             Case CommandMessages.EndedBeforeMark
-                AddTextMessage(String.Format(
+                AddTextMessage(level, String.Format(
                     "{0}: by the mark at {1:mm\:ss} it has already ended; the show goes on from there.", args))
-                AddVoiceMessage(String.Format("{0} has already ended at the mark.", args))
+                AddVoiceMessage(level, String.Format("{0} has already ended at the mark.", args))
 
             Case CommandMessages.MarkSet
-                AddVoiceMessage(String.Format("Mark at {0:mm\:ss}.", args))
+                AddVoiceMessage(level, String.Format("Mark at {0:mm\:ss}.", args))
 
             Case CommandMessages.MarkNotSetNoPosition
-                AddTextMessage("No playback position: mark not set.")
-                AddVoiceMessage("No playback position: mark not set.")
+                AddTextMessage(level, "No playback position: mark not set.")
+                AddVoiceMessage(level, "No playback position: mark not set.")
 
             Case CommandMessages.MarkNotSetNotLoaded
-                AddTextMessage("File not loaded: mark not set.")
-                AddVoiceMessage("File not loaded: mark not set.")
+                AddTextMessage(level, "File not loaded: mark not set.")
+                AddVoiceMessage(level, "File not loaded: mark not set.")
 
             Case CommandMessages.MarkRemoved
-                AddVoiceMessage("Mark removed.")
+                AddVoiceMessage(level, "Mark removed.")
 
             Case CommandMessages.MarksRemoved
-                AddVoiceMessage(String.Format("{0} mark(s) removed.", args))
+                AddVoiceMessage(level, String.Format("{0} mark(s) removed.", args))
 
             Case CommandMessages.AddPlaceBefore
-                AddVoiceMessage("New actions go before the selected action.")
+                AddVoiceMessage(level, "New actions go before the selected action.")
 
             Case CommandMessages.AddPlaceAfter
-                AddVoiceMessage("New actions go after the selected action.")
+                AddVoiceMessage(level, "New actions go after the selected action.")
 
             Case CommandMessages.AddPlaceEnd
-                AddVoiceMessage("New actions go at the end of the playlist.")
+                AddVoiceMessage(level, "New actions go at the end of the playlist.")
 
             Case CommandMessages.RelativeVolumeSet
                 Dim line = FormatRelativeVolume(CDbl(args(0)), CDbl(args(1)))
-                AddTextMessage(line)
-                AddVoiceMessage(line)
+                AddTextMessage(level, line)
+                AddVoiceMessage(level, line)
 
             Case Else
-                AddTextMessage(String.Format("Unknown command message '{0}'.", message))
+                AddTextMessage(MessageLevels.Error, String.Format("Unknown command message '{0}'.", message))
         End Select
     End Sub
 
@@ -546,33 +559,30 @@ Public Class MessageLogControl
 #Region " Utility "
 
     ''' <summary>
-    ''' Post the text onto the UI and to the voice feedback.
+    ''' Show the text in the list and speak it, on the UI thread.
     ''' </summary>
-    Private Sub AddText(format As String, ParamArray args() As Object)
-        Dispatcher.BeginInvoke(Sub() AddMessage(LogDestinations.All, format, args))
+    Private Sub AddText(level As MessageLevels, format As String, ParamArray args() As Object)
+        Dispatcher.BeginInvoke(
+            Sub()
+                Dim message = String.Format(format, args)
+                AddTextMessage(level, message)
+                AddVoiceMessage(level, message)
+            End Sub)
     End Sub
 
 
     ''' <summary>
-    ''' Post the text onto the UI and/or to the voice feedback, depending on <paramref name="mode"/>.
+    ''' Show the line with the prefix of its level and report it (<see cref="MessageShown"/>).
     ''' </summary>
-    Private Sub AddMessage(mode As LogDestinations, format As String, ParamArray args() As Object)
-        Dim str = String.Format(format, args)
-        If mode.HasFlag(LogDestinations.MessageBox) Then
-            AddTextMessage(str)
-        End If
-
-        If mode.HasFlag(LogDestinations.Speech) Then
-            AddVoiceMessage(str)
-        End If
-    End Sub
-
-
-    Private Sub AddTextMessage(message As String)
+    Private Sub AddTextMessage(level As MessageLevels, message As String)
         If message = mLastLine Then Return
 
         mLastLine = message
-        Dispatcher.BeginInvoke(Sub() ShowTextMessage(message))
+        Dispatcher.BeginInvoke(
+            Sub()
+                ShowTextMessage(MessageFeedback.AddPrefix(level, message))
+                RaiseEvent MessageShown(Me, New MessageShownEventArgs(level, message))
+            End Sub)
     End Sub
 
 
@@ -592,10 +602,18 @@ Public Class MessageLogControl
     End Sub
 
 
-    Private Sub AddVoiceMessage(str As String)
+    ''' <summary>
+    ''' Speak the text with the prefix of its level when the voice feedback speaks that level.
+    ''' </summary>
+    ''' <param name="isRequested">A list the operator asked for: spoken whatever the switches.</param>
+    Private Sub AddVoiceMessage(level As MessageLevels, str As String, Optional isRequested As Boolean = False)
         Dispatcher.BeginInvoke(
             Sub()
-                Speaker?.Speak(str)
+                Dim spoken = MessageFeedback.GetSpokenText(level, str, VoiceConfig, isRequested)
+
+                If spoken IsNot Nothing Then
+                    Speaker?.Speak(spoken)
+                End If
             End Sub)
     End Sub
 

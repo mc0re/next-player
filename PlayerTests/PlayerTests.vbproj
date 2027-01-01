@@ -372,6 +372,7 @@
     <Compile Include="Utility\TestLevelReaderValues.vb" />
     <Compile Include="Utility\TestEnvironmentSource.vb" />
     <Compile Include="Utility\TestUnexpectedErrorReport.vb" />
+    <Compile Include="Utility\TestVoiceConfiguration.vb" />
     <Compile Include="AudioLib helpers\TestAudioEnvironmentStorage.vb" />
     <Compile Include="AudioLib helpers\TestConfig.vb" />
     <Compile Include="AudioLib helpers\TestMonoOutputInterface.vb" />
@@ -492,6 +493,7 @@
     <Compile Include="Audio tests\NAudioPlayerOutputTest.vb" />
     <Compile Include="Audio tests\AudioFileFormatTest.vb" />
     <Compile Include="Common tests\VoiceFeedbackSettingsTest.vb" />
+    <Compile Include="Common tests\MessageFeedbackTest.vb" />
     <Compile Include="Audio tests\ClippedOutputTest.vb" />
     <Compile Include="Audio tests\PlaylistCachesTest.vb" />
     <Compile Include="Audio tests\OutputDeviceHostTest.vb" />

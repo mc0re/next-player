@@ -221,7 +221,7 @@ Public Class MissingWaveOutDeviceTest
     ''' The messages in the message list that contain the text.
     ''' </summary>
     Private Function Messages(text As String) As List(Of String)
-        Return mLog.AudioErrors.ToArray().Where(Function(m) m.Contains(text)).ToList()
+        Return mLog.AudioErrors.ToArray().Concat(mLog.Warnings.ToArray()).Where(Function(m) m.Contains(text)).ToList()
     End Function
 
 #End Region
@@ -314,6 +314,10 @@ Public Class MissingWaveOutDeviceTest
         CollectionAssert.AreEqual(
             {$"Output 'Stage left': device '{MissingName}' is not connected; it stays silent."},
             Messages(MissingName))
+        CollectionAssert.AreEqual(
+            {$"Output 'Stage left': device '{MissingName}' is not connected; it stays silent."},
+            mLog.Warnings.ToArray())
+        Assert.AreEqual(0, mLog.AudioErrors.Count)
     End Sub
 
 

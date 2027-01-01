@@ -14,4 +14,22 @@ Public Interface IVoiceConfiguration
 
 	Property VoiceControlFeedbackVoice As String
 
+
+	''' <summary>
+	''' Whether the voice feedback speaks errors.
+	''' </summary>
+	Property VoiceFeedbackErrors As Boolean
+
+
+	''' <summary>
+	''' Whether the voice feedback speaks warnings.
+	''' </summary>
+	Property VoiceFeedbackWarnings As Boolean
+
+
+	''' <summary>
+	''' Whether the voice feedback speaks confirmations and other information; lists asked for by voice are always spoken.
+	''' </summary>
+	Property VoiceFeedbackConfirmations As Boolean
+
 End Interface

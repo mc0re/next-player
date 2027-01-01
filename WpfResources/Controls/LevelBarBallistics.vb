@@ -122,7 +122,7 @@ Public Class LevelBarBallistics
 
 
     ''' <summary>
-    ''' The held peak in whole decibels ("-12 dB"), empty below the scale.
+    ''' The held peak as text ("-12 dB", "-0.3 dB"), empty below the scale.
     ''' </summary>
     Public Property ReadOut As String
         Get
@@ -158,7 +158,7 @@ Public Class LevelBarBallistics
         LevelPosition = ToPosition(mLevelDecibels)
         HoldPosition = ToPosition(mHoldDecibels)
         IsFullScale = mHoldDecibels >= FullScaleDecibels
-        ReadOut = FormatReadOut(mHoldDecibels, IsFullScale)
+        ReadOut = FormatReadOut(mHoldDecibels)
     End Sub
 
 
@@ -181,11 +181,16 @@ Public Class LevelBarBallistics
 
 
     ''' <summary>
-    ''' The text for a held peak: "0 dB" at full scale, empty below the scale.
+    ''' The text for a held peak: one decimal above -1 dB ("-0.3 dB", "0.0 dB"), whole decibels below ("-12 dB"),
+    ''' empty below the scale.
     ''' </summary>
-    Public Shared Function FormatReadOut(decibels As Double, isFullScale As Boolean) As String
-        If isFullScale Then Return "0 dB"
+    Public Shared Function FormatReadOut(decibels As Double) As String
         If decibels <= MinimumDecibels Then Return String.Empty
+
+        Dim tenths = Math.Round(decibels, 1)
+
+        If tenths >= 0 Then Return "0.0 dB"
+        If tenths > -1 Then Return String.Format(CultureInfo.InvariantCulture, "{0:0.0} dB", tenths)
 
         Return String.Format(CultureInfo.InvariantCulture, "{0} dB", CInt(Math.Round(decibels)))
     End Function

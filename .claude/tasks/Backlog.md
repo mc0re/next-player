@@ -585,11 +585,6 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   stay fast), and S2 makes about 14 of them. All S2 times since 2026-12-23 follow the lock state (7 to 13 s while
   unlocked, 33 to 45 s while locked); not a regression of the player. The timeouts of S1 and S7 above may have the
   same cause. Timed step by step, run 2026-12-26 (live-run S10b, S10d), Vibeke.
-- The output level read-out shows "0 dB" for a held peak between about -0.5 dB and the full-scale threshold (0.98,
-  -0.18 dB) without the full-scale look: `FormatReadOut` rounds to whole dB (`CInt(Math.Round(...))`), so "0 dB"
-  appears in two looks. Needs a wording decision ("-0.2 dB", or "-1 dB" below full scale).
-  `WpfResources/Controls/LevelBarBallistics.vb:186`; pinned by `LevelBarBallistics_JustBelowThreshold_NotFullScale`.
-  Reading, Lars and Wendy.
 - `ToggleTextContentTemplate` is no longer used by any style or window since the text switches took
   `FlatToggleTextContentTemplate`; remove it. `NextPlayer/Skins/Buttons.xaml:29`. Reading (search of the sources),
   Wendy.

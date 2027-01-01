@@ -522,6 +522,11 @@ built.
 
 ## Manual
 
+- Consider splitting the manual into several files (user, 2027-01-01). `NextPlayer/Resources/LocalHelp.rtf` is one
+  file of about 8.5 MB with 126 embedded pictures; to work out: how the About window would load and link the parts,
+  what the split follows (the numbered sections, text apart from pictures), and what it does to the start-up time
+  and the size of the build.
+
 What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be checked in the update of 2026-12-25
 (Donald; UI Automation run with `-Copy`, no PowerPoint, no playback):
 

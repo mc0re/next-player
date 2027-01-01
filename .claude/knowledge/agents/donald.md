@@ -159,6 +159,12 @@
   as "•" in the plain text, nested.
 - A picture at a placeholder word: write the word (`STOPKINDFROMSTART`) into the text with the Edit tool, then let the
   embed script replace it (`where = 'replace'` in `manual-stop\round1\scripts\embed_stop.py`).
+- 6.3.3.3 Audio link (about line 50053) holds the link editor: the "Input channel mapping" paragraph, then the row
+  rule (ticked channels evenly along the balance control in file order, its dots; 5.1 WAV order; tick per physical
+  channel) and the 3D row of points ("Stereo width" from first to last). The UI calls the row's slider "balance
+  control" (`BalanceControl`, tool tip "Balance between the ticked channels (two or more); not used for 3D sounds").
+- `git show HEAD:...LocalHelp.rtf` gives LF line ends (the blob); for the rtf-check "before" copy the unchanged working
+  file instead. Never pipe it through PowerShell `Set-Content -NoNewline` (drops every line end).
 - Text appended into a group that holds only punctuation (`{\rtlch ... \insrsidN .}`) has no `\loch\f31506` and
   renders in the serif default font: close that group and open one with `\hich\af31506\dbch\af31505\loch\f31506`.
   Only a page render shows this; the plain-text diff does not.

@@ -1,5 +1,6 @@
-Status: 2027-01-02 OPEN, every decision answered; findings 2, 3, 4, 6, 7, 9 to 13 fixed and tested, 1 (clip warning)
-and 8 (live test tone) done with `output-mixer.md`. Open: only the manual paragraph of finding 5 (the row rule).
+Status: DONE 2027-01-02. Every finding is fixed or documented: 2, 3, 4, 6, 7, 9 to 13 fixed and tested, 1 (clip
+warning) and 8 (live test tone) done with `output-mixer.md`, 5 (the row rule) stays as it is and is stated in the
+manual (6.3.3.3 Audio link).
 
 # Multi-channel mapping and panning: review findings
 
@@ -53,8 +54,10 @@ output or an unticked link at an end of the X range: the other outputs spread ov
    `PanningModels.Fixed` description says so.
 4. Fixed: constant power for any number of ticks; the ends still do not isolate a channel for three or more ticks.
 5. Files with three or more channels are a row from left to right in file order: in WAV 5.1 order the right channel
-   is louder on the left speaker; also the 3D spread (`PositionCoefficientGenerator.vb:63`). No surround files are
-   played at the moment; the row rule goes into the manual rework.
+   is louder on the left speaker; also the 3D spread (`PositionCoefficientGenerator.vb:63`). Documented (the user's
+   decision: the behaviour stays): manual 6.3.3.3 Audio link, two paragraphs after the "Input channel mapping" one -
+   the row along the balance control, no equal levels with three or more ticks, the 5.1 WAV order, the remedy of
+   ticking per physical channel in 2D, the row of points in 3D that the ticks do not move.
 6. Fixed: the 3D share counts the channels ticked on the link (`PositionCoefficientGeneratorFactory`).
 7. Fixed: a panning effect that leaves a file's chain while playing (mode switched, target removed) no longer holds
    the file's position: the file composes its chain again (`PlayerActionFile.SetEffectivePosition`, `Effects` setter;

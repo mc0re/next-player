@@ -282,6 +282,7 @@
     <Compile Include="Configuration\AddPlaces.vb" />
     <Compile Include="Configuration\AddPlacement.vb" />
     <Compile Include="Configuration\PlayFromMarkRules.vb" />
+    <Compile Include="Configuration\MappingRowsRules.vb" />
     <Compile Include="Configuration\PositionMoves.vb" />
     <Compile Include="Configuration\VoiceFeedbackMigration.vb" />
     <Compile Include="Configuration\IRecentPlaylistStore.vb" />

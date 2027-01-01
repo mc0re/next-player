@@ -318,6 +318,10 @@ built.
 
 ## UI
 
+- The question dialog `ContentModifiedWindow` (playlist save, skin save, removing mapping rows) has unstyled system
+  buttons (white, blue default frame) in every skin and offers minimize / maximize in its frame
+  (`NextPlayer/Windows/ContentModifiedWindow.xaml:21-31`, no `Style` on the buttons, no `ResizeMode`). Live shot
+  `C:\Temp\next-player\mapping-confirm\round1\question-default.png`, Wendy.
 - The file editor's remaining time (`PlayerAction.PlayRemaining`, `PlayerActions/Data models/PlayerAction.vb:654`,
   shown right of the mark field in `NextPlayer/Skins/PlayerActionControl.xaml`) counts to the end of the file, not to
   the stop: with a stop set it shows more than will play. Reading during the stop kinds, Claus.

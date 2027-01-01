@@ -1,9 +1,20 @@
 ﻿Imports System.ComponentModel
+Imports AudioChannelLibrary
 Imports Common
 
 
 Public Class ChannelLinkEditorWindow
 	Inherits Window
+
+#Region " Constants "
+
+	''' <summary>
+	''' Name of the field for the maximum number of inputs in the link template.
+	''' </summary>
+	Private Const MaxInputsFieldName = "MaxInputsField"
+
+#End Region
+
 
 #Region " DeleteLinkCommand dependency property "
 
@@ -100,6 +111,19 @@ Public Class ChannelLinkEditorWindow
 #End Region
 
 
+#Region " Init and clean-up "
+
+	Public Sub New()
+		InitializeComponent()
+
+		' The field is in the link template, which has no code of its own
+		[AddHandler](Xceed.Wpf.Toolkit.IntegerUpDown.ValueChangedEvent,
+					 New RoutedPropertyChangedEventHandler(Of Object)(AddressOf InputsFieldChangedHandler))
+	End Sub
+
+#End Region
+
+
 #Region " Command handlers "
 
 	Private Sub CloseDialogClick(sender As Object, e As RoutedEventArgs)
@@ -111,6 +135,65 @@ Public Class ChannelLinkEditorWindow
 		DeleteLinkCommand.Execute(Link)
 		Close()
 	End Sub
+
+#End Region
+
+
+#Region " Event listeners "
+
+	''' <summary>
+	''' The user changed "Maximum number of inputs" (the binding does not write it back itself): a lower number that
+	''' removes changed mapping rows is set only after the question.
+	''' </summary>
+	Private Sub InputsFieldChangedHandler(sender As Object, args As RoutedPropertyChangedEventArgs(Of Object))
+		Dim field = TryCast(args.OriginalSource, Xceed.Wpf.Toolkit.IntegerUpDown)
+		Dim lnk = TryCast(Link, AudioChannelLink)
+		If field Is Nothing OrElse field.Name <> MaxInputsFieldName OrElse lnk Is Nothing Then Return
+		If Not field.Value.HasValue OrElse field.Value.Value = lnk.MaxInputs Then Return
+
+		' The question is a modal window: not inside the field's own change
+		Dispatcher.BeginInvoke(New Action(Sub() ApplyMaxInputs(field, lnk)))
+	End Sub
+
+#End Region
+
+
+#Region " Utility "
+
+	''' <summary>
+	''' Set the field's number on the link; the field shows the link's number again when the rows are kept.
+	''' </summary>
+	Private Sub ApplyMaxInputs(field As Xceed.Wpf.Toolkit.IntegerUpDown, lnk As AudioChannelLink)
+		Dim value = field.Value
+
+		If value.HasValue AndAlso value.Value <> lnk.MaxInputs Then
+			MappingRowsRules.SetMaxInputs(lnk, value.Value, AddressOf AskToRemoveRows)
+		End If
+
+		BindingOperations.GetBindingExpression(field, Xceed.Wpf.Toolkit.IntegerUpDown.ValueProperty)?.UpdateTarget()
+	End Sub
+
+
+	''' <summary>
+	''' Ask whether to remove the mapping rows; Enter keeps them.
+	''' </summary>
+	''' <remarks>
+	''' The window may be closed already when the field lost the focus to "Close": the settings window owns the question
+	''' then.
+	''' </remarks>
+	Private Function AskToRemoveRows(question As String) As Boolean
+		Dim dlg As New ContentModifiedWindow(If(IsVisible, Me, Owner)) With {
+			.Message = question,
+			.SaveCaption = "Remove",
+			.SaveToolTip = "Remove the mapping rows and lower the number",
+			.IsDiscardShown = False,
+			.IsSaveDefault = False,
+			.CancelToolTip = "Keep the mapping rows and the number"
+		}
+		dlg.ShowDialog()
+
+		Return dlg.DialogResult.GetValueOrDefault()
+	End Function
 
 #End Region
 

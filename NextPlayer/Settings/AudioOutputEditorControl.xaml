@@ -434,9 +434,11 @@
 								   VerticalAlignment="Center" Margin="0,0,12,0"
 								   Text="Maximum number of inputs"/>
 						
-						<xctk:IntegerUpDown Style="{DynamicResource IntegerUpDownStyle}"
+						<!-- The link editor window writes the number back: it asks before changed mapping rows are removed -->
+						<xctk:IntegerUpDown x:Name="MaxInputsField"
+										Style="{DynamicResource IntegerUpDownStyle}"
 										ParsingNumberStyle="Integer"
-										Value="{Binding MaxInputs}"
+										Value="{Binding MaxInputs, UpdateSourceTrigger=Explicit}"
 										Minimum="2" Maximum="8"/>
 					</StackPanel>
 					

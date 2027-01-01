@@ -385,7 +385,21 @@
 - The smoke's S1 "no error in the message list" matches the word "error" anywhere, also in the copy's path: never give
   `run-smoke.ps1 -Out` a folder whose name contains "error".
 - The only `MessageBox` with a Yes/No choice is the delete confirmation; other removals (environment, channel, link,
-  marks) ask nothing. A WPF `MessageBox` default button: the five-argument overload (`defaultResult`).
+  marks) ask nothing, except changed mapping rows (below). A WPF `MessageBox` default button: the five-argument
+  overload (`defaultResult`).
+- The skinned question is `ContentModifiedWindow` (frame skinned, buttons not: Backlog): three buttons, or two with
+  `IsDiscardShown = False`; `IsSaveDefault = False` makes Cancel the Enter button. Used for the playlist and skin saves
+  and for "Remove the mapping rows for N channels?" (`ChannelLinkEditorWindow.AskToRemoveRows`).
+- Asking before a bound model change: bind with `UpdateSourceTrigger=Explicit`, catch the control's change in the
+  window (a routed event bubbling out of a `DataTemplate` of a dictionary without code: `[AddHandler](IntegerUpDown.
+  ValueChangedEvent, ...)` in the window constructor, the field picked by `x:Name`), defer the question with
+  `Dispatcher.BeginInvoke`, apply through a rule class with an `ask` delegate (`MappingRowsRules`, tested with
+  `TestQuestion`), then `UpdateTarget()` (puts the number back on "Cancel"). Source-side changes raise the event too:
+  ignore a value equal to the model's.
+- Xceed up-downs have no automation peer: `AutomationProperties.Name` on them is lost and their parts (`PART_TextBox`,
+  `PART_IncreaseButton`, `PART_DecreaseButton`) sit flat in the window's tree, in layout order. `Invoke` on a spinner
+  part spins the value (no focus, no key). Live run of the link editor (link cell invoked, spins, tick box toggled, the
+  question shot and answered, two skins): `C:\Temp\next-player\mapping-confirm\round1\scripts\mapping-confirm-live.ps1`.
 - No way found to raise an exception on the player's UI thread from outside without a hook (UI Automation calls that
   throw are returned to the client; `Invoke` of a button is asynchronous, so a throwing click handler would do it).
 - Secondary windows have an `Owner` (the window they are opened from: main window for settings, print, export,

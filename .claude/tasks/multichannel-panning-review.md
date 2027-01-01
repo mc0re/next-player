@@ -1,5 +1,5 @@
-Status: 2026-12-30 OPEN, every decision answered; findings 2, 3, 4, 6, 7, 10 to 13 fixed and tested, 1 (clip warning)
-and 8 (live test tone) done with `output-mixer.md`. Open: finding 5 (the row rule, for the manual rework) and finding 9.
+Status: 2027-01-02 OPEN, every decision answered; findings 2, 3, 4, 6, 7, 9 to 13 fixed and tested, 1 (clip warning)
+and 8 (live test tone) done with `output-mixer.md`. Open: only the manual paragraph of finding 5 (the row rule).
 
 # Multi-channel mapping and panning: review findings
 
@@ -60,8 +60,13 @@ output or an unticked link at an end of the X range: the other outputs spread ov
    the file's position: the file composes its chain again (`PlayerActionFile.SetEffectivePosition`, `Effects` setter;
    `PlayerActionPanningAutomation.PositionMode`). The same flaw of the volume chain is in the Backlog.
 8. Fixed with the output mixer: the test tone uses a live coefficient generator (`TestSoundCoefficientGenerator`).
-9. Lowering "Maximum number of inputs" deletes the mappings above it at once (`AudioChannelLink.vb:117-122`, read).
-   Open.
+9. Fixed (user's decision: ask before deleting): lowering "Maximum number of inputs" in the link editor asks "Remove
+   the mapping row(s) for N channels?" (`ContentModifiedWindow` with "Remove" / "Cancel", Cancel the default) when a
+   row to be removed differs from the one the link would create again (all ticked, the mono row's balance); untouched
+   rows go without a question. "Cancel" puts the number back. The field's binding is `Explicit`; the link editor
+   window applies it through `MappingRowsRules.SetMaxInputs` (`NextPlayer/Configuration`), so loads and other code
+   still set `AudioChannelLink.MaxInputs` directly and never ask. Tests `MappingRowsRulesTest`; checked live in two
+   skins (`C:\Temp\next-player\mapping-confirm\round1\`).
 10. Fixed: `GetMappingOrDefault` reads a snapshot of the mappings taken after every change on the UI thread.
 11. Fixed: a NaN balance plays at the centre (`PlayerActionFile.SetPlaybackInfo`), `TrimSample` turns NaN into 0.
 12. Fixed: a disabled output or a link without ticks no longer stretches the 2D X range.

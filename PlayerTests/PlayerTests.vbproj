@@ -451,12 +451,14 @@
     <Compile Include="Utility\TestAssert.vb" />
     <Compile Include="Utility\TestConfiguration.vb" />
     <Compile Include="Utility\TestSpeechSynthesizer.vb" />
+    <Compile Include="Utility\TestQuestion.vb" />
     <Compile Include="Audio tests\AudioPlaybackLibraryTriggerTest.vb" />
     <Compile Include="Audio tests\PlaybackSnapshotThreadTest.vb" />
     <Compile Include="Audio tests\PlaylistEditTriggerTest.vb" />
     <Compile Include="Audio tests\PlayFromMarkModelTest.vb" />
     <Compile Include="Audio tests\PlayFromMarkPlaybackTest.vb" />
     <Compile Include="Audio tests\PlayFromMarkRulesTest.vb" />
+    <Compile Include="Audio tests\MappingRowsRulesTest.vb" />
     <Compile Include="Audio tests\StopKindTest.vb" />
     <Compile Include="Common tests\OutsideTextKeyGestureTest.vb" />
     <Compile Include="Utility\TestPresentationSource.vb" />

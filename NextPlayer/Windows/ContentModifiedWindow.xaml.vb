@@ -150,6 +150,46 @@ Public Class ContentModifiedWindow
 #End Region
 
 
+#Region " IsDiscardShown dependency property "
+
+	Public Shared ReadOnly IsDiscardShownProperty As DependencyProperty = DependencyProperty.Register(
+	 NameOf(IsDiscardShown), GetType(Boolean), GetType(ContentModifiedWindow),
+	 New FrameworkPropertyMetadata(True))
+
+
+	<Category("Common Properties"), Description("Whether the discard button is shown; without it the dialog asks yes or no")>
+    Public Property IsDiscardShown As Boolean
+        Get
+            Return CBool(GetValue(IsDiscardShownProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(IsDiscardShownProperty, value)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " IsSaveDefault dependency property "
+
+	Public Shared ReadOnly IsSaveDefaultProperty As DependencyProperty = DependencyProperty.Register(
+	 NameOf(IsSaveDefault), GetType(Boolean), GetType(ContentModifiedWindow),
+	 New FrameworkPropertyMetadata(True))
+
+
+	<Category("Common Properties"), Description("Whether Enter presses the save button; otherwise it presses Cancel")>
+    Public Property IsSaveDefault As Boolean
+        Get
+            Return CBool(GetValue(IsSaveDefaultProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(IsSaveDefaultProperty, value)
+        End Set
+    End Property
+
+#End Region
+
+
 #Region " Init and clean-up "
 
     Public Sub New(owner As Window)

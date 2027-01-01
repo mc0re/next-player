@@ -136,6 +136,12 @@ Friend Class TestMessageLog
 
 
     ''' <summary>
+    ''' The information lines shown to the operator.
+    ''' </summary>
+    Public ReadOnly Property Informations As New List(Of String)()
+
+
+    ''' <summary>
     ''' The command confirmations: the message and its arguments, "StartedFromMark B 00:00:05".
     ''' </summary>
     Public ReadOnly Property Commands As New List(Of String)()
@@ -168,6 +174,12 @@ Friend Class TestMessageLog
     Public Sub LogWarning(format As String, ParamArray args() As Object) Implements IMessageLog.LogWarning
         SyncLock mLock
             Warnings.Add(String.Format(format, args))
+        End SyncLock
+    End Sub
+
+    Public Sub LogInformation(format As String, ParamArray args() As Object) Implements IMessageLog.LogInformation
+        SyncLock mLock
+            Informations.Add(String.Format(format, args))
         End SyncLock
     End Sub
 

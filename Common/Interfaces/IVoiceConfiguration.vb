@@ -9,6 +9,9 @@ Public Interface IVoiceConfiguration
 	Property IsVoiceControlEnabled As Boolean
 
 
+	''' <summary>
+	''' The logical channel the voice feedback plays on; 0 = none chosen: nothing is spoken.
+	''' </summary>
 	Property VoiceControlFeedbackChannel As Integer
 
 

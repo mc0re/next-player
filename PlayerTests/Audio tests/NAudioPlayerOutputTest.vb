@@ -403,6 +403,23 @@ Public Class NAudioPlayerOutputTest
 
 
     <TestMethod>
+    Public Sub NAudioPlayer_VoiceChannelZero_NothingPlayed()
+        Dim output As New TestFailingOutputInterface()
+        CreateStorage(output)
+        Dim pl As New NAudioPlayer()
+        Dim events As New PlayerEvents(pl)
+
+        pl.PlayAndForget(CreateVoiceStream(), 0)
+        pl.PlayAndForget(CreateVoiceStream(), 1)
+
+        Assert.IsTrue(events.WaitOpen(), events.Reason)
+        Assert.AreEqual(1, output.Players.Count)
+
+        pl.Dispose()
+    End Sub
+
+
+    <TestMethod>
     Public Sub NAudioPlayer_OpenPlayDispose_NoHandlersLeft()
         Dim storage As New TestAudioEnvironmentStorage("1;1")
         InterfaceMapper.SetInstance(Of IAudioEnvironmentStorage)(storage)

@@ -73,6 +73,12 @@
 
 
     ''' <summary>
+    ''' Show a line of information in the message list (<see cref="MessageLevels.Information"/>); it is not spoken.
+    ''' </summary>
+    Sub LogInformation(format As String, ParamArray args() As Object)
+
+
+    ''' <summary>
     ''' Report that a command is executed successfully. Pass on parameters if needed.
     ''' </summary>
     Sub LogCommandExecuted(message As CommandMessages, ParamArray args() As Object)

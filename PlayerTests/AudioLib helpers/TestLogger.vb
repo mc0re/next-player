@@ -28,6 +28,10 @@ Public Class TestLogger
 
     End Sub
 
+    Public Sub LogInformation(format As String, ParamArray args() As Object) Implements IMessageLog.LogInformation
+
+    End Sub
+
     Public Sub LogPowerPointError(format As String, ParamArray args() As Object) Implements IMessageLog.LogPowerPointError
 
     End Sub

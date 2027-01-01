@@ -329,6 +329,11 @@ Public Class MessageLogControl
     End Sub
 
 
+    Public Sub LogInformation(format As String, ParamArray args() As Object) Implements IMessageLog.LogInformation
+        Dispatcher.BeginInvoke(Sub() AddTextMessage(MessageLevels.Information, String.Format(format, args)))
+    End Sub
+
+
     Public Sub LogLicenseWarning(format As String, ParamArray args() As Object) Implements IMessageLog.LogLicenseWarning
         AddText(MessageLevels.Warning, format, args)
     End Sub

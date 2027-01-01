@@ -693,9 +693,14 @@ Public NotInheritable Class NAudioPlayer
     ''' <summary>
     ''' Play the given voice feedback; the stream is read here and disposed.
     ''' </summary>
-    ''' <remarks>A phrase still playing is stopped.</remarks>
+    ''' <remarks>A phrase still playing is stopped. Channel 0 (no feedback channel chosen) plays nothing.</remarks>
     Private Sub PlayUnsafe(strm As Stream, channelNo As Integer)
         CloseUnsafe(False)
+
+        If channelNo <= 0 Then
+            strm.Dispose()
+            Return
+        End If
 
         Try
             ' Each output reads a stream of its own
@@ -709,7 +714,7 @@ Public NotInheritable Class NAudioPlayer
             End Using
 
             mAudioConfig = InterfaceMapper.GetImplementation(Of IAudioEnvironmentStorage)()
-            mLogicalChannelNr = If(channelNo = 0, 1, channelNo)
+            mLogicalChannelNr = channelNo
             mNofSourceChannels = 1
             mFileName = SynthesizedName
             mIsMessageListUsed = False

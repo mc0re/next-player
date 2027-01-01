@@ -372,6 +372,7 @@
     <Compile Include="Utility\TestLevelReaderValues.vb" />
     <Compile Include="Utility\TestEnvironmentSource.vb" />
     <Compile Include="Utility\TestUnexpectedErrorReport.vb" />
+    <Compile Include="Utility\TestVoiceConfiguration.vb" />
     <Compile Include="AudioLib helpers\TestAudioEnvironmentStorage.vb" />
     <Compile Include="AudioLib helpers\TestConfig.vb" />
     <Compile Include="AudioLib helpers\TestMonoOutputInterface.vb" />
@@ -386,6 +387,7 @@
     <Compile Include="AudioLib helpers\TestStereoOutputInterface.vb" />
     <Compile Include="AudioLib helpers\TestTripleOutputInterface.vb" />
     <Compile Include="AudioLib helpers\TestUtilities.vb" />
+    <Compile Include="AudioLib helpers\TestCountingWaveProvider.vb" />
     <Compile Include="AudioLib helpers\TestWavePlayer.vb" />
     <Compile Include="Geometry tests\Point3DHelperTests.vb" />
     <Compile Include="Layout tests\LayoutTester.vb" />
@@ -420,6 +422,7 @@
     <Compile Include="Common tests\SkinConfigurationTest.vb" />
     <Compile Include="Common tests\SkinEditorControlTest.vb" />
     <Compile Include="Common tests\AddPlacementTest.vb" />
+    <Compile Include="Common tests\PositionMovesTest.vb" />
     <Compile Include="Common tests\VoiceCommandListTest.vb" />
     <Compile Include="Common tests\RecentPlaylistsTest.vb" />
     <Compile Include="Common tests\RecentPlaylistFileStoreTest.vb" />
@@ -454,6 +457,7 @@
     <Compile Include="Audio tests\PlayFromMarkModelTest.vb" />
     <Compile Include="Audio tests\PlayFromMarkPlaybackTest.vb" />
     <Compile Include="Audio tests\PlayFromMarkRulesTest.vb" />
+    <Compile Include="Audio tests\StopKindTest.vb" />
     <Compile Include="Common tests\OutsideTextKeyGestureTest.vb" />
     <Compile Include="Utility\TestPresentationSource.vb" />
     <Compile Include="Audio tests\SeekCatchUpPlaybackTest.vb" />
@@ -491,10 +495,12 @@
     <Compile Include="Audio tests\NAudioPlayerOutputTest.vb" />
     <Compile Include="Audio tests\AudioFileFormatTest.vb" />
     <Compile Include="Common tests\VoiceFeedbackSettingsTest.vb" />
+    <Compile Include="Common tests\MessageFeedbackTest.vb" />
     <Compile Include="Audio tests\ClippedOutputTest.vb" />
     <Compile Include="Audio tests\PlaylistCachesTest.vb" />
     <Compile Include="Audio tests\OutputDeviceHostTest.vb" />
     <Compile Include="Audio tests\OutputWarmUpTest.vb" />
+    <Compile Include="Audio tests\MissingWaveOutDeviceTest.vb" />
     <Compile Include="Audio tests\OutputDeviceHostsTest.vb" />
     <Compile Include="Audio tests\OutputHostFormatTest.vb" />
     <Compile Include="Common tests\AudioSettingsTest.vb" />
@@ -506,6 +512,7 @@
     <Compile Include="AudioLib helpers\TestCoefficientGenerator.vb" />
     <Compile Include="Geometry tests\Room3DStereoWidthTest.vb" />
     <Compile Include="Geometry tests\Room3DTest.vb" />
+    <Compile Include="Audio tests\VoiceFeedbackRouteTest.vb" />
     <Compile Include="Audio tests\WaveOutDeviceListTest.vb" />
     <Compile Include="AudioLib helpers\TestFailingOutputInterface.vb" />
     <Compile Include="AudioLib helpers\TestFailingWavePlayer.vb" />

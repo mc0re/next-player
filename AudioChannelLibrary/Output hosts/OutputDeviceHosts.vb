@@ -503,7 +503,8 @@ Public NotInheritable Class OutputDeviceHosts
 #Region " Host API "
 
     ''' <summary>
-    ''' A host has opened its device, or opened it again: its outputs are in use, at the device's rate.
+    ''' A host has opened its device, or opened it again: its outputs are in use, at the device's rate (a silent host
+    ''' leaves the rate unknown).
     ''' </summary>
     ''' <remarks>Host's thread.</remarks>
     Friend Sub HostOpened(host As OutputDeviceHost)
@@ -511,7 +512,7 @@ Public NotInheritable Class OutputDeviceHosts
             mShowOpens.Remove(host)
         End SyncLock
 
-        SetDeviceInUse(host.DeviceKey, True, If(host.WaveFormat?.SampleRate, 0))
+        SetDeviceInUse(host.DeviceKey, True, If(host.IsSilent, 0, If(host.WaveFormat?.SampleRate, 0)))
     End Sub
 
 
@@ -555,27 +556,21 @@ Public NotInheritable Class OutputDeviceHosts
     ''' </summary>
     ''' <remarks>Host's thread.</remarks>
     Friend Sub HostClosed(host As OutputDeviceHost)
-        Dim isStillInUse As Boolean
-
         SyncLock mLock
             Dim closing As OutputDeviceHost = Nothing
 
             If mClosing.TryGetValue(host.DeviceKey, closing) AndAlso closing Is host Then
                 mClosing.Remove(host.DeviceKey)
             End If
-
-            Dim successor As OutputDeviceHost = Nothing
-            isStillInUse = mHosts.TryGetValue(host.DeviceKey, successor) AndAlso successor.IsOpen
         End SyncLock
 
-        If Not isStillInUse Then
-            SetDeviceInUse(host.DeviceKey, False)
-        End If
+        ReleaseUnheldOutputs()
     End Sub
 
 
     ''' <summary>
-    ''' An input was added to a host's mix: count it when it is resampled, and show that once per device and show.
+    ''' An input was added to a host's mix: count it when it is resampled, and show that once per device and show (not
+    ''' for a silent host).
     ''' </summary>
     ''' <remarks>The thread that attaches.</remarks>
     Friend Sub InputAttached(host As OutputDeviceHost, input As DeviceInput)
@@ -585,7 +580,7 @@ Public NotInheritable Class OutputDeviceHosts
         Dim isNew As Boolean
 
         SyncLock mLock
-            isNew = input.IsReporting AndAlso mReportedResampling.Add(host.DeviceKey)
+            isNew = input.IsReporting AndAlso Not host.IsSilent AndAlso mReportedResampling.Add(host.DeviceKey)
         End SyncLock
 
         If Interlocked.Increment(mResamplingCount) = 1 Then
@@ -594,7 +589,7 @@ Public NotInheritable Class OutputDeviceHosts
 
         If Not isNew Then Return
 
-        InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
+        InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogWarning(
             "Sounds at {0} Hz are resampled to {1} Hz for the output device of '{2}'.", rate, input.DeviceRate, host.Description)
     End Sub
 
@@ -654,12 +649,13 @@ Public NotInheritable Class OutputDeviceHosts
 
     ''' <summary>
     ''' Start opening the devices of the enabled outputs that have no host; outside a show start, not the ones that
-    ''' failed lately.
+    ''' failed lately. A missing device is left to its sounds: they play it silently.
     ''' </summary>
     ''' <param name="isSharedOnly">Only the devices Windows shares with other programs (not ASIO)</param>
     ''' <remarks>Under <see cref="mLock"/>; does not wait.</remarks>
     Private Sub OpenDevices(channels As IEnumerable(Of AudioPhysicalChannel), isSharedOnly As Boolean, isShowStart As Boolean)
         For Each ph In channels.Where(Function(c) c.IsEnabled AndAlso c.AudioInterface IsNot Nothing)
+            If ph.AudioInterface.IsDeviceMissing Then Continue For
             If isSharedOnly AndAlso Not ph.AudioInterface.IsShared Then Continue For
             If Not isShowStart AndAlso mFailedDevices.Contains(ph.AudioInterface.GetDeviceKey()) Then Continue For
 
@@ -691,12 +687,13 @@ Public NotInheritable Class OutputDeviceHosts
 
 
     ''' <summary>
-    ''' Close the host when no sound holds it, the show does not run and it is not a shared device kept open.
+    ''' Close the host when no sound holds it, the show does not run and it is not a shared device kept open (a silent
+    ''' host is not kept).
     ''' </summary>
     ''' <remarks>Under <see cref="mLock"/>.</remarks>
     Private Sub CloseIfIdle(host As OutputDeviceHost)
         If host.Claims > 0 OrElse mIsShowRunning OrElse mIsShowStarting Then Return
-        If mKeepsSharedDevicesOpen AndAlso host.IsShared AndAlso mSharedDevices.Contains(host.DeviceKey) Then Return
+        If mKeepsSharedDevicesOpen AndAlso host.IsShared AndAlso Not host.IsSilent AndAlso mSharedDevices.Contains(host.DeviceKey) Then Return
 
         CloseHost(host)
     End Sub
@@ -795,12 +792,12 @@ Public NotInheritable Class OutputDeviceHosts
 
         For Each item In found
             If item.ItemText.Length = 0 Then
-                log?.LogAudioError(
-                    "Output '{0}' is clipping: the sounds on it add up to more than full scale. Lower their volume.",
+                log?.LogWarning(
+                    "Physical channel '{0}' is clipping: the sounds on it add up to more than full scale. Lower their volume.",
                     item.Output.Description)
             Else
-                log?.LogAudioError(
-                    "Output '{0}' is clipping while {1} {2}: the sounds on it add up to more than full scale. Lower their volume.",
+                log?.LogWarning(
+                    "Physical channel '{0}' is clipping while {1} {2}: the sounds on it add up to more than full scale. Lower their volume.",
                     item.Output.Description, item.ItemText, If(item.ItemNames.Count = 1, "plays", "play"))
             End If
         Next
@@ -824,6 +821,30 @@ Public NotInheritable Class OutputDeviceHosts
                 End If
 
                 output.SetDeviceInUse(value)
+            End If
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' Tell the outputs of the environment that no open host holds their device that it is not in use; also an output
+    ''' whose device key changed while its host was open (a device number followed, a device gone or back).
+    ''' </summary>
+    ''' <remarks>Any thread, outside the lock: the outputs raise property changes.</remarks>
+    Private Sub ReleaseUnheldOutputs()
+        For Each ph In GetPhysicalChannels()
+            Dim output = ph.AudioInterface
+            If output Is Nothing OrElse Not output.IsDeviceInUse Then Continue For
+
+            Dim isHeld As Boolean
+
+            SyncLock mLock
+                Dim host As OutputDeviceHost = Nothing
+                isHeld = mHosts.TryGetValue(output.GetDeviceKey(), host) AndAlso host.IsOpen
+            End SyncLock
+
+            If Not isHeld Then
+                output.SetDeviceInUse(False)
             End If
         Next
     End Sub

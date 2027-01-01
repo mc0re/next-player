@@ -1630,6 +1630,14 @@ Class PlayerWindow
         WaveformStorage.ForceUpdate(dlg.FileName, Dispatcher)
     End Sub
 
+
+    ''' <summary>
+    ''' Count the stop of the file action in the next kind (from start, length, from end); the stop stays where it is.
+    ''' </summary>
+    Private Sub NextStopKindCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        GetSelectedItem(Of PlayerActionFile)(args.Parameter)?.SelectNextStopKind()
+    End Sub
+
 #End Region
 
 
@@ -1907,12 +1915,7 @@ Class PlayerWindow
     ''' Move position to the left.
     ''' </summary>
     Private Sub CoordinateXDownCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        Dim item = GetSelectedItem(Of PlayerActionFile)(Playlist.SelectedItem)
-        If item Is Nothing Then Return
-
-        item.SoundPositionMode = SoundPositionModes.Coordinates
-        item.X -= AppConfiguration.Instance.CoordinateStep
-        MessageLog.LogCommandExecuted(CommandMessages.CoordinateXSet, item.X)
+        MovePosition("CoordinateXDownCommand", CommandMessages.CoordinateXSet)
     End Sub
 
 
@@ -1920,64 +1923,51 @@ Class PlayerWindow
     ''' Move position to the right.
     ''' </summary>
     Private Sub CoordinateXUpCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        Dim item = GetSelectedItem(Of PlayerActionFile)(Playlist.SelectedItem)
-        If item Is Nothing Then Return
-
-        item.SoundPositionMode = SoundPositionModes.Coordinates
-        item.X += AppConfiguration.Instance.CoordinateStep
-        MessageLog.LogCommandExecuted(CommandMessages.CoordinateXSet, item.X)
+        MovePosition("CoordinateXUpCommand", CommandMessages.CoordinateXSet)
     End Sub
 
 
     ''' <summary>
-    ''' Move position forward.
+    ''' Move position forward, to the front (+Y).
     ''' </summary>
     Private Sub CoordinateYDownCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        Dim item = GetSelectedItem(Of PlayerActionFile)(Playlist.SelectedItem)
-        If item Is Nothing Then Return
-
-        item.SoundPositionMode = SoundPositionModes.Coordinates
-        item.Y -= AppConfiguration.Instance.CoordinateStep
-        MessageLog.LogCommandExecuted(CommandMessages.CoordinateYSet, item.Y)
+        MovePosition("CoordinateYDownCommand", CommandMessages.CoordinateYSet)
     End Sub
 
 
     ''' <summary>
-    ''' Move position backwards.
+    ''' Move position back (-Y).
     ''' </summary>
     Private Sub CoordinateYUpCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        Dim item = GetSelectedItem(Of PlayerActionFile)(Playlist.SelectedItem)
-        If item Is Nothing Then Return
-
-        item.SoundPositionMode = SoundPositionModes.Coordinates
-        item.Y += AppConfiguration.Instance.CoordinateStep
-        MessageLog.LogCommandExecuted(CommandMessages.CoordinateYSet, item.Y)
-    End Sub
-
-
-    ''' <summary>
-    ''' Move position up.
-    ''' </summary>
-    Private Sub CoordinateZDownCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
-        Dim item = GetSelectedItem(Of PlayerActionFile)(Playlist.SelectedItem)
-        If item Is Nothing Then Return
-
-        item.SoundPositionMode = SoundPositionModes.Coordinates
-        item.Z -= AppConfiguration.Instance.CoordinateStep
-        MessageLog.LogCommandExecuted(CommandMessages.CoordinateZSet, item.Z)
+        MovePosition("CoordinateYUpCommand", CommandMessages.CoordinateYSet)
     End Sub
 
 
     ''' <summary>
     ''' Move position down.
     ''' </summary>
+    Private Sub CoordinateZDownCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        MovePosition("CoordinateZDownCommand", CommandMessages.CoordinateZSet)
+    End Sub
+
+
+    ''' <summary>
+    ''' Move position up.
+    ''' </summary>
     Private Sub CoordinateZUpCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
+        MovePosition("CoordinateZUpCommand", CommandMessages.CoordinateZSet)
+    End Sub
+
+
+    ''' <summary>
+    ''' Move the selected file one step by the position command and say the new coordinate.
+    ''' </summary>
+    Private Sub MovePosition(commandName As String, message As CommandMessages)
         Dim item = GetSelectedItem(Of PlayerActionFile)(Playlist.SelectedItem)
         If item Is Nothing Then Return
 
-        item.SoundPositionMode = SoundPositionModes.Coordinates
-        item.Z += AppConfiguration.Instance.CoordinateStep
-        MessageLog.LogCommandExecuted(CommandMessages.CoordinateZSet, item.Z)
+        Dim value = PositionMoves.Apply(item, commandName, AppConfiguration.Instance.CoordinateStep)
+        MessageLog.LogCommandExecuted(message, value)
     End Sub
 
 #End Region
@@ -2188,6 +2178,18 @@ Class PlayerWindow
     ''' </summary>
     Private Sub RestartVoiceControl()
         mVoiceControl?.Restart(ActionList.MaxParallels, ActionList.Items.Count, GetRecentVoiceCount())
+    End Sub
+
+#End Region
+
+
+#Region " Message list events "
+
+    ''' <summary>
+    ''' Write the warnings and errors of the message list to the log.
+    ''' </summary>
+    Private Sub MessageShownHandler(sender As Object, args As MessageShownEventArgs) Handles MessageLogger.MessageShown
+        MessageListLog.Write(mLogger, args.Level, args.Text)
     End Sub
 
 #End Region

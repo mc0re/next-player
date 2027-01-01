@@ -728,6 +728,87 @@ Public Class AppConfiguration
 #End Region
 
 
+#Region " VoiceFeedbackErrors dependency property "
+
+    Public Shared ReadOnly VoiceFeedbackErrorsProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(VoiceFeedbackErrors), GetType(Boolean), GetType(AppConfiguration),
+        New PropertyMetadata(True, AddressOf VoiceFeedbackErrorsChanged))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("Whether the voice feedback speaks errors; general, not per environment")>
+    Public Property VoiceFeedbackErrors As Boolean Implements IVoiceConfiguration.VoiceFeedbackErrors
+        Get
+            Return CBool(GetValue(VoiceFeedbackErrorsProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(VoiceFeedbackErrorsProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub VoiceFeedbackErrorsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        this.SaveIfNeeded(Function() this.VoiceFeedbackErrors)
+    End Sub
+
+#End Region
+
+
+#Region " VoiceFeedbackWarnings dependency property "
+
+    Public Shared ReadOnly VoiceFeedbackWarningsProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(VoiceFeedbackWarnings), GetType(Boolean), GetType(AppConfiguration),
+        New PropertyMetadata(False, AddressOf VoiceFeedbackWarningsChanged))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("Whether the voice feedback speaks warnings; general, not per environment")>
+    Public Property VoiceFeedbackWarnings As Boolean Implements IVoiceConfiguration.VoiceFeedbackWarnings
+        Get
+            Return CBool(GetValue(VoiceFeedbackWarningsProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(VoiceFeedbackWarningsProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub VoiceFeedbackWarningsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        this.SaveIfNeeded(Function() this.VoiceFeedbackWarnings)
+    End Sub
+
+#End Region
+
+
+#Region " VoiceFeedbackConfirmations dependency property "
+
+    Public Shared ReadOnly VoiceFeedbackConfirmationsProperty As DependencyProperty = DependencyProperty.Register(
+        NameOf(VoiceFeedbackConfirmations), GetType(Boolean), GetType(AppConfiguration),
+        New PropertyMetadata(True, AddressOf VoiceFeedbackConfirmationsChanged))
+
+
+    <SaveOnChange>
+    <Category("Common Properties"), Description("Whether the voice feedback speaks confirmations and other information; general, not per environment")>
+    Public Property VoiceFeedbackConfirmations As Boolean Implements IVoiceConfiguration.VoiceFeedbackConfirmations
+        Get
+            Return CBool(GetValue(VoiceFeedbackConfirmationsProperty))
+        End Get
+        Set(value As Boolean)
+            SetValue(VoiceFeedbackConfirmationsProperty, value)
+        End Set
+    End Property
+
+
+    Private Shared Sub VoiceFeedbackConfirmationsChanged(obj As DependencyObject, args As DependencyPropertyChangedEventArgs)
+        Dim this = CType(obj, AppConfiguration)
+        this.SaveIfNeeded(Function() this.VoiceFeedbackConfirmations)
+    End Sub
+
+#End Region
+
+
 #Region " EnvironmentSettingsList dependency property "
 
     Private Shared ReadOnly EnvironmentSettingsListPropertyKey As DependencyPropertyKey = DependencyProperty.RegisterReadOnly(
@@ -1073,6 +1154,9 @@ Public Class AppConfiguration
             ShowStartWaitMilliseconds = .ShowStartWaitMilliseconds
             WaveOutBufferMilliseconds = .WaveOutBufferMilliseconds
             RecentPlaylistCount = .RecentPlaylistCount
+            VoiceFeedbackErrors = .VoiceFeedbackErrors
+            VoiceFeedbackWarnings = .VoiceFeedbackWarnings
+            VoiceFeedbackConfirmations = .VoiceFeedbackConfirmations
 
             VoiceCommands.CopyFrom(.VoiceCommands)
             CheckVoiceCommands(VoiceCommands)
@@ -1148,6 +1232,9 @@ Public Class AppConfiguration
             .VoiceControlFeedbackChannel = VoiceControlFeedbackChannel
             .VoiceControlFeedbackVoice = VoiceControlFeedbackVoice
             .IsVoiceFeedbackGeneral = True
+            .VoiceFeedbackErrors = VoiceFeedbackErrors
+            .VoiceFeedbackWarnings = VoiceFeedbackWarnings
+            .VoiceFeedbackConfirmations = VoiceFeedbackConfirmations
             .RecentPlaylistCount = RecentPlaylistCount
             .VoiceCommands = VoiceCommands
         End With
@@ -1335,7 +1422,7 @@ Public Class AppConfiguration
 
         If skinStream Is Nothing Then
             Skin.LoadDefault()
-            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError("Skin: the default skin is missing in the application, the built-in colours are used.")
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogWarning("Skin: the default skin is missing in the application, the built-in colours are used.")
             Return
         End If
 
@@ -1347,7 +1434,7 @@ Public Class AppConfiguration
 
     Private Shared Sub LogIgnoredSkinSettings(ignored As IEnumerable(Of String))
         For Each name In ignored
-            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogFileError("Skin: setting ""{0}"" not known or not readable, ignored.", name)
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogWarning("Skin: setting ""{0}"" not known or not readable, ignored.", name)
         Next
     End Sub
 

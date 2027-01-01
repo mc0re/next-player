@@ -63,6 +63,7 @@ Public Class AudioEnvironmentStorage
         RemoveInvalidLinks()
         PrepareLinks()
         CheckDevices()
+        ReportDevicesByNumber()
 
         mIsLoaded = True
     End Sub
@@ -77,8 +78,24 @@ Public Class AudioEnvironmentStorage
             Dim problem = ph.AudioInterface.CheckDevice()
             If problem Is Nothing Then Continue For
 
-            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
-                "Output '{0}': {1}", ph.Description, problem)
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogWarning(
+                "Physical channel '{0}': {1}", ph.Description, problem)
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' Say in the message list which device an output of an older playlist plays on: the playlist saved only the
+    ''' device's number, and the output took the name of the device that has the number on this computer now.
+    ''' </summary>
+    ''' <remarks>UI thread, after a load; once per output.</remarks>
+    Private Sub ReportDevicesByNumber()
+        For Each ph In Physical.ToList()
+            Dim name = TryCast(ph.AudioInterface, WaveOutAudioInterface)?.TakeNameFromNumber()
+            If name Is Nothing Then Continue For
+
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogInformation(
+                "Physical channel '{0}' uses device '{1}'.", ph.Description, name)
         Next
     End Sub
 

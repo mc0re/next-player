@@ -1055,7 +1055,7 @@
                         <Paragraph>
                           <TextRuns>
                             <TextRun>
-                              <Value>="Start at position " &amp; Code.TimeToString(Fields!StartPosition.Value)</Value>
+                              <Value>=Fields!StartText.Value</Value>
                               <Style>
                                 <FontSize>9pt</FontSize>
                                 <Color>=IIf(Fields!IsEnabled.Value, "Black", "Gray")</Color>
@@ -1170,10 +1170,7 @@
                         <Paragraph>
                           <TextRuns>
                             <TextRun>
-                              <Value>="Stop at position " &amp; Code.TimeToString(
-  TimeSpan.FromMilliseconds(
-   CType(Fields!Duration.Value, TimeSpan).TotalMilliseconds - CType(Fields!StopPosition.Value, TimeSpan).TotalMilliseconds
- ))</Value>
+                              <Value>=Fields!StopText.Value</Value>
                               <Style>
                                 <FontSize>9pt</FontSize>
                                 <Color>=IIf(Fields!IsEnabled.Value, "Black", "Gray")</Color>
@@ -1380,7 +1377,7 @@
                 </TablixMember>
                 <TablixMember>
                   <Visibility>
-                    <Hidden>=CType(Fields!StopPosition.Value, TimeSpan).TotalMilliseconds = 0</Hidden>
+                    <Hidden>=Len(Fields!StopText.Value) = 0</Hidden>
                   </Visibility>
                 </TablixMember>
                 <TablixMember>
@@ -1731,9 +1728,17 @@
           <DataField>StartPosition</DataField>
           <rd:TypeName>System.TimeSpan</rd:TypeName>
         </Field>
+        <Field Name="StartText">
+          <DataField>StartText</DataField>
+          <rd:TypeName>System.String</rd:TypeName>
+        </Field>
         <Field Name="StopPosition">
           <DataField>StopPosition</DataField>
           <rd:TypeName>System.TimeSpan</rd:TypeName>
+        </Field>
+        <Field Name="StopText">
+          <DataField>StopText</DataField>
+          <rd:TypeName>System.String</rd:TypeName>
         </Field>
         <Field Name="Text">
           <DataField>Text</DataField>

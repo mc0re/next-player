@@ -77,7 +77,8 @@ and 10 probably apply).
 2. Local environments: existing entries and settings kept, the playlist's missing names added, none removed.
 3. "Make a copy" copies everything: outputs, links and room (user, 2026-12-29; see "End state", 5).
 4. Cloned environments fully independent.
-5. Wave Out: the device name saved beside the number, resolved by name, a mismatch reported.
+5. Wave Out: the device name saved beside the number, resolved by name, a mismatch reported. A named device that
+   is not connected stays silent with a warning (user, 2027-01-01; it used to play on the device with its number).
 6. Duplicate environments and orphan links cleaned at load; links deleted with their channel. The example playlist
    is cleaned at its next load and save (not edited by hand).
 7. Layout import implemented; export fixed.
@@ -96,7 +97,7 @@ characterise the text side as it was and stay green).
    environment saved without outputs is indistinguishable from a new one and gets the defaults again (no marker
    in the file). `PlayerActionCollection.ReportSilentChannels` warns once per environment and logical channel
    ("Logical channel N 'x' is linked to no output in environment 'y': it cannot be heard." / "Environment 'y' has no
-   audio outputs: nothing can be heard."), at load, on environment and channel changes. Audio only.
+   physical channels: nothing can be heard."), at load, on environment and channel changes. Audio only.
 2. / 3. `AppConfiguration.SetEnvironments` adds missing names as copies of the current environment
    (`AppEnvironmentConfiguration.AddMissing`), removes nothing, keeps the current one in the list;
    `EnvironmentSelector` writes nothing when the drop-down has no selection. A loaded playlist opens with the current
@@ -116,9 +117,17 @@ characterise the text side as it was and stay green).
    `TextPhysicalChannel.Clone`, `AppEnvironmentConfiguration.Clone` override `PropertyChangedHelper.Clone`
    (now Overridable; `ChannelBase` / `ChannelLink` `Clone(Of T)` are `Overloads`).
 8. `WaveOutAudioInterface.DeviceName` (optional element after `DeviceNumber`), `CheckDevice` (UI thread) follows the
-   name, else keeps the number and reports once. Called by `AudioEnvironmentStorage.AfterLoad` / `CheckDevices` and
-   by `OutputWarmUp` on `DevicesUpdated` for the current environment. A missing device still plays on whatever
-   device has the number now (reported); the alternative (silence) is a user decision.
+   name, else keeps number and name, sets `IsDeviceMissing` and reports once ("Physical channel 'X': device 'Y' is not
+   connected; it stays silent."; again after the device was back). Called by `AudioEnvironmentStorage.AfterLoad` /
+   `CheckDevices` and by `OutputWarmUp` on `DevicesUpdated` for the current environment. A missing output gets the
+   device key "WaveOut missing <name>" and a `SilentWavePlayer` (no device; reads at real-time pace, so its sounds run
+   and end, the playlist clock follows them); its mixer is not measured (no level, no clipping), no resampling
+   message, no warm-up, no pre-open at the show start or for keep-open. `CreatePlayer` of a named output whose number
+   now has another device (before `CheckDevice` ran) returns Nothing: never the wrong device. `FindEndpointId` is
+   Nothing then too. A number saved without a name (older files whose device was absent at the load) plays on the
+   device with the number, as before; a present number gets its device's name at the load (the setter).
+   DirectSound, WASAPI and ASIO have no number to fall back on: a missing device gives no player, the output is left
+   out of each sound ("cannot be opened"), and a sound on it alone fails.
    ASIO (unchanged): each `AudioPhysicalChannel` has its own `AsioAudioInterface` (driver name); every file start
    opens one `AsioOut` per link of its logical channel (`NAudioPlayer.CollectLinks` / `CreateOutput`, fresh players
    per open), each playing a whole device-channel set into which the output's `DeviceChannel` is mixed. So two

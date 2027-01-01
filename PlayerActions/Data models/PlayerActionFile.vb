@@ -366,6 +366,11 @@ Public Class PlayerActionFile
             RaisePropertyChanged(Function() StartPositionMilliseconds)
             RaisePropertyChanged(Function() StartPositionReadOnly)
             RaisePropertyChanged(Function() IsPlayFromPositionUsable)
+
+            ' A length follows the start position
+            If mHasStop AndAlso StopKind = StopPositionKinds.Length Then
+                RaiseStopPointChanged()
+            End If
         End Set
     End Property
 
@@ -400,32 +405,147 @@ Public Class PlayerActionFile
 #End Region
 
 
-#Region " StopPosition notifying property "
+#Region " StopKind notifying property "
 
-    Private mStopPosition As TimeSpan
+    ''' <summary>
+    ''' How the stop is counted; Nothing while no kind was chosen (<see cref="StopKind"/> tells the one that applies).
+    ''' </summary>
+    Private mStopKind As StopPositionKinds?
 
 
     ''' <summary>
-    ''' At which position the playback should stop, counting from the end of the song towards the beginning.
+    ''' How the stop is counted. Without a chosen kind a stop is counted from the end (a file of an older player) and a
+    ''' stop set anew is a length.
     ''' </summary>
+    ''' <remarks>
+    ''' A change keeps the stop point where it is and converts <see cref="StopValue"/>. While the duration is not known a
+    ''' change from or to <see cref="StopPositionKinds.FromEnd"/> keeps the number.
+    ''' </remarks>
+    <XmlIgnore, SerializedAs>
+    <IgnoreForReport()>
+    Public Property StopKind As StopPositionKinds
+        Get
+            Return If(mStopKind, If(mHasStop, StopPositionKinds.FromEnd, StopPositionKinds.Length))
+        End Get
+        Set(value As StopPositionKinds)
+            If mStopKind.HasValue AndAlso mStopKind.Value = value Then Return
+
+            SetStop(value, If(mHasStop, ConvertStop(value), TimeSpan.Zero), mHasStop)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " StopValue notifying property "
+
+    ''' <summary>
+    ''' The stop in its kind; kept when the duration or the start position changes.
+    ''' </summary>
+    Private mStopValue As TimeSpan
+
+
+    ''' <summary>
+    ''' The stop in its kind (<see cref="StopKind"/>): where the playback stops, how long it plays from the start
+    ''' position, or how much is cut off the end; zero without a stop. Zero or less removes the stop.
+    ''' </summary>
+    ''' <remarks>Setting it chooses the kind that applies (<see cref="StopKind"/>).</remarks>
+    <XmlIgnore, SerializedAs>
+    <IgnoreForReport()>
+    Public Property StopValue As TimeSpan
+        Get
+            Return If(mHasStop, mStopValue, TimeSpan.Zero)
+        End Get
+        Set(value As TimeSpan)
+            Dim isSet = value > TimeSpan.Zero
+            SetStop(StopKind, If(isSet, value, TimeSpan.Zero), isSet)
+        End Set
+    End Property
+
+#End Region
+
+
+#Region " HasStop read-only notifying property "
+
+    Private mHasStop As Boolean
+
+
+    ''' <summary>
+    ''' Whether the file has a stop. A length that reaches past the end of the file is still a stop, though the file
+    ''' plays to its end.
+    ''' </summary>
+    <XmlIgnore()>
+    <IgnoreForReport()>
+    Public ReadOnly Property HasStop As Boolean
+        Get
+            Return mHasStop
+        End Get
+    End Property
+
+#End Region
+
+
+#Region " StopPosition notifying property "
+
+    ''' <summary>
+    ''' Kind, value and "is set" of the stop change together: the player thread reads them while the UI thread may
+    ''' change them.
+    ''' </summary>
+    Private ReadOnly mStopLock As New Object()
+
+
+    ''' <summary>
+    ''' Where the playback stops, counted from the end of the file towards the beginning; zero when it plays to the end.
+    ''' </summary>
+    ''' <remarks>
+    ''' Computed from the stop in its kind, the duration and the start position: every reader goes through it (also the
+    ''' player thread, <see cref="UpdatePlayPosition"/>). A stop counted from the start is zero while the duration is not
+    ''' known and when it lies at or beyond the end; a stop at or before the start position ends the file at once.
+    ''' Setting it places the stop at that point in the current kind (the stop line on the waveform); zero removes the
+    ''' stop. Without a duration the point is kept from the end.
+    ''' </remarks>
     <XmlIgnore()>
     Public Property StopPosition As TimeSpan
         Get
-            Return mStopPosition
+            Dim kind As StopPositionKinds
+            Dim value As TimeSpan
+            Dim isSet As Boolean
+
+            SyncLock mStopLock
+                kind = StopKind
+                value = mStopValue
+                isSet = mHasStop
+            End SyncLock
+
+            If kind = StopPositionKinds.FromEnd Then Return value
+
+            Dim fileLength = Duration
+            If Not isSet OrElse fileLength <= TimeSpan.Zero Then Return TimeSpan.Zero
+
+            Dim cut = fileLength - If(kind = StopPositionKinds.Length, StartPosition + value, value)
+            Return If(cut > TimeSpan.Zero, cut, TimeSpan.Zero)
         End Get
         Set(value As TimeSpan)
-            If mStopPosition = value Then Return
-            mStopPosition = value
-            RaisePropertyChanged(Function() StopPosition)
-            RaisePropertyChanged(Function() StopPositionMilliseconds)
-            RaisePropertyChanged(Function() StopPositionReadOnly)
-            RaisePropertyChanged(Function() IsPlayFromPositionUsable)
+            If value = StopPosition Then Return
+
+            If value <= TimeSpan.Zero Then
+                SetStop(StopKind, TimeSpan.Zero, False)
+                Return
+            End If
+
+            Dim kind = StopKind
+
+            If Duration <= TimeSpan.Zero Then
+                kind = StopPositionKinds.FromEnd
+            End If
+
+            SetStop(kind, ToKind(Duration - value, kind), True)
         End Set
     End Property
 
 
     ''' <summary>
-    ''' At which position the playback should stop, counting from the end of the song towards the beginning.
+    ''' Where the playback stops, counted from the end (<see cref="StopPosition"/>).
     ''' </summary>
     <XmlIgnore()>
     <IgnoreForReport()>
@@ -437,9 +557,13 @@ Public Class PlayerActionFile
 
 
     ''' <summary>
-    ''' Serializable StopPosition.
+    ''' Serializable StopPosition: the stop counted from the end, also for a stop of another kind, so that an older
+    ''' player stops at the same place.
     ''' </summary>
-    ''' <remarks>To work around inability to serialize TimeSpan.</remarks>
+    ''' <remarks>
+    ''' To work around inability to serialize TimeSpan. A stop of another kind is saved in its own element as well, and
+    ''' this value does not change it when the file is read (in any order).
+    ''' </remarks>
     <XmlElement(NameOf(StopPosition))>
     <IgnoreForReport()>
     Public Property StopPositionMilliseconds As Double
@@ -447,9 +571,64 @@ Public Class PlayerActionFile
             Return StopPosition.TotalMilliseconds()
         End Get
         Set(value As Double)
-            StopPosition = TimeSpan.FromMilliseconds(value)
+            If mStopKind.HasValue AndAlso mStopKind.Value <> StopPositionKinds.FromEnd Then Return
+
+            Dim cut = TimeSpan.FromMilliseconds(value)
+            SetStop(mStopKind, cut, cut <> TimeSpan.Zero)
         End Set
     End Property
+
+
+    ''' <summary>
+    ''' Serializable stop counted from the start [ms]; Nothing unless the file has a stop of that kind.
+    ''' </summary>
+    <XmlElement("StopFromStart")>
+    <IgnoreForReport()>
+    Public Property StopFromStartMilliseconds As Double?
+        Get
+            Return GetSavedStop(StopPositionKinds.FromStart)
+        End Get
+        Set(value As Double?)
+            If Not value.HasValue Then Return
+
+            SetStop(StopPositionKinds.FromStart, TimeSpan.FromMilliseconds(Math.Max(0, value.Value)), True)
+        End Set
+    End Property
+
+
+    ''' <summary>
+    ''' Whether the file gets <see cref="StopFromStartMilliseconds"/> (the serializer asks).
+    ''' </summary>
+    <EditorBrowsable(EditorBrowsableState.Never)>
+    Public Function ShouldSerializeStopFromStartMilliseconds() As Boolean
+        Return StopFromStartMilliseconds.HasValue
+    End Function
+
+
+    ''' <summary>
+    ''' Serializable stop as a length from the start position [ms]; Nothing unless the file has a stop of that kind.
+    ''' </summary>
+    <XmlElement("StopLength")>
+    <IgnoreForReport()>
+    Public Property StopLengthMilliseconds As Double?
+        Get
+            Return GetSavedStop(StopPositionKinds.Length)
+        End Get
+        Set(value As Double?)
+            If Not value.HasValue Then Return
+
+            SetStop(StopPositionKinds.Length, TimeSpan.FromMilliseconds(Math.Max(0, value.Value)), True)
+        End Set
+    End Property
+
+
+    ''' <summary>
+    ''' Whether the file gets <see cref="StopLengthMilliseconds"/> (the serializer asks).
+    ''' </summary>
+    <EditorBrowsable(EditorBrowsableState.Never)>
+    Public Function ShouldSerializeStopLengthMilliseconds() As Boolean
+        Return StopLengthMilliseconds.HasValue
+    End Function
 
 #End Region
 
@@ -1078,7 +1257,8 @@ Public Class PlayerActionFile
             Sub()
                 If mPlayer IsNot player OrElse Volatile.Read(mIsStartPending) Then Return
                 SetPlayPosition(player.Position)
-                If StopPositionMilliseconds > 0 AndAlso player.Position >= Duration - StopPosition Then StopPlayer(False)
+                Dim cut = StopPosition
+                If cut > TimeSpan.Zero AndAlso player.Position >= Duration - cut Then StopPlayer(False)
             End Sub)
     End Sub
 
@@ -1112,6 +1292,7 @@ Public Class PlayerActionFile
         Name = Path.GetFileNameWithoutExtension(ShortFileName)
         DelayType = DelayTypes.Manual
         SoundPositionMode = SoundPositionModes.Panning
+        mStopKind = StopPositionKinds.Length
     End Sub
 
 #End Region
@@ -1315,6 +1496,27 @@ Public Class PlayerActionFile
 #End Region
 
 
+#Region " API "
+
+    ''' <summary>
+    ''' Count the stop in the next kind: from start, length, from end, and round again. The stop point stays.
+    ''' </summary>
+    Public Sub SelectNextStopKind()
+        Select Case StopKind
+            Case StopPositionKinds.FromStart
+                StopKind = StopPositionKinds.Length
+
+            Case StopPositionKinds.Length
+                StopKind = StopPositionKinds.FromEnd
+
+            Case Else
+                StopKind = StopPositionKinds.FromStart
+        End Select
+    End Sub
+
+#End Region
+
+
 #Region " Utility "
 
     ''' <summary>
@@ -1464,6 +1666,110 @@ Public Class PlayerActionFile
     End Function
 
 
+    ''' <summary>
+    ''' Set the stop and tell everything that shows it.
+    ''' </summary>
+    ''' <param name="kind">Nothing: no kind chosen (a stop read from a file of an older player)</param>
+    Private Sub SetStop(kind As StopPositionKinds?, value As TimeSpan, isSet As Boolean)
+        If Nullable.Equals(mStopKind, kind) AndAlso mStopValue = value AndAlso mHasStop = isSet Then Return
+
+        SyncLock mStopLock
+            mStopKind = kind
+            mStopValue = value
+            mHasStop = isSet
+        End SyncLock
+
+        RaisePropertyChanged(Function() StopKind)
+        RaisePropertyChanged(Function() StopValue)
+        RaisePropertyChanged(Function() HasStop)
+        RaisePropertyChanged(Function() StopFromStartMilliseconds)
+        RaisePropertyChanged(Function() StopLengthMilliseconds)
+        RaiseStopPointChanged()
+    End Sub
+
+
+    ''' <summary>
+    ''' Tell that the stop point may have moved: the stop, the duration or the start position has changed.
+    ''' </summary>
+    Private Sub RaiseStopPointChanged()
+        RaisePropertyChanged(Function() StopPosition)
+        RaisePropertyChanged(Function() StopPositionMilliseconds)
+        RaisePropertyChanged(Function() StopPositionReadOnly)
+        RaisePropertyChanged(Function() IsPlayFromPositionUsable)
+    End Sub
+
+
+    ''' <summary>
+    ''' Where the stop lies, counted from the start of the file, not limited to the file.
+    ''' </summary>
+    ''' <remarks>A stop from the end needs the duration.</remarks>
+    Private Function GetStopPoint() As TimeSpan
+        Select Case StopKind
+            Case StopPositionKinds.FromEnd
+                Return Duration - mStopValue
+
+            Case StopPositionKinds.Length
+                Return StartPosition + mStopValue
+
+            Case Else
+                Return mStopValue
+        End Select
+    End Function
+
+
+    ''' <summary>
+    ''' The stop value in the given kind for the stop point as it is now (at most at the end of the file).
+    ''' </summary>
+    ''' <remarks>While the duration is not known a change from or to "from end" keeps the number.</remarks>
+    Private Function ConvertStop(kind As StopPositionKinds) As TimeSpan
+        Dim current = StopKind
+        If current = kind Then Return mStopValue
+
+        Dim isFromEnd = current = StopPositionKinds.FromEnd OrElse kind = StopPositionKinds.FromEnd
+        If isFromEnd AndAlso Duration <= TimeSpan.Zero Then Return mStopValue
+
+        Dim point = GetStopPoint()
+
+        If Duration > TimeSpan.Zero AndAlso point > Duration Then
+            point = Duration
+        End If
+
+        Return ToKind(point, kind)
+    End Function
+
+
+    ''' <summary>
+    ''' The stop value in the given kind for a stop point counted from the start of the file; never negative except
+    ''' from the end, where the point is within the file.
+    ''' </summary>
+    Private Function ToKind(point As TimeSpan, kind As StopPositionKinds) As TimeSpan
+        Dim value As TimeSpan
+
+        Select Case kind
+            Case StopPositionKinds.FromEnd
+                Return Duration - point
+
+            Case StopPositionKinds.Length
+                value = point - StartPosition
+
+            Case Else
+                value = point
+        End Select
+
+        Return If(value > TimeSpan.Zero, value, TimeSpan.Zero)
+    End Function
+
+
+    ''' <summary>
+    ''' The saved stop of the given kind [ms]; Nothing when the file has no stop of that kind.
+    ''' </summary>
+    Private Function GetSavedStop(kind As StopPositionKinds) As Double?
+        If Not mHasStop OrElse StopKind <> kind Then Return Nothing
+
+        Return mStopValue.TotalMilliseconds
+    End Function
+
+
 #End Region
 
 
@@ -1506,13 +1812,17 @@ Public Class PlayerActionFile
 
     ''' <summary>
     ''' The duration belongs to the base class: tell the views that the mark may have become usable or unusable,
-    ''' and whether one can be set.
+    ''' and whether one can be set; a stop counted from the start keeps its point, so its distance from the end changes.
     ''' </summary>
     Private Sub DurationChangedHandler(sender As Object, args As PropertyChangedEventArgs) Handles Me.PropertyChanged
         If args.PropertyName <> NameOf(Duration) AndAlso args.PropertyName <> NameOf(HasDuration) Then Return
 
         RaisePropertyChanged(Function() CanSetPlayFromPosition)
         RaisePropertyChanged(Function() IsPlayFromPositionUsable)
+
+        If args.PropertyName = NameOf(Duration) AndAlso mHasStop AndAlso StopKind <> StopPositionKinds.FromEnd Then
+            RaiseStopPointChanged()
+        End If
     End Sub
 
 #End Region

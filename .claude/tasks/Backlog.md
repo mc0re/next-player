@@ -181,6 +181,11 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
 
 ## Audio output, channels and 3D
 
+- Voice feedback: a chosen feedback channel that is a room channel in another playlist or environment gets no
+  message-list notice; only the text under the box in the settings ("Plays on ...") shows it (the user kept the
+  feedback on a logical channel, 2027-01-01). The "Test voice feedback" button stays disabled while "Allow voice
+  control" is off, although lists asked for are spoken then (`SettingsWindow.xaml.vb:231`). Claus, voice routing.
+
 The entries of Rene's review of the audio part (2026-12-24) are fixed on `feature/review-fixes`; the first
 three entries below are design notes that stay, by design, not changed:
 
@@ -199,8 +204,7 @@ three entries below are design notes that stay, by design, not changed:
   above it (a playlist from a machine with more channels) plays nothing and no message says why
   (`DeviceInput.AddToMix`); `CheckDevice` could report it (Telma, reading).
 - Output mixer stage 1, left open (Claus, 2026-12-29): a hosted file cannot be played again after `NAudioPlayer.Stop` (the
-  input ends after the fade; no caller does it, `PlayerActionFile` disposes after `Stop`); a seek of a hosted file
-  jumps without a fade, as on the old path (`DeviceInput.ApplySeek`);
+  input ends after the fade; no caller does it, `PlayerActionFile` disposes after `Stop`);
   `IsDeviceInUse` is set only on the outputs of the environment current when the host opens or closes
   (`OutputDeviceHosts.SetDeviceInUse`).
 - Stereo to one output at centre sums to 1.414 (constant-power panning of both channels into one speaker). By
@@ -240,9 +244,6 @@ three entries below are design notes that stay, by design, not changed:
   cross-fade wait the same way. Since the pause fix the devices are never paused (the outputs fade and keep reading
   silence) and a resume sets no position, so this path is gone; effects still `Execute` on the UI thread (entry
   below). Watch S23 for it.
-- A seek during playback moves the readers at once (`NAudioPlayer.SetPositionUnsafe`): the waveform jumps, a click
-  like the cut of a pause. Not changed. Recommendation: fade out (the provider's `Pause`), move the readers while
-  the output is silent, fade in. `NextPlayer/Audio/NAudioPlayer.vb` (`Position` setter). Reading, Claus.
 - Abrupt cuts left: a file started again while its player is still open (`PrepareStartAt` reuses the player,
   `OpenUnsafe` closes its outputs at once) and a new voice-feedback phrase (`PlayUnsafe`) cut what plays without a
   fade. Rare; `NAudioPlayer.vb` `OpenUnsafe` / `PlayUnsafe`. Reading, Claus.
@@ -257,8 +258,6 @@ three entries below are design notes that stay, by design, not changed:
 - An environment saved without outputs loads with the default outputs again: the file cannot tell it from a new
   environment (no marker, by the "no other format change" rule). `AudioEnvironmentStorage.vb` `AfterLoad`. Reading,
   Claus, 2026-12-29.
-- A Wave Out output whose named device is missing plays on whatever device has its number now (reported once in the
-  message list); silence instead is a user decision. `WaveOutAudioInterface.vb` `CheckDevice`. Claus.
 - Runs with real devices, never done: a Wave Out device unplugged or switched while the player runs (lists follow,
   the device name resolves), the WASAPI and ASIO device boxes, layout import, a WASAPI, DirectSound or ASIO output
   playing on a saved device, a released Windows build (this machine is an Insider build). `audio-configuration-review.md`,
@@ -279,12 +278,14 @@ three entries below are design notes that stay, by design, not changed:
   figures (and reads its files into the file cache) after `PlaylistCaches.Clear`: the cache size then includes files
   of the old list until the next switch. `NextPlayer/Waveform/WaveformStorage.vb` (`EnqueueTask`, `ClearCache`).
   Reading, Claus.
-- The message list has no level: warnings ("Logical channel N 'x' is linked to no output in environment 'y': it
-  cannot be heard.", clipping, resampling) go through `IMessageLog.LogAudioError` like errors, are spoken by the voice
-  feedback, and are not in the Serilog log. The smoke check S1 accepts the "linked to no output" warning by its
-  text (`.claude/tests/ui/run-smoke.ps1`). Reading, Claus.
 - The duration measuring and the file format probe open each file separately (`DurationLibrary` through the player
   and the file cache, `AudioFileFormatProbe` from the file header). Could be one probe. Reading, Claus.
+- The warning "Logical channel N 'x' is linked to no output in environment 'y': it cannot be heard."
+  (`PlayerActions/Collections/PlayerActionCollection.vb:931`) is the last message-list text that calls a physical
+  channel an "output"; the others now say "physical channel" ("... has no physical channel in environment ...", "Physical
+  channel 'X' is clipping ..."). "is linked to no physical channel" would match, but the smoke runner matches the
+  old phrase (`.claude/tests/ui/run-smoke.ps1:191`, `:193`, `.claude/tests/ui/smoke-lib.ps1:506`,
+  `.claude/skills/ui-smoke/SKILL.md:15`, `:89`): change the text and those together. Wording pass, Donald; Steve.
 
 
 ## Threading
@@ -317,6 +318,9 @@ built.
 
 ## UI
 
+- The file editor's remaining time (`PlayerAction.PlayRemaining`, `PlayerActions/Data models/PlayerAction.vb:654`,
+  shown right of the mark field in `NextPlayer/Skins/PlayerActionControl.xaml`) counts to the end of the file, not to
+  the stop: with a stop set it shows more than will play. Reading during the stop kinds, Claus.
 - "Devices only" in the Audio output table needs about 1 DIP more than a 480 window gives while the vertical scroll
   bar shows (six outputs, a "Default windows device" name; the number column is squeezed from 31 to 29). The switch
   rule only decides between links and devices, so nothing hides it. Off-screen render
@@ -367,7 +371,7 @@ built.
 - Combo box items without a readable name: the output device selector says `AudioChannelLibrary.WaveOutInterfaceInfo`,
   the environment selector ends with `System.Windows.Controls.ComboBoxItem` and two `WpfResources.NamedCommand`
   (UI Automation names, i.e. what a screen reader says). Run, Vibeke.
-- The delay field of a cross-fade item carries the tool tip "Cross fade duration", but it is the start delay
+- The delay field of a cross-fade item carries the tool tip "Cross-fade duration", but it is the start delay
   (`DelayBefore`, shown as "Start + 00:07" in the row). Run, Vibeke.
 - The message list drops a line equal to the one before it (`MessageLogControl.AddTextMessage`, `mLastLine`,
   `WpfResources/Controls/MessageLogControl.vb:511`): "Storm: playing from the mark at 01:45." shows once for a
@@ -390,13 +394,13 @@ built.
   playing colour around the dot" without the gap; needs its own small template. `NextPlayer/Skins/Buttons.xaml`
   (`ParallelPlayingEffectTemplate`). Wendy.
 - A text action with "Scroll" and "Hide" on and a hide time of 0 hides the text at the first tick of its timer,
-  although the tool tip says "Hide the text after this period (0 means 'forever')"; without "Scroll" a 0 keeps it
+  although the tool tip says "Hide the text after this time; 0 never hides it"; without "Scroll" a 0 keeps it
   shown. `PlayerActions/Data models/PlayerActionText.vb:287, 366`. Reading, not run, Donald.
-- Voice command descriptions (second column, shown in the "Voice control" tab): `CoordinateZDownCommand` /
-  `CoordinateZUpCommand` say "Move the sound location up" / "down" for the phrases "Position down" / "Position up",
-  and the Y pair reads "forward" for `YDown` while the position editor calls +Y "In front".
-  `Common/Voice commands/CommandList.vb:36-41`. Which direction is meant needs Claus; the phrases (third column) are
-  recognised and stay. Reading, Donald.
+- Wording left after the pass of 2027-01-01 (tool tips are found by scripts: grep `.claude` first): "Add playlist
+  item" (the items are "actions"), "Reset the list" against the voice "Reset playlist", "Remove selected action"
+  on the command "Delete" (`NextPlayer/Windows/PlayerWindow.xaml:218, 262, 410`). "Speakers only" and the
+  room-division drop-down of the position editor (`AudioPositionEditorWindow.xaml:146`) describe the old triangle
+  model that playback no longer uses: a design question, not wording. Reading, Donald.
 - Loading the playlist at start-up blocks the UI thread for 5 to 20 s on this machine (the window does not answer,
   Windows may mark it "Not responding"); the window now shows the empty player in the skin's colours meanwhile.
   `NextPlayer/Windows/PlayerWindow.xaml.vb` (`LoadStartPlaylist`, `LoadPlaylist`). Start-up capture of task
@@ -518,6 +522,14 @@ built.
 
 ## Manual
 
+- Consider splitting the manual into several files (user, 2027-01-01). `NextPlayer/Resources/LocalHelp.rtf` is one
+  file of about 8.7 MB with about 150 embedded pictures; to work out: how the About window would load and link the parts,
+  what the split follows (the numbered sections, text apart from pictures), and what it does to the start-up time
+  and the size of the build.
+- The window overview of section 2 shows the player idle since 2027-01-01 (clock 00:00:00, "Now: No action"): it was
+  retaken without sound. A shot during playback would show area 6 and the clock at work; it needs a run that may
+  play (or a silent device). Donald.
+
 What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be checked in the update of 2026-12-25
 (Donald; UI Automation run with `-Copy`, no PowerPoint, no playback):
 
@@ -537,10 +549,9 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   and export windows (6.1, 6.2: same layout, other numbers in the example, the old system window frame), the slide
   preview (4.7), the panning diagram (6.3.3.4). Not shown at all: "Manage environments" (see UI), the "Clipped:"
   warning of section 5.1 (no honest way to make a channel clip in a run). Donald.
-- `NextPlayer/Resources/About.rtf` has no 3.0.0 entry in its change history (the last is 2.1.2), its feature list says
-  "Play effects (automatically change the volume)", and its last bullet "Adjust player colours" is shown outside the
-  list (About window of the 3.0.0 build). The file is edited in Word; text proposal in Donald's report of 2026-12-31.
-  Donald.
+- `NextPlayer/Resources/About.rtf`: its feature list says "Play effects (automatically change the volume)", and its
+  last bullet "Adjust player colours" is shown outside the list (About window of the 3.0.0 build). Plain RTF edits,
+  see the `rtf-check` skill. Donald.
 
 
 ## Tests and code hygiene
@@ -560,11 +571,6 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   (post-build event, `GeometryVisualizers/GeometryVisualizers.vbproj:258-262`): a build of another branch or
   worktree replaces the user's installed visualizer, and the folder name is fixed to Visual Studio 2019 (the machine
   has Visual Studio 18). Build of a master worktree 2026-12-23, Steve.
-- The installer checks for an older framework than the player needs: launch condition ".NET Framework" with
-  `.NETFramework,Version=v4.5` and the bootstrapper prerequisite ".NET Framework 4.6"
-  (`SetupNextPlayer/SetupNextPlayer.vdproj:849`, `:909`), while the player targets v4.8: on a computer with 4.5 to
-  4.7.2 the installation succeeds and the player cannot start until 4.8 is installed. Read for the README's
-  requirements 2026-12-31, Donald; Steve.
 - `DrawingLibrary` is the one project with a `PackageReference` (HelixToolkit.Wpf); the others use
   `packages.config`. A fresh clone builds only after `msbuild -restore` or `nuget restore`; MSBuild alone fails with
   "Type 'HelixViewport3D' is not defined". Build of a master worktree 2026-12-23, Steve.
@@ -590,11 +596,6 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   stay fast), and S2 makes about 14 of them. All S2 times since 2026-12-23 follow the lock state (7 to 13 s while
   unlocked, 33 to 45 s while locked); not a regression of the player. The timeouts of S1 and S7 above may have the
   same cause. Timed step by step, run 2026-12-26 (live-run S10b, S10d), Vibeke.
-- The output level read-out shows "0 dB" for a held peak between about -0.5 dB and the full-scale threshold (0.98,
-  -0.18 dB) without the full-scale look: `FormatReadOut` rounds to whole dB (`CInt(Math.Round(...))`), so "0 dB"
-  appears in two looks. Needs a wording decision ("-0.2 dB", or "-1 dB" below full scale).
-  `WpfResources/Controls/LevelBarBallistics.vb:186`; pinned by `LevelBarBallistics_JustBelowThreshold_NotFullScale`.
-  Reading, Lars and Wendy.
 - `ToggleTextContentTemplate` is no longer used by any style or window since the text switches took
   `FlatToggleTextContentTemplate`; remove it. `NextPlayer/Skins/Buttons.xaml:29`. Reading (search of the sources),
   Wendy.
@@ -636,9 +637,7 @@ What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be che
   `EnvironmentSelector.vb`, `ManageEnvironmentsWindow.xaml.vb`, `NamedEnvironmentInfo.vb`, `SettingsWindow.xaml.vb`
   ("Make a copy"). `audio-configuration-review.md` (end of file).
 - CI, not shown by any run: a `pull_request` run, `workflow_dispatch`, a run on `master`; the `.msi` artifact was never
-  downloaded or installed; the installer's bootstrapper asks for the .NET Framework 4.6 prerequisite, which is not in
-  the runner's `ClickOnce Bootstrapper\Packages` (what devenv said about it is only in the log, which needs a login).
-  `ci-pipeline.md` (Open), Steve.
+  downloaded or installed. `ci-pipeline.md` (Open), Steve.
 - No smoke scenario for "Create a new playlist" and the recent playlists: load a playlist, then "New"; the list after
   two loads and a restart. `recent-playlists.md`, Vibeke.
 - `shot-lib.ps1` `New-PlaylistCopy` copies the working copy of `All features example.tpl`, which may hold the user's

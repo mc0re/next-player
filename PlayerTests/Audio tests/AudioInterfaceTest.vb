@@ -148,6 +148,26 @@ Public Class AudioInterfaceTest
 
 
     <TestMethod>
+    Public Sub WaveOutAudioInterface_NameFromNumber_TakenOnce()
+        Dim wo As New WaveOutAudioInterface With {.DeviceNumber = 0}
+
+        Assert.AreEqual(wo.DeviceName, wo.TakeNameFromNumber())
+        Assert.IsNull(wo.TakeNameFromNumber())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub WaveOutAudioInterface_SavedNameAfterNumber_NothingTaken()
+        Dim serializer As New XmlSerializer(GetType(WaveOutAudioInterface))
+        Dim xml = "<WaveOutAudioInterface><Channels>2</Channels><DeviceNumber>0</DeviceNumber><DeviceName>USB Audio</DeviceName></WaveOutAudioInterface>"
+
+        Dim loaded = CType(serializer.Deserialize(New StringReader(xml)), WaveOutAudioInterface)
+
+        Assert.IsNull(loaded.TakeNameFromNumber())
+    End Sub
+
+
+    <TestMethod>
     Public Sub WaveOutAudioInterface_MissingDevice_ReportedOnce()
         Dim wo As New WaveOutAudioInterface With {.DeviceNumber = 50, .DeviceName = "No such device 7Q"}
 
@@ -156,9 +176,10 @@ Public Class AudioInterfaceTest
 
         Assert.IsNotNull(first)
         Assert.Contains("No such device 7Q", first)
-        Assert.Contains("is not present", first)
+        Assert.Contains("is not connected; it stays silent", first)
         Assert.IsNull(second)
         Assert.AreEqual(50, wo.DeviceNumber)
+        Assert.IsTrue(wo.IsDeviceMissing)
     End Sub
 
 

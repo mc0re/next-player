@@ -48,7 +48,7 @@ Public Class ClippedOutputsTextTest
         SetupTestIo()
         InterfaceMapper.SetType(Of IAudioOutputInterface, TestMonoOutputInterface)()
 
-        Dim expected = "Clipped outputs in this show:" & vbCrLf & "  2 Left: 'Thunder', 'Rain'" & vbCrLf & "  4 Sub" & vbCrLf &
+        Dim expected = "Clipped physical channels in this show:" & vbCrLf & "  2 Left: 'Thunder', 'Rain'" & vbCrLf & "  4 Sub" & vbCrLf &
             "Lower the volume of what plays on them"
 
         Assert.AreEqual(expected,
@@ -72,7 +72,8 @@ Public Class ClippedOutputsTextTest
         Dim list As New ReadOnlyCollection(Of ClippedOutput)({NewClipped(2, "Left", "Thunder")})
 
         Assert.AreEqual(Nbsp("Clipped: 2~Left"), conv.Convert(list, GetType(String), Nothing, CultureInfo.InvariantCulture))
-        Assert.AreEqual("Clipped outputs in this show:" & vbCrLf & "  2 Left: 'Thunder'" & vbCrLf & "Lower the volume of what plays on them",
+        Assert.AreEqual("Clipped physical channels in this show:" & vbCrLf & "  2 Left: 'Thunder'" & vbCrLf &
+                        "Lower the volume of what plays on them",
                         conv.Convert(list, GetType(String), "ToolTip", CultureInfo.InvariantCulture))
         Assert.AreEqual("", conv.Convert(Nothing, GetType(String), Nothing, CultureInfo.InvariantCulture))
     End Sub

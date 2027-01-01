@@ -311,6 +311,33 @@
   attribute: use `GetCustomAttribute(Of T)()`.
 - `Enumerable.ToList` on an `ICollection` uses `CopyTo`, and not even that for an empty one: a failing test list
   must throw there too and must not be empty.
+- Stop kinds (task `stop-kind.md`): the truth is `mStopKind` (Nothing = never chosen) + `mStopValue` + `mHasStop`
+  (under `mStopLock`: the player thread reads `StopPosition` in `UpdatePlayPosition`); `StopPosition` (from the end) is
+  computed from them, the duration and the start position, and its setter is the waveform's stop line. Saved:
+  `<StopPosition>` always (older players), plus `<StopFromStart>` / `<StopLength>` after it; the kind element wins in
+  any order because `StopPositionMilliseconds`' setter ignores a chosen kind counted from the start (that also keeps
+  `PlayerAction.Clone`, which copies properties in reflection order, right). `New PlayerActionFile(file)` chooses
+  Length; the serializer's constructor chooses nothing.
+- `StartStopOverlayControl` writes `StopPosition` back through its two-way binding after every layout (pixel round
+  trip, whole ms): a model setter must return on an equal value, or a layout pass would edit the playlist.
+- A stop line at the end while the file plays: `UpdatePlayPosition` stops only for a cut > 0. With cut 0 it would
+  stop when the reader reaches the duration, 0.3-0.6 s before the buffered sound has played out.
+- The standalone `XmlSerializer(GetType(PlayerActionFile))` writes `xmlns:xsd` before `xmlns:xsi` on the root; a
+  byte-identical test string must too (`StopKindTest.OldXml`).
+- Reports: `ReportDataMirror.CopyFields` copies same-named properties and runs the `AddPropertyMap` mappers (computed
+  texts like `StopText`, `StartText`, `OperationType`). Silent render of a template (no viewer): a C# exe compiled INTO
+  a copy of the build output with `NextPlayer.exe.config` beside it (`C:\Temp\next-player\stop-kind\round3\
+  RenderReport.cs`: fakes from `PlayerTests.dll` by reflection, `LocalReport.Render("IMAGE", PNG DeviceInfo)`). From
+  PowerShell it fails: the expression host loads in a sandbox domain that probes the host exe's folder only
+  (ReportViewer.Common 10.0.0.0 not found), and `ExecuteReportInCurrentAppDomain` needs legacy CAS. An exe needs an
+  `AssemblyProduct` attribute (`PlaylistMetadata` reads it from the entry assembly).
+- `wt-run.ps1` keeps the files' times: a `PreserveNewest` content file (the `.rdlc` templates) edited before a build of
+  the worktree's HEAD is not copied by the next build; touch it in the worktree.
+- `x:Shared="False"` breaks the tests that parse the skin dictionaries with `XamlReader` ("can be used only in compiled
+  resource dictionaries"). A `TextDecorationCollection` resource whose `Pen` has `{DynamicResource MainTextBrush}` works
+  shared by several text blocks (resolved, follows the skins: brushes change in place).
+- `TimeSpanFormatConverter`: `{3}` = whole hours, put before a `{0:mm` format when there are hours (the boxes, the row's
+  duration and the tool tips used to drop them; `ConvertBack` already parsed "hh:mm:ss.fff").
 
 ## Playlist change events
 
@@ -534,10 +561,22 @@
 - `AudioPhysicalChannel`: `AudioInterface` and `AudioInterfaceType` set each other. The type setter creates a fresh
   interface only when the type differs from the current interface's, so the instance the `XmlSerializer` loads is
   kept (`AudioPhysicalChannelTests`). The constructor first creates the default type, which the load then replaces.
-- A device missing at load is only found at playback: WASAPI and Wave Out (a saved number above the device count,
-  kept as saved) `CreatePlayer` return `Nothing`, ASIO logs and returns `Nothing` (the `OutputDeviceHost` throws "The
-  device of '...' is not available.", reported as an audio error, the output left out), DirectSound fails in NAudio's
-  playback thread.
+- A device missing at load is only found at playback: WASAPI, DirectSound (GUID not listed) and a nameless Wave Out
+  number above the count: `CreatePlayer` returns `Nothing`; ASIO logs "Cannot open ASIO driver" and returns `Nothing`
+  (the `OutputDeviceHost` throws "The device of '...' is not available.", the output left out of the sound with
+  "cannot be opened", a sound on it alone fails).
+- Wave Out with a saved name (user, 2027-01-01: silence, not the device that took the number): `CheckDevice` (UI
+  thread, at load and on `DevicesUpdated` via `OutputWarmUp`) sets `IsDeviceMissing` (Overridable on the base, read
+  only: `AudioPhysicalChannel` relays only writable properties, so no save flag and no warm-up request). Missing =
+  key "WaveOut missing <name>" and `CreatePlayer` = `SilentWavePlayer` (Output hosts: own thread, 50 ms reads, 100 ms
+  lead, drops the data), so sounds and the clock run and end; host `IsSilent` -> `DeviceMixer.IsMeasured` False.
+  Test seams: Friend `CheckDevice(names)` and `CreateDevicePlayer(names)` (a `WaveOutEvent` is safe to create and
+  dispose without `Init`). The `DeviceNumber` setter fills `DeviceName` from the device now at the number: a nameless
+  old file gets a name at the load when its number is present; `TakeNameFromNumber` (Friend, cleared by any
+  `DeviceName` set) lets `AudioEnvironmentStorage.AfterLoad` say "Physical channel 'X' uses device 'Y'." once. A test must not
+  assume a device (CI has none): the name of number 0 here is `New WaveOutAudioInterface With {.DeviceNumber = 0}.DeviceName`.
+- `OutputDeviceHosts.HostClosed` releases `IsDeviceInUse` of every output whose CURRENT key has no open host
+  (`ReleaseUnheldOutputs`): comparing with the closing host's key left outputs "in use" after a key change.
 - The real interfaces need `Application.Current` (their constructors post to the dispatcher) and WaveOut queries the
   devices: unit tests use `TestMono/Stereo/TripleOutputInterface` (`SetupTestIo`) and an `XmlSerializer` with those
   as extra types.
@@ -962,6 +1001,41 @@
   once, `VoiceFeedbackMigration.FindSource`). `EnvironmentConfigurationElement` keeps both attributes (an unknown
   attribute throws) and gets the general values written into every environment, for an older player.
   `IsVoiceControlEnabled` stays per environment.
+- Message levels (2027-01-01): `Common.MessageLevels`; `IMessageLog.LogWarning` for warnings, the `Log...Error`
+  members are errors, `LogTriggerMessage` / `LogLicenseWarning` warnings, voice / command messages by
+  `Common.MessageFeedback.GetLevel`. `MessageFeedback.AddPrefix` ("Warning: " / "Error: ", none when the text begins
+  with that word) is used for the list and the speech; `GetSpokenText` applies the three per-computer switches
+  (`VoiceFeedbackErrors` on, `...Warnings` off, `...Confirmations` on; the command and trigger lists asked for by voice
+  always speak). `MessageLogControl.MessageShown` (UI thread, after the duplicate check) -> `PlayerWindow` ->
+  `NextPlayer.MessageListLog.Write` ("[WRN]/[ERR] Message list: ..."); `LogUnexpectedError` raises nothing (already
+  logged). WpfResources has no Serilog: keep log writes in NextPlayer. `TestMessageLog.Warnings` records warnings;
+  `TestVoiceConfiguration` is the settings double. The smoke's `Get-LogErrors` allows the example's message-list
+  warnings by text (`$ExpectedLogWarnings` in `smoke-lib.ps1`); add a new always-present warning there.
+- A new `IMessageLog` member breaks the C# `MessageLog` classes of `.claude/skills/real-device-check/*.cs`: add it there.
+  The implementations: `MessageLogControl`, `TestMessageLog`, `TestLogger`, the inner class of
+  `NotificationCollectionTest`, the three skill `.cs`. `LogInformation` = a list-only line, never spoken, not logged
+  (`MessageListLog` writes only warnings and errors); `TestMessageLog.Informations` records it.
+- Voice feedback (2027-01-01): channel 0 = none, nothing rendered (`SpeechSynthesizerControl.Speak`) or played
+  (`NAudioPlayer.PlayUnsafe`). `Speak` no longer checks "Allow voice control": `MessageFeedback.IsSpoken` does (a list
+  asked for passes it). Phrases render on pool threads chained by `ContinueWith` (`mLastPhrase`, `WhenSpoken()` for
+  tests), the synthesizer under `mSynthLock`, the prompt built on the UI thread (reads the voice setting). Measured
+  silently (32-bit Windows PowerShell, memory stream): the command list (807 chars, 76 s of speech) 210-250 ms, a short
+  phrase 6-7 ms, the first phrase of a process 62 ms. `Setup` disposes the voice player.
+- `VoiceFeedbackRoute` (AudioChannelLibrary) is the one rule for "can the feedback be heard" (`Check`, texts);
+  `PlayerActionCollection.ReportVoiceFeedbackRoute` runs beside `ReportSilentChannels` (environment set, its
+  `AudioOutput`, logical channel changes), keyed by environment and text. The line under the box ("Plays on ...",
+  `GetOutputsText`, `VoiceFeedbackOutputsConverter`) was removed (user, 2027-01-01): the notices say it. A
+  `MultiBinding` with `res:VoiceConfigBindingExtension` / `res:PlaylistBindingExtension` elements (parameterless ctor,
+  then `Path` set raw) works. No button or menu binds `WhatCanISayCommand` / `ListTriggersCommand`: the lists are
+  asked for by voice only.
+- A `-Copy` player's settings: `%LOCALAPPDATA%\MC\NextPlayer.exe_Url_jktqk5m0...\3.0.0.0\user.config`; a shot with a
+  setting changed = back up, regex the `<setting name=...><value>`, run `settings-tabs.ps1`, restore in `finally`
+  (scratch `shot-channel1.ps1` pattern).
+- Position commands: `NextPlayer.PositionMoves` maps the command names to axis and sign (+Y = in front =
+  "Position forward" = `CoordinateYDownCommand`: the names are settings keys and stay).
+- Committing while a Lars edits shared files (`.vbproj`, Backlog) races: commit before handing over the next task,
+  or stage the shared files from blobs (`git show :path | grep -v <line>`, `hash-object -w --no-filters`,
+  `update-index --cacheinfo`; `grep` adds a final newline the `.vbproj` files do not have).
 - Any `Shared` access to `AppConfiguration` in a test runs its static initializer, which fails outside the app
   (`TypeInitializationException` in `LoadSettings`): test settings through `MySettings` attributes instead.
 - The "Cache size" of the message list = file cache + waveform samples + figures; the file cache is filled only as a

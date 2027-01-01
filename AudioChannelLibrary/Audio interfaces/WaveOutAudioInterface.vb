@@ -76,7 +76,14 @@ Public Class WaveOutAudioInterface
             SetField(mDeviceNumber, value, Function() DeviceNumber)
             RaisePropertyChanged(Function() DeviceDisplayName)
             Channels = GetDeviceChannels(value, Channels)
+            Dim hadName = Not String.IsNullOrEmpty(DeviceName)
             DeviceName = GetDeviceName(value, DeviceName)
+            mNameFromNumber = If(hadName, Nothing, DeviceName)
+
+            ' A device chosen among the present ones
+            If value < WaveOut.DeviceCount Then
+                SetDeviceMissing(False)
+            End If
         End Set
     End Property
 
@@ -93,13 +100,15 @@ Public Class WaveOutAudioInterface
     ''' </summary>
     ''' <remarks>
     ''' Set with the number; the saved name follows the number in the file, so a load keeps it.
-    ''' <see cref="CheckDevice"/> finds the device by it when the numbers have shifted.
+    ''' <see cref="CheckDevice()"/> finds the device by it when the numbers have shifted; when no device has it, the
+    ''' output stays silent (<see cref="IsDeviceMissing"/>).
     ''' </remarks>
     Public Property DeviceName As String
         Get
             Return mDeviceName
         End Get
         Set(value As String)
+            mNameFromNumber = Nothing
             SetField(mDeviceName, value, Function() DeviceName)
             RaisePropertyChanged(Function() DeviceDisplayName)
         End Set
@@ -115,6 +124,34 @@ Public Class WaveOutAudioInterface
             Return If(DeviceNumber < 0, DefaultName, DeviceName)
         End Get
     End Property
+
+#End Region
+
+
+#Region " IsDeviceMissing read-only notifying property "
+
+    <NonSerialized>
+    Private mIsDeviceMissing As Boolean
+
+
+    ''' <remarks>
+    ''' Set by <see cref="CheckDevice()"/> when no present device has the saved name (UI thread), cleared when one has it
+    ''' or another device is chosen; read on any thread. A device without a saved name is never missing.
+    ''' </remarks>
+    Public Overrides ReadOnly Property IsDeviceMissing As Boolean
+        Get
+            Return Volatile.Read(mIsDeviceMissing)
+        End Get
+    End Property
+
+
+    ''' <remarks>UI thread.</remarks>
+    Private Sub SetDeviceMissing(value As Boolean)
+        If IsDeviceMissing = value Then Return
+
+        Volatile.Write(mIsDeviceMissing, value)
+        RaisePropertyChanged(Function() IsDeviceMissing)
+    End Sub
 
 #End Region
 
@@ -163,20 +200,22 @@ Public Class WaveOutAudioInterface
 
 #Region " IAudioOutputInterface implementation "
 
-    ''' <remarks>Nothing when the device is not present.</remarks>
+    ''' <remarks>
+    ''' A <see cref="SilentWavePlayer"/> while the named device is missing (<see cref="IsDeviceMissing"/>); Nothing when
+    ''' the device is not present, or another device has its number now (<see cref="CheckDevice()"/> has not followed
+    ''' yet): never the device that took the number.
+    ''' </remarks>
     Public Overrides Function CreatePlayer() As IWavePlayer
-        Dim devCount = WaveOut.DeviceCount
-        If devCount = 0 OrElse DeviceNumber >= devCount Then Return Nothing
+        If IsDeviceMissing Then Return New SilentWavePlayer()
 
-        Dim bufferMs = BufferMilliseconds
-
-        Return New WaveOutEvent With {
-            .DeviceNumber = DeviceNumber, .DesiredLatency = bufferMs, .NumberOfBuffers = GetNumberOfBuffers(bufferMs)
-        }
+        Return CreateDevicePlayer(ReadDeviceNames())
     End Function
 
 
+    ''' <remarks>A missing device has a key of its own: the device that has its number now is another one.</remarks>
     Public Overrides Function GetDeviceKey() As Object
+        If IsDeviceMissing Then Return $"WaveOut missing {DeviceName}"
+
         Return $"WaveOut {DeviceNumber}"
     End Function
 
@@ -212,37 +251,87 @@ Public Class WaveOutAudioInterface
     End Function
 
 
-    ''' <remarks>Nothing when the device is not present.</remarks>
+    ''' <remarks>Nothing when the device is missing or not present.</remarks>
     Public Overrides Function FindEndpointId() As String
-        If DeviceNumber >= WaveOut.DeviceCount Then Return Nothing
+        If IsDeviceMissing OrElse Not IsDevicePresent(ReadDeviceNames()) Then Return Nothing
 
         Return EndpointLookup.FindWaveOutEndpointId(DeviceNumber)
     End Function
 
 
     ''' <summary>
-    ''' Follow the device by its name when its number has changed; report it once when no device has the name.
+    ''' The device name the output took from its number when it had none (a playlist of an older version), once; Nothing
+    ''' otherwise.
     ''' </summary>
-    ''' <remarks>Runs on the UI thread. A missing device keeps the number: the device at it, if any, plays.</remarks>
-    Public Overrides Function CheckDevice() As String
-        If DeviceNumber < 0 OrElse String.IsNullOrEmpty(DeviceName) Then Return Nothing
+    ''' <remarks>UI thread, after the load.</remarks>
+    Friend Function TakeNameFromNumber() As String
+        Dim name = mNameFromNumber
+        mNameFromNumber = Nothing
 
-        Dim names = ReadDeviceNames()
+        Return If(String.IsNullOrEmpty(name), Nothing, name)
+    End Function
+
+
+    ''' <summary>
+    ''' Follow the device by its name when its number has changed; when no device has the name, the output stays silent
+    ''' (<see cref="IsDeviceMissing"/>), reported once until the device is back.
+    ''' </summary>
+    ''' <remarks>Runs on the UI thread. A missing device keeps its number and name for its return.</remarks>
+    Public Overrides Function CheckDevice() As String
+        Return CheckDevice(ReadDeviceNames())
+    End Function
+
+
+    ''' <summary>
+    ''' <see cref="CheckDevice()"/> against the given present devices.
+    ''' </summary>
+    ''' <param name="names">The names of the present devices by number (0..)</param>
+    ''' <remarks>
+    ''' UI thread. A device without a saved name (the default, or a number saved by an older version whose device was
+    ''' not present at the load) is not checked: it plays on the device with its number.
+    ''' </remarks>
+    Friend Overloads Function CheckDevice(names As IList(Of String)) As String
+        If DeviceNumber < 0 OrElse String.IsNullOrEmpty(DeviceName) Then
+            SetDeviceMissing(False)
+            Return Nothing
+        End If
+
         Dim found = FindDevice(DeviceNumber, DeviceName, names)
 
         If found.HasValue Then
             DeviceNumber = found.Value
+            SetDeviceMissing(False)
             mReportedProblem = Nothing
             Return Nothing
         End If
 
-        Dim problem = If(DeviceNumber < names.Count,
-            $"Wave Out device '{DeviceName}' is not present; device {DeviceNumber} '{names(DeviceNumber)}' plays instead.",
-            $"Wave Out device '{DeviceName}' is not present.")
+        SetDeviceMissing(True)
+
+        Dim problem = $"device '{DeviceName}' is not connected; it stays silent."
         If problem = mReportedProblem Then Return Nothing
 
         mReportedProblem = problem
         Return problem
+    End Function
+
+
+    ''' <summary>
+    ''' The Wave Out player of the output's device among the given present devices.
+    ''' </summary>
+    ''' <param name="names">The names of the present devices by number (0..)</param>
+    ''' <returns>
+    ''' Nothing when the device is not present, or has a saved name and another device has its number (not opened: the
+    ''' device opens at <c>Init</c>)
+    ''' </returns>
+    ''' <remarks>Any thread; does not look at <see cref="IsDeviceMissing"/>.</remarks>
+    Friend Function CreateDevicePlayer(names As IList(Of String)) As IWavePlayer
+        If Not IsDevicePresent(names) Then Return Nothing
+
+        Dim bufferMs = BufferMilliseconds
+
+        Return New WaveOutEvent With {
+            .DeviceNumber = DeviceNumber, .DesiredLatency = bufferMs, .NumberOfBuffers = GetNumberOfBuffers(bufferMs)
+        }
     End Function
 
 #End Region
@@ -258,6 +347,14 @@ Public Class WaveOutAudioInterface
 
 
     ''' <summary>
+    ''' The device name <see cref="DeviceNumber"/> gave an output that had none (a playlist of an older version saved no
+    ''' names); Nothing once a name is set or it was taken (<see cref="TakeNameFromNumber"/>).
+    ''' </summary>
+    <NonSerialized>
+    Private mNameFromNumber As String
+
+
+    ''' <summary>
     ''' The number of the device with the given name: the saved number when its device has the name, else the first one
     ''' with it.
     ''' </summary>
@@ -270,6 +367,18 @@ Public Class WaveOutAudioInterface
         If idx < 0 Then Return Nothing
 
         Return idx
+    End Function
+
+
+    ''' <summary>
+    ''' Whether the output's device is among the given present devices: its number, and its saved name at the number
+    ''' when it has one; the default device when there is any device.
+    ''' </summary>
+    ''' <param name="names">The names of the present devices by number (0..)</param>
+    Private Function IsDevicePresent(names As IList(Of String)) As Boolean
+        If names.Count = 0 OrElse DeviceNumber >= names.Count Then Return False
+
+        Return DeviceNumber < 0 OrElse String.IsNullOrEmpty(DeviceName) OrElse names(DeviceNumber) = DeviceName
     End Function
 
 
@@ -367,7 +476,7 @@ Public Class WaveOutAudioInterface
         Try
             Return WaveOut.GetCapabilities(deviceNumber).Channels
         Catch ex As Exception
-            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogAudioError(
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogWarning(
                 "Wave Out device {0} cannot be read: {1}", deviceNumber, ex.Message)
             Return fallback
         End Try

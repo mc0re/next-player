@@ -53,7 +53,7 @@
   clean before).
 - Skin editor rows (`FontEditorControl`) have no automation peer: neither the row nor its tool tip is in the UI
   Automation tree; judge them from a screenshot. Editor time fields: the start and stop fields have no tool tip,
-  the delay field ("Cross fade duration") has the same `mm:ss.fff` text, so pick a field by an empty `HelpText`.
+  the delay field ("Cross-fade duration") has the same `mm:ss.fff` text, so pick a field by an empty `HelpText`.
 - To leave a template part out of the "Now" or "Next" panel: the panels are `ContentControl`s with the row
   templates and no `PlaylistItem` ancestor (`DataTrigger` on the ancestor being `{x:Null}` hits both panels); the
   "Next" one is named `NextActionPresenter`, so a `DataTrigger` on `Name` of the nearest `ContentControl` ancestor
@@ -247,7 +247,20 @@
   `StopFadeMilliseconds` of `IVolumeConfiguration`) Add-Type fails; a patched copy is in
   `C:\Temp\next-player\paused-icon\round3\scripts\app-load.ps1`. Unresolved (no
   `IConfiguration`, unit tests) the value is `UnsetValue`, which `BooleanToVisibilityConverter` counts as true.
-- The row waveform is enabled only with "Allow click on progress bar in playlist" (`IsPositionChangeEnabled`, per
+- File editor stop row (`PlayerActionControl.xaml`, `.claude/tasks/stop-kind.md`): label button `StopKindLabel`
+  (`LabelButtonStyle`, `Skins/Buttons.xaml`: a flat clickable label), three 22-frame kind switches, box `StopBox` on
+  `StopValue`. Width budget: 300.6 DIP with a stop, 335.1 with hours in both boxes against 336 at the window minimum
+  with the editor scroll bar - nothing more fits in that row. Reserving a label's width for several words: all words in
+  one `Grid` cell, the unused ones `Hidden` (`EnumToVisibilityConverter NonMatchValue="Hidden"`). A setting toggle's
+  frame sits 2 DIP inside its slot (outer `Margin` 1 plus the template grid's `TemplateBinding Margin` 1).
+  Off-screen proof with the real `PlayerActionFileTemplate` around a real `PlayerActionFile` (fakes
+  `IVolumeConfiguration` / `IEffectDurationConfiguration` = app-load's `$cfg`), label Invoke through a host
+  `CommandBinding`, switches by `SelectionItem.Select`, box by `UpdateSource`, every skin:
+  `C:\Temp\next-player\stop-kind\round2\scripts\verify-row.ps1`; live, silent: `live-stop.ps1` + `fresh-shot.ps1`
+  beside it. In the example playlist "Undiscovered creature" (row 15) has a start and an old stop.
+- Live runs: on a locked desktop `player.ps1 shot` gave the previous frame (a selection seemed one row off); use the
+  `player-screenshots` skill's `Save-FreshShot` (read the selection back by `SelectionPattern` before trusting a shot).
+- The row waveform is enabled only with "Allow click on the waveform in the playlist" (`IsPositionChangeEnabled`, per
   environment, off in a fresh settings file: the `-Copy` runs); the editor waveform is not gated.
 
 - Routed commands: key in `Skins/Commands.xaml`, binding in `PlayerWindow.xaml`, handlers in

@@ -7,8 +7,9 @@
   from the list"; `Z` / `Restart "<name>"` / voice "Replay" is "a restart" (the code says `PlayAgain`, the command
   text is "Again"). "Next" is "Next" (tool tip `Start next action "<name>"`). Do not write "direct start" or "manual
   start" for the first two: "Next" and the parallel keys are manual starts too.
-- The trimmed part of a file: the manual says "cut-off" and "start and stop points", the editor labels are "Start
-  at" / "Stop by", the code `StartPosition` / `StopPosition`. User-facing: "start point", "stop point".
+- The trimmed part of a file: user-facing "start point", "stop point" (the manual no longer says "cut-off"); the editor
+  labels are "Start at" and the stop kind ("Stop at" / "Play for" / "Cut end"), the code `StartPosition` /
+  `StopPosition` / `StopKind`.
 - The "play from here" mark: `"play from here" mark` in tool tips and the manual (lower case in a sentence, quoted),
   "the mark" where clear; it looks like "a line with a small flag" (the code says pennant). Keys `Ctrl+M`,
   `Shift+M`, `Ctrl+Shift+M`; voice "Mark here", "Remove mark", "Remove all marks".
@@ -32,6 +33,20 @@
   `Logical channel N has no physical channel that can be opened.` (shown after the file name). Serilog placeholder
   `{PhysicalChannel}`. The settings column "Out ch" (manual "Output channel") is the device channel number, which
   the message calls "device channel"; "Audio output" (settings tab) and the code's `Output` names stay.
+  Since 2027-01-01 also: `Physical channel 'X': device 'Y' is not connected; it stays silent.` (Wave Out, the
+  prefix from `AudioEnvironmentStorage.CheckDevices`, the rest from `WaveOutAudioInterface.CheckDevice`),
+  `Physical channel 'X' uses device 'Y'.` (old playlist), `Physical channel 'X' is clipping ...`, `Environment 'y' has
+  no physical channels: ...`, the clip tool tip `Clipped physical channels in this show:`, the voice feedback texts
+  (`... has no physical channel in environment ...`). Left:
+  `... is linked to no output in environment ...`, matched by the smoke runner (Backlog). New code keeps bringing
+  "output" back: grep `"Output '` and `outputs` in message strings on every pass.
+- Message levels: the list shows `Warning: ` / `Error: ` before a line (`MessageFeedback.AddPrefix`), no time stamp;
+  warnings and errors also go to the Serilog log. Voice feedback: "Feedback channel" with "(none)" (channel 0, the
+  default: nothing spoken; no line under the box since 2027-01-01, the message-list notices of
+  `VoiceFeedbackRoute.GetNotice` say when it is not heard), the "Speak" row "Errors" /
+  "Warnings" / "Confirmations" (only while voice control is allowed); answers that did nothing ("No item is selected
+  ...", "... mark not set.") are confirmations; the lists of "What can I say" / "List triggers" are always spoken
+  when a channel is chosen and also written to the list.
 - The enum descriptions of `DelayReferences` ("Playlist clock", "Time of day", ...) are user-visible: via
   `PlayerAction.DelayReferenceName` they appear in the start-delay tool tips of the action editor
   (`StartDelayControl.xaml`: `"Playlist clock" start + 00:05`) and in the printed reports ("Start ... into
@@ -58,11 +73,30 @@
   playback" replaced Stop and pauses parallels, effects, texts and slides too; MediaStop is Reset, MediaPlayPause
   toggles pause and resume.
 
+- Mix switches (editor `SetParallelControl.xaml`, row icons `ActionStatusIndicator.xaml`, same texts in both):
+  "Main line, previous actions play on" / "... stop previous main line actions" / "... stop all previous actions" /
+  "... cross-fade with previous main line actions", "Parallel line"; never "timeline" in user text (only the skin's
+  `Timeline*` brushes and the skin editor row "Timeline"). "Cross-fade" with a hyphen, as the manual.
+- The environment window and its tips say "environment" (never "configuration") and "computer" (never "machine").
+- Save (Ctrl+S) always opens the file dialog: tool tip "Save the playlist under a new name"; voice description
+  "Save playlist under a new name"; manual 3.1 the same. Automatic saving is a setting (`SavePlaylistOnChange`),
+  so a text must not promise it.
+- The `Text` of the routed commands in `Skins/Commands.xaml` is shown nowhere (no binding reads it); the voice tab
+  shows the second column of `CommandList.vb`. `StopActionCommand` "Stop" is the selected action's stop ("Stop
+  this"), not the operator's pause (`StopCommand` "Pause").
+- Axes: +X right, +Y "In front", +Z "Above" (position editor). The voice commands follow that: "Position forward"
+  moves towards "In front" (+Y) although its key is `CoordinateYDownCommand` (names and phrases kept, `PositionMoves`).
+- A report is not kept anywhere but the session transcript (`%USERPROFILE%\.claude\projects\C--Dev-next-player\
+  *.jsonl`, searchable with `Select-String`): put lists of slips left for later into `Backlog.md`, not only the report.
+
 ## What carries meaning to code
 
 - Button tool tips: `player.ps1 invoke` and the UI scripts find buttons by the exact text; run scripts under
   `C:\Temp\next-player\<task>\round<N>\scripts\` also look up `HelpText` (tool tip) of other elements, e.g. the skin
   editor row. Grep `.claude` and `C:\Temp\next-player\<task>` before changing one.
+- Check box captions are UI Automation names: smoke S2 finds "Allow drag-and-drop in the playlist"
+  (`.claude/tests/ui/run-smoke.ps1`). The picture scripts of the manual (`manual-3\round1\scripts\s1a.ps1`, `s1n.ps1`)
+  crop by tool tip: update them with a tool tip change.
 - Voice phrases (third column of `Common/Voice commands/CommandList.vb`) are recognised; the second column is only a
   description. Command keys, `AutomationId`s and `CommandMessages` member names are code.
 - `TestMessageLog` records `CommandMessages` names and arguments, not texts, so message texts can change freely.
@@ -100,15 +134,31 @@
   is impossible with the Edit tool); 6.3.2 is now "Audio output settings" (the Media Player section is gone), 6.3
   lists the five Settings tabs. Open markers in the text read `[TO CHECK ...]`: grep them before a release (none
   left after the picture pass of 2026-12-31).
-- "Stop by" in the file editor (and `StopPosition` in the `.tpl`) is the length cut from the end, not a position:
-  "Love letters" shows "Stop by 02:44.837" and plays 0:00-0:43. The mark lane accepts only StartPosition to
+- The stop of a file has three kinds, words in `PlayerActions/Data models/StopKindNames.vb`: "Stop at" (from the
+  start), "Play for" (length from the start point; the default without a stop), "Cut end" (from the end; an old
+  `.tpl` loads so). Manual 4.4 says "start point" / "stop point" and "time" for the boxes; the report "Transcript"
+  prints the same words. `<StopPosition>` in the `.tpl` stays the cut from the end; `<StopLength>` /
+  `<StopFromStart>` after it give the kind (handy to put a stop of a kind into a playlist copy for a picture).
+  "Love letters" ("Cut end 02:44.837") plays 0:00-0:43. The mark lane accepts only StartPosition to
   (duration - StopPosition).
+- The output level read-out (6.3.3.1, `LevelBarBallistics.FormatReadOut`): numbers beside "Player" and "Device" under
+  the bar, the peak held 1.5 s; quoted as shown, with a hyphen ("-12 dB"), while the prose writes `\endash 60 dB`.
 - Working method that held: `scratchpad\skeleton.ps1` writes the RTF without hex lines (a trailing space marked
   `~SP`); read the exact lines with Read (offset) and pass several whole lines as `old_string` - the trailing
   spaces match. Pitfalls: a literal space at a line end is lost (gave "Out ch– the"; put the space before the
   control word on the next line); when the old text ended just before `\par }`, the new text must not add a `}`;
   a temporary marker word (`DELETEFROMHERE`) helped to cut a long block in a second edit. Reading hex lines by
   accident costs much context: grep `-n` the text first, then Read only those lines.
+- A new body paragraph right after an existing one: append `\par <text>` on the same line inside its group (as in
+  6.3.6, the "Speak" paragraph); WPF reads it as a second `Paragraph`, CR/LF stay equal. Section 2 area 9 names the
+  log file `C:\\Temp\\NextPlayer.log` (backslashes doubled in RTF). The "Position ..." voice commands are not
+  described in the manual.
+- Sub-bullets (the "o" level) are `\ls6\ilvl1` with `\fi-360\li1440` (mapping types in 4.4): a new run of them needs
+  its own `\pard` after the first `{\listtext ...o\tab}}`, and the level-0 bullet after them a `\pard ... \ls6
+  ...\lin720` again; the following items of the same level repeat only `\par {\listtext...}}`. WPF shows both levels
+  as "•" in the plain text, nested.
+- A picture at a placeholder word: write the word (`STOPKINDFROMSTART`) into the text with the Edit tool, then let the
+  embed script replace it (`where = 'replace'` in `manual-stop\round1\scripts\embed_stop.py`).
 - Text appended into a group that holds only punctuation (`{\rtlch ... \insrsidN .}`) has no `\loch\f31506` and
   renders in the serif default font: close that group and open one with `\hich\af31506\dbch\af31505\loch\f31506`.
   Only a page render shows this; the plain-text diff does not.
@@ -161,7 +211,25 @@
   RecentPlaylists.xml`, shared by every `-Copy` run and read each time the list opens: back it up, write the list
   for the picture (paths that exist, one that does not for "Not found", `IsPinned` + `PinnedAt`), restore after.
 
+- Stop-kind pass (2027-01-01), scripts in `C:\Temp\next-player\manual-stop\round1\scripts\` (copies of manual-3's,
+  paths changed): `start2.ps1` starts on `work\Playlists\All features example.tpl` written from `git show HEAD:` (NOT
+  `New-PlaylistCopy`, which copies the user's working copy), `s1.ps1` / `s6.ps1` editor and overview shots,
+  `s4.ps1` the Voice control tab at 1250 x 700 with a feedback voice chosen by ExpandCollapse + SelectionItem (the
+  copy's settings now keep "Microsoft David Desktop"), `crops-stop.txt`, `embed_stop.py`.
+- The overview needs no playback: idle, the file editor of "Undiscovered creature" shows the stop row, and the
+  message list scrolled one line (`ScrollPattern.Scroll(NoAmount, SmallIncrement)` on id `PART_Scroller`) shows
+  plain and "Warning: " lines instead of the load line with the temp path. Areas 8 (400, 277, 994, 818) and 9 (400,
+  820, 994, 936) in `overview.py` for the current layout.
+- `Get-CrashEvents` throws when the script did not start the player itself (no start time): call `Stop-SmokePlayer`
+  before it, or in a `finally`.
+- Counting CR / LF bytes of the 8.7 MB RTF with a PowerShell pipeline takes minutes: use Python
+  (`b.count(b'\r')`).
+
 ## Pictures of the manual
+
+- After the stop-kind pass (2027-01-01): 151 numbered pictures, 140 shown by WPF, 8.74 MB. pic006 overview (idle),
+  pic073 4.4 waveform group with "Play for", pic074-pic076 the three stop kind switches (30 px, 360 twips), pic141
+  Voice control tab (1250 x 700, 9000 twips, end of the first 6.3.6 paragraph after `\line`).
 
 - After the 3.0.0 pass: 147 numbered pictures (136 shown by WPF), file 8.55 MB. Nine pictures were inserted (Load list in 3.1,
   parallel looks in 3.2.2, paused mark in 3.2.7, add list and panning icon in 3.3, Audio output tab with the help in

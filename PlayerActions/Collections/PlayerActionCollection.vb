@@ -192,6 +192,14 @@ Public Class PlayerActionCollection
     <NonSerialized>
     Private ReadOnly mSilentChannels As New HashSet(Of String)()
 
+
+    ''' <summary>
+    ''' The environment and the line last reported about the voice feedback (<see cref="ReportVoiceFeedbackRoute"/>);
+    ''' Nothing while it can be heard.
+    ''' </summary>
+    <NonSerialized>
+    Private mReportedFeedbackNotice As String
+
 #End Region
 
 
@@ -340,6 +348,7 @@ Public Class PlayerActionCollection
         Next
 
         ReportSilentChannels()
+        ReportVoiceFeedbackRoute()
     End Sub
 
 #End Region
@@ -470,6 +479,7 @@ Public Class PlayerActionCollection
             InterfaceMapper.SetInstance(Of ITextEnvironmentStorage)(value.TextOutput)
             RaisePropertyChanged(NameOf(CurrentEnvironment))
             ReportSilentChannels()
+            ReportVoiceFeedbackRoute()
         End Set
     End Property
 
@@ -478,6 +488,7 @@ Public Class PlayerActionCollection
         If args.PropertyName <> NameOf(PlaylistEnvironmentConfiguration.AudioOutput) Then Return
 
         ReportSilentChannels()
+        ReportVoiceFeedbackRoute()
     End Sub
 
 
@@ -906,7 +917,7 @@ Public Class PlayerActionCollection
             silent.Add(key)
 
             If Not mSilentChannels.Contains(key) Then
-                log?.LogAudioError("Environment '{0}' has no audio outputs: nothing can be heard.", env.Name)
+                log?.LogWarning("Environment '{0}' has no physical channels: nothing can be heard.", env.Name)
             End If
         Else
             For Each logCh In AudioLogicalChannels
@@ -916,7 +927,7 @@ Public Class PlayerActionCollection
                 silent.Add(key)
 
                 If Not mSilentChannels.Contains(key) Then
-                    log?.LogAudioError(
+                    log?.LogWarning(
                         "Logical channel {0} '{1}' is linked to no output in environment '{2}': it cannot be heard.",
                         logCh.Channel, logCh.Description, env.Name)
                 End If
@@ -925,6 +936,36 @@ Public Class PlayerActionCollection
 
         mSilentChannels.Clear()
         mSilentChannels.UnionWith(silent)
+    End Sub
+
+
+    ''' <summary>
+    ''' Say in the message list when the voice feedback cannot be heard in the current environment: no feedback channel
+    ''' is chosen (information), or the channel is not in the playlist or plays on no output (warning). Each once, until
+    ''' the cause or the environment changes.
+    ''' </summary>
+    ''' <remarks>UI thread. Only while voice control is on.</remarks>
+    Private Sub ReportVoiceFeedbackRoute()
+        Dim env = mCurrentEnvironment
+        Dim voice = InterfaceMapper.GetImplementation(Of IVoiceConfiguration)(True)
+        If Not mIsLoaded OrElse env Is Nothing OrElse voice Is Nothing Then Return
+
+        Dim channelNo = voice.VoiceControlFeedbackChannel
+        Dim notice = If(voice.IsVoiceControlEnabled,
+                        VoiceFeedbackRoute.GetNotice(AudioLogicalChannels, env.AudioOutput, channelNo, env.Name), Nothing)
+        Dim key = If(notice Is Nothing, Nothing, $"{env.Name}|{notice}")
+        If key = mReportedFeedbackNotice Then Return
+
+        mReportedFeedbackNotice = key
+        If notice Is Nothing Then Return
+
+        Dim log = InterfaceMapper.GetImplementation(Of IMessageLog)(True)
+
+        If channelNo <= 0 Then
+            log?.LogInformation("{0}", notice)
+        Else
+            log?.LogWarning("{0}", notice)
+        End If
     End Sub
 
 #End Region

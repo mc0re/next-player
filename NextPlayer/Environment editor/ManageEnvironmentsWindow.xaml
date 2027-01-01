@@ -32,7 +32,7 @@
 			<TextBlock Style="{DynamicResource ColumnHeaderStyle}"
                        HorizontalAlignment="Left"
                        Text="Environment"
-                       ToolTip="Available environments, create a new one by copying from the drop-down list."/>
+                       ToolTip="Available environments; create a new one with &quot;Make a copy&quot; in the drop-down list."/>
 		</DataTemplate>
 
 
@@ -47,7 +47,7 @@
 		<DataTemplate x:Key="LocalConfigHeaderTemplate" DataType="sys:String">
             <TextBlock Style="{DynamicResource ColumnHeaderStyle}"
                        Text="Local"
-                       ToolTip="Which configurations exist locally on this machine; only those are shown in the drop-down list."/>
+                       ToolTip="Which environments exist on this computer; only these are shown in the drop-down list."/>
         </DataTemplate>
 
 
@@ -55,7 +55,7 @@
 			<CheckBox Style="{DynamicResource CheckBoxStyle}" HorizontalAlignment="Center"
 					  IsChecked="{Binding HasLocal, UpdateSourceTrigger=PropertyChanged}"
 					  IsEnabled="{Binding Name, Converter={StaticResource StringNotEqualConverter}, ConverterParameter={x:Static local:AppConfiguration.CurrentEnvironmentName}}"
-					  ToolTip="Whether configuration exists locally on this machine"/>
+					  ToolTip="Whether the environment exists on this computer"/>
 		</DataTemplate>
 
 		
@@ -71,7 +71,7 @@
                 <TextBlock.ToolTip>
                     <ToolTip>
                         <TextBlock>
-                            <Run Text="Which configurations are defined for machine"/>
+                            <Run Text="Which environments are defined for computer"/>
                             <Run Text="{Binding Mode=OneWay}"/>
                         </TextBlock>
                     </ToolTip>
@@ -83,7 +83,7 @@
 		<DataTemplate x:Key="PlaylistCellTemplate" DataType="{x:Type local:PlaylistEnvironmentDescription}">
 			<CheckBox Style="{DynamicResource CheckBoxStyle}" HorizontalAlignment="Center"
 					  IsChecked="{Binding Exists, UpdateSourceTrigger=PropertyChanged}"
-					  ToolTip="Whether configuration is defined for machine">
+					  ToolTip="Whether the environment is defined for the computer of this column">
 				
 				<CheckBox.IsEnabled>
 					<MultiBinding Converter="{StaticResource BooleanInverseAndConverter}">

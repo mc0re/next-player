@@ -138,6 +138,8 @@
     <Compile Include="Audio channels\OutputLevelMeter.vb" />
     <Compile Include="Audio channels\OutputLevelReader.vb" />
     <Compile Include="Audio channels\OutputLevelSource.vb" />
+    <Compile Include="Audio channels\VoiceFeedbackRoute.vb" />
+    <Compile Include="Audio channels\VoiceFeedbackRoutes.vb" />
     <Compile Include="Audio interfaces\EndpointLookup.vb" />
     <Compile Include="Audio interfaces\EndpointMeter.vb" />
     <Compile Include="Audio interfaces\IEndpointMeter.vb" />
@@ -198,6 +200,7 @@
     <Compile Include="Output hosts\IOutputDeviceHosts.vb" />
     <Compile Include="Output hosts\OutputDeviceHost.vb" />
     <Compile Include="Output hosts\OutputDeviceHosts.vb" />
+    <Compile Include="Output hosts\SilentWavePlayer.vb" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="My Project\Resources.resx">

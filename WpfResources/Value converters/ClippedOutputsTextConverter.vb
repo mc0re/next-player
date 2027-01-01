@@ -83,7 +83,7 @@ Public Class ClippedOutputsTextConverter
         If outputs Is Nothing OrElse outputs.Count = 0 Then Return Nothing
 
         Dim builder As New StringBuilder()
-        builder.AppendLine("Clipped outputs in this show:")
+        builder.AppendLine("Clipped physical channels in this show:")
 
         For Each o In outputs
             Dim channel = ChannelTextConverter.Format(o.Output.Channel, o.Output.Description)

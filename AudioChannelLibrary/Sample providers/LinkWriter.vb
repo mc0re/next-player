@@ -280,7 +280,7 @@ Public NotInheritable Class LinkWriter
         UpdateCoefficients()
 
         If Not mIsChannelValid Then
-            Logger?.LogAudioError(
+            Logger?.LogWarning(
                 "Physical channel '{0}' plays nothing: its device channel {1} does not exist, the device has {2} channel(s).",
                 physical.Description, physical.DeviceChannel, deviceChannels)
         End If
@@ -603,7 +603,7 @@ Public NotInheritable Class LinkWriter
         If outOfRange Is Nothing Then Return
 
         mIsDelayReported = True
-        Logger?.LogAudioError(
+        Logger?.LogWarning(
             "The delay of {0:0.#} ms on physical channel '{1}' is outside 0 to {2} ms; {3} ms is used.",
             outOfRange.Delay, dest.Description, DeviceInput.MaxDelayMilliseconds,
             Math.Max(0, Math.Min(outOfRange.Delay, DeviceInput.MaxDelayMilliseconds)))

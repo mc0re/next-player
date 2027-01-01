@@ -332,7 +332,7 @@ Public Class PowerPointReference
 				Return True
 			End If
 		Catch ex As Exception
-			InterfaceMapper.GetImplementation(Of IMessageLog)().LogPowerPointError(
+			InterfaceMapper.GetImplementation(Of IMessageLog)().LogWarning(
 				"PowerPoint was closed, reestablishing connection.")
 		End Try
 
@@ -346,7 +346,7 @@ Public Class PowerPointReference
 		End Try
 
 		If mPptApplication Is Nothing OrElse Not isRunning Then
-			InterfaceMapper.GetImplementation(Of IMessageLog)().LogPowerPointError(
+			InterfaceMapper.GetImplementation(Of IMessageLog)().LogWarning(
 				"PowerPoint is not running.")
 			Return False
 		End If
@@ -362,10 +362,10 @@ Public Class PowerPointReference
 	Private Function GetSlideCollection() As Boolean
 		If mPptApplication.Presentations.Count = 0 Then
 			If mPptApplication.ProtectedViewWindows.Count = 0 Then
-				InterfaceMapper.GetImplementation(Of IMessageLog)().LogPowerPointError(
+				InterfaceMapper.GetImplementation(Of IMessageLog)().LogWarning(
 					"Presentation is not opened.")
 			Else
-				InterfaceMapper.GetImplementation(Of IMessageLog)().LogPowerPointError(
+				InterfaceMapper.GetImplementation(Of IMessageLog)().LogWarning(
 					"Presentation is opened in protected mode, enable editing.")
 			End If
 
@@ -381,7 +381,7 @@ Public Class PowerPointReference
 				End If
 			Next
 
-			InterfaceMapper.GetImplementation(Of IMessageLog)().LogPowerPointError(
+			InterfaceMapper.GetImplementation(Of IMessageLog)().LogWarning(
 				"Presentation is not opened: " & PresentationFileName)
 			Return False
 
@@ -400,7 +400,7 @@ Public Class PowerPointReference
 	Private Function GetCurrentSlide() As Boolean
 		Dim showWindowList = mPptApplication.SlideShowWindows
 		If showWindowList.Count = 0 Then
-			InterfaceMapper.GetImplementation(Of IMessageLog)().LogPowerPointError(
+			InterfaceMapper.GetImplementation(Of IMessageLog)().LogWarning(
 				"Presentation is in normal mode, run slide show.")
 
 			Try
@@ -465,7 +465,7 @@ Public Class PowerPointReference
 			slideCount = SlideCollection.Count
 		Catch ex As Exception
 			' Cannot access the app, try restarting it
-			InterfaceMapper.GetImplementation(Of IMessageLog)().LogPowerPointError(
+			InterfaceMapper.GetImplementation(Of IMessageLog)().LogWarning(
 				"Reestablishing connection.")
 			OpenApplication()
 
@@ -479,7 +479,7 @@ Public Class PowerPointReference
 
 		' Verify slide number
 		If slideNumber < 1 Then
-			InterfaceMapper.GetImplementation(Of IMessageLog)().LogPowerPointError(
+			InterfaceMapper.GetImplementation(Of IMessageLog)().LogWarning(
 				"Slide index must be 1..{0}, trying to set {1}. Truncated to {0}.",
 				slideCount, slideNumber)
 
@@ -487,7 +487,7 @@ Public Class PowerPointReference
 		End If
 
 		If slideNumber > slideCount Then
-			InterfaceMapper.GetImplementation(Of IMessageLog)().LogPowerPointError(
+			InterfaceMapper.GetImplementation(Of IMessageLog)().LogWarning(
 				"Slide index must be 1..{0}, trying to set {1}. Truncated to {0}.",
 				slideCount, slideNumber)
 

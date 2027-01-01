@@ -111,6 +111,7 @@
     <Compile Include="Controls\LevelBarBallistics.vb" />
     <Compile Include="Controls\LevelBarControl.vb" />
     <Compile Include="Controls\MessageLogControl.vb" />
+    <Compile Include="Controls\MessageShownEventArgs.vb" />
     <Compile Include="Controls\ParallelPlayButton.vb" />
     <Compile Include="Controls\PlayerActionControl.vb" />
     <Compile Include="Controls\PlayFromMarkLane.vb" />

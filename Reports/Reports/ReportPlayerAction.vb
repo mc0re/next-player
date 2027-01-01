@@ -62,7 +62,11 @@ Public Class ReportPlayerAction
 
     Public Property StartPosition As TimeSpan
 
+    Public Property StartText As String
+
     Public Property StopPosition As TimeSpan
+
+    Public Property StopText As String
 
     Public Property Effects As IList(Of ISoundAutomation)
 
@@ -132,6 +136,8 @@ Public Class ReportPlayerAction
                                             CType(src.ReferenceAction, PlayerActionFile).ShortFileName, String.Empty))
             AddPropertyMap(Function() OperationType, Function(src) GetOperationName(src))
             AddPropertyMap(Function() PositionMode, Function(src) GetPositionModeName(src))
+            AddPropertyMap(Function() StartText, Function(src) GetStartText(src))
+            AddPropertyMap(Function() StopText, Function(src) GetStopText(src))
             sIsMapAdded = True
         End If
 
@@ -174,6 +180,42 @@ Public Class ReportPlayerAction
         If panning Is Nothing Then Return Nothing
 
         Return If(panning.PositionMode = PositionAutomationModes.Coordinates, "3D", "2D")
+    End Function
+
+
+    ''' <summary>
+    ''' The start position of a file as its editor shows it ("Start at 00:36.507"); empty for other actions and without a
+    ''' start position.
+    ''' </summary>
+    Public Shared Function GetStartText(action As PlayerAction) As String
+        Dim file = TryCast(action, PlayerActionFile)
+        If file Is Nothing OrElse file.StartPosition <= TimeSpan.Zero Then Return String.Empty
+
+        Return $"Start at {FormatTime(file.StartPosition)}"
+    End Function
+
+
+    ''' <summary>
+    ''' The stop of a file in its kind, as its editor shows it ("Play for 02:06.308"); empty for other actions and
+    ''' without a stop.
+    ''' </summary>
+    Public Shared Function GetStopText(action As PlayerAction) As String
+        Dim file = TryCast(action, PlayerActionFile)
+        If file Is Nothing OrElse Not file.HasStop Then Return String.Empty
+
+        Return $"{StopKindNames.GetName(file.StopKind)} {FormatTime(file.StopValue)}"
+    End Function
+
+
+    ''' <summary>
+    ''' A time as the editor's time boxes show it: "02:06.308", with the whole hours in front when there are any
+    ''' ("01:10:00.000").
+    ''' </summary>
+    Public Shared Function FormatTime(value As TimeSpan) As String
+        Dim hours = CInt(Math.Floor(Math.Abs(value.TotalHours)))
+        Dim text = value.ToString("mm\:ss\.fff")
+
+        Return If(hours >= 1, $"{hours:00}:{text}", text)
     End Function
 
 #End Region

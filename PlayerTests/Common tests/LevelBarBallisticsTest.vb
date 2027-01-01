@@ -124,7 +124,7 @@ Public Class LevelBarBallisticsTest
         ballistics.Update(0.995, 0)
 
         Assert.IsTrue(ballistics.IsFullScale)
-        Assert.AreEqual("0 dB", ballistics.ReadOut)
+        Assert.AreEqual("0.0 dB", ballistics.ReadOut)
     End Sub
 
 
@@ -135,7 +135,7 @@ Public Class LevelBarBallisticsTest
         ballistics.Update(0.9, 0)
 
         Assert.IsFalse(ballistics.IsFullScale)
-        Assert.AreEqual("-1 dB", ballistics.ReadOut)
+        Assert.AreEqual("-0.9 dB", ballistics.ReadOut)
     End Sub
 
 
@@ -146,7 +146,7 @@ Public Class LevelBarBallisticsTest
         ballistics.Update(0.98, 0)
 
         Assert.IsTrue(ballistics.IsFullScale)
-        Assert.AreEqual("0 dB", ballistics.ReadOut)
+        Assert.AreEqual("-0.2 dB", ballistics.ReadOut)
     End Sub
 
 
@@ -157,7 +157,35 @@ Public Class LevelBarBallisticsTest
         ballistics.Update(0.975, 0)
 
         Assert.IsFalse(ballistics.IsFullScale)
-        Assert.AreEqual("0 dB", ballistics.ReadOut)
+        Assert.AreEqual("-0.2 dB", ballistics.ReadOut)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(0.0, "0.0 dB")>
+    <DataRow(-0.04, "0.0 dB")>
+    <DataRow(-0.3, "-0.3 dB")>
+    <DataRow(-0.94, "-0.9 dB")>
+    <DataRow(-0.96, "-1 dB")>
+    <DataRow(-1.0, "-1 dB")>
+    <DataRow(-1.4, "-1 dB")>
+    <DataRow(-12.4, "-12 dB")>
+    <DataRow(-59.6, "-60 dB")>
+    <DataRow(-60.0, "")>
+    <DataRow(-80.0, "")>
+    Public Sub LevelBarBallistics_FormatReadOut_Ok(decibels As Double, expected As String)
+        Assert.AreEqual(expected, LevelBarBallistics.FormatReadOut(decibels))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub LevelBarBallistics_FullPeak_ReadsZero()
+        Dim ballistics As New LevelBarBallistics()
+
+        ballistics.Update(1, 0)
+
+        Assert.IsTrue(ballistics.IsFullScale)
+        Assert.AreEqual("0.0 dB", ballistics.ReadOut)
     End Sub
 
 

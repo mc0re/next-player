@@ -567,6 +567,42 @@ Partial Friend NotInheritable Class MySettings
             Me("AudioOutputShowDevices") = value
         End Set
     End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("True")>  _
+    Public Property VoiceFeedbackErrors() As Boolean
+        Get
+            Return CType(Me("VoiceFeedbackErrors"),Boolean)
+        End Get
+        Set
+            Me("VoiceFeedbackErrors") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("False")>  _
+    Public Property VoiceFeedbackWarnings() As Boolean
+        Get
+            Return CType(Me("VoiceFeedbackWarnings"),Boolean)
+        End Get
+        Set
+            Me("VoiceFeedbackWarnings") = value
+        End Set
+    End Property
+
+    <Global.System.Configuration.UserScopedSettingAttribute(),  _
+     Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+     Global.System.Configuration.DefaultSettingValueAttribute("True")>  _
+    Public Property VoiceFeedbackConfirmations() As Boolean
+        Get
+            Return CType(Me("VoiceFeedbackConfirmations"),Boolean)
+        End Get
+        Set
+            Me("VoiceFeedbackConfirmations") = value
+        End Set
+    End Property
 End Class
 
 Namespace My

@@ -56,6 +56,7 @@
 	<RoutedUICommand x:Key="ClearClippingCommand" Text="Clear the clipping indicator" />
 	
 	<RoutedUICommand x:Key="ReplaceFileCommand" Text="Replace" />
+	<RoutedUICommand x:Key="NextStopKindCommand" Text="Next stop kind" />
 	<RoutedUICommand x:Key="ShowSettingsCommand" Text="Settings" />
 	<RoutedUICommand x:Key="UpdateFileCommand" Text="Update" />
 	<RoutedUICommand x:Key="OpenPptCommand" Text="Open PowerPoint" />
@@ -64,7 +65,7 @@
 	<RoutedUICommand x:Key="ShowAboutCommand" Text="About" />
 	
 	<RoutedUICommand x:Key="ShowTextWindowCommand" Text="Show or hide text window" />
-    <RoutedUICommand x:Key="WhatCanISayCommand" Text="List available comands" />
+    <RoutedUICommand x:Key="WhatCanISayCommand" Text="List available commands" />
     <RoutedUICommand x:Key="ListTriggersCommand" Text="List active triggers" />
 	<RoutedUICommand x:Key="CloseWindowCommand" Text="Accept and close dialog" />
 	<RoutedUICommand x:Key="CancelWindowCommand" Text="Reject and close dialog" />

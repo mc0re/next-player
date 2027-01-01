@@ -11,6 +11,8 @@
     <res:StringToVisibilityConverter x:Key="StringToVisibleCollapsedConverter"/>
 	<res:BooleanToVisibilityConverter x:Key="BooleanToVisibleCollapsedConverter"/>
 	<res:EnumToBooleanConverter x:Key="EnumToFalseTrueConverter" MatchValue="False" NonMatchValue="True"/>
+	<res:EnumToBooleanConverter x:Key="EnumToTrueFalseConverter"/>
+	<res:EnumToVisibilityConverter x:Key="EnumToVisibleHiddenConverter" NonMatchValue="Hidden"/>
 	<res:TimeSpanFormatConverter x:Key="TimeSpanFormatConverter"/>
 	<res:EnumToVisibilityConverter x:Key="EnumToVisibleCollapsedConverter"/>
 	<res:RangeLimitConverter x:Key="BalanceLimitConverter" Minimum="-1" Maximum="1"/>
@@ -250,14 +252,16 @@
 						</Grid>
 					</DockPanel>
 					
-					<!-- Start and stop positions as text -->
+					<!-- Start and stop positions as text. The stop in its kind: the label names the kind, a click on it
+					     goes to the next one; the switches choose one -->
 					<Grid Grid.Row="4">
 						<Grid.ColumnDefinitions>
-							<ColumnDefinition Width="Auto" SharedSizeGroup="TextGrp"/>
-							<ColumnDefinition Width="Auto" SharedSizeGroup="TimePart"/>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="Auto"/>
 							<ColumnDefinition Width="*"/>
-							<ColumnDefinition Width="Auto" SharedSizeGroup="TextGrp"/>
-							<ColumnDefinition Width="Auto" SharedSizeGroup="TimePart"/>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="Auto"/>
+							<ColumnDefinition Width="Auto"/>
 						</Grid.ColumnDefinitions>
 						
 						<TextBlock Style="{DynamicResource LabelForTextBoxStyle}"
@@ -269,15 +273,61 @@
 								 Text="{Binding StartPosition, Converter={StaticResource TimeSpanFormatConverter},
 										ConverterParameter='{}{0:mm\\:ss\\.fff}'}"/>
 
-						<TextBlock Grid.Column="3" Style="{DynamicResource LabelForTextBoxStyle}"
-								   HorizontalAlignment="Right"
-								   Visibility="{Binding StopPositionMilliseconds, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
-								   Text="Stop by"/>
+						<!-- The three words share one cell as wide as the longest, so the label does not move with the kind -->
+						<Button Name="StopKindLabel" Grid.Column="3" Style="{DynamicResource LabelButtonStyle}"
+								Margin="2,0,1,0"
+								Visibility="{Binding HasStop, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
+								Command="{StaticResource NextStopKindCommand}" CommandParameter="{Binding}"
+								AutomationProperties.AutomationId="StopKindLabel"
+								AutomationProperties.Name="{x:Static act:StopKindNames.Length}"
+								ToolTipService.ShowOnDisabled="True"
+								ToolTip="Switch to the next stop kind">
 
-						<TextBox Grid.Column="4" Style="{DynamicResource TextBoxStyle}"
-								 Visibility="{Binding StopPositionMilliseconds, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
-								 Text="{Binding StopPosition, Converter={StaticResource TimeSpanFormatConverter},
-										ConverterParameter='{}{0:mm\\:ss\\.fff}'}"/>
+							<Grid>
+								<TextBlock Style="{DynamicResource MainTextStyle}" Text="{x:Static act:StopKindNames.FromStart}"
+										   TextDecorations="{DynamicResource LabelButtonUnderline}"
+										   Visibility="{Binding StopKind, Converter={StaticResource EnumToVisibleHiddenConverter}, ConverterParameter=FromStart}"/>
+								<TextBlock Style="{DynamicResource MainTextStyle}" Text="{x:Static act:StopKindNames.Length}"
+										   TextDecorations="{DynamicResource LabelButtonUnderline}"
+										   Visibility="{Binding StopKind, Converter={StaticResource EnumToVisibleHiddenConverter}, ConverterParameter=Length}"/>
+								<TextBlock Style="{DynamicResource MainTextStyle}" Text="{x:Static act:StopKindNames.FromEnd}"
+										   TextDecorations="{DynamicResource LabelButtonUnderline}"
+										   Visibility="{Binding StopKind, Converter={StaticResource EnumToVisibleHiddenConverter}, ConverterParameter=FromEnd}"/>
+							</Grid>
+						</Button>
+
+						<StackPanel Grid.Column="4" Orientation="Horizontal" Margin="0,0,1,0"
+									Visibility="{Binding HasStop, Converter={StaticResource BooleanToVisibleCollapsedConverter}}">
+							<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}" Height="24" Padding="3"
+										 Content="{DynamicResource DelayAfterStartImage}"
+										 IsChecked="{Binding StopKind, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter={x:Static act:StopPositionKinds.FromStart}}"
+										 AutomationProperties.AutomationId="StopKindFromStart"
+										 AutomationProperties.Name="{x:Static act:StopKindNames.FromStart}"
+										 ToolTipService.ShowOnDisabled="True"
+										 ToolTip="Stop at this position"/>
+
+							<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}" Height="24" Padding="3"
+										 Content="{DynamicResource PlayLengthImage}"
+										 IsChecked="{Binding StopKind, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter={x:Static act:StopPositionKinds.Length}}"
+										 AutomationProperties.AutomationId="StopKindLength"
+										 AutomationProperties.Name="{x:Static act:StopKindNames.Length}"
+										 ToolTipService.ShowOnDisabled="True"
+										 ToolTip="Play for this long"/>
+
+							<RadioButton Style="{DynamicResource ToggleImageSettingButtonStyle}" Height="24" Padding="3"
+										 Content="{DynamicResource DelayBeforeEndImage}"
+										 IsChecked="{Binding StopKind, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter={x:Static act:StopPositionKinds.FromEnd}}"
+										 AutomationProperties.AutomationId="StopKindFromEnd"
+										 AutomationProperties.Name="{x:Static act:StopKindNames.FromEnd}"
+										 ToolTipService.ShowOnDisabled="True"
+										 ToolTip="Stop this long before the end"/>
+						</StackPanel>
+
+						<TextBox Name="StopBox" Grid.Column="5" Style="{DynamicResource TextBoxStyle}"
+								 Visibility="{Binding HasStop, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
+								 Text="{Binding StopValue, Converter={StaticResource TimeSpanFormatConverter},
+										ConverterParameter='{}{0:mm\\:ss\\.fff}'}"
+								 ToolTip="Playing time from the start position (minutes:seconds.milliseconds)"/>
 					</Grid>
 
 					<!-- "Play from here" mark: click or drag in the lane -->
@@ -355,6 +405,17 @@
 			<!-- A mark outside the played part is not used -->
 			<DataTrigger Binding="{Binding IsPlayFromPositionUsable, FallbackValue=True}" Value="False">
 				<Setter Property="Foreground" TargetName="PlayFromMarkField" Value="{DynamicResource DisabledTextBrush}"/>
+			</DataTrigger>
+
+			<!-- The stop label's automation name and the stop box's tool tip follow the kind ("length" is set on the
+			     elements) -->
+			<DataTrigger Binding="{Binding StopKind}" Value="{x:Static act:StopPositionKinds.FromStart}">
+				<Setter Property="AutomationProperties.Name" TargetName="StopKindLabel" Value="{x:Static act:StopKindNames.FromStart}"/>
+				<Setter Property="ToolTip" TargetName="StopBox" Value="Stop position (minutes:seconds.milliseconds)"/>
+			</DataTrigger>
+			<DataTrigger Binding="{Binding StopKind}" Value="{x:Static act:StopPositionKinds.FromEnd}">
+				<Setter Property="AutomationProperties.Name" TargetName="StopKindLabel" Value="{x:Static act:StopKindNames.FromEnd}"/>
+				<Setter Property="ToolTip" TargetName="StopBox" Value="Time cut off the end (minutes:seconds.milliseconds)"/>
 			</DataTrigger>
 		</DataTemplate.Triggers>
 	</DataTemplate>
@@ -690,7 +751,7 @@
                                  Grid.Column="1"
 								 IsEnabled="{Binding Scroll}"
 								 Text="{Binding ScrollStart, Converter={StaticResource TimeSpanFormatConverter}}"
-                                 ToolTip="How long to wait before start scrolling"/>
+                                 ToolTip="How long to wait before the scrolling starts"/>
 
                         <TextBox Style="{DynamicResource TextBoxStyle}"
                                  Grid.Column="2"
@@ -710,7 +771,7 @@
 								 IsEnabled="{Binding AutoHide}"
                                  Margin="7,0"
 								 Text="{Binding AutoHidePeriod, Converter={StaticResource TimeSpanFormatConverter}}"
-                                 ToolTip="Hide the text after this period (0 means 'forever')"/>
+                                 ToolTip="Hide the text after this time; 0 never hides it"/>
 
                         <Slider Grid.Row="1" Grid.ColumnSpan="3" Margin="7,0"
                                 Visibility="{Binding Scroll, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"

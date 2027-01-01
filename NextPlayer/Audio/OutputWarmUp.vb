@@ -203,8 +203,8 @@ Public NotInheritable Class OutputWarmUp
 
 
     ''' <summary>
-    ''' Open and close one output of each device the enabled physical channels use, ASIO and the devices a host holds
-    ''' open left out.
+    ''' Open and close one output of each device the enabled physical channels use, ASIO, missing devices and the
+    ''' devices a host holds open left out.
     ''' </summary>
     ''' <param name="warmDevices">Devices to leave out; the ones opened are added. Nothing: open all.</param>
     ''' <returns>The number of devices opened</returns>
@@ -212,7 +212,8 @@ Public NotInheritable Class OutputWarmUp
     Public Shared Function WarmUp(
         storage As IAudioEnvironmentStorage, logger As ILogger, Optional warmDevices As ISet(Of Object) = Nothing
     ) As Integer
-        Dim channels = storage.Physical.Where(Function(ph) ph.IsEnabled AndAlso ph.AudioInterface IsNot Nothing).ToList()
+        Dim channels = storage.Physical.Where(
+            Function(ph) ph.IsEnabled AndAlso ph.AudioInterface IsNot Nothing AndAlso Not ph.AudioInterface.IsDeviceMissing).ToList()
         Dim opened = 0
 
         For Each device In channels.Where(Function(ph) ph.AudioInterface.IsShared).

@@ -59,6 +59,9 @@ Public Class VoiceFeedbackSettingsTest
     <DataRow("VoiceControlFeedbackChannel", "0")>
     <DataRow("VoiceControlFeedbackVoice", "")>
     <DataRow("IsVoiceFeedbackGeneral", "False")>
+    <DataRow("VoiceFeedbackErrors", "True")>
+    <DataRow("VoiceFeedbackWarnings", "False")>
+    <DataRow("VoiceFeedbackConfirmations", "True")>
     Public Sub VoiceFeedbackSettings_Default_Ok(name As String, expected As String)
         Dim pi = GetSettingProperty(name)
 

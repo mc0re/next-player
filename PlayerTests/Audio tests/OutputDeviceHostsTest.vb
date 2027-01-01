@@ -278,7 +278,7 @@ Public Class OutputDeviceHostsTest
     ''' The messages in the message list that contain the text.
     ''' </summary>
     Private Function Messages(text As String) As List(Of String)
-        Return mLog.AudioErrors.ToArray().Where(Function(m) m.Contains(text)).ToList()
+        Return mLog.Warnings.ToArray().Where(Function(m) m.Contains(text)).ToList()
     End Function
 
 

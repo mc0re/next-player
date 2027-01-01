@@ -44,14 +44,14 @@
             {"CoordinateXUpCommand", "Move the sound location to the right", "Position right"},
             {"CoordinateYDownCommand", "Move the sound location forward", "Position forward"},
             {"CoordinateYUpCommand", "Move the sound location backwards", "Position back"},
-            {"CoordinateZDownCommand", "Move the sound location up", "Position down"},
-            {"CoordinateZUpCommand", "Move the sound location down", "Position up"},
+            {"CoordinateZDownCommand", "Move the sound location down", "Position down"},
+            {"CoordinateZUpCommand", "Move the sound location up", "Position up"},
             {"UpdateFileCommand", "Update (reload) file information", "Update file", CommandFlags.Confirm}
         }},
         {"Playlist editing", New VoiceCommandDescriptionCollection() From {
             {"ReplaceFileCommand", "Replace file in the action", "Replace file"},
             {"LoadPlaylistCommand", "Load playlist", "Load list"},
-            {"SavePlaylistCommand", "Save playlist in a new file", "Save list"},
+            {"SavePlaylistCommand", "Save playlist under a new name", "Save list"},
             {"NewPlaylistCommand", "Create a new playlist", "New list", CommandFlags.Confirm},
             {"ShowRecentPlaylistsCommand", "Show the recent playlists", "Recent playlists; Recent lists"},
             {"LoadRecentPlaylistCommand", "Load a recent playlist by its number while the list is shown; index appended", "", CommandParameterTypes.RecentIndex, CommandFlags.Confirm},

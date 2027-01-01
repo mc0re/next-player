@@ -226,7 +226,7 @@ Partial Public Class SettingsWindow
 
 
     ''' <summary>
-    ''' Whether a 3D positioning command may be executed.
+    ''' The voice feedback can be tested while voice control is on.
     ''' </summary>
     Private Sub TestVoiceFeedbackCommandCanExecute(sender As Object, args As CanExecuteRoutedEventArgs)
         Dim config = InterfaceMapper.GetImplementation(Of IVoiceConfiguration)()
@@ -235,12 +235,17 @@ Partial Public Class SettingsWindow
 
 
     ''' <summary>
-    ''' Test voice feedback.
-    ''' The channel and current voice are taken from the configuration.
+    ''' Speak the voice's name on the feedback channel; without a channel, ask for one in the message list.
     ''' </summary>
     Private Sub TestVoiceFeedbackCommandExecuted(sender As Object, args As ExecutedRoutedEventArgs)
         Dim synth = InterfaceMapper.GetImplementation(Of ISpeechSynthesizer)()
         Dim config = InterfaceMapper.GetImplementation(Of IVoiceConfiguration)()
+
+        If config.VoiceControlFeedbackChannel <= 0 Then
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogInformation(
+                "Choose a feedback channel first: without one the voice feedback is not spoken.")
+            Return
+        End If
 
         synth?.Speak(config.VoiceControlFeedbackVoice)
     End Sub

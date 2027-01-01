@@ -175,7 +175,7 @@
 
 	<!-- A number of the legend, right-aligned so that it does not jump -->
 	<Style x:Key="OutputLevelReadOutStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource MainTextStyle}">
-		<Setter Property="MinWidth" Value="40"/>
+		<Setter Property="MinWidth" Value="44"/>
 		<Setter Property="Margin" Value="4,0,0,0"/>
 		<Setter Property="TextAlignment" Value="Right"/>
 	</Style>

@@ -917,7 +917,7 @@ Public Class PlayerActionCollection
             silent.Add(key)
 
             If Not mSilentChannels.Contains(key) Then
-                log?.LogWarning("Environment '{0}' has no audio outputs: nothing can be heard.", env.Name)
+                log?.LogWarning("Environment '{0}' has no physical channels: nothing can be heard.", env.Name)
             End If
         Else
             For Each logCh In AudioLogicalChannels

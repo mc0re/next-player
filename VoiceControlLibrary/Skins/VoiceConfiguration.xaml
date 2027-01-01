@@ -103,7 +103,7 @@
 
                         <TextBlock Grid.Column="1" Grid.Row="1" Grid.ColumnSpan="2" Style="{DynamicResource MainTextStyle}"
                                    Margin="{DynamicResource SettingRowMargin}" TextWrapping="Wrap"
-                                   ToolTip="The outputs the voice feedback plays on in the current environment">
+                                   ToolTip="The physical channels the voice feedback plays on in the current environment">
                             <TextBlock.Text>
                                 <MultiBinding Converter="{StaticResource VoiceFeedbackOutputsConverter}">
                                     <res:VoiceConfigBindingExtension Path="VoiceControlFeedbackChannel" Mode="OneWay"/>

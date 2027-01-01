@@ -79,7 +79,7 @@ Public Class AudioEnvironmentStorage
             If problem Is Nothing Then Continue For
 
             InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogWarning(
-                "Output '{0}': {1}", ph.Description, problem)
+                "Physical channel '{0}': {1}", ph.Description, problem)
         Next
     End Sub
 
@@ -95,7 +95,7 @@ Public Class AudioEnvironmentStorage
             If name Is Nothing Then Continue For
 
             InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogInformation(
-                "Output '{0}' uses device '{1}'.", ph.Description, name)
+                "Physical channel '{0}' uses device '{1}'.", ph.Description, name)
         Next
     End Sub
 

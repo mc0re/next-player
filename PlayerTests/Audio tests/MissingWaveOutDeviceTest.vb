@@ -312,10 +312,10 @@ Public Class MissingWaveOutDeviceTest
         storage.CheckDevices()
 
         CollectionAssert.AreEqual(
-            {$"Output 'Stage left': device '{MissingName}' is not connected; it stays silent."},
+            {$"Physical channel 'Stage left': device '{MissingName}' is not connected; it stays silent."},
             Messages(MissingName))
         CollectionAssert.AreEqual(
-            {$"Output 'Stage left': device '{MissingName}' is not connected; it stays silent."},
+            {$"Physical channel 'Stage left': device '{MissingName}' is not connected; it stays silent."},
             mLog.Warnings.ToArray())
         Assert.AreEqual(0, mLog.AudioErrors.Count)
     End Sub

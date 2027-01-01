@@ -97,7 +97,7 @@ characterise the text side as it was and stay green).
    environment saved without outputs is indistinguishable from a new one and gets the defaults again (no marker
    in the file). `PlayerActionCollection.ReportSilentChannels` warns once per environment and logical channel
    ("Logical channel N 'x' is linked to no output in environment 'y': it cannot be heard." / "Environment 'y' has no
-   audio outputs: nothing can be heard."), at load, on environment and channel changes. Audio only.
+   physical channels: nothing can be heard."), at load, on environment and channel changes. Audio only.
 2. / 3. `AppConfiguration.SetEnvironments` adds missing names as copies of the current environment
    (`AppEnvironmentConfiguration.AddMissing`), removes nothing, keeps the current one in the list;
    `EnvironmentSelector` writes nothing when the drop-down has no selection. A loaded playlist opens with the current
@@ -117,7 +117,7 @@ characterise the text side as it was and stay green).
    `TextPhysicalChannel.Clone`, `AppEnvironmentConfiguration.Clone` override `PropertyChangedHelper.Clone`
    (now Overridable; `ChannelBase` / `ChannelLink` `Clone(Of T)` are `Overloads`).
 8. `WaveOutAudioInterface.DeviceName` (optional element after `DeviceNumber`), `CheckDevice` (UI thread) follows the
-   name, else keeps number and name, sets `IsDeviceMissing` and reports once ("Output 'X': device 'Y' is not
+   name, else keeps number and name, sets `IsDeviceMissing` and reports once ("Physical channel 'X': device 'Y' is not
    connected; it stays silent."; again after the device was back). Called by `AudioEnvironmentStorage.AfterLoad` /
    `CheckDevices` and by `OutputWarmUp` on `DevicesUpdated` for the current environment. A missing output gets the
    device key "WaveOut missing <name>" and a `SilentWavePlayer` (no device; reads at real-time pace, so its sounds run

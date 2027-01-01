@@ -793,11 +793,11 @@ Public NotInheritable Class OutputDeviceHosts
         For Each item In found
             If item.ItemText.Length = 0 Then
                 log?.LogWarning(
-                    "Output '{0}' is clipping: the sounds on it add up to more than full scale. Lower their volume.",
+                    "Physical channel '{0}' is clipping: the sounds on it add up to more than full scale. Lower their volume.",
                     item.Output.Description)
             Else
                 log?.LogWarning(
-                    "Output '{0}' is clipping while {1} {2}: the sounds on it add up to more than full scale. Lower their volume.",
+                    "Physical channel '{0}' is clipping while {1} {2}: the sounds on it add up to more than full scale. Lower their volume.",
                     item.Output.Description, item.ItemText, If(item.ItemNames.Count = 1, "plays", "play"))
             End If
         Next

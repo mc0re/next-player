@@ -50,7 +50,7 @@ Public Class MessageFeedbackTest
 
     <TestMethod>
     <DataRow(MessageLevels.Information, "Playing Flute.", "Playing Flute.")>
-    <DataRow(MessageLevels.Warning, "Output 'A' is clipping.", "Warning: Output 'A' is clipping.")>
+    <DataRow(MessageLevels.Warning, "Physical channel 'A' is clipping.", "Warning: Physical channel 'A' is clipping.")>
     <DataRow(MessageLevels.Error, "File not found: a.wav", "Error: File not found: a.wav")>
     <DataRow(MessageLevels.Error, "Error playing 'a': broken", "Error playing 'a': broken")>
     <DataRow(MessageLevels.Error, "error when building grammar", "error when building grammar")>
@@ -127,11 +127,11 @@ Public Class MessageFeedbackTest
     Public Sub MessageListLog_Warning_WarningLevel()
         Dim sink As New InMemorySink()
 
-        MessageListLog.Write(CreateLogger(sink), MessageLevels.Warning, "Output 'A' is clipping.")
+        MessageListLog.Write(CreateLogger(sink), MessageLevels.Warning, "Physical channel 'A' is clipping.")
 
         Assert.AreEqual(1, sink.LogEvents.Count())
         Assert.AreEqual(LogEventLevel.Warning, sink.LogEvents.Single().Level)
-        Assert.AreEqual("Message list: Output 'A' is clipping.", sink.LogEvents.Single().RenderMessage())
+        Assert.AreEqual("Message list: Physical channel 'A' is clipping.", sink.LogEvents.Single().RenderMessage())
     End Sub
 
 

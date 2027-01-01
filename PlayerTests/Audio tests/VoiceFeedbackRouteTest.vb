@@ -53,9 +53,9 @@ Public Class VoiceFeedbackRouteTest
 
         Assert.AreEqual(VoiceFeedbackRoutes.NoOutputs, VoiceFeedbackRoute.Check(mStorage.Logical, mStorage, 1))
         Assert.AreEqual(
-            "Not spoken: no outputs in this environment", VoiceFeedbackRoute.GetOutputsText(mStorage.Logical, mStorage, 1))
+            "Not spoken: no physical channel in this environment", VoiceFeedbackRoute.GetOutputsText(mStorage.Logical, mStorage, 1))
         Assert.AreEqual(
-            "Voice feedback channel 1 'Main' has no outputs in environment 'Stage': the feedback is not spoken.",
+            "Voice feedback channel 1 'Main' has no physical channel in environment 'Stage': the feedback is not spoken.",
             VoiceFeedbackRoute.GetNotice(mStorage.Logical, mStorage, 1, "Stage"))
     End Sub
 

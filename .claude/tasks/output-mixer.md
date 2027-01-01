@@ -242,7 +242,7 @@ Stage 1's fallback setting "One stream per sound" was removed in stage 2 (decisi
 - Clipping (decision 10): `OutputLevelMeter.IsClipped` is True while samples above full scale were counted within
   `ClipHoldMilliseconds` (1500, the level bar's peak hold), then False by itself; `ClippedSamples` (reset at show start /
   end) drives the message, once per output and show. The message names what was playing on the output in the read
-  that clipped ("Output 'L' is clipping while 'A', 'B' play: ..."; at most 3 names, then "..."): the mixer hands the
+  that clipped ("Physical channel 'L' is clipping while 'A', 'B' play: ..."; at most 3 names, then "..."): the mixer hands the
   meter the input array of that read (no strings on the audio thread), the registry's 500 ms timer turns it into the
   inputs' names (`DeviceInput.Name` = the playlist item, "Test tone", "Voice feedback").
 - Clipped outputs of the show: `IOutputDeviceHosts.ClippedOutputs` (`ReadOnlyCollection(Of ClippedOutput)`, notifying,

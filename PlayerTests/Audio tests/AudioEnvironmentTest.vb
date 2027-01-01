@@ -239,7 +239,7 @@ Public Class AudioEnvironmentTest
         Dim name = New WaveOutAudioInterface With {.DeviceNumber = 0}.DeviceName
         Dim expected = If(name Is Nothing,
                           New String() {},
-                          {$"Output 'Left' uses device '{name}'.", $"Output 'Right' uses device '{name}'."})
+                          {$"Physical channel 'Left' uses device '{name}'.", $"Physical channel 'Right' uses device '{name}'."})
         CollectionAssert.AreEqual(expected, mLog.Informations.ToArray())
 
         env.AudioOutput.AfterLoad()
@@ -603,7 +603,7 @@ Public Class AudioEnvironmentTest
         Next
 
         Assert.AreEqual(1, mLog.Warnings.Count, String.Join("; ", mLog.Warnings))
-        StringAssert.Contains(mLog.Warnings(0), "has no audio outputs")
+        StringAssert.Contains(mLog.Warnings(0), "has no physical channels")
         Assert.AreEqual(0, mLog.AudioErrors.Count, String.Join("; ", mLog.AudioErrors))
     End Sub
 
@@ -646,7 +646,8 @@ Public Class AudioEnvironmentTest
         Assert.AreEqual(2, added.Channel)
         Dim warnings = mLog.Warnings.Where(Function(w) w.StartsWith("Voice feedback")).ToList()
         CollectionAssert.AreEqual(
-            {$"Voice feedback channel 2 '{added.Description}' has no outputs in environment 'Default': the feedback is not spoken."},
+            {$"Voice feedback channel 2 '{added.Description}' has no physical channel in environment 'Default': " &
+             "the feedback is not spoken."},
             warnings)
     End Sub
 

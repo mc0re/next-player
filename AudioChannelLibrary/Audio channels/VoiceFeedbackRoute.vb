@@ -55,7 +55,7 @@ Public NotInheritable Class VoiceFeedbackRoute
                 Return $"Not spoken: channel {channelNo} is not in this playlist"
 
             Case VoiceFeedbackRoutes.NoOutputs
-                Return "Not spoken: no outputs in this environment"
+                Return "Not spoken: no physical channel in this environment"
         End Select
 
         Dim devices = GetOutputs(storage, channelNo).
@@ -83,7 +83,7 @@ Public NotInheritable Class VoiceFeedbackRoute
 
             Case VoiceFeedbackRoutes.NoOutputs
                 Dim description = logical.First(Function(ch) ch.Channel = channelNo).Description
-                Return $"Voice feedback channel {channelNo} '{description}' has no outputs in environment '{environmentName}': " &
+                Return $"Voice feedback channel {channelNo} '{description}' has no physical channel in environment '{environmentName}': " &
                     "the feedback is not spoken."
 
             Case Else

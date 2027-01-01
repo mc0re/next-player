@@ -76,7 +76,9 @@ Public Class WaveOutAudioInterface
             SetField(mDeviceNumber, value, Function() DeviceNumber)
             RaisePropertyChanged(Function() DeviceDisplayName)
             Channels = GetDeviceChannels(value, Channels)
+            Dim hadName = Not String.IsNullOrEmpty(DeviceName)
             DeviceName = GetDeviceName(value, DeviceName)
+            mNameFromNumber = If(hadName, Nothing, DeviceName)
 
             ' A device chosen among the present ones
             If value < WaveOut.DeviceCount Then
@@ -106,6 +108,7 @@ Public Class WaveOutAudioInterface
             Return mDeviceName
         End Get
         Set(value As String)
+            mNameFromNumber = Nothing
             SetField(mDeviceName, value, Function() DeviceName)
             RaisePropertyChanged(Function() DeviceDisplayName)
         End Set
@@ -257,6 +260,19 @@ Public Class WaveOutAudioInterface
 
 
     ''' <summary>
+    ''' The device name the output took from its number when it had none (a playlist of an older version), once; Nothing
+    ''' otherwise.
+    ''' </summary>
+    ''' <remarks>UI thread, after the load.</remarks>
+    Friend Function TakeNameFromNumber() As String
+        Dim name = mNameFromNumber
+        mNameFromNumber = Nothing
+
+        Return If(String.IsNullOrEmpty(name), Nothing, name)
+    End Function
+
+
+    ''' <summary>
     ''' Follow the device by its name when its number has changed; when no device has the name, the output stays silent
     ''' (<see cref="IsDeviceMissing"/>), reported once until the device is back.
     ''' </summary>
@@ -328,6 +344,14 @@ Public Class WaveOutAudioInterface
     ''' </summary>
     <NonSerialized>
     Private mReportedProblem As String
+
+
+    ''' <summary>
+    ''' The device name <see cref="DeviceNumber"/> gave an output that had none (a playlist of an older version saved no
+    ''' names); Nothing once a name is set or it was taken (<see cref="TakeNameFromNumber"/>).
+    ''' </summary>
+    <NonSerialized>
+    Private mNameFromNumber As String
 
 
     ''' <summary>

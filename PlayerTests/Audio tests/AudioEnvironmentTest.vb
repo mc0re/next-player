@@ -230,6 +230,37 @@ Public Class AudioEnvironmentTest
 
 
     <TestMethod>
+    Public Sub Environment_OldWaveOutNumberWithoutName_DeviceNamedOnce()
+        Dim xml = OldEnvironmentXml.Replace("<DeviceNumber>-1</DeviceNumber>", "<DeviceNumber>0</DeviceNumber>")
+
+        Dim env = Deserialize(xml)
+        env.AfterLoad()
+
+        Dim name = New WaveOutAudioInterface With {.DeviceNumber = 0}.DeviceName
+        Dim expected = If(name Is Nothing,
+                          New String() {},
+                          {$"Output 'Left' uses device '{name}'.", $"Output 'Right' uses device '{name}'."})
+        CollectionAssert.AreEqual(expected, mLog.Informations.ToArray())
+
+        env.AudioOutput.AfterLoad()
+
+        CollectionAssert.AreEqual(expected, mLog.Informations.ToArray())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Environment_WaveOutWithSavedName_NoDeviceMessage()
+        Dim xml = OldEnvironmentXml.Replace(
+            "<DeviceNumber>-1</DeviceNumber>", "<DeviceNumber>0</DeviceNumber><DeviceName>USB Audio</DeviceName>")
+
+        Dim env = Deserialize(xml)
+        env.AfterLoad()
+
+        Assert.AreEqual(0, mLog.Informations.Count)
+    End Sub
+
+
+    <TestMethod>
     Public Sub Environment_XmlRoundTrip_SameXmlAndDefaultMappings()
         Dim env = CreateEnvironment()
         env.AudioOutput.Physical.Channel(2).AudioInterface = New WaveOutAudioInterface With {

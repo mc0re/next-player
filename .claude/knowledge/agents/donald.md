@@ -36,12 +36,13 @@
   prefix from `AudioEnvironmentStorage.CheckDevices`, the rest from `WaveOutAudioInterface.CheckDevice`),
   `Physical channel 'X' uses device 'Y'.` (old playlist), `Physical channel 'X' is clipping ...`, `Environment 'y' has
   no physical channels: ...`, the clip tool tip `Clipped physical channels in this show:`, the voice feedback texts
-  (`... has no physical channel in environment ...`, `Not spoken: no physical channel in this environment`). Left:
+  (`... has no physical channel in environment ...`). Left:
   `... is linked to no output in environment ...`, matched by the smoke runner (Backlog). New code keeps bringing
   "output" back: grep `"Output '` and `outputs` in message strings on every pass.
 - Message levels: the list shows `Warning: ` / `Error: ` before a line (`MessageFeedback.AddPrefix`), no time stamp;
   warnings and errors also go to the Serilog log. Voice feedback: "Feedback channel" with "(none)" (channel 0, the
-  default: nothing spoken), the line under it (`VoiceFeedbackRoute.GetOutputsText`), the "Speak" row "Errors" /
+  default: nothing spoken; no line under the box since 2027-01-01, the message-list notices of
+  `VoiceFeedbackRoute.GetNotice` say when it is not heard), the "Speak" row "Errors" /
   "Warnings" / "Confirmations" (only while voice control is allowed); answers that did nothing ("No item is selected
   ...", "... mark not set.") are confirmations; the lists of "What can I say" / "List triggers" are always spoken
   when a channel is chosen and also written to the list.

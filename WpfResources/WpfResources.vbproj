@@ -216,7 +216,6 @@
     <Compile Include="Value converters\SumConverter.vb" />
     <Compile Include="Value converters\ThicknessValueConverter.vb" />
     <Compile Include="Value converters\TimeSpanFormatConverter.vb" />
-    <Compile Include="Value converters\VoiceFeedbackOutputsConverter.vb" />
     <Compile Include="Value converters\ZeroToTextConverter.vb" />
     <Compile Include="WPF Utility\BindingDecoratorBase.vb" />
     <Compile Include="WPF Utility\ComboBoxItemTemplateSelector.vb" />

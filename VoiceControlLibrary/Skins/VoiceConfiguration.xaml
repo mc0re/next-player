@@ -5,9 +5,6 @@
 		xmlns:audio="clr-namespace:AudioChannelLibrary;assembly=AudioChannelLibrary"
 		xmlns:local="clr-namespace:VoiceControlLibrary;assembly=">
 
-    <res:VoiceFeedbackOutputsConverter x:Key="VoiceFeedbackOutputsConverter"/>
-
-
     <!-- Channel ComboBox template -->
     <DataTemplate x:Key="VoiceSelectorTemplate">
         <TextBlock Style="{DynamicResource MainTextStyle}" Text="{Binding}"/>
@@ -70,7 +67,6 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -101,32 +97,20 @@
 								ToolTipService.ShowOnDisabled="True"
 								ToolTip="Test voice feedback"/>
 
-                        <TextBlock Grid.Column="1" Grid.Row="1" Grid.ColumnSpan="2" Style="{DynamicResource MainTextStyle}"
-                                   Margin="{DynamicResource SettingRowMargin}" TextWrapping="Wrap"
-                                   ToolTip="The physical channels the voice feedback plays on in the current environment">
-                            <TextBlock.Text>
-                                <MultiBinding Converter="{StaticResource VoiceFeedbackOutputsConverter}">
-                                    <res:VoiceConfigBindingExtension Path="VoiceControlFeedbackChannel" Mode="OneWay"/>
-                                    <res:PlaylistBindingExtension Path="CurrentActionCollection.CurrentEnvironment" Mode="OneWay"/>
-                                    <res:PlaylistBindingExtension Path="CurrentActionCollection.AudioLogicalChannels" Mode="OneWay"/>
-                                </MultiBinding>
-                            </TextBlock.Text>
-                        </TextBlock>
-
-                        <TextBlock Grid.Column="0" Grid.Row="2" Style="{DynamicResource LabelForTextBoxStyle}"
+                        <TextBlock Grid.Column="0" Grid.Row="1" Style="{DynamicResource LabelForTextBoxStyle}"
 								   Text="Feedback voice"/>
 
-                        <ComboBox Grid.Column="1" Grid.Row="2"
+                        <ComboBox Grid.Column="1" Grid.Row="1"
                                   Style="{DynamicResource ComboBoxStyle}"
 								  Margin="{DynamicResource SettingRowMargin}"
 								  ItemTemplate="{DynamicResource VoiceSelectorTemplate}"
 								  SelectedValue="{res:VoiceConfigBinding VoiceControlFeedbackVoice}"
 								  ItemsSource="{res:VoiceConfigBinding SynthesizedVoices, Mode=OneWay}"/>
 
-                        <TextBlock Grid.Column="0" Grid.Row="3" Style="{DynamicResource LabelForTextBoxStyle}"
+                        <TextBlock Grid.Column="0" Grid.Row="2" Style="{DynamicResource LabelForTextBoxStyle}"
 								   Text="Speak"/>
 
-                        <WrapPanel Grid.Column="1" Grid.Row="3" Grid.ColumnSpan="2" Margin="{DynamicResource SettingRowMargin}">
+                        <WrapPanel Grid.Column="1" Grid.Row="2" Grid.ColumnSpan="2" Margin="{DynamicResource SettingRowMargin}">
                             <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}" Margin="0,0,12,0"
                                       Content="Errors"
                                       ToolTip="Speak errors, beginning with &quot;Error&quot;"

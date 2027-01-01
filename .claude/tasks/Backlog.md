@@ -382,12 +382,6 @@ built.
 - A text action with "Scroll" and "Hide" on and a hide time of 0 hides the text at the first tick of its timer,
   although the tool tip says "Hide the text after this time; 0 never hides it"; without "Scroll" a 0 keeps it
   shown. `PlayerActions/Data models/PlayerActionText.vb:287, 366`. Reading, not run, Donald.
-- Voice command "Position forward" (`CoordinateYDownCommand`) lowers Y, and "Position back" (`CoordinateYUpCommand`)
-  raises it, while the position editor calls +Y "In front" (`AudioPositionEditorWindow.xaml:169`): spoken
-  "forward" moves the sound towards "Behind (-Y)", unless "forward" means towards the audience (downstage).
-  The routed command texts (`Commands.xaml:52-53`) and descriptions (`CommandList.vb:45-46`) follow the phrases.
-  Either the handlers swap (`PlayerWindow.xaml.vb:1935-1958`) or the phrases do (a default phrase is in users'
-  saved settings: needs a `sFormerDefaults` entry). Reading, Donald; for Claus.
 - Wording left after the pass of 2027-01-01 (tool tips are found by scripts: grep `.claude` first): "Add playlist
   item" (the items are "actions"), "Reset the list" against the voice "Reset playlist", "Remove selected action"
   on the command "Delete" (`NextPlayer/Windows/PlayerWindow.xaml:218, 262, 410`). "Speakers only" and the

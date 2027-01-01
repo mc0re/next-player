@@ -972,6 +972,22 @@
   once, `VoiceFeedbackMigration.FindSource`). `EnvironmentConfigurationElement` keeps both attributes (an unknown
   attribute throws) and gets the general values written into every environment, for an older player.
   `IsVoiceControlEnabled` stays per environment.
+- Message levels (2027-01-01): `Common.MessageLevels`; `IMessageLog.LogWarning` for warnings, the `Log...Error`
+  members are errors, `LogTriggerMessage` / `LogLicenseWarning` warnings, voice / command messages by
+  `Common.MessageFeedback.GetLevel`. `MessageFeedback.AddPrefix` ("Warning: " / "Error: ", none when the text begins
+  with that word) is used for the list and the speech; `GetSpokenText` applies the three per-computer switches
+  (`VoiceFeedbackErrors` on, `...Warnings` off, `...Confirmations` on; the command and trigger lists asked for by voice
+  always speak). `MessageLogControl.MessageShown` (UI thread, after the duplicate check) -> `PlayerWindow` ->
+  `NextPlayer.MessageListLog.Write` ("[WRN]/[ERR] Message list: ..."); `LogUnexpectedError` raises nothing (already
+  logged). WpfResources has no Serilog: keep log writes in NextPlayer. `TestMessageLog.Warnings` records warnings;
+  `TestVoiceConfiguration` is the settings double. The smoke's `Get-LogErrors` allows the example's message-list
+  warnings by text (`$ExpectedLogWarnings` in `smoke-lib.ps1`); add a new always-present warning there.
+- A new `IMessageLog` member breaks the C# `MessageLog` classes of `.claude/skills/real-device-check/*.cs`: add it there.
+- Position commands: `NextPlayer.PositionMoves` maps the command names to axis and sign (+Y = in front =
+  "Position forward" = `CoordinateYDownCommand`: the names are settings keys and stay).
+- Committing while a Lars edits shared files (`.vbproj`, Backlog) races: commit before handing over the next task,
+  or stage the shared files from blobs (`git show :path | grep -v <line>`, `hash-object -w --no-filters`,
+  `update-index --cacheinfo`; `grep` adds a final newline the `.vbproj` files do not have).
 - Any `Shared` access to `AppConfiguration` in a test runs its static initializer, which fails outside the app
   (`TypeInitializationException` in `LoadSettings`): test settings through `MySettings` attributes instead.
 - The "Cache size" of the message list = file cache + waveform samples + figures; the file cache is filled only as a

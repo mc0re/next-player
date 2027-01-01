@@ -280,6 +280,12 @@ three entries below are design notes that stay, by design, not changed:
   Reading, Claus.
 - The duration measuring and the file format probe open each file separately (`DurationLibrary` through the player
   and the file cache, `AudioFileFormatProbe` from the file header). Could be one probe. Reading, Claus.
+- The warning "Logical channel N 'x' is linked to no output in environment 'y': it cannot be heard."
+  (`PlayerActions/Collections/PlayerActionCollection.vb:931`) is the last message-list text that calls a physical
+  channel an "output"; the others now say "physical channel" ("... has no physical channel in environment ...", "Physical
+  channel 'X' is clipping ..."). "is linked to no physical channel" would match, but the smoke runner matches the
+  old phrase (`.claude/tests/ui/run-smoke.ps1:191`, `:193`, `.claude/tests/ui/smoke-lib.ps1:506`,
+  `.claude/skills/ui-smoke/SKILL.md:15`, `:89`): change the text and those together. Wording pass, Donald; Steve.
 
 
 ## Threading
@@ -517,6 +523,11 @@ built.
   file of about 8.5 MB with 126 embedded pictures; to work out: how the About window would load and link the parts,
   what the split follows (the numbered sections, text apart from pictures), and what it does to the start-up time
   and the size of the build.
+- Pictures behind the text since 2027-01-01 (Donald): the window overview of section 2 (area 9 shows "Presentation
+  is not opened." without the "Warning: " the list now puts before it). Section 6.3.6 Voice commands has no picture
+  of the Voice control tab; with the "(none)" channel, the line under the box and the "Speak" row one would help.
+  6.3.3.1 does not describe the number beside the "Output level" bar (the held peak: one decimal above -1 dB, whole
+  decibels below, "0.0 dB" at full scale).
 
 What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be checked in the update of 2026-12-25
 (Donald; UI Automation run with `-Copy`, no PowerPoint, no playback):

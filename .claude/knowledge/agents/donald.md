@@ -32,6 +32,19 @@
   `Logical channel N has no physical channel that can be opened.` (shown after the file name). Serilog placeholder
   `{PhysicalChannel}`. The settings column "Out ch" (manual "Output channel") is the device channel number, which
   the message calls "device channel"; "Audio output" (settings tab) and the code's `Output` names stay.
+  Since 2027-01-01 also: `Physical channel 'X': device 'Y' is not connected; it stays silent.` (Wave Out, the
+  prefix from `AudioEnvironmentStorage.CheckDevices`, the rest from `WaveOutAudioInterface.CheckDevice`),
+  `Physical channel 'X' uses device 'Y'.` (old playlist), `Physical channel 'X' is clipping ...`, `Environment 'y' has
+  no physical channels: ...`, the clip tool tip `Clipped physical channels in this show:`, the voice feedback texts
+  (`... has no physical channel in environment ...`, `Not spoken: no physical channel in this environment`). Left:
+  `... is linked to no output in environment ...`, matched by the smoke runner (Backlog). New code keeps bringing
+  "output" back: grep `"Output '` and `outputs` in message strings on every pass.
+- Message levels: the list shows `Warning: ` / `Error: ` before a line (`MessageFeedback.AddPrefix`), no time stamp;
+  warnings and errors also go to the Serilog log. Voice feedback: "Feedback channel" with "(none)" (channel 0, the
+  default: nothing spoken), the line under it (`VoiceFeedbackRoute.GetOutputsText`), the "Speak" row "Errors" /
+  "Warnings" / "Confirmations" (only while voice control is allowed); answers that did nothing ("No item is selected
+  ...", "... mark not set.") are confirmations; the lists of "What can I say" / "List triggers" are always spoken
+  when a channel is chosen and also written to the list.
 - The enum descriptions of `DelayReferences` ("Playlist clock", "Time of day", ...) are user-visible: via
   `PlayerAction.DelayReferenceName` they appear in the start-delay tool tips of the action editor
   (`StartDelayControl.xaml`: `"Playlist clock" start + 00:05`) and in the printed reports ("Start ... into
@@ -69,8 +82,8 @@
 - The `Text` of the routed commands in `Skins/Commands.xaml` is shown nowhere (no binding reads it); the voice tab
   shows the second column of `CommandList.vb`. `StopActionCommand` "Stop" is the selected action's stop ("Stop
   this"), not the operator's pause (`StopCommand` "Pause").
-- Axes: +X right, +Y "In front", +Z "Above" (position editor). The Z voice descriptions follow that; the Y pair does
-  not (Backlog, for Claus).
+- Axes: +X right, +Y "In front", +Z "Above" (position editor). The voice commands follow that: "Position forward"
+  moves towards "In front" (+Y) although its key is `CoordinateYDownCommand` (names and phrases kept, `PositionMoves`).
 - A report is not kept anywhere but the session transcript (`%USERPROFILE%\.claude\projects\C--Dev-next-player\
   *.jsonl`, searchable with `Select-String`): put lists of slips left for later into `Backlog.md`, not only the report.
 
@@ -128,6 +141,10 @@
   control word on the next line); when the old text ended just before `\par }`, the new text must not add a `}`;
   a temporary marker word (`DELETEFROMHERE`) helped to cut a long block in a second edit. Reading hex lines by
   accident costs much context: grep `-n` the text first, then Read only those lines.
+- A new body paragraph right after an existing one: append `\par <text>` on the same line inside its group (as in
+  6.3.6, the "Speak" paragraph); WPF reads it as a second `Paragraph`, CR/LF stay equal. Section 2 area 9 names the
+  log file `C:\\Temp\\NextPlayer.log` (backslashes doubled in RTF). 6.3.6 Voice commands has no picture. The numeric
+  level read-out and the "Position ..." voice commands are not described in the manual.
 - Text appended into a group that holds only punctuation (`{\rtlch ... \insrsidN .}`) has no `\loch\f31506` and
   renders in the serif default font: close that group and open one with `\hich\af31506\dbch\af31505\loch\f31506`.
   Only a page render shows this; the plain-text diff does not.

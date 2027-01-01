@@ -135,6 +135,7 @@
     <Compile Include="Data models\PlayerActionText.vb" />
     <Compile Include="Data models\SetSlideActions.vb" />
     <Compile Include="Data models\StopPositionKinds.vb" />
+    <Compile Include="Data models\StopKindNames.vb" />
     <Compile Include="Helper classes\AffectsTriggersAttribute.vb" />
     <Compile Include="Helper classes\AudioFileFormatProbe.vb" />
     <Compile Include="Helper classes\EffectGenerator.vb" />

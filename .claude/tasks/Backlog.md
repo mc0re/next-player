@@ -318,6 +318,9 @@ built.
 
 ## UI
 
+- The file editor's remaining time (`PlayerAction.PlayRemaining`, `PlayerActions/Data models/PlayerAction.vb:654`,
+  shown right of the mark field in `NextPlayer/Skins/PlayerActionControl.xaml`) counts to the end of the file, not to
+  the stop: with a stop set it shows more than will play. Reading during the stop kinds, Claus.
 - "Devices only" in the Audio output table needs about 1 DIP more than a 480 window gives while the vertical scroll
   bar shows (six outputs, a "Default windows device" name; the number column is squeezed from 31 to 29). The switch
   rule only decides between links and devices, so nothing hides it. Off-screen render

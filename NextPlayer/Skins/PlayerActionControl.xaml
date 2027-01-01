@@ -279,16 +279,16 @@
 								Visibility="{Binding HasStop, Converter={StaticResource BooleanToVisibleCollapsedConverter}}"
 								Command="{StaticResource NextStopKindCommand}" CommandParameter="{Binding}"
 								AutomationProperties.AutomationId="StopKindLabel"
-								AutomationProperties.Name="Play for"
+								AutomationProperties.Name="{x:Static act:StopKindNames.Length}"
 								ToolTipService.ShowOnDisabled="True"
 								ToolTip="Switch to the next stop kind">
 
 							<Grid>
-								<TextBlock Style="{DynamicResource MainTextStyle}" Text="Stop at"
+								<TextBlock Style="{DynamicResource MainTextStyle}" Text="{x:Static act:StopKindNames.FromStart}"
 										   Visibility="{Binding StopKind, Converter={StaticResource EnumToVisibleHiddenConverter}, ConverterParameter=FromStart}"/>
-								<TextBlock Style="{DynamicResource MainTextStyle}" Text="Play for"
+								<TextBlock Style="{DynamicResource MainTextStyle}" Text="{x:Static act:StopKindNames.Length}"
 										   Visibility="{Binding StopKind, Converter={StaticResource EnumToVisibleHiddenConverter}, ConverterParameter=Length}"/>
-								<TextBlock Style="{DynamicResource MainTextStyle}" Text="Cut end"
+								<TextBlock Style="{DynamicResource MainTextStyle}" Text="{x:Static act:StopKindNames.FromEnd}"
 										   Visibility="{Binding StopKind, Converter={StaticResource EnumToVisibleHiddenConverter}, ConverterParameter=FromEnd}"/>
 							</Grid>
 						</Button>
@@ -299,7 +299,7 @@
 										 Content="{DynamicResource DelayAfterStartImage}"
 										 IsChecked="{Binding StopKind, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter={x:Static act:StopPositionKinds.FromStart}}"
 										 AutomationProperties.AutomationId="StopKindFromStart"
-										 AutomationProperties.Name="Stop at"
+										 AutomationProperties.Name="{x:Static act:StopKindNames.FromStart}"
 										 ToolTipService.ShowOnDisabled="True"
 										 ToolTip="Stop at this position"/>
 
@@ -307,7 +307,7 @@
 										 Content="{DynamicResource PlayLengthImage}"
 										 IsChecked="{Binding StopKind, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter={x:Static act:StopPositionKinds.Length}}"
 										 AutomationProperties.AutomationId="StopKindLength"
-										 AutomationProperties.Name="Play for"
+										 AutomationProperties.Name="{x:Static act:StopKindNames.Length}"
 										 ToolTipService.ShowOnDisabled="True"
 										 ToolTip="Play for this long"/>
 
@@ -315,7 +315,7 @@
 										 Content="{DynamicResource DelayBeforeEndImage}"
 										 IsChecked="{Binding StopKind, Converter={StaticResource EnumToTrueFalseConverter}, ConverterParameter={x:Static act:StopPositionKinds.FromEnd}}"
 										 AutomationProperties.AutomationId="StopKindFromEnd"
-										 AutomationProperties.Name="Cut end"
+										 AutomationProperties.Name="{x:Static act:StopKindNames.FromEnd}"
 										 ToolTipService.ShowOnDisabled="True"
 										 ToolTip="Stop this long before the end"/>
 						</StackPanel>
@@ -407,11 +407,11 @@
 			<!-- The stop label's automation name and the stop box's tool tip follow the kind ("length" is set on the
 			     elements) -->
 			<DataTrigger Binding="{Binding StopKind}" Value="{x:Static act:StopPositionKinds.FromStart}">
-				<Setter Property="AutomationProperties.Name" TargetName="StopKindLabel" Value="Stop at"/>
+				<Setter Property="AutomationProperties.Name" TargetName="StopKindLabel" Value="{x:Static act:StopKindNames.FromStart}"/>
 				<Setter Property="ToolTip" TargetName="StopBox" Value="Stop position (minutes:seconds.milliseconds)"/>
 			</DataTrigger>
 			<DataTrigger Binding="{Binding StopKind}" Value="{x:Static act:StopPositionKinds.FromEnd}">
-				<Setter Property="AutomationProperties.Name" TargetName="StopKindLabel" Value="Cut end"/>
+				<Setter Property="AutomationProperties.Name" TargetName="StopKindLabel" Value="{x:Static act:StopKindNames.FromEnd}"/>
 				<Setter Property="ToolTip" TargetName="StopBox" Value="Time cut off the end (minutes:seconds.milliseconds)"/>
 			</DataTrigger>
 		</DataTemplate.Triggers>

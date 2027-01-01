@@ -212,6 +212,81 @@ Public Class ConverterTest
 
 
     <TestMethod(), TestCategory("Converters")>
+    Public Sub TimeSpanFormatConverter_MinutesFormatWithHours_HoursShown()
+        Dim target As IValueConverter = New TimeSpanFormatConverter()
+
+        Dim actual = target.Convert(New TimeSpan(1, 10, 0), GetType(String), "{0:mm\:ss\.fff}", CultureInfo.InvariantCulture)
+
+        Assert.AreEqual("01:10:00.000", actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub TimeSpanFormatConverter_MinutesFormatUnderHour_NoHours()
+        Dim target As IValueConverter = New TimeSpanFormatConverter()
+
+        Dim actual = target.Convert(TimeSpan.FromMinutes(10), GetType(String), "{0:mm\:ss\.fff}", CultureInfo.InvariantCulture)
+
+        Assert.AreEqual("10:00.000", actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub TimeSpanFormatConverter_TextWithMinutesAndHours_HoursShown()
+        Dim target As IValueConverter = New TimeSpanFormatConverter()
+
+        Dim actual = target.Convert(New TimeSpan(2, 3, 4), GetType(String), "Start + {0:mm\:ss}", CultureInfo.InvariantCulture)
+
+        Assert.AreEqual("Start + 02:03:04", actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub TimeSpanFormatConverter_NegativeWithHours_HoursShown()
+        Dim target As IValueConverter = New TimeSpanFormatConverter()
+
+        Dim actual = target.Convert(New TimeSpan(-1, -2, -3), GetType(String), "{1}{0:mm\:ss}", CultureInfo.InvariantCulture)
+
+        Assert.AreEqual("-01:02:03", actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub TimeSpanFormatConverter_FormatWithHours_Unchanged()
+        Dim target As IValueConverter = New TimeSpanFormatConverter()
+
+        Dim actual = target.Convert(New TimeSpan(1, 2, 3), GetType(String), "{0:hh\:mm\:ss}", CultureInfo.InvariantCulture)
+
+        Assert.AreEqual("01:02:03", actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    <DataRow("01:10:00.000", 4200000)>
+    <DataRow("10:00.000", 600000)>
+    <DataRow("00:03.500", 3500)>
+    Public Sub TimeSpanFormatConverter_ConvertBack_Ok(text As String, expectedMs As Integer)
+        Dim target As IValueConverter = New TimeSpanFormatConverter()
+
+        Dim actual = target.ConvertBack(text, GetType(TimeSpan), "{0:mm\:ss\.fff}", CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(TimeSpan.FromMilliseconds(expectedMs), actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
+    Public Sub TimeSpanFormatConverter_RoundTripWithHours_Ok()
+        Dim target As IValueConverter = New TimeSpanFormatConverter()
+        Dim original = New TimeSpan(0, 1, 10, 5, 250)
+
+        Dim text = target.Convert(original, GetType(String), "{0:mm\:ss\.fff}", CultureInfo.InvariantCulture)
+        Dim actual = target.ConvertBack(text, GetType(TimeSpan), "{0:mm\:ss\.fff}", CultureInfo.InvariantCulture)
+
+        Assert.AreEqual(original, actual)
+    End Sub
+
+
+    <TestMethod(), TestCategory("Converters")>
     Public Sub RemainingLengthConverter_Subtracts_Ok()
         Dim target As IMultiValueConverter = New RemainingLengthConverter()
 

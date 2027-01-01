@@ -4,6 +4,7 @@
 '''  {0} - The value
 '''  {1} - Minus if the TimeSpan is negative, nothing otherwise
 '''  {2} - Minus if the TimeSpan is negative, plus otherwise
+'''  {3} - The whole hours; a format that begins the value with the minutes ({0:mm...}) gets them in front when there are any
 ''' </summary>
 ''' <remarks></remarks>
 <ValueConversion(GetType(TimeSpan), GetType(String), ParameterType:=GetType(String))>
@@ -48,11 +49,22 @@ Public Class TimeSpanFormatConverter
     Public Shared Function TimeSpanToString(ts As TimeSpan, fmt As Object) As String
         Dim signAlways = If(ts.TotalMilliseconds < 0, "-", "+")
         Dim signNeg = If(ts.TotalMilliseconds < 0, "-", String.Empty)
-        Dim fmtStr = If(fmt IsNot Nothing, CStr(fmt),
+        Dim hours = CInt(Math.Floor(Math.Abs(ts.TotalHours)))
+        Dim fmtStr = If(fmt IsNot Nothing, AddHours(CStr(fmt), hours),
                      If(ts.TotalHours >= 1, "{1}{0:hh\:mm\:ss\.fff}",
                      "{1}{0:mm\:ss\.fff}"))
 
-        Return String.Format(fmtStr, ts, signNeg, signAlways)
+        Return String.Format(fmtStr, ts, signNeg, signAlways, hours)
+    End Function
+
+
+    ''' <summary>
+    ''' A format whose value begins with the minutes gets the whole hours in front of them, when there are any.
+    ''' </summary>
+    Private Shared Function AddHours(fmt As String, hours As Integer) As String
+        If hours < 1 OrElse Not fmt.Contains("{0:mm") Then Return fmt
+
+        Return fmt.Replace("{0:mm", "{3:00}:{0:mm")
     End Function
 
 #End Region

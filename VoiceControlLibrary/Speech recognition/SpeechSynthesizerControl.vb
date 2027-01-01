@@ -84,12 +84,11 @@ Public NotInheritable Class SpeechSynthesizerControl
 
     ''' <inheritdoc/>
     ''' <remarks>
-    ''' UI thread; returns at once. Nothing is rendered without a feedback channel (0). The phrases are rendered one after
-    ''' another on a pool thread and handed to the player in the order asked for; each cuts the one still playing.
+    ''' UI thread; returns at once. Whatever is asked is spoken, also with voice control off: the callers decide
+    ''' (MessageFeedback). Nothing is rendered without a feedback channel (0). The phrases are rendered one after another
+    ''' on a pool thread and handed to the player in the order asked for; each cuts the one still playing.
     ''' </remarks>
     Public Sub Speak(text As String) Implements ISpeechSynthesizer.Speak
-        If Not mVoiceConfig.IsVoiceControlEnabled Then Return
-
         Dim channelNo = mVoiceConfig.VoiceControlFeedbackChannel
         If channelNo <= 0 Then Return
 

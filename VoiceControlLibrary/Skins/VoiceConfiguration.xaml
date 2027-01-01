@@ -118,7 +118,7 @@
 
                             <CheckBox Style="{DynamicResource CheckBoxWithTextStyle}"
                                       Content="Confirmations"
-                                      ToolTip="Speak confirmations and other information; lists asked for by voice are always spoken"
+                                      ToolTip="Speak confirmations and other information; lists asked for are always spoken"
                                       ToolTipService.ShowOnDisabled="True"
                                       IsChecked="{res:VoiceConfigBinding VoiceFeedbackConfirmations}"/>
                         </WrapPanel>

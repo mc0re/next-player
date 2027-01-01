@@ -13,11 +13,17 @@ namespace VoiceControlLibraryTests
     public class SpeechSynthesizerTests
     {
         [TestMethod]
-        public void Speak_Disabled()
+        public void Speak_VoiceControlOff_Played()
         {
-            var vc = new Mock<IVoiceConfiguration>().SetupProperty(v => v.IsVoiceControlEnabled, false);
+            var vc = new Mock<IVoiceConfiguration>()
+                    .SetupProperty(v => v.IsVoiceControlEnabled, false)
+                    .SetupProperty(v => v.VoiceControlFeedbackChannel, 5)
+                    .SetupProperty(v => v.VoiceControlFeedbackVoice, "Microsoft David Desktop");
             var pl = new Mock<IVoicePlayer>();
-            pl.Setup(p => p.PlayAndForget(It.IsAny<Stream>(), It.IsAny<int>())).Throws(new ArgumentException("Should not run"));
+
+            var channel = 0;
+            pl.Setup(p => p.PlayAndForget(It.IsAny<Stream>(), It.IsAny<int>()))
+                .Callback<Stream, int>((s, ch) => { channel = ch; });
 
             InterfaceMapper.SetInstance(vc.Object);
             InterfaceMapper.SetInstance(pl.Object);
@@ -25,7 +31,8 @@ namespace VoiceControlLibraryTests
             var sut = new SpeechSynthesizerControl();
             sut.Setup();
             sut.Speak("Test");
-            // Does not throw - means the player was not called.
+            Assert.IsTrue(sut.WhenSpoken().Wait(10000), "Not rendered.");
+            Assert.AreEqual(5, channel);
         }
 
 

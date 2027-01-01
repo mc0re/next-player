@@ -22,14 +22,16 @@ Public NotInheritable Class MessageFeedback
 #Region " API "
 
     ''' <summary>
-    ''' The level of a message of the voice control.
+    ''' The level of a message of the voice control. A reply to something said that did nothing (no item selected, a
+    ''' phrase not in the list) is a confirmation: information. "Command not found" is a problem of the settings (a stored
+    ''' command the player does not know): a warning.
     ''' </summary>
     Public Shared Function GetLevel(message As VoiceMessages) As MessageLevels
         Select Case message
             Case VoiceMessages.ErrorInStartListening, VoiceMessages.ErrorInGrammar
                 Return MessageLevels.Error
 
-            Case VoiceMessages.CommandNotFound, VoiceMessages.NoItemSelected
+            Case VoiceMessages.CommandNotFound
                 Return MessageLevels.Warning
 
             Case Else
@@ -39,16 +41,10 @@ Public NotInheritable Class MessageFeedback
 
 
     ''' <summary>
-    ''' The level of a command confirmation.
+    ''' The level of a command confirmation: information, also for a command that did nothing (mark not set).
     ''' </summary>
     Public Shared Function GetLevel(message As CommandMessages) As MessageLevels
-        Select Case message
-            Case CommandMessages.MarkNotSetNoPosition, CommandMessages.MarkNotSetNotLoaded
-                Return MessageLevels.Warning
-
-            Case Else
-                Return MessageLevels.Information
-        End Select
+        Return MessageLevels.Information
     End Function
 
 
@@ -69,8 +65,10 @@ Public NotInheritable Class MessageFeedback
     ''' What the voice feedback says for a message: the text with the prefix of its level, or Nothing when the level
     ''' is switched off.
     ''' </summary>
-    ''' <param name="isRequested">A list the operator asked for by voice: spoken whatever the switches.</param>
-    ''' <remarks>Reads the settings: UI thread. Without settings everything is spoken.</remarks>
+    ''' <param name="isRequested">A list the operator asked for: spoken whatever the switches, also with voice control off.</param>
+    ''' <remarks>
+    ''' Reads the settings: UI thread. Without settings everything is spoken; while voice control is off only a list asked for.
+    ''' </remarks>
     Public Shared Function GetSpokenText(level As MessageLevels, text As String, config As IVoiceConfiguration,
                                          isRequested As Boolean) As String
         If String.IsNullOrEmpty(text) Then Return Nothing
@@ -86,6 +84,8 @@ Public NotInheritable Class MessageFeedback
 
     Private Shared Function IsSpoken(level As MessageLevels, config As IVoiceConfiguration, isRequested As Boolean) As Boolean
         If config Is Nothing Then Return True
+        If isRequested Then Return True
+        If Not config.IsVoiceControlEnabled Then Return False
 
         Select Case level
             Case MessageLevels.Error
@@ -95,7 +95,7 @@ Public NotInheritable Class MessageFeedback
                 Return config.VoiceFeedbackWarnings
 
             Case Else
-                Return isRequested OrElse config.VoiceFeedbackConfirmations
+                Return config.VoiceFeedbackConfirmations
         End Select
     End Function
 

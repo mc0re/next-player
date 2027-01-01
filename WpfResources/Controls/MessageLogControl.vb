@@ -383,10 +383,13 @@ Public Class MessageLogControl
                 AddVoiceMessage(level, String.Format("'{0}' rejected.", args))
 
             Case VoiceMessages.YieldCommandList
+                AddTextMessage(level, String.Format("Possible commands: {0}", args))
                 AddVoiceMessage(level, String.Format("Possible commands: {0}", args), isRequested:=True)
 
             Case VoiceMessages.YieldTriggerList
-                AddVoiceMessage(level, String.Format("Current triggers: {0}", GenerateTriggersList()), isRequested:=True)
+                Dim triggers = String.Format("Current triggers: {0}", GenerateTriggersList())
+                AddTextMessage(level, triggers)
+                AddVoiceMessage(level, triggers, isRequested:=True)
 
             Case VoiceMessages.NoItemSelected
                 AddTextMessage(level, "No item is selected in the playlist, command ignored.")
@@ -610,7 +613,7 @@ Public Class MessageLogControl
     ''' <summary>
     ''' Speak the text with the prefix of its level when the voice feedback speaks that level.
     ''' </summary>
-    ''' <param name="isRequested">A list the operator asked for: spoken whatever the switches.</param>
+    ''' <param name="isRequested">A list the operator asked for: spoken whatever the switches, also with voice control off.</param>
     Private Sub AddVoiceMessage(level As MessageLevels, str As String, Optional isRequested As Boolean = False)
         Dispatcher.BeginInvoke(
             Sub()

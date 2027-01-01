@@ -24,7 +24,7 @@ Public Class MessageFeedbackTest
     <DataRow(VoiceMessages.ErrorInStartListening, MessageLevels.Error)>
     <DataRow(VoiceMessages.ErrorInGrammar, MessageLevels.Error)>
     <DataRow(VoiceMessages.CommandNotFound, MessageLevels.Warning)>
-    <DataRow(VoiceMessages.NoItemSelected, MessageLevels.Warning)>
+    <DataRow(VoiceMessages.NoItemSelected, MessageLevels.Information)>
     <DataRow(VoiceMessages.RecognitionStarted, MessageLevels.Information)>
     <DataRow(VoiceMessages.RecognitionStopped, MessageLevels.Information)>
     <DataRow(VoiceMessages.CommandRecognized, MessageLevels.Information)>
@@ -37,8 +37,8 @@ Public Class MessageFeedbackTest
 
 
     <TestMethod>
-    <DataRow(CommandMessages.MarkNotSetNoPosition, MessageLevels.Warning)>
-    <DataRow(CommandMessages.MarkNotSetNotLoaded, MessageLevels.Warning)>
+    <DataRow(CommandMessages.MarkNotSetNoPosition, MessageLevels.Information)>
+    <DataRow(CommandMessages.MarkNotSetNotLoaded, MessageLevels.Information)>
     <DataRow(CommandMessages.Started, MessageLevels.Information)>
     <DataRow(CommandMessages.VolumeSet, MessageLevels.Information)>
     <DataRow(CommandMessages.EndedBeforeMark, MessageLevels.Information)>
@@ -72,9 +72,27 @@ Public Class MessageFeedbackTest
     Public Sub MessageFeedback_SpokenText_BySwitches(level As MessageLevels, errors As Boolean, warnings As Boolean,
                                                      confirmations As Boolean, isRequested As Boolean, expected As String)
         Dim config As New TestVoiceConfiguration With {
+            .IsVoiceControlEnabled = True,
             .VoiceFeedbackErrors = errors,
             .VoiceFeedbackWarnings = warnings,
             .VoiceFeedbackConfirmations = confirmations
+        }
+
+        Assert.AreEqual(expected, MessageFeedback.GetSpokenText(level, "Text.", config, isRequested))
+    End Sub
+
+
+    <TestMethod>
+    <DataRow(MessageLevels.Error, False, Nothing)>
+    <DataRow(MessageLevels.Warning, False, Nothing)>
+    <DataRow(MessageLevels.Information, False, Nothing)>
+    <DataRow(MessageLevels.Information, True, "Text.")>
+    Public Sub MessageFeedback_VoiceControlOff_OnlyListsSpoken(level As MessageLevels, isRequested As Boolean, expected As String)
+        Dim config As New TestVoiceConfiguration With {
+            .IsVoiceControlEnabled = False,
+            .VoiceFeedbackErrors = True,
+            .VoiceFeedbackWarnings = True,
+            .VoiceFeedbackConfirmations = True
         }
 
         Assert.AreEqual(expected, MessageFeedback.GetSpokenText(level, "Text.", config, isRequested))

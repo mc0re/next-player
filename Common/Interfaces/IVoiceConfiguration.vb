@@ -31,7 +31,7 @@ Public Interface IVoiceConfiguration
 
 
 	''' <summary>
-	''' Whether the voice feedback speaks confirmations and other information; lists asked for by voice are always spoken.
+	''' Whether the voice feedback speaks confirmations and other information; lists asked for are always spoken, also with voice control off.
 	''' </summary>
 	Property VoiceFeedbackConfirmations As Boolean
 

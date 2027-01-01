@@ -118,6 +118,23 @@ Public MustInherit Class AudioOutputInterfaceBase
 #End Region
 
 
+#Region " IsDeviceMissing read-only notifying property "
+
+    ''' <summary>
+    ''' Whether the saved device is not connected now: the output plays silently (<see cref="SilentWavePlayer"/>) until it
+    ''' is back.
+    ''' </summary>
+    ''' <remarks>Not saved. Changes on the UI thread (<see cref="CheckDevice"/>); read on any thread.</remarks>
+    <XmlIgnore>
+    Public Overridable ReadOnly Property IsDeviceMissing As Boolean
+        Get
+            Return False
+        End Get
+    End Property
+
+#End Region
+
+
 #Region " Must overrides "
 
 #Disable Warning BC40027 ' Return type of function is not CLS-compliant

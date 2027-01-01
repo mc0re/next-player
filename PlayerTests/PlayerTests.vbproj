@@ -386,6 +386,7 @@
     <Compile Include="AudioLib helpers\TestStereoOutputInterface.vb" />
     <Compile Include="AudioLib helpers\TestTripleOutputInterface.vb" />
     <Compile Include="AudioLib helpers\TestUtilities.vb" />
+    <Compile Include="AudioLib helpers\TestCountingWaveProvider.vb" />
     <Compile Include="AudioLib helpers\TestWavePlayer.vb" />
     <Compile Include="Geometry tests\Point3DHelperTests.vb" />
     <Compile Include="Layout tests\LayoutTester.vb" />
@@ -495,6 +496,7 @@
     <Compile Include="Audio tests\PlaylistCachesTest.vb" />
     <Compile Include="Audio tests\OutputDeviceHostTest.vb" />
     <Compile Include="Audio tests\OutputWarmUpTest.vb" />
+    <Compile Include="Audio tests\MissingWaveOutDeviceTest.vb" />
     <Compile Include="Audio tests\OutputDeviceHostsTest.vb" />
     <Compile Include="Audio tests\OutputHostFormatTest.vb" />
     <Compile Include="Common tests\AudioSettingsTest.vb" />

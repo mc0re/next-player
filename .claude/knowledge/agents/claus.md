@@ -534,10 +534,20 @@
 - `AudioPhysicalChannel`: `AudioInterface` and `AudioInterfaceType` set each other. The type setter creates a fresh
   interface only when the type differs from the current interface's, so the instance the `XmlSerializer` loads is
   kept (`AudioPhysicalChannelTests`). The constructor first creates the default type, which the load then replaces.
-- A device missing at load is only found at playback: WASAPI and Wave Out (a saved number above the device count,
-  kept as saved) `CreatePlayer` return `Nothing`, ASIO logs and returns `Nothing` (the `OutputDeviceHost` throws "The
-  device of '...' is not available.", reported as an audio error, the output left out), DirectSound fails in NAudio's
-  playback thread.
+- A device missing at load is only found at playback: WASAPI, DirectSound (GUID not listed) and a nameless Wave Out
+  number above the count: `CreatePlayer` returns `Nothing`; ASIO logs "Cannot open ASIO driver" and returns `Nothing`
+  (the `OutputDeviceHost` throws "The device of '...' is not available.", the output left out of the sound with
+  "cannot be opened", a sound on it alone fails).
+- Wave Out with a saved name (user, 2027-01-01: silence, not the device that took the number): `CheckDevice` (UI
+  thread, at load and on `DevicesUpdated` via `OutputWarmUp`) sets `IsDeviceMissing` (Overridable on the base, read
+  only: `AudioPhysicalChannel` relays only writable properties, so no save flag and no warm-up request). Missing =
+  key "WaveOut missing <name>" and `CreatePlayer` = `SilentWavePlayer` (Output hosts: own thread, 50 ms reads, 100 ms
+  lead, drops the data), so sounds and the clock run and end; host `IsSilent` -> `DeviceMixer.IsMeasured` False.
+  Test seams: Friend `CheckDevice(names)` and `CreateDevicePlayer(names)` (a `WaveOutEvent` is safe to create and
+  dispose without `Init`). The `DeviceNumber` setter fills `DeviceName` from the device now at the number: a nameless
+  old file gets a name at the load when its number is present.
+- `OutputDeviceHosts.HostClosed` releases `IsDeviceInUse` of every output whose CURRENT key has no open host
+  (`ReleaseUnheldOutputs`): comparing with the closing host's key left outputs "in use" after a key change.
 - The real interfaces need `Application.Current` (their constructors post to the dispatcher) and WaveOut queries the
   devices: unit tests use `TestMono/Stereo/TripleOutputInterface` (`SetupTestIo`) and an `XmlSerializer` with those
   as extra types.

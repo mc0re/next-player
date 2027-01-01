@@ -156,9 +156,10 @@ Public Class AudioInterfaceTest
 
         Assert.IsNotNull(first)
         Assert.Contains("No such device 7Q", first)
-        Assert.Contains("is not present", first)
+        Assert.Contains("is not connected; it stays silent", first)
         Assert.IsNull(second)
         Assert.AreEqual(50, wo.DeviceNumber)
+        Assert.IsTrue(wo.IsDeviceMissing)
     End Sub
 
 

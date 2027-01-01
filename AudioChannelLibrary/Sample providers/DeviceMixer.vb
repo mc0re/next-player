@@ -186,6 +186,28 @@ Public NotInheritable Class DeviceMixer
 #End Region
 
 
+#Region " IsMeasured property "
+
+    Private mIsMeasured As Boolean = True
+
+
+    ''' <summary>
+    ''' Whether the mix is measured into the meters of its outputs; False for a missing device (nothing is heard, so no
+    ''' level is shown and no clipping reported).
+    ''' </summary>
+    ''' <remarks>Set by the host when it opens the device, before inputs are attached; read on the audio thread.</remarks>
+    Public Property IsMeasured As Boolean
+        Get
+            Return Volatile.Read(mIsMeasured)
+        End Get
+        Set(value As Boolean)
+            Volatile.Write(mIsMeasured, value)
+        End Set
+    End Property
+
+#End Region
+
+
 #Region " Properties "
 
     ''' <summary>
@@ -311,11 +333,13 @@ Public NotInheritable Class DeviceMixer
             WriteMix(buffer, offset, frames)
 
             ' Each output once: what its device channel got
-            For idx = 0 To meters.Meters.Length - 1
-                Dim channel = meters.Channels(idx)
-                meters.Meters(idx).Add(mPeaks(channel), mSumsOfSquares(channel), frames)
-                meters.Meters(idx).AddClipped(mClipped(channel), inputs)
-            Next
+            If IsMeasured Then
+                For idx = 0 To meters.Meters.Length - 1
+                    Dim channel = meters.Channels(idx)
+                    meters.Meters(idx).Add(mPeaks(channel), mSumsOfSquares(channel), frames)
+                    meters.Meters(idx).AddClipped(mClipped(channel), inputs)
+                Next
+            End If
 
             ' A read of a part of a frame cannot happen with whole-frame buffers; it is silence
             For idx = offset + samples To offset + count - 1

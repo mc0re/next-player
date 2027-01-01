@@ -257,8 +257,6 @@ three entries below are design notes that stay, by design, not changed:
 - An environment saved without outputs loads with the default outputs again: the file cannot tell it from a new
   environment (no marker, by the "no other format change" rule). `AudioEnvironmentStorage.vb` `AfterLoad`. Reading,
   Claus, 2026-12-29.
-- A Wave Out output whose named device is missing plays on whatever device has its number now (reported once in the
-  message list); silence instead is a user decision. `WaveOutAudioInterface.vb` `CheckDevice`. Claus.
 - Runs with real devices, never done: a Wave Out device unplugged or switched while the player runs (lists follow,
   the device name resolves), the WASAPI and ASIO device boxes, layout import, a WASAPI, DirectSound or ASIO output
   playing on a saved device, a released Windows build (this machine is an Insider build). `audio-configuration-review.md`,

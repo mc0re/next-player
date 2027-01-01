@@ -144,6 +144,12 @@ Public NotInheritable Class OutputDeviceHost
     ''' </summary>
     Private mDeferredReopen As String
 
+
+    ''' <summary>
+    ''' Whether the device player is a <see cref="SilentWavePlayer"/>.
+    ''' </summary>
+    Private mIsSilent As Boolean
+
 #End Region
 
 
@@ -200,6 +206,18 @@ Public NotInheritable Class OutputDeviceHost
     Public ReadOnly Property Mixer As DeviceMixer
         Get
             Return mMixer
+        End Get
+    End Property
+
+
+    ''' <summary>
+    ''' Whether the host plays without a device (<see cref="SilentWavePlayer"/>): its output's device is missing, nothing
+    ''' is heard or measured.
+    ''' </summary>
+    ''' <remarks>Known once the host has opened.</remarks>
+    Public ReadOnly Property IsSilent As Boolean
+        Get
+            Return Volatile.Read(mIsSilent)
         End Get
     End Property
 
@@ -454,6 +472,7 @@ Public NotInheritable Class OutputDeviceHost
         If pl Is Nothing Then Throw New InvalidOperationException($"The device of '{Description}' is not available.")
 
         mPlayer = pl
+        Volatile.Write(mIsSilent, TypeOf pl Is SilentWavePlayer)
         Dim format = output.GetHostFormat(pl)
 
         If mMixer Is Nothing Then
@@ -463,6 +482,7 @@ Public NotInheritable Class OutputDeviceHost
         End If
 
         mMixer.HeldReads = GetHeldReads(pl)
+        mMixer.IsMeasured = Not IsSilent
 
         If IsDevicePlayer(pl) Then
             Dim playerType = pl.GetType().Name

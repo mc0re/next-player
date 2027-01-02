@@ -499,9 +499,9 @@ built.
   `NextPlayer/Windows/AudioPositionEditorWindow.xaml` (the bottom `UniformGrid` of `LowerEditor`). Seen in the
   off-screen renders, Wendy.
 - A row out of play because the track it belongs to or starts from is disabled (`PlayerAction.IsDisabledByReference`)
-  is only dimmed like a disabled row (`PlaylistItemContainerStyle`, `NextPlayer/Skins/PlaylistControl.xaml`): its
-  editor's "enabled" box stays ticked and nothing says why it will not play. A tool tip or a mark naming the track
-  would tell the operator. Claus, 2027-01-02.
+  looks like a disabled row and its tool tip says "Not played: it refers to a disabled track"
+  (`PlaylistItemContainerStyle`, `NextPlayer/Skins/PlaylistControl.xaml`), but neither names the track (the model
+  does not keep it), and its editor's "enabled" box stays ticked. Claus, 2027-01-02; Wendy.
 - "Manage environments" shows one column per computer fingerprint under the computer's name only: the example
   playlist gives two columns "NITRO-MC" that cannot be told apart (`ManageEnvironmentsWindow.LoadColumns`, header
   `PlaylistHeaderTemplate`). Seen in the live run 2027-01-02, Wendy.

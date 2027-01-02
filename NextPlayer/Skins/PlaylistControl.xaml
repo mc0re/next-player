@@ -524,6 +524,7 @@
 			</DataTrigger>
 			<DataTrigger Binding="{Binding IsDisabledByReference}" Value="True">
 				<Setter Property="Opacity" Value="{StaticResource DisabledElementOpacity}"/>
+				<Setter Property="ToolTip" Value="Not played: it refers to a disabled track"/>
 			</DataTrigger>
 			<DataTrigger Binding="{Binding IsNext}" Value="True">
 				<Setter Property="Background" Value="{DynamicResource NextBackgroundBrush}"/>

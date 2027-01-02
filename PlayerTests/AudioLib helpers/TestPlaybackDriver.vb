@@ -110,6 +110,12 @@ Friend Class TestPlaybackDriver
 
 
     ''' <summary>
+    ''' Names of the items resumed so far, in order.
+    ''' </summary>
+    Public ReadOnly Property Resumed As New List(Of String)()
+
+
+    ''' <summary>
     ''' The number of the last start of each item applied (<see cref="AudioActions.StartNumbers"/>).
     ''' </summary>
     Public ReadOnly Property StartNumbers As New Dictionary(Of IPlayerAction, Integer)()
@@ -392,8 +398,9 @@ Friend Class TestPlaybackDriver
             Started.Add(act.Name)
         Next
 
-        For Each act In actions.Resuming
+        For Each act In actions.Resuming.Where(AddressOf AudioManager.IsResumable)
             act.Start()
+            Resumed.Add(act.Name)
 
             Dim number As Integer
             If mCueStarts.TryGetValue(act, number) Then

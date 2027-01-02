@@ -1,9 +1,9 @@
 # Playback threading
 
-Status: 2027-01-02: steps 0 to 3 built (branch `feature/playback-threading-step3`, not yet reviewed or merged); the
-UI-thread error is survived (decided, built earlier). Left on purpose: the position update of a tick still writes the
-play positions (player thread) and an effect's value (worker), see "Step 3 as built". Next: a review (Rene, on the
-user's word), then the later clean-ups under "Steps".
+Status: 2027-01-02: steps 0 to 3 built and reviewed (Rene), the review's follow-ups fixed (branch
+`feature/playback-threading-step3`); the UI-thread error is survived (decided, built earlier). Left on purpose: the
+position update of a tick still writes the play positions (player thread) and an effect's value (worker), see "Step 3
+as built"; three review items are in the Backlog. Next: the later clean-ups under "Steps".
 
 
 ## Goal
@@ -259,6 +259,19 @@ thread owns; failures are caught, logged and shown as a message.
   PauseLeavesIt`, `LateTickPlaybackTest.Clock_EndBetweenStateAndPositionReads_KeepsPosition` (the end right after the
   position read, `TestEndingProducer`). Each new rule was shown caught by a mutation (the report's number check, the
   pause race, the seek's own position, a live `IsPlaying` read, the generator writing the target).
+- Rene's review of step 3 (2027-01-02), fixed: a cue the library resumes is started on the UI thread only while it is
+  paused (`AudioManager.IsResumable`: one that ended before the pause, or that the same batch starts, would show its
+  text again); a tick that gets no position from an applied producer drops it from `mPositions` (a seek before its
+  end report no longer sets the clock back); `PlayerAction.PlayPosition` is kept as ticks read and written with
+  `Interlocked` (the process is AnyCPU and runs 64-bit today, so a torn read was theoretical); the manager forgets
+  its runs, cue starts and cue watches of the old list in `SetPlaylist`. Tests on the real manager for every part of
+  `ApplyActions` the driver only copies (the missing-file report, the generated effects, the reset's safety net, a
+  cue ending inside its start or after a resume) and for the positions `PlayerActionFile.UpdatePlayPosition`
+  returns. Left in the Backlog: a cue ending on another thread between `WatchCue`'s check and its handler, the
+  early anchor of a parallel applied late, the auto-save after each main start. The review's case "a paused cue
+  started by hand during the pause is started twice" does not happen: `AudioActions.Merge` drops the resume of an
+  item the same call starts (a test pins it). Stress after the fixes: seeds 55 and 66, `all`, PASS; with the resume
+  guard removed the `cues` scenario fails ("cue started again without a prepare or a pause").
 - Stress (`.claude/skills/review-harness/StressMgr.cs`, the real manager, production queue and timer, the successor
   of Rene's M5 loop): seeds 11, 22, 33, `all` (stress 20 x 2 s of random commands and edits, cues 60, missing 60,
   fades 60 rounds): PASS, no failed operation, no unexpected report, no first-chance exception, no library read of

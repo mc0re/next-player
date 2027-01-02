@@ -761,10 +761,13 @@ Public Class AudioPlaybackLibrary
         For Each act In playingListCopy.Where(Function(a) TryCast(a, ISoundProducer) IsNot Nothing)
             Dim position = act.UpdatePlayPosition()
 
-            ' Until its start is applied, the position belongs to an earlier run
+            ' Until its start is applied, the position belongs to an earlier run; one applied that gave none has ended
+            ' (its end report is on the way): a seek meanwhile must not count from its last position
             If position.HasValue AndAlso mApplied.Contains(act) Then
                 mPositions(act) = position.Value
                 played.Add(act)
+            ElseIf mApplied.Contains(act) Then
+                mPositions.Remove(act)
             End If
         Next
 

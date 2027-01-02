@@ -38,6 +38,10 @@
   (set in `ApplyActions` after a cue's start or resume, removed before the library's pause or stop) posts
   `NotifyCueEnded(act, startNumber)` once; the driver mirrors it and gives it before the next tick. End a test cue
   "by itself" with `cue.Stop(False)` from the test. `TestPlaybackDriver.StartNumbers` has the applied numbers.
+- UI-side guards of cues (`ApplyActions`, mirrored in the driver): pause a cue only while it is watched or plays; resume
+  one only while `IsPaused` (`AudioManager.IsResumable`). A tick that gets Nothing from an applied producer drops it
+  from `mPositions`. `PlayerAction.PlayPosition` is `Interlocked` ticks. `SetPlaylist` clears the manager's runs and
+  cue watches. `NextPlayer.exe` is AnyCPU and runs 64-bit (Rene, 2027-01-02).
 - Reports to the UI thread in `AudioActions`: `GeneratedEffects` (set first in `ApplyActions`), `CannotStart`
   (`ISoundProducer.ReportCannotStart(StartChecks)` marks and tells), `StopsAll` (a reset also stops what plays
   unknown to the library). `ActionsStarted` returns whether the flags changed; the manager then reports the state.

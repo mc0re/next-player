@@ -468,6 +468,7 @@
     <Compile Include="Audio tests\PlaybackControlsTest.vb" />
     <Compile Include="Audio tests\MissingFilePlaybackTest.vb" />
     <Compile Include="Audio tests\PlaybackRecordTest.vb" />
+    <Compile Include="Audio tests\FilePositionUpdateTest.vb" />
     <Compile Include="Audio tests\PlaybackStatusReportTest.vb" />
     <Compile Include="AudioLib helpers\TestFailingList.vb" />
     <Compile Include="AudioLib helpers\TestOperationQueue.vb" />

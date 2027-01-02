@@ -275,17 +275,24 @@ class StopwatchCue : PlayerAction, IPlayerAction
         set { IsActive = value; }
     }
 
+    bool mIsPrepared;
+
     public override void PrepareStart()
     {
         Owned.RequireUi("PrepareStart");
         base.PrepareStart();
         mLeftMs = EndAfterMs;
+        mIsPrepared = true;
     }
 
     public override void Start()
     {
         Owned.RequireUi("Start");
         var isResume = IsPaused;
+
+        // A start is prepared, a resume follows a pause; anything else shows the text again or advances the slide
+        if (!isResume && !mIsPrepared) Stats.Count("FAIL cue started again without a prepare or a pause: " + Name);
+        mIsPrepared = false;
         base.Start();
         if (!isResume && mLeftMs == 0) { base.Stop(false); return; }
         if (mLeftMs < 0) return;
@@ -620,6 +627,7 @@ static class Program
             Cue("U", ExecutionTypes.Parallel),
             Producer("B", 60000, ExecutionTypes.MainContinuePrev));
         var a = Item("A");
+        var b = Item("B");
         var t = (StopwatchCue)Item("T");
         var u = (StopwatchCue)Item("U");
 
@@ -636,8 +644,9 @@ static class Program
             for (var i = sRandom.Next(2, 5); i > 0; i--)
             {
                 Pause(40);
-                switch (sRandom.Next(7))
+                switch (sRandom.Next(8))
                 {
+                    case 7: Play(b, ExecutionTypes.MainContinuePrev, ManualStarts.PlaySelected); break;
                     case 0: PauseAll(); break;
                     case 1: ResumeAll(); break;
                     case 2: t.EndAfterMs = RandomEnd(); Restart(t); break;

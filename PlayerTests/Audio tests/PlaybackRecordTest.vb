@@ -202,6 +202,24 @@ Public Class PlaybackRecordTest
         Assert.AreEqual(5000.0, mDriver.Library.PlaybackStatus.PlaylistTime, 0.001)
     End Sub
 
+
+    <TestMethod>
+    Public Sub Seek_AfterTickWithoutLeaderPosition_ClockNotBack()
+        CreatePlaylist("PA:10 pB:60")
+        mDriver.Play(Item("A"), ExecutionTypes.MainContinuePrev)
+        mDriver.AdvanceTo(1000)
+        mDriver.Play(Item("B"), ExecutionTypes.Parallel, ManualStarts.PlayParallel)
+        mDriver.AdvanceTo(5000)
+
+        Producer("A").ReachEnd()
+        mDriver.Library.AdvancePlaylistTime(100)
+        Dim clock = mDriver.Library.PlaybackStatus.PlaylistTime
+        Producer("B").PlayPosition = TimeSpan.FromSeconds(3)
+
+        Assert.AreEqual(5100.0, clock, 0.001)
+        Assert.AreEqual(clock, mDriver.Library.PlaybackStatus.PlaylistTime, 0.001)
+    End Sub
+
 #End Region
 
 

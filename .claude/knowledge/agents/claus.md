@@ -394,13 +394,19 @@
 - `PlayerActions` references Serilog (since playback-threading step 1).
 - `PlaylistStructureLibrary.ArrangeStructure` clears `ReferenceAction` and `NextAction` of skipped (disabled) items
   and the `NextAction` of the last main item.
-- Disabled tracks (user 2027-01-02): `GetCutOffRows(list, isCutting)` (pure, `ReferenceSlots` mirrors the structure's
-  slots with dead rows included) gives the enabled rows belonging to / starting from / "Last"-targeting a cutting track,
-  transitively; `ArrangeStructure` stores it in `IsDisabledByReference` first and then skips those rows like disabled
-  ones (`IsInPlay`); `ActionValues.IsEnabled` = enabled and not cut, so the library needs no change. A disabled
-  non-producer is transparent (rows below re-anchor). `PlayerActionCollection.Delete` uses the same function with the
-  deleted tracks as seeds and sets the result disabled for real; window moves are remove + insert, so a removal
-  handler must never do that. Task `triggers-survive-edits.md`, "Disabled and deleted tracks".
+- Disabled tracks (user 2027-01-02: "Only effects and parallels are disabled"): `GetCutOffRows(list, isCutting)`
+  (pure, `ReferenceSlots` mirrors the structure's slots with dead rows included) gives the enabled EFFECTS and
+  PARALLELS belonging to / starting from / "Last"-targeting a cutting track or a cut row, transitively
+  (`RefersToDead` returns False at once for a main-line row that is no effect: tracks, cross-fades, cues re-anchor
+  above and own their rows below); `ArrangeStructure` stores it in `IsDisabledByReference` first and then skips those
+  rows like disabled ones (`IsInPlay`); `ActionValues.IsEnabled` = enabled and not cut, so the library needs no
+  change. A disabled non-producer is transparent (rows below re-anchor). `PlayerActionCollection.Delete` uses the same
+  function with the deleted tracks as seeds and sets the result disabled for real; window moves are remove + insert,
+  so a removal handler must never do that. Task `triggers-survive-edits.md`, "Disabled and deleted tracks".
+- Structure of the real example without the player: a throw-away test that `LoadFromFile`s a copy of
+  `git show HEAD:<example>` (in `C:\Temp\next-player\disabled-track\round2\Playlists`) needs `IPresenterStaticConfiguration`
+  (no test double: a private class in the test) besides the `SetupLoad` mappings; edit, `ArrangeStructure`, then
+  `Assert.Fail` with Name / `IsDisabledByReference` / `ReferenceAction` / `NextAction` per row.
 
 ## Tests
 

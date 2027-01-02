@@ -106,39 +106,123 @@ Public Class DisabledTrackTest
 
 
     <TestMethod>
-    Public Sub DisabledTrack_AfterEndChain_OutOfPlay()
+    Public Sub DisabledTrack_AfterEndChain_FollowsTrackAbove()
         CreatePlaylist("PA:10 PB:10 PC:5-E PD:5-E PU:30")
         Item("B").IsEnabled = False
         mDriver.EditsDone()
 
         Play("A")
 
-        Assert.AreSame(Of Object)(Item("U"), Status.NextAction)
+        Assert.AreSame(Of Object)(Item("C"), Status.NextAction)
 
         AdvanceTo(10000)
         mDriver.ReachEnd(Producer("A"))
-        AdvanceTo(40000)
+        AdvanceTo(12000)
 
-        CollectionAssert.AreEqual({"A"}, mDriver.Started)
-        Assert.IsTrue(Item("C").IsDisabledByReference)
-        Assert.IsTrue(Item("D").IsDisabledByReference)
+        CollectionAssert.AreEqual({"A", "C"}, mDriver.Started)
+        Assert.IsFalse(Item("C").IsDisabledByReference)
+        Assert.IsFalse(Item("D").IsDisabledByReference)
     End Sub
 
 
     <TestMethod>
-    Public Sub DisabledTrack_CrossFadeFollower_OutOfPlay()
-        CreatePlaylist("PA:60 PB:20 PX:30-B5 PU")
+    Public Sub DisabledTrack_CrossFadeFollower_FadesFromTrackAbove()
+        CreateEffectRowsPlaylist("PA:60 PB:20 PX:30-B5 EY pZ PU", "Y")
         Item("X").ExecutionType = ExecutionTypes.MainCrossFade
         mList.ArrangeStructure()
         Item("B").IsEnabled = False
         mDriver.EditsDone()
 
         Play("A")
+
+        Assert.IsFalse(Item("X").IsDisabledByReference)
+        Assert.IsFalse(Item("Y").IsDisabledByReference)
+        Assert.IsFalse(Item("Z").IsDisabledByReference)
+        Assert.AreSame(Of Object)(Item("X"), Status.NextAction)
+        CollectionAssert.AreEqual({Item("X")}, Effect("Y").TargetList.ToList())
+        CollectionAssert.AreEqual({Item("Z")}, Item("X").Parallels.ToList())
+        Assert.AreEqual(1, Item("Z").ParallelIndex)
+
         AdvanceTo(50000)
 
-        Assert.IsTrue(Item("X").IsDisabledByReference)
-        Assert.AreSame(Of Object)(Item("U"), Status.NextAction)
-        Assert.AreEqual(0, Producer("A").GeneratedEffects.Count)
+        Assert.AreEqual(1, Producer("A").GeneratedEffects.Count)
+
+        AdvanceTo(56000)
+
+        Assert.IsTrue(Item("X").IsPlaying)
+        Assert.IsTrue(Item("A").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DisabledTrack_CueBelow_FollowsTrackAbove()
+        mList = TestPlaylistUtility.CreateCollection("PF:60 PL:20 PU:30")
+        mList.Items.Insert(2, New TestPlayerCue With {
+            .Name = "T", .ExecutionType = ExecutionTypes.MainContinuePrev, .DelayType = DelayTypes.TimedFromStart,
+            .DelayReference = DelayReferences.LastProducer, .DelayBefore = TimeSpan.FromSeconds(2)
+        })
+        mDriver = New TestPlaybackDriver(mList)
+        Item("L").IsEnabled = False
+        mDriver.EditsDone()
+
+        Assert.IsFalse(Item("T").IsDisabledByReference)
+        Assert.AreSame(Of Object)(Item("F"), Item("T").ReferenceAction)
+
+        Play("F")
+        AdvanceTo(3000)
+
+        CollectionAssert.AreEqual({"F", "T"}, mDriver.Started)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DisabledTrack_TrackStartingFromIt_KeepsItsEffectRowsAndParallels()
+        CreateEffectRowsPlaylist("PF:60 PL:20 PU:30-S2 EA pZ", "A")
+        Item("L").IsEnabled = False
+
+        mList.ArrangeStructure()
+
+        Assert.IsFalse(Item("U").IsDisabledByReference)
+        Assert.IsFalse(Item("A").IsDisabledByReference)
+        Assert.IsFalse(Item("Z").IsDisabledByReference)
+        Assert.AreSame(Of Object)(Item("F"), Item("U").ReferenceAction)
+        CollectionAssert.AreEqual({Item("U")}, Effect("A").TargetList.ToList())
+        CollectionAssert.AreEqual({Item("Z")}, Item("U").Parallels.ToList())
+        Assert.AreEqual(1, Item("Z").ParallelIndex)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DisabledParallelTrack_ParallelsChainedToIt_OutOfPlay()
+        CreatePlaylist("PF:60 pR:10 pD:10-E pK:10-E pM")
+        Item("R").IsEnabled = False
+
+        mList.ArrangeStructure()
+
+        Assert.IsTrue(Item("D").IsDisabledByReference)
+        Assert.IsTrue(Item("K").IsDisabledByReference)
+        Assert.IsFalse(Item("M").IsDisabledByReference)
+        Assert.IsFalse(Item("F").IsDisabledByReference)
+        CollectionAssert.AreEqual({Item("M")}, Item("F").Parallels.ToList())
+        Assert.AreEqual(1, Item("M").ParallelIndex)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DisabledParallelTrack_EffectsOnCutParallels_OutOfPlay()
+        CreatePlaylist("PF:60 pR:10 pD:10-E eY pM eW")
+        Effect("Y").EffectTargetParallel = EffectTargets.Last
+        Effect("W").EffectTargetParallel = EffectTargets.Last
+        Item("R").IsEnabled = False
+
+        mList.ArrangeStructure()
+
+        Assert.IsTrue(Item("D").IsDisabledByReference)
+        Assert.IsTrue(Item("Y").IsDisabledByReference)
+        Assert.IsFalse(Item("M").IsDisabledByReference)
+        Assert.IsFalse(Item("W").IsDisabledByReference)
+        CollectionAssert.AreEqual({Item("M")}, Effect("W").TargetList.ToList())
+        Assert.AreEqual(0, Effect("Y").TargetList.Count)
     End Sub
 
 
@@ -197,12 +281,14 @@ Public Class DisabledTrackTest
 
     <TestMethod>
     Public Sub DisabledByReference_StartedByHand_Plays()
-        CreatePlaylist("PF:60 PL:20 PX:10-E PU")
+        CreatePlaylist("PF:60 PL:20 pX:10-E PU")
         Item("L").IsEnabled = False
         mDriver.EditsDone()
         Play("F")
 
-        mDriver.Play(Item("X"), ExecutionTypes.MainStopPrev, ManualStarts.PlaySelected)
+        Assert.IsTrue(Item("X").IsDisabledByReference)
+
+        mDriver.Play(Item("X"), ExecutionTypes.Parallel, ManualStarts.PlaySelected)
 
         Assert.IsTrue(Item("X").IsPlaying)
     End Sub
@@ -291,6 +377,20 @@ Public Class DisabledTrackTest
         Assert.IsFalse(Item("A").IsEnabled)
         Assert.IsTrue(Item("B").IsEnabled)
         Assert.IsTrue(Item("B").IsDisabledByReference)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub DeletedTrack_TrackBelowStartingFromIt_StaysEnabled()
+        CreateEffectRowsPlaylist("PF PL PU:30-E EA", "A")
+
+        Dim disabled = mList.Delete({Item("L")})
+
+        Assert.AreEqual(0, disabled.Count)
+        Assert.IsTrue(Item("U").IsEnabled)
+        Assert.IsTrue(Item("A").IsEnabled)
+        Assert.AreEqual(0, mLog.Informations.Count)
+        Assert.AreSame(Of Object)(Item("F"), Item("U").ReferenceAction)
     End Sub
 
 

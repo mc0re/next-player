@@ -1,6 +1,6 @@
 Status: DONE 2026-12-23, one reconcile of the pending triggers after every edit, seek and resume, on `master`. The
 seek offset came with `start-offset-after-seek.md`, the threading findings belong to `playback-threading.md`; the
-rest of Open is in `Backlog.md`. 2027-01-02: disabled and deleted tracks take the rows that refer to them along.
+rest of Open is in `Backlog.md`. 2027-01-02: disabled and deleted tracks take the effects and parallels that refer to them along.
 
 # Triggers survive playlist edits
 
@@ -69,28 +69,35 @@ no trigger fires for an item that is gone or no longer asks for it, and none is 
 
 ## Disabled and deleted tracks (2027-01-02)
 
-- **Disabled.** A disabled track (an enabled-flag-off sound producer, main or parallel) takes out of play every enabled
-  row that refers to it, and every row that refers to a row taken out (a chain): the main-line effect rows and the
-  parallels below it up to the next main row that is not an effect row (they belong to it), the rows whose trigger
-  starts from it ("last action" / "last producer" above; a parallel's from the parallel above in its block), and the
-  effects whose "last" main or parallel target it is. `PlaylistStructureLibrary.GetCutOffRows` finds them,
-  `ArrangeStructure` sets `IPlayerAction.IsDisabledByReference` (not saved) and arranges them as disabled rows: no
-  reference, no "Next" link, not among the owner's parallels, no number, no targets. `ActionValues.IsEnabled` is
-  False for them, so the library sets no trigger, "Next" and the chosen "Next" pass them, the offer leaves them out.
-  Their own enabled flag is kept: enabling the track brings them back. The row is dimmed like a disabled one.
-- Not cut: a manual row (its reference is not used), a row on the playlist clock or time of day on the main line,
-  rows below a disabled row that is no track (effect, text, slide: rows below re-anchor above, as before), an
-  effect's "All" targets (they are the playing rows of the line; only an effect row belonging to the track or with it
-  as its "Last" target is cut). A cross-fade item after a disabled track starts from it ("last producer") and is cut,
-  with its own effect rows and parallels.
+- **Disabled.** A disabled track (an enabled-flag-off sound producer, main or parallel) takes out of play only effects
+  and parallels (user 2027-01-02: "Only effects and parallels are disabled"): the main-line effect rows and the
+  parallels below it up to the next main row that is not an effect row (they belong to it), the effects and parallels
+  whose trigger starts from it ("last action" / "last producer" above; a parallel's from the parallel above in its
+  block), the effects whose "last" main or parallel target it is, and in a chain the effects and parallels that
+  refer in one of these ways to a row taken out (an effect on a cut parallel, a parallel after a cut parallel).
+  `PlaylistStructureLibrary.GetCutOffRows` finds them, `ArrangeStructure` sets `IPlayerAction.IsDisabledByReference`
+  (not saved) and arranges them as disabled rows: no reference, no "Next" link, not among the owner's parallels, no
+  number, no targets. `ActionValues.IsEnabled` is False for them, so the library sets no trigger, "Next" and the
+  chosen "Next" pass them, the offer leaves them out. Their own enabled flag is kept: enabling the track brings them
+  back. The row is dimmed like a disabled one, with the tool tip "Not played: it refers to a disabled track".
+- Not cut: any main-line row that is no effect (a track, also a cross-fade item starting from the disabled track, a
+  text, a slide): its reference re-anchors to the row above (the 2026-12-23 rule), a cross-fade item fades from the
+  track above (which gets the fade-out), and its own effect rows and parallels belong to it and stay in play. Not cut
+  either: a manual row (its reference is not used), a row on the playlist clock or time of day on the main line, rows
+  below a disabled row that is no track (effect, text, slide: rows below re-anchor above), an effect's "All" targets
+  (they are the playing rows of the line; only an effect row belonging to the track or with it as its "Last" target is
+  cut).
 - **Deleted.** `PlayerActionCollection.Delete` (the window's delete command) computes the same rows with the deleted
   tracks as the cutting ones, sets them disabled for real (a saved edit) and writes one line "Disabled N rows that
   referred to 'X'." (`LogInformation`). Rows out of play by another disabled track stay as they are. A move (remove and
   insert) disables nothing; a moved track does not take its rows along.
 - A track disabled while it plays keeps playing; its running effect rows lose it as a target and end, its playing
   parallels play on (not offered any more), as before when they moved to the track above.
+- The example with "Love letters" disabled (loaded and arranged, 2027-01-02): out of play are "Fade effect", "Pan
+  effect", "Chime" and "Chime 2"; "Undiscovered creature" starts from "Flute music" and is its "Next", with "Bounce",
+  the slide and the two texts in play.
 - Tests: `DisabledTrackTest`, `MissingFilePlaybackTest` ("Effect rows of a track that cannot start"),
-  `PlaylistEditTriggerTest` (`DisableReference_*_DependantOutOfPlay`), `AudioManagerQueueTest` ("Parallel offer").
+  `PlaylistEditTriggerTest` (`DisableReference_*`), `AudioManagerQueueTest` ("Parallel offer").
 
 
 ## Decisions (user, 2026-12-23)
@@ -106,10 +113,11 @@ no trigger fires for an item that is gone or no longer asks for it, and none is 
   was overshot is welcome if it is simple; otherwise it starts at its start position.
 - A seek back before a trigger that already fired, or an edit that moves a fired trigger into the future, makes
   it pending again: it fires again.
-- A playing reference that is disabled keeps playing. Its dependants re-anchored to the new neighbour above until
-  2027-01-02; since then (user: "The tracks referring to a track being disabled or deleted should be disabled") a
-  disabled track takes the rows that refer to it out of play, and a deleted one disables them (see "Disabled and
-  deleted tracks").
+- A playing reference that is disabled keeps playing. Its main-line dependants that are no effects (tracks, also a
+  cross-fade, texts, slides) re-anchor to the new neighbour above. Its effects and parallels (user 2027-01-02: "The
+  tracks referring to a track being disabled or deleted should be disabled", narrowed the same day to "Only effects
+  and parallels are disabled") are taken out of play, and disabled when it is deleted (see "Disabled and deleted
+  tracks").
 - A manual start of a disabled item still plays it; only triggers check `IsEnabled` (confirmed 2027-01-02).
 
 

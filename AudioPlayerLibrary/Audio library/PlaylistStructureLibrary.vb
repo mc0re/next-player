@@ -78,13 +78,15 @@
 
 
         ''' <summary>
-        ''' Whether the row refers to a dead one: it belongs to it (an effect row or a parallel below it), starts from
-        ''' it, or has it as its "last" target.
+        ''' Whether the row is an effect or a parallel that refers to a dead one: it belongs to it (an effect row or a
+        ''' parallel below it), starts from it, or has it as its "last" target.
         ''' </summary>
+        ''' <remarks>A main-line row that is no effect is never cut off: its reference moves to the row above.</remarks>
         Public Function RefersToDead(act As IPlayerAction) As Boolean
             Dim isParallel = act.ExecutionType = ExecutionTypes.Parallel
             Dim asEffect = TryCast(act, ISoundAutomation)
-            If (isParallel OrElse asEffect IsNot Nothing) AndAlso IsDead(Owner) Then Return True
+            If Not isParallel AndAlso asEffect Is Nothing Then Return False
+            If IsDead(Owner) Then Return True
 
             If act.DelayType <> DelayTypes.Manual Then
                 Select Case act.DelayReference
@@ -173,13 +175,14 @@
 
 
     ''' <summary>
-    ''' The enabled rows cut off by the given tracks: the rows that refer to one of them, or to a row cut off, as an
-    ''' effect row or a parallel below it, by their start, or as an effect's "last" target.
+    ''' The enabled effects and parallels cut off by the given tracks: those that refer to one of them, or to a row cut
+    ''' off, as an effect row or a parallel below it, by their start, or as an effect's "last" target.
     ''' </summary>
     ''' <param name="isCutting">Whether the row is a track that cuts off the rows referring to it (disabled, deleted)</param>
     ''' <remarks>
-    ''' Changes no item. Any other disabled track is referred to like an enabled one; a disabled row that is no track is
-    ''' passed as if it were not there, as the structure passes it.
+    ''' Changes no item. A main-line row that is no effect (a track, also a cross-fade, a text, a slide) is never cut off:
+    ''' its reference moves to the row above, and the rows below it belong to it. Any other disabled track is referred to
+    ''' like an enabled one; a disabled row that is no track is passed as if it were not there, as the structure passes it.
     ''' </remarks>
     Public Shared Function GetCutOffRows(list As IEnumerable(Of IPlayerAction),
                                          isCutting As Func(Of IPlayerAction, Boolean)) As HashSet(Of IPlayerAction)

@@ -1199,8 +1199,8 @@ Public Class PlayerActionCollection
 
 
     ''' <summary>
-    ''' Delete the given actions. The rows that referred to a deleted track (its effect rows and parallels, the rows that
-    ''' start from it) are disabled, with one line in the message list.
+    ''' Delete the given actions. The effect rows and parallels that referred to a deleted track (see
+    ''' <see cref="PlaylistStructureLibrary.GetCutOffRows"/>) are disabled, with one line in the message list.
     ''' </summary>
     ''' <returns>The rows disabled</returns>
     ''' <remarks>UI thread. Only this method disables: a move (a removal and an insert) does not.</remarks>

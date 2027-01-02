@@ -26,7 +26,6 @@ Public Class PlaylistPresentationFile
 			Return mFileName
 		End Get
 		Set(value As String)
-			mFileName = value
 			SetField(mFileName, value, Function() FileName)
 			ShortFileName = Path.GetFileNameWithoutExtension(value)
 		End Set

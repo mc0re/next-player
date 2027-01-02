@@ -106,6 +106,26 @@ Public Class PlaybackSaveTest
     End Sub
 
 
+    <TestMethod>
+    Public Sub Presentation_LoadingFailedChanged_NotMarked()
+        Dim list = CreateSavedList(CreateFile())
+
+        list.PresentationFile.IsLoadingFailed = True
+
+        Assert.IsFalse(list.IsSaveNeeded)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Presentation_FileNameChanged_Marked()
+        Dim list = CreateSavedList(CreateFile())
+
+        list.PresentationFile.FileName = "Show.pptx"
+
+        Assert.IsTrue(list.IsSaveNeeded)
+    End Sub
+
+
 #Region " Utility "
 
     ''' <summary>

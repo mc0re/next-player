@@ -302,9 +302,13 @@ Public Class PlayerActionCollection
 
 
     ''' <summary>
-    ''' Any change to presentation is propagated
+    ''' A change of a saved property of the presentation file is propagated.
     ''' </summary>
-    Private Sub PresentationFileChangedHandler() Handles mPresentationFile.PropertyChanged
+    Private Sub PresentationFileChangedHandler(sender As Object, args As PropertyChangedEventArgs) Handles mPresentationFile.PropertyChanged
+        Dim prop = If(String.IsNullOrEmpty(args.PropertyName), Nothing, sender.GetType().GetProperty(args.PropertyName))
+
+        If prop IsNot Nothing AndAlso prop.IsDefined(GetType(XmlIgnoreAttribute), True) Then Return
+
         RaisePropertyChanged(Function() PresentationFile)
     End Sub
 

@@ -298,11 +298,6 @@ three entries below are design notes that stay, by design, not changed:
   channel 'X' is clipping ..."). "is linked to no physical channel" would match, but the smoke runner matches the
   old phrase (`.claude/tests/ui/run-smoke.ps1:191`, `:193`, `.claude/tests/ui/smoke-lib.ps1:506`,
   `.claude/skills/ui-smoke/SKILL.md:15`, `:89`): change the text and those together. Wording pass, Donald; Steve.
-- A change of any property of the playlist's presentation file, also one not saved (`IsLoadingFailed`,
-  `ShortFileName`, `AbsFileName`), is relayed as a change of the saved `PresentationFile`
-  (`PlayerActionCollection.vb` `PresentationFileChangedHandler`), so the load of a list schedules an auto-save for
-  it (S31 fresh, 2027-01-02: one of the three saves; probe log line on the list's `PropertyChanged`). Relaying only
-  saved properties, as `ChannelCollection` now does, would drop it. Claus, 2027-01-02.
 - A true peak measurement reads the whole file into memory (`TruePeakCache.Measure`, `CreateFileStream`): with up to
   three workers, three files at once (a one-hour WAV is 600 MB). S31 fresh peaked at 1.6 GB working set against 0.95
   GB saved. A file-backed reader for the measurement would cap it. Claus, 2027-01-02.

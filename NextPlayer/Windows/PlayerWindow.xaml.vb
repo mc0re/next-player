@@ -1571,8 +1571,13 @@ Class PlayerWindow
                                      MessageBoxResult.No)
         If result <> MessageBoxResult.Yes Then Return
 
+        Dim disabled = ActionList.Delete(delList)
+
+        For Each delElem In disabled
+            mLogger.Information($"Disabled item '{delElem.Name}': it referred to a deleted track.")
+        Next
+
         For Each delElem In delList
-            ActionList.Items.Remove(delElem)
             mLogger.Information($"Deleted item '{delElem.Name}'.")
 
             Dim asFile = TryCast(delElem, PlayerActionFile)

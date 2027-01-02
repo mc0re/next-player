@@ -332,30 +332,43 @@ Public Class MissingFilePlaybackTest
 
 
     <TestMethod>
-    Public Sub DisabledTrack_EffectRowsBelow_ActOnTrackAboveAndAreNext()
+    Public Sub DisabledTrack_EffectRowsBelow_OutOfPlayAndPassedByNext()
         CreateEffectRowsPlaylist("PF:60 PL:20 EA EB PU:30", "A", "B")
         Item("L").IsEnabled = False
         mDriver.EditsDone()
 
         Play("F")
 
-        Assert.AreSame(Of Object)(Item("A"), Status.NextAction)
-        CollectionAssert.AreEqual({Item("F")}, Effect("A").TargetList.ToList())
+        Assert.AreSame(Of Object)(Item("U"), Status.NextAction)
+        Assert.IsTrue(Item("A").IsDisabledByReference)
+        Assert.IsTrue(Item("B").IsDisabledByReference)
+        Assert.IsTrue(Item("A").IsEnabled)
+        Assert.IsTrue(Item("B").IsEnabled)
+        Assert.AreEqual(0, Effect("A").TargetList.Count)
+        Assert.AreEqual(0, Producer("F").Effects.Count)
     End Sub
 
 
     <TestMethod>
-    Public Sub DeletedTrack_NextGivenForIt_StartsTheNextTheEditShows()
-        CreateEffectRowsPlaylist("PF:60 PL:20 EA EB PU:30", "A", "B")
+    Public Sub DeletedTrack_ReferringRowsDisabled_NextStartsTheTrackAfter()
+        CreateEffectRowsPlaylist("PF:60 PL:20 EA EB pX PU:30", "A", "B")
         Play("F")
         Dim deleted = Item("L")
-        mList.Items.Remove(deleted)
+
+        Dim disabled = mList.Delete({deleted})
         mDriver.EditsDone()
-        Dim shown = Status.NextAction
+
+        CollectionAssert.AreEqual({"A", "B", "X"}, disabled.Select(Function(a) a.Name).ToList())
+        Assert.IsFalse(Item("A").IsEnabled)
+        Assert.IsFalse(Item("B").IsEnabled)
+        Assert.IsFalse(Item("X").IsEnabled)
+        Assert.IsTrue(Item("U").IsEnabled)
+        CollectionAssert.AreEqual({"Disabled 3 rows that referred to 'L'."}, mLog.Informations)
+        Assert.AreSame(Of Object)(Item("U"), Status.NextAction)
 
         mDriver.Play(deleted, ExecutionTypes.MainContinuePrev)
 
-        CollectionAssert.AreEqual({"F", shown.Name}, mDriver.Started)
+        CollectionAssert.AreEqual({"F", "U"}, mDriver.Started)
     End Sub
 
 #End Region

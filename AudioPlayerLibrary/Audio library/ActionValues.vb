@@ -24,6 +24,9 @@ Public NotInheritable Class ActionValues
     Public ReadOnly Property Text As String
 
 
+    ''' <summary>
+    ''' Enabled and not out of play by its reference (<see cref="IPlayerAction.IsDisabledByReference"/>).
+    ''' </summary>
     Public ReadOnly Property IsEnabled As Boolean
 
     Public ReadOnly Property CanExecute As Boolean
@@ -79,7 +82,7 @@ Public NotInheritable Class ActionValues
         Action = act
         Name = act.Name
         Text = act.ToString()
-        IsEnabled = act.IsEnabled
+        IsEnabled = act.IsEnabled AndAlso Not act.IsDisabledByReference
         CanExecute = act.CanExecute
         ExecutionType = act.ExecutionType
         DelayType = act.DelayType

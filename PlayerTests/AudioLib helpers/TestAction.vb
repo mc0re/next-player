@@ -132,6 +132,19 @@ Friend MustInherit Class TestAction
     End Property
 
 
+    Private mIsDisabledByReference As Boolean
+
+    Public Property IsDisabledByReference As Boolean Implements IPlayerAction.IsDisabledByReference
+        Get
+            CheckThread(NameOf(IsDisabledByReference))
+            Return mIsDisabledByReference
+        End Get
+        Set(value As Boolean)
+            mIsDisabledByReference = value
+        End Set
+    End Property
+
+
     Private mDelayType As DelayTypes
 
     Public Property DelayType As DelayTypes Implements IPlayerAction.DelayType

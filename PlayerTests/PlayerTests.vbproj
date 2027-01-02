@@ -467,6 +467,7 @@
     <Compile Include="Audio tests\SeekCatchUpPlaybackTest.vb" />
     <Compile Include="Audio tests\PlaybackControlsTest.vb" />
     <Compile Include="Audio tests\MissingFilePlaybackTest.vb" />
+    <Compile Include="Audio tests\DisabledTrackTest.vb" />
     <Compile Include="Audio tests\PlaybackRecordTest.vb" />
     <Compile Include="Audio tests\FilePositionUpdateTest.vb" />
     <Compile Include="Audio tests\PlaybackStatusReportTest.vb" />

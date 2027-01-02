@@ -1,6 +1,6 @@
 Status: DONE 2026-12-23, one reconcile of the pending triggers after every edit, seek and resume, on `master`. The
 seek offset came with `start-offset-after-seek.md`, the threading findings belong to `playback-threading.md`; the
-rest of Open is in `Backlog.md`.
+rest of Open is in `Backlog.md`. 2027-01-02: disabled and deleted tracks take the rows that refer to them along.
 
 # Triggers survive playlist edits
 
@@ -67,6 +67,32 @@ no trigger fires for an item that is gone or no longer asks for it, and none is 
   parallel list the UI thread changes during a reconcile.
 
 
+## Disabled and deleted tracks (2027-01-02)
+
+- **Disabled.** A disabled track (an enabled-flag-off sound producer, main or parallel) takes out of play every enabled
+  row that refers to it, and every row that refers to a row taken out (a chain): the main-line effect rows and the
+  parallels below it up to the next main row that is not an effect row (they belong to it), the rows whose trigger
+  starts from it ("last action" / "last producer" above; a parallel's from the parallel above in its block), and the
+  effects whose "last" main or parallel target it is. `PlaylistStructureLibrary.GetCutOffRows` finds them,
+  `ArrangeStructure` sets `IPlayerAction.IsDisabledByReference` (not saved) and arranges them as disabled rows: no
+  reference, no "Next" link, not among the owner's parallels, no number, no targets. `ActionValues.IsEnabled` is
+  False for them, so the library sets no trigger, "Next" and the chosen "Next" pass them, the offer leaves them out.
+  Their own enabled flag is kept: enabling the track brings them back. The row is dimmed like a disabled one.
+- Not cut: a manual row (its reference is not used), a row on the playlist clock or time of day on the main line,
+  rows below a disabled row that is no track (effect, text, slide: rows below re-anchor above, as before), an
+  effect's "All" targets (they are the playing rows of the line; only an effect row belonging to the track or with it
+  as its "Last" target is cut). A cross-fade item after a disabled track starts from it ("last producer") and is cut,
+  with its own effect rows and parallels.
+- **Deleted.** `PlayerActionCollection.Delete` (the window's delete command) computes the same rows with the deleted
+  tracks as the cutting ones, sets them disabled for real (a saved edit) and writes one line "Disabled N rows that
+  referred to 'X'." (`LogInformation`). Rows out of play by another disabled track stay as they are. A move (remove and
+  insert) disables nothing; a moved track does not take its rows along.
+- A track disabled while it plays keeps playing; its running effect rows lose it as a target and end, its playing
+  parallels play on (not offered any more), as before when they moved to the track above.
+- Tests: `DisabledTrackTest`, `MissingFilePlaybackTest` ("Effect rows of a track that cannot start"),
+  `PlaylistEditTriggerTest` (`DisableReference_*_DependantOutOfPlay`), `AudioManagerQueueTest` ("Parallel offer").
+
+
 ## Decisions (user, 2026-12-23)
 
 - A trigger that an edit moves into the past is dropped: the item does not start by itself.
@@ -80,7 +106,11 @@ no trigger fires for an item that is gone or no longer asks for it, and none is 
   was overshot is welcome if it is simple; otherwise it starts at its start position.
 - A seek back before a trigger that already fired, or an edit that moves a fired trigger into the future, makes
   it pending again: it fires again.
-- A playing reference that is disabled keeps playing; its dependants re-anchor to the new neighbour above.
+- A playing reference that is disabled keeps playing. Its dependants re-anchored to the new neighbour above until
+  2027-01-02; since then (user: "The tracks referring to a track being disabled or deleted should be disabled") a
+  disabled track takes the rows that refer to it out of play, and a deleted one disables them (see "Disabled and
+  deleted tracks").
+- A manual start of a disabled item still plays it; only triggers check `IsEnabled` (confirmed 2027-01-02).
 
 
 ## Open
@@ -88,7 +118,6 @@ no trigger fires for an item that is gone or no longer asks for it, and none is 
 - Starting a trigger passed by a seek at the overshot offset is not built (asked as "maybe").
 - "Next" after an edit is the item after the main item started last; before, an edit set it to the item after the
   first main item started (a defect found here). To be confirmed by the user.
-- A manual start of a disabled item still plays it; only triggers check `IsEnabled`.
 - Left of Rene's threading findings: queued library calls other than the snapshots can still run out of order (12);
   item properties are read on pool threads while the UI edits them, and `SetActiveActions` writes parallel indices
   from a pool thread (13); the collection still raises every change twice, now harmless (14).

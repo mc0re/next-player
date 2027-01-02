@@ -870,6 +870,39 @@ Public Class AudioManagerQueueTest
         CollectionAssert.AreEqual({1, 2, 3}, mLastState.ManualParallels.Select(Function(a) a.ParallelIndex).ToList())
     End Sub
 
+
+    <TestMethod>
+    Public Sub State_DisabledTrack_ItsParallelsNotOffered()
+        CreateManager("pG PA PL pX PB pZ")
+        Item("L").IsEnabled = False
+        RunInTurn()
+
+        Play("A")
+        RunInTurn()
+
+        Assert.AreEqual("G", ManualParallelNames())
+
+        Play("B")
+        RunInTurn()
+
+        Assert.AreEqual("G Z", ManualParallelNames())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub State_OfferingTrackDeleted_NextTrackOffersItsParallels()
+        CreateManager("pG PL EA pX PB pZ")
+        Play("L")
+        RunInTurn()
+
+        Assert.AreEqual("G X", ManualParallelNames())
+
+        mList.Delete({Item("L")})
+        RunInTurn()
+
+        Assert.AreEqual("G Z", ManualParallelNames())
+    End Sub
+
 #End Region
 
 

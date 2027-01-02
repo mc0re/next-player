@@ -1197,6 +1197,38 @@ Public Class PlayerActionCollection
         MaxActions = Items.Count
     End Sub
 
+
+    ''' <summary>
+    ''' Delete the given actions. The rows that referred to a deleted track (its effect rows and parallels, the rows that
+    ''' start from it) are disabled, with one line in the message list.
+    ''' </summary>
+    ''' <returns>The rows disabled</returns>
+    ''' <remarks>UI thread. Only this method disables: a move (a removal and an insert) does not.</remarks>
+    Public Function Delete(actions As IEnumerable(Of PlayerAction)) As List(Of PlayerAction)
+        Dim deleted = actions.Where(Function(a) mItems.Contains(a)).Distinct().ToList()
+        Dim deletedTracks = deleted.OfType(Of ISoundProducer)().Cast(Of IPlayerAction)().ToList()
+        Dim referring = PlaylistStructureLibrary.GetCutOffRows(mItems, Function(a) deletedTracks.Contains(a)).
+            Cast(Of PlayerAction)().
+            Where(Function(a) Not deleted.Contains(a)).
+            ToList()
+
+        For Each act In referring
+            act.IsEnabled = False
+        Next
+
+        For Each act In deleted
+            mItems.Remove(act)
+        Next
+
+        If referring.Count > 0 Then
+            Dim tracks = If(deletedTracks.Count = 1, $"'{deletedTracks(0).Name}'", "the deleted tracks")
+            InterfaceMapper.GetImplementation(Of IMessageLog)(True)?.LogInformation(
+                "Disabled {0} {1} that referred to {2}.", referring.Count, If(referring.Count = 1, "row", "rows"), tracks)
+        End If
+
+        Return referring
+    End Function
+
 #End Region
 
 

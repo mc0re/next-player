@@ -51,6 +51,93 @@
 
     End Class
 
+
+    ''' <summary>
+    ''' What the rows below refer to while <see cref="GetCutOffRows"/> goes through the list, the disabled tracks and the
+    ''' rows cut off included.
+    ''' </summary>
+    Private Class ReferenceSlots
+
+        Public Property LastMain As IPlayerAction
+
+        Public Property LastMainProducer As IPlayerAction
+
+        ''' <summary>
+        ''' The main action the effect rows and the parallels below belong to: the last one that is not an effect row.
+        ''' </summary>
+        Public Property Owner As IPlayerAction
+
+        Public Property LastParallel As IPlayerAction
+
+        Public Property LastParallelProducer As IPlayerAction
+
+        ''' <summary>
+        ''' The cutting tracks and the rows cut off so far.
+        ''' </summary>
+        Public Property Dead As New HashSet(Of IPlayerAction)()
+
+
+        ''' <summary>
+        ''' Whether the row refers to a dead one: it belongs to it (an effect row or a parallel below it), starts from
+        ''' it, or has it as its "last" target.
+        ''' </summary>
+        Public Function RefersToDead(act As IPlayerAction) As Boolean
+            Dim isParallel = act.ExecutionType = ExecutionTypes.Parallel
+            Dim asEffect = TryCast(act, ISoundAutomation)
+            If (isParallel OrElse asEffect IsNot Nothing) AndAlso IsDead(Owner) Then Return True
+
+            If act.DelayType <> DelayTypes.Manual Then
+                Select Case act.DelayReference
+                    Case DelayReferences.LastAction
+                        If IsDead(If(isParallel, If(LastParallel, LastMain), LastMain)) Then Return True
+
+                    Case DelayReferences.LastProducer
+                        If IsDead(If(isParallel, If(LastParallelProducer, LastMainProducer), LastMainProducer)) Then Return True
+                End Select
+            End If
+
+            ' A global parallel has no preset targets
+            If asEffect Is Nothing OrElse (isParallel AndAlso Owner Is Nothing) Then Return False
+
+            Return (asEffect.EffectTargetMain = EffectTargets.Last AndAlso IsDead(LastMainProducer)) OrElse
+                   (asEffect.EffectTargetParallel = EffectTargets.Last AndAlso IsDead(LastParallelProducer))
+        End Function
+
+
+        ''' <summary>
+        ''' The row is passed: the rows below refer to it as the structure will arrange them.
+        ''' </summary>
+        Public Sub Pass(act As IPlayerAction)
+            Dim isProducer = TypeOf act Is ISoundProducer
+
+            If act.ExecutionType = ExecutionTypes.Parallel Then
+                LastParallel = act
+
+                If isProducer Then
+                    LastParallelProducer = act
+                End If
+            Else
+                If TypeOf act IsNot ISoundAutomation OrElse Owner Is Nothing Then
+                    Owner = act
+                End If
+
+                If isProducer Then
+                    LastMainProducer = act
+                End If
+
+                LastMain = act
+                LastParallel = Nothing
+                LastParallelProducer = Nothing
+            End If
+        End Sub
+
+
+        Private Function IsDead(act As IPlayerAction) As Boolean
+            Return act IsNot Nothing AndAlso Dead.Contains(act)
+        End Function
+
+    End Class
+
 #End Region
 
 
@@ -65,7 +152,7 @@
         Return list.
                Where(Function(act) act.ExecutionType <> ExecutionTypes.Parallel AndAlso
                                    act.CanExecute AndAlso
-                                   act.IsEnabled AndAlso
+                                   IsInPlay(act) AndAlso
                                    TypeOf act Is ISoundProducer
                ).FirstOrDefault()
     End Function
@@ -79,9 +166,38 @@
         If list Is Nothing Then Return New List(Of IPlayerAction)()
 
         Return list.
-               TakeWhile(Function(a) a.ExecutionType = ExecutionTypes.Parallel OrElse Not a.CanExecute OrElse Not a.IsEnabled).
-               Where(Function(a) a.CanExecute AndAlso a.IsEnabled).
+               TakeWhile(Function(a) a.ExecutionType = ExecutionTypes.Parallel OrElse Not a.CanExecute OrElse Not IsInPlay(a)).
+               Where(Function(a) a.CanExecute AndAlso IsInPlay(a)).
                ToList()
+    End Function
+
+
+    ''' <summary>
+    ''' The enabled rows cut off by the given tracks: the rows that refer to one of them, or to a row cut off, as an
+    ''' effect row or a parallel below it, by their start, or as an effect's "last" target.
+    ''' </summary>
+    ''' <param name="isCutting">Whether the row is a track that cuts off the rows referring to it (disabled, deleted)</param>
+    ''' <remarks>
+    ''' Changes no item. Any other disabled track is referred to like an enabled one; a disabled row that is no track is
+    ''' passed as if it were not there, as the structure passes it.
+    ''' </remarks>
+    Public Shared Function GetCutOffRows(list As IEnumerable(Of IPlayerAction),
+                                         isCutting As Func(Of IPlayerAction, Boolean)) As HashSet(Of IPlayerAction)
+        Dim slots As New ReferenceSlots()
+        Dim cutOff As New HashSet(Of IPlayerAction)()
+
+        For Each act In list.Where(Function(a) a.CanExecute AndAlso (a.IsEnabled OrElse TypeOf a Is ISoundProducer))
+            If isCutting(act) Then
+                slots.Dead.Add(act)
+            ElseIf act.IsEnabled AndAlso slots.RefersToDead(act) Then
+                slots.Dead.Add(act)
+                cutOff.Add(act)
+            End If
+
+            slots.Pass(act)
+        Next
+
+        Return cutOff
     End Function
 
 
@@ -114,7 +230,17 @@
     ''' <summary>
     ''' Go through list items and adjust their structure-related properties.
     ''' </summary>
+    ''' <remarks>
+    ''' A disabled track takes the rows that refer to it out of play (<see cref="IPlayerAction.IsDisabledByReference"/>,
+    ''' <see cref="GetCutOffRows"/>): they are arranged as disabled rows.
+    ''' </remarks>
     Public Shared Function ArrangeStructure(list As ICollection(Of IPlayerAction)) As PlaylistStructureData
+        Dim cutOff = GetCutOffRows(list, Function(a) Not a.IsEnabled AndAlso TypeOf a Is ISoundProducer)
+
+        For Each act In list
+            act.IsDisabledByReference = cutOff.Contains(act)
+        Next
+
         ' Clear the items
         ClearStructureInfo(list)
 
@@ -137,8 +263,8 @@
             act.HasParallelIndex = False
             globalIndex += 1
 
-            ' A skipped action refers to nothing and is followed by nothing
-            If Not act.IsEnabled OrElse Not act.CanExecute Then
+            ' A skipped action (disabled, or out of play by its reference) refers to nothing and is followed by nothing
+            If Not IsInPlay(act) OrElse Not act.CanExecute Then
                 act.ReferenceAction = Nothing
                 act.NextAction = Nothing
                 Continue For
@@ -174,6 +300,14 @@
 
 
 #Region " Structure utility "
+
+    ''' <summary>
+    ''' Enabled and not out of play by its reference.
+    ''' </summary>
+    Private Shared Function IsInPlay(act As IPlayerAction) As Boolean
+        Return act.IsEnabled AndAlso Not act.IsDisabledByReference
+    End Function
+
 
     ''' <summary>
     ''' Clear up items, in <see cref="ArrangeStructure"/> they are only added to.

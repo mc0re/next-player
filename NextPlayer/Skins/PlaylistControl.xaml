@@ -522,6 +522,9 @@
 			<DataTrigger Binding="{Binding IsEnabled}" Value="False">
 				<Setter Property="Opacity" Value="{StaticResource DisabledElementOpacity}"/>
 			</DataTrigger>
+			<DataTrigger Binding="{Binding IsDisabledByReference}" Value="True">
+				<Setter Property="Opacity" Value="{StaticResource DisabledElementOpacity}"/>
+			</DataTrigger>
 			<DataTrigger Binding="{Binding IsNext}" Value="True">
 				<Setter Property="Background" Value="{DynamicResource NextBackgroundBrush}"/>
 				<Setter Property="BorderBrush" Value="{DynamicResource NextFrameBrush}"/>

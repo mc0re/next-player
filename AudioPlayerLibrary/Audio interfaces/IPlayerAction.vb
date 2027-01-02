@@ -88,6 +88,14 @@ Public Interface IPlayerAction
 
 
     ''' <summary>
+    ''' Whether the action is out of play because it refers to a disabled track, or to a row out of play for that: it is
+    ''' handled as a disabled action, its own <see cref="IsEnabled"/> unchanged.
+    ''' Calculated upon structure change by <see cref="PlaylistStructureLibrary.ArrangeStructure"/>.
+    ''' </summary>
+    Property IsDisabledByReference As Boolean
+
+
+    ''' <summary>
     ''' Whether the action has been modified.
     ''' The flag is regulated by PlayerActionCollection.
     ''' </summary>

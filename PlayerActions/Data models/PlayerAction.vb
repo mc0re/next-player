@@ -429,6 +429,31 @@ Public MustInherit Class PlayerAction
 
 #End Region
 
+
+#Region " IsDisabledByReference notifying property "
+
+    Private mIsDisabledByReference As Boolean
+
+
+    ''' <summary>
+    ''' Whether the action is out of play because it refers to a disabled track; its row looks disabled.
+    ''' </summary>
+    ''' <remarks>Set by the structure on the UI thread; not saved.</remarks>
+    <XmlIgnore()>
+    Public Property IsDisabledByReference As Boolean Implements IPlayerAction.IsDisabledByReference
+        Get
+            Return mIsDisabledByReference
+        End Get
+        Set(value As Boolean)
+            If mIsDisabledByReference = value Then Return
+
+            mIsDisabledByReference = value
+            RaisePropertyChanged(Function() IsDisabledByReference)
+        End Set
+    End Property
+
+#End Region
+
 #End Region
 
 

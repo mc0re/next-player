@@ -709,22 +709,24 @@ Public Class PlaylistEditTriggerTest
 
 
     <TestMethod>
-    Public Sub DisableReference_Ended_TriggerFollowsNewReference()
+    Public Sub DisableReference_Ended_DependantOutOfPlay()
         EndReference("PC:1000 PR:10 PD-E5")
 
         Edit("R", Sub(a) a.IsEnabled = False)
 
-        Assert.AreEqual("D@1005000", Pending())
+        Assert.AreEqual("", Pending())
+        Assert.IsTrue(Item("D").IsDisabledByReference)
     End Sub
 
 
     <TestMethod>
-    Public Sub DisableReference_NotStarted_TriggerFromNewReference()
+    Public Sub DisableReference_NotStarted_DependantOutOfPlay()
         StartCarrier("PC:1000 PR:10 PD-S2")
 
         Edit("R", Sub(a) a.IsEnabled = False)
 
-        Assert.AreEqual("D@2000", Pending())
+        Assert.AreEqual("", Pending())
+        Assert.IsTrue(Item("D").IsDisabledByReference)
     End Sub
 
 
@@ -1327,22 +1329,23 @@ Public Class PlaylistEditTriggerTest
 
 
     <TestMethod>
-    Public Sub DisableReference_Playing_TriggerFollowsNewReference()
+    Public Sub DisableReference_Playing_DependantOutOfPlay()
         StartReference("PC:1000 PR:10 PD-S2")
 
         Edit("R", Sub(a) a.IsEnabled = False)
 
-        Assert.AreEqual("D@2000", Pending())
+        Assert.AreEqual("", Pending())
+        Assert.IsTrue(Item("R").IsPlaying)
     End Sub
 
 
     <TestMethod>
-    Public Sub DisableReference_ParallelPlaying_TriggerFollowsNewReference()
+    Public Sub DisableReference_ParallelPlaying_DependantOutOfPlay()
         StartReference("PC:1000 pR:10 pD-S2")
 
         Edit("R", Sub(a) a.IsEnabled = False)
 
-        Assert.AreEqual("D@2000", Pending())
+        Assert.AreEqual("", Pending())
     End Sub
 
 #End Region

@@ -732,7 +732,7 @@ Public Class AudioManager
     ''' throws is not reported started; the library passes it over as a failed open (<see cref="ProcessStartFailed"/>).
     ''' The generated effects the library changed are set first, then the producers it passed over are reported. A
     ''' reset also stops what still plays without the library knowing it. The text and slide actions started or resumed
-    ''' are watched until they end by themselves (<see cref="WatchCue"/>).
+    ''' are watched until they end by themselves (<see cref="WatchCue"/>), which is reported as their end.
     ''' </remarks>
     Private Sub ApplyActions(
         playActions As AudioActions, runs As Dictionary(Of IPlayerAction, Integer), postAction As Action)
@@ -930,7 +930,7 @@ Public Class AudioManager
 
     ''' <summary>
     ''' Watch a text or slide action the creator's thread has started or resumed: when it stops playing by itself (its
-    ''' text hidden, its slide replaced), tell the library once.
+    ''' text hidden, its slide replaced), tell the library and the window once.
     ''' </summary>
     ''' <param name="number">The number of its start (<see cref="AudioActions.StartNumbers"/>)</param>
     ''' <remarks>
@@ -941,7 +941,7 @@ Public Class AudioManager
         UnwatchCue(act)
 
         If Not act.IsPlaying Then
-            StartOperation(Sub() mAudioLib.NotifyCueEnded(act, number))
+            ReportCueEnded(act, number)
             Return
         End If
 
@@ -953,11 +953,22 @@ Public Class AudioManager
                 If args.PropertyName <> NameOf(IPlayerAction.IsPlaying) OrElse act.IsPlaying Then Return
                 If Not UnwatchCue(act) Then Return
 
-                StartOperation(Sub() mAudioLib.NotifyCueEnded(act, number))
+                ReportCueEnded(act, number)
             End Sub
 
         mCueWatches(act) = handler
         AddHandler notifying.PropertyChanged, handler
+    End Sub
+
+
+    ''' <summary>
+    ''' A text or slide action has ended by itself: tell the library, and the window, whose row then no longer shows it
+    ''' active.
+    ''' </summary>
+    ''' <remarks>Any thread: the one that ended the cue.</remarks>
+    Private Sub ReportCueEnded(act As IPlayerAction, number As Integer)
+        StartOperation(Sub() mAudioLib.NotifyCueEnded(act, number))
+        RaisePlaybackEnded(act)
     End Sub
 
 

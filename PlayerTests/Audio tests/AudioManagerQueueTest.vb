@@ -313,7 +313,8 @@ Public Class AudioManagerQueueTest
 
         Assert.IsFalse(Item("T").IsPaused)
         Assert.IsTrue(Item("A").IsPaused)
-        CollectionAssert.DoesNotContain(mEvents, "Ended T")
+        Assert.AreEqual(1, mEvents.Where(Function(e) e = "Ended T").Count())
+        Assert.IsFalse(Item("T").IsActive)
     End Sub
 
 
@@ -387,6 +388,67 @@ Public Class AudioManagerQueueTest
         Assert.AreEqual(2, starts)
         Assert.IsTrue(Item("T").IsPlaying)
         Assert.IsFalse(Item("T").IsPaused)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Cue_EndsInsideItsStart_EndedReportedNotActive()
+        CreateManager("PA:60")
+        mList.Items.Add(New TestPlayerCue With {
+            .Name = "T", .ExecutionType = ExecutionTypes.MainContinuePrev, .DelayType = DelayTypes.Manual
+        })
+        CType(Item("T"), TestPlayerCue).StartHook = Sub() Item("T").Stop(False)
+        Play("A")
+        RunInTurn()
+        Play("T")
+        RunInTurn()
+
+        CollectionAssert.AreEqual({"Started T", "Ended T"}, Transport().Where(Function(e) e.EndsWith(" T")).ToList())
+        Assert.IsFalse(Item("T").IsActive)
+        Assert.IsFalse(Item("T").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Cue_EndsLater_EndedReportedOnce()
+        CreateManager("PA:60")
+        mList.Items.Add(New TestPlayerCue With {
+            .Name = "T", .ExecutionType = ExecutionTypes.MainContinuePrev, .DelayType = DelayTypes.Manual
+        })
+        Play("A")
+        RunInTurn()
+        Play("T")
+        RunInTurn()
+
+        Item("T").Stop(False)
+        RunInTurn()
+
+        Assert.AreEqual(1, mEvents.Where(Function(e) e = "Ended T").Count())
+        Assert.IsFalse(Item("T").IsActive)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Cue_EndsInsideItsStart_StartedAgainAtOnce()
+        CreateManager("PA:60")
+        mList.Items.Add(New TestPlayerCue With {
+            .Name = "T", .ExecutionType = ExecutionTypes.Parallel, .DelayType = DelayTypes.Manual
+        })
+        Dim starts = 0
+        CType(Item("T"), TestPlayerCue).StartHook =
+            Sub()
+                starts += 1
+                Item("T").Stop(False)
+            End Sub
+        Play("A")
+        RunInTurn()
+        Play("T")
+        RunInTurn()
+        Play("T")
+        RunInTurn()
+
+        Assert.AreEqual(2, starts)
+        Assert.AreEqual(2, mEvents.Where(Function(e) e = "Ended T").Count())
     End Sub
 
 

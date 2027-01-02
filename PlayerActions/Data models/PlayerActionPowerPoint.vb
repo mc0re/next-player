@@ -13,8 +13,10 @@ Public Class PlayerActionPowerPoint
 
 #Region " Fields "
 
-	<NonSerialized>
-	Private WithEvents mRefreshTimer As New Timer With {.AutoReset = True}
+	''' <summary>
+	''' The refresh timer of each presenter (by its index) whose shown slide is kept from timing out; under its own lock.
+	''' </summary>
+	Private Shared ReadOnly sRefreshTimers As New Dictionary(Of Integer, Timer)()
 
 #End Region
 
@@ -158,22 +160,11 @@ Public Class PlayerActionPowerPoint
 		SetSlideByNumber(SlideIndex)
 	End Sub
 
-#End Region
-
-
-#Region " PlayerAction overrides "
 
 	''' <summary>
-	''' Show the slide; after a pause (<see cref="PlayerAction.IsPaused"/>) the slide is still shown: nothing is sent.
+	''' Set the slide on the presenter, then keep the shown slide refreshed when the presenter's update timer is on.
 	''' </summary>
-	Public Overrides Sub Start()
-		If IsPaused Then
-			MyBase.Start()
-			Return
-		End If
-
-		MyBase.Start()
-
+	Private Sub ShowSlide()
 		Dim pres = GetReferences()
 		If pres Is Nothing Then Return
 
@@ -195,20 +186,29 @@ Public Class PlayerActionPowerPoint
 		If config Is Nothing OrElse Not config.UseUpdateTimer Then Return
 
 		' Minutes to milliseconds
-		mRefreshTimer.Interval = config.PowerPointUpdateInterval * SecondsInMinute * MillisecondsInSecond
-		mRefreshTimer.Start()
+		StartRefresh(PresenterIndex, config.PowerPointUpdateInterval * SecondsInMinute * MillisecondsInSecond)
 	End Sub
 
+#End Region
+
+
+#Region " PlayerAction overrides "
 
 	''' <summary>
-	''' Stop refreshing the slide; a pause leaves the slide shown and refreshed (a kiosk show must not time out).
+	''' Show the slide; the action ends once the slide is set, also when it cannot be set. The slide stays shown.
 	''' </summary>
-	Public Overrides Sub [Stop](intendedResume As Boolean)
-		If Not intendedResume Then
-			mRefreshTimer.Stop()
-		End If
+	''' <remarks>
+	''' UI thread. With the presenter's update timer on, the shown slide is refreshed from then on until a reset
+	''' (<see cref="Reset"/>), whichever action set it.
+	''' </remarks>
+	Public Overrides Sub Start()
+		MyBase.Start()
 
-		MyBase.[Stop](intendedResume)
+		Try
+			ShowSlide()
+		Finally
+			MyBase.Stop(False)
+		End Try
 	End Sub
 
 #End Region
@@ -217,10 +217,11 @@ Public Class PlayerActionPowerPoint
 #Region " Additional actions "
 
 	''' <summary>
-	''' End the slide shows the player has connected to; PowerPoint stays open.
+	''' End the slide shows the player has connected to and stop refreshing their slides; PowerPoint stays open.
 	''' </summary>
 	''' <remarks>Runs on the UI thread, as the slide actions do.</remarks>
 	Public Shared Sub Reset()
+		StopRefresh()
 		PresenterFactory.EndSlideShows()
 	End Sub
 
@@ -230,24 +231,55 @@ Public Class PlayerActionPowerPoint
 #Region " Refresh slides "
 
 	''' <summary>
-	''' Refresh timer elapsed, refresh slides so that kiosk mode
-	''' does not timeout.
+	''' Refresh the slide the presenter shows every <paramref name="interval"/> ms from now on, so that kiosk mode does
+	''' not time out; a refresh already running for the presenter starts over.
 	''' </summary>
-	Private Sub RefreshTimerElapsed() Handles mRefreshTimer.Elapsed
-		RefreshCurrentSlide()
+	''' <remarks>UI thread.</remarks>
+	Private Shared Sub StartRefresh(presenterIndex As Integer, interval As Double)
+		SyncLock sRefreshTimers
+			Dim timer As Timer = Nothing
+
+			If Not sRefreshTimers.TryGetValue(presenterIndex, timer) Then
+				timer = New Timer With {.AutoReset = True}
+				AddHandler timer.Elapsed, Sub() RefreshCurrentSlide(presenterIndex)
+				sRefreshTimers.Add(presenterIndex, timer)
+			End If
+
+			timer.Stop()
+			timer.Interval = interval
+			timer.Start()
+		End SyncLock
 	End Sub
 
 
 	''' <summary>
-	''' Prevent timeout in kiosk mode.
+	''' Stop refreshing the slides of all presenters.
 	''' </summary>
-	Private Sub RefreshCurrentSlide()
-		Dim origSlide = SlideIndex
+	Private Shared Sub StopRefresh()
+		SyncLock sRefreshTimers
+			For Each timer In sRefreshTimers.Values
+				timer.Dispose()
+			Next
+
+			sRefreshTimers.Clear()
+		End SyncLock
+	End Sub
+
+
+	''' <summary>
+	''' Prevent timeout in kiosk mode: go to a neighbouring slide and back to the one the presenter shows.
+	''' </summary>
+	''' <remarks>Runs on a pool thread (the timer's).</remarks>
+	Private Shared Sub RefreshCurrentSlide(presenterIndex As Integer)
+		Dim pres = PresenterFactory.GetReference(presenterIndex)
+		If pres Is Nothing OrElse Not pres.IsInitialized Then Return
+
+		Dim origSlide = pres.CurrentSlideNumber
 		Dim tempSlide = origSlide - 1
 		If tempSlide < 1 Then tempSlide = origSlide + 1
 
-		SetSlideByNumber(tempSlide)
-		SetSlideByNumber(origSlide)
+		pres.SetSlideByNumber(tempSlide, Nothing)
+		pres.SetSlideByNumber(origSlide, Nothing)
 	End Sub
 
 #End Region

@@ -179,17 +179,18 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   by as long as PowerPoint takes. `PlayerActions/Audio manager/AudioManager.vb:747-766`. Reading (start-position
   defect), Claus.
 - `AudioManager.WatchCue` checks `IsPlaying` and then adds its handler: a cue that ends on another thread between the
-  two (a slide action's refresh timer is a `System.Timers.Timer` on a pool thread) is never reported ended, so the
-  library keeps it running (paused and resumed, stopped by a reset, its trigger ignored). A resume counter in the
-  report (or a re-check after `AddHandler`) would close it. Rene's review of threading step 3, 2027-01-02.
+  two is never reported ended, so the library keeps it running (paused and resumed, stopped by a reset, its trigger
+  ignored). Latent since slide actions end inside their start (2027-01-02): no cue ends off the UI thread now (text
+  timers are dispatcher timers). A resume counter in the report (or a re-check after `AddHandler`) would close it.
+  Rene's review of threading step 3, 2027-01-02.
 - A parallel started by a trigger is anchored when the library decides the start, not when the UI thread has started
   it: its dependants count from a time earlier by the UI thread's delay. Step 3 has what is needed to re-base the
   anchor at the first tick after `ActionsStarted` (`mPositions`). Rene's review of threading step 3, 2027-01-02.
-- A text or slide action that ends by itself keeps its row marked active: the window clears `IsActive` only on
-  `PlaybackEnded`, which the manager raises for the library's stops and pauses, not for a cue's own end
-  (`NextPlayer/Windows/PlayerWindow.xaml.vb:2676-2687`). The manager now sees that end (`AudioManager.WatchCue`) and
-  could raise `PlaybackEnded` there; a change of the view, so not done. Reading (threading step 3), Claus.
-- A paused text or slide action of the main line that is deleted during the pause is neither stopped nor resumed:
+- A text that scrolls and then hides itself ends (`MyBase.Stop(True)` at the scroll's end, `PlayerActionText.vb`
+  `PositionTimerTick`) while its timer still runs to hide the text: a reset no longer stops it (hides the windows,
+  though), and the timer later hides whatever the channel then shows; one that scrolls without auto-hide stays
+  `IsPaused` after its end. As before; reading while making slide actions end, Claus, 2027-01-02.
+- A paused text action of the main line that is deleted during the pause is neither stopped nor resumed:
   its text stays shown until a reset hides the text windows (`AudioPlaybackLibrary.StopDeleted` stops only what
   runs, `ResumeCues` skips deleted ones). As before step 3. Reading (threading step 3), Claus.
 

@@ -220,11 +220,16 @@ thread owns; failures are caught, logged and shown as a message.
   stopped is not running, also before the UI thread has stopped it), `IsTriggerUsable` ("already playing" = in
   `mPlayingList` and not paused, or a running cue), the pause and the reset of text and slide actions
   (`mRunningCues`), `NotificationCollection.SetNotification` (a resolver).
-- Text and slide actions ("cues") that end by themselves (a text hidden or shown without a timer, a slide replaced):
-  `AudioManager.WatchCue`, set in `ApplyActions` after the start or resume of a cue, watches `IsPlaying` and posts
-  `NotifyCueEnded(act, startNumber)` once; the library drops it from its sets (a parallel cue from `mPlayingList`);
-  a report of an older start, or of a cue stopped or reset meanwhile, is ignored; one that ended before a pause that
-  came first is not resumed. A pause or stop by the library unwatches first.
+- Text and slide actions ("cues") that end by themselves (a text hidden, or shown without a scroll or auto-hide timer;
+  a slide action once it has set its slide, user's decision 2027-01-02): `AudioManager.WatchCue`, set in
+  `ApplyActions` after the start or resume of a cue, watches `IsPlaying` and posts `NotifyCueEnded(act, startNumber)`
+  once and raises `PlaybackEnded` (the window clears the row's `IsActive`); the library drops it from its sets (a
+  parallel cue from `mPlayingList`); a report of an older start, or of a cue stopped or reset meanwhile, is ignored;
+  one that ended before a pause that came first is not resumed. A pause or stop by the library unwatches first. A
+  slide action's kiosk refresh belongs to its presenter (`PlayerActionPowerPoint.StartRefresh`: one timer per
+  presenter, refreshing the slide shown, restarted by each slide start, stopped by `PlayerActionPowerPoint.Reset`).
+  A text with a scroll or auto-hide timer plays until the timer has ended (its duration is part of its job: a pause
+  pauses it, a reset stops it).
 - The clock and the seeks follow the library's own positions (`mPositions`): `IPlayerAction.UpdatePlayPosition`
   returns the position it read (a file reads its player once, on the player thread; Nothing without a player, so a
   leader that has ended gave none and the clock runs on), the start position until the first tick after the start

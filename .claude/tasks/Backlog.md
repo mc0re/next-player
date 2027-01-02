@@ -178,6 +178,18 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   thread (`PlayerActionPowerPoint.Start` -> `OpenApplication`): the sound of a track whose slide starts with it is late
   by as long as PowerPoint takes. `PlayerActions/Audio manager/AudioManager.vb:747-766`. Reading (start-position
   defect), Claus.
+- `AudioManager.WatchCue` checks `IsPlaying` and then adds its handler: a cue that ends on another thread between the
+  two (a slide action's refresh timer is a `System.Timers.Timer` on a pool thread) is never reported ended, so the
+  library keeps it running (paused and resumed, stopped by a reset, its trigger ignored). A resume counter in the
+  report (or a re-check after `AddHandler`) would close it. Rene's review of threading step 3, 2027-01-02.
+- A parallel started by a trigger is anchored when the library decides the start, not when the UI thread has started
+  it: its dependants count from a time earlier by the UI thread's delay. Step 3 has what is needed to re-base the
+  anchor at the first tick after `ActionsStarted` (`mPositions`). Rene's review of threading step 3, 2027-01-02.
+- The log shows "Saved playlist" about one second after each main start during playback: something a start changes
+  is a saved property, so the auto-save writes the playlist (on the UI thread) each time. Candidates, not checked: the
+  file's `Duration` / `HasDuration` set again in `PlayerActionFile.MediaOpenedHandler` when the player's duration
+  differs from the measured one, or the stop line's two-way binding (`StartStopOverlayControl`) writing
+  `StopPosition` back rounded to whole milliseconds when the row's layout changes. Rene's review, 2027-01-02.
 - A text or slide action that ends by itself keeps its row marked active: the window clears `IsActive` only on
   `PlaybackEnded`, which the manager raises for the library's stops and pauses, not for a cue's own end
   (`NextPlayer/Windows/PlayerWindow.xaml.vb:2676-2687`). The manager now sees that end (`AudioManager.WatchCue`) and
@@ -185,11 +197,6 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
 - A paused text or slide action of the main line that is deleted during the pause is neither stopped nor resumed:
   its text stays shown until a reset hides the text windows (`AudioPlaybackLibrary.StopDeleted` stops only what
   runs, `ResumeCues` skips deleted ones). As before step 3. Reading (threading step 3), Claus.
-- `PlayerAction.PlayPosition` is a `TimeSpan` (64 bits) written on the player thread and read on others without a
-  lock or `Interlocked`, in an x86 process: a read may be torn (high and low half from two writes) when the high half
-  changes, about every 7 minutes of position. The clock no longer reads it (the library follows the value
-  `UpdatePlayPosition` returns); an effect's timeline (`PlayerActionAutomation.UpdatePlayPosition` reads
-  `TimelineTarget.PlayPosition` on the worker) and the views still do. Reading (threading step 3), Claus.
 
 
 ## Audio output, channels and 3D

@@ -963,10 +963,13 @@ Class PlayerWindow
     ''' A loading step has ended: after the window has drawn its result (the rows of a new playlist), the commands come
     ''' back with the last step and the wait cursor goes.
     ''' </summary>
-    ''' <remarks>UI thread; the release runs at Background priority, after the layout and the rendering.</remarks>
+    ''' <remarks>
+    ''' UI thread; the release runs at Loaded priority: after the layout and the rendering of the rows, before input and
+    ''' before the results of the background work (Background priority).
+    ''' </remarks>
     Private Sub EndPlaylistLoading()
         Dispatcher.BeginInvoke(
-            DispatcherPriority.Background,
+            DispatcherPriority.Loaded,
             New Action(
                 Sub()
                     mLoadingCount -= 1
@@ -1631,6 +1634,7 @@ Class PlayerWindow
         If result <> True Then Return
 
         FileCache.Instance.EraseEntry(dlg.FileName)
+        WaveformStorage.Forget(dlg.FileName)
         item.FileToPlay = dlg.FileName
         item.FileTimestamp = Date.MinValue
         item.IsLoadingFailed = True ' To re-calculate duration

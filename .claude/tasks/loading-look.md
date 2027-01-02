@@ -25,8 +25,8 @@ User: "It's more about the looks."
 ## As built
 
 - `PlayerWindow.IsPlaylistLoading` (read-only DP) is True while `mLoadingCount` > 0. `BeginPlaylistLoading` counts up
-  and requeries; `EndPlaylistLoading` counts down at Background priority (after the layout and the rendering of what
-  the step left) and, at 0, clears the state and the wait cursor. Every step ends in a `Finally`.
+  and requeries; `EndPlaylistLoading` counts down at Loaded priority (after the layout and the rendering of what
+  the step left, before the waveform results; see `load-time.md`) and, at 0, clears the state and the wait cursor. Every step ends in a `Finally`.
 - `IsPlaylistLocked` = `IsShowRunning OrElse IsPlaylistLoading`: the Load button's `IsEnabled`, the `CanExecute` of
   Load, New, the recent list; the handlers of Load, New and a recent playlist return on it.
 - `LoadPlaylistAsync` = begin, wait cursor, "Loading" message, yield, `LoadPlaylist`, end. Callers: the Load command

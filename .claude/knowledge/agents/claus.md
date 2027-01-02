@@ -160,8 +160,11 @@
   `mPlayingList` (parallels too) and resumes the paused cues (a main start leaves cues alone). A parallel start keeps
   the pause. `AudioActions.Merge`: a start of an item another part resumes drops the resume (no double `Start`).
 - Items on resume: `Start()` without `PrepareStart` = resume. `PlayerActionText` restarts its timer from its
-  position without showing the text again; `PlayerActionPowerPoint` sends nothing and keeps its refresh timer
-  through a pause (`Stop(True)`), only `Stop(False)` stops it.
+  position without showing the text again. `PlayerActionPowerPoint` ends inside its `Start` (`MyBase.Stop(False)` in
+  a `Finally`, user's decision 2027-01-02), so it is never paused; its kiosk refresh is one shared timer per
+  presenter (`StartRefresh`, refreshes `CurrentSlideNumber`), stopped by `PlayerActionPowerPoint.Reset`. A cue's own
+  end raises `PlaybackEnded` (`AudioManager.ReportCueEnded`), which clears the row's `IsActive`. A slide action
+  cannot be tested without PowerPoint (`Start` would call `OpenApplication`): test cue rules with `TestPlayerCue`.
 - Pause and seek: `PlayerAction.IsPaused` (base, XmlIgnore) is set by `Stop(True)`, cleared by `PrepareStart`,
   `Start`, `Stop(False)`. A seek of a paused file moves its paused player (`OnPlayPositionChanged`) and, through
   `RecalculateNotifications`, the clock; a paused tick fires no playlist-time trigger, and `ResumeMain` + its tick
@@ -170,7 +173,8 @@
   playing parallels in the item's dependant chain (`StopParallelDependants`, before the anchor and `AddTriggers`),
   so they are triggered again or caught up from the mark. Main-line dependants follow the interrupt type.
 - Only a reset also stops every action of `mActionList` still `IsPlaying` or paused (`StopListedStillPlaying`:
-  main-line slide and text actions stay playing after their start and are never in `mPlayingList`). The window's
+  a main-line text with a scroll or auto-hide timer plays on after its start and is never in `mPlayingList`; slide
+  actions and plain texts end inside their start). The window's
   `ResetPlayer` (reset, load, new list) also hides the text windows (`PlayerActionText.Reset`; the renderer windows
   are hidden and reused per channel, not closed) and ends the slide shows the player connected to
   (`PlayerActionPowerPoint.Reset` -> `PresenterFactory.EndSlideShows` -> `PowerPointReference.EndSlideShow`,
@@ -273,7 +277,21 @@
 - `PlayerActionFile.StopPlayer` claims the player with `Interlocked.Exchange`; the UI, the tick and the player
   thread all reach it.
 - The item flag `IsSaveNeeded` is set in `PlayerAction.RaisePropertyChanged` for saved properties (no `XmlIgnore`,
-  or `SerializedAs`); the collection only ORs in the changed item's flag. The collection's `IsSaveNeeded` setter is
+  or `SerializedAs`), also when the value did not change (a raise is enough: `RaiseStopPointChanged` raises the
+  saved `StopPositionMilliseconds`); not inside `ChangeWithoutSaveMark` (ThreadStatic depth), which playback uses
+  (the duration at a file's open, the slide of a next / previous slide action). The collection only ORs in the
+  changed item's flag. Any raise of a saved property of the collection marks it too: `EnvironmentList` (a relay of
+  every environment / storage / channel change), `TextLogicalChannels`, `AudioLogicalChannels`, `PresentationFile`
+  (also its `XmlIgnore` properties). `ChannelCollection` passes no item change of an `XmlIgnore` property (the
+  text channels' `IsActive`, which a shown text sets, saved the playlist before).
+- Proving what an auto-save wrote: the window writes `<playlist>.tpl.bak` (the previous version) at each save; diff
+  it with the `.tpl`. That found the playback save: an MP3 duration saved by an older player 26 ms (one frame)
+  longer than NAudio's, replaced at the file's first open for playback. NAudio's `TotalTime` under PowerShell 7
+  (.NET Core) keeps fractions of a millisecond; .NET Framework's `TimeSpan.FromSeconds` rounds to whole ms.
+- Off-screen probe of bindings that write back (details pane, Now / Next panes): `offscreen-style-check`'s
+  `app-load.ps1` + an `HwndSource`, `PlayerTests.dll` copied into the `-Bin` copy for `TestMessageLog`
+  (`IMessageLog` is needed), real `PlayerActionFile`s, switch the content and count `IsSaveNeeded` flips. The
+  overlays and editors wrote nothing back (2027-01-02). The collection's `IsSaveNeeded` setter is
   private; `Save(stream, path)` clears it in a test (only with real action types: the test doubles are not public,
   the serializer refuses them).
 - "Play from here" on `PlayerActionFile`: `CanSetPlayFromPosition` (not `IsLoadingFailed`, `HasDuration`,
@@ -548,8 +566,12 @@
   measured after the load sets `IsSaveNeeded` (so does a measured duration: `DurationLibrary.ApplyDuration` sets saved
   properties on the UI thread after `LoadFromFile`'s `Saved()`); with auto-save the window writes it about 1 s later
   ("Saved playlist" log line). Log line per measurement: Debug "True peak measurement of '<file>' ended" (none for a
-  valid saved peak). "Nothing measured" in a test: one more `Request` of another file, waited for (the measuring
-  thread is FIFO), then `TestInputStreamProvider.FileStreamCount` = 1.
+  valid saved peak). `TruePeakCache` measures on `GetWorkerCount` = Min(3, Max(2, processors \ 4)) threads (not
+  FIFO any more); `IsMeasuring` (queued, measuring or calling back) and `MeasurementsEnded` (after the last
+  callbacks) end a pass; the window saves once then (`PlayerActionCollection.IsMeasuredPeak` keeps the per-file
+  change from scheduling the auto-save). Wait in a test with `SpinUntil(Not IsMeasuring)`; a measurement that takes
+  long: `TestInputStreamProvider.FileStreamHook`. Duplicates are kept out by the cache's `mQueued`, not by the pool
+  (a re-request while the pool still lists the ending item would be dropped for good).
 - Live check of a playlist's saved values without the repository example: copy `Examples\Source files` (times kept)
   and `git show HEAD:<example>` into `C:\Temp\...\Playlists\`, `start -Copy`; the auto-save of the copy player writes
   the playlist (`round29\peak-live.ps1` pattern in the scratchpad: wait for "Playlist loading ended", 15 s, stop).

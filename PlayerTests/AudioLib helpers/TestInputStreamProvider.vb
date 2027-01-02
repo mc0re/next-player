@@ -77,6 +77,13 @@ Public Class TestInputStreamProvider
 		End Get
 	End Property
 
+
+	''' <summary>
+	''' Run in <see cref="CreateFileStream"/> before the stream is made (on the caller's thread): a measurement that
+	''' takes long.
+	''' </summary>
+	Public Property FileStreamHook As Action
+
 #End Region
 
 
@@ -113,6 +120,7 @@ Public Class TestInputStreamProvider
 		End If
 
 		Interlocked.Increment(mFileStreamCount)
+		FileStreamHook?.Invoke()
 
 		Return New TestInputStream(mChannels, mSampleDef)
 	End Function

@@ -10,11 +10,24 @@ Imports NAudio.Wave
 ''' the first sample (<see cref="DeviceInput.VolumeCeiling"/>).
 ''' </summary>
 ''' <remarks>
-''' One file at a time on a thread of its own below normal priority; the files are read by the registered
-''' <see cref="IInputStreamProvider"/> (<see cref="IInputStreamProvider.CreateFileStream"/>: not into the playback cache).
+''' Two or three files at a time (<see cref="GetWorkerCount"/>) on threads below normal priority, each file read whole
+''' into memory; the files are read by the registered <see cref="IInputStreamProvider"/>
+''' (<see cref="IInputStreamProvider.CreateFileStream"/>: not into the playback cache).
 ''' Kept per path and last write time: a file with another time is forgotten and measured again.
 ''' </remarks>
 Public NotInheritable Class TruePeakCache
+
+#Region " MeasurementsEnded event "
+
+    ''' <summary>
+    ''' Raised when the last measurement asked for has ended and the callbacks of its requests have run; a request made
+    ''' afterwards starts a new pass.
+    ''' </summary>
+    ''' <remarks>Raised on a measuring thread.</remarks>
+    Public Event MeasurementsEnded As EventHandler
+
+#End Region
+
 
 #Region " Fields "
 
@@ -26,16 +39,28 @@ Public NotInheritable Class TruePeakCache
 
 
     ''' <summary>
-    ''' The thread that measures, started with the first request.
+    ''' The threads that measure, started with the first request.
     ''' </summary>
     Private ReadOnly mWorker As Lazy(Of BackgroundWorkerPool(Of (FileName As String, Timestamp As Date)))
 
 
     ''' <summary>
-    ''' Who waits for the end of a file's measurement, by path and last write time (<see cref="GetWaitKey"/>); under its
-    ''' own lock.
+    ''' Who waits for the end of a file's measurement, by path and last write time (<see cref="GetWaitKey"/>); also
+    ''' the lock of <see cref="mQueued"/> and <see cref="mBusyCount"/>.
     ''' </summary>
     Private ReadOnly mWaiting As New Dictionary(Of String, List(Of Action))(StringComparer.OrdinalIgnoreCase)
+
+
+    ''' <summary>
+    ''' The measurements queued or under way, by <see cref="GetWaitKey"/>: a second request of one is not queued again.
+    ''' </summary>
+    Private ReadOnly mQueued As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+
+
+    ''' <summary>
+    ''' The measurements queued, under way or calling back their requests.
+    ''' </summary>
+    Private mBusyCount As Integer
 
 #End Region
 
@@ -47,14 +72,38 @@ Public NotInheritable Class TruePeakCache
     ''' </summary>
     Public Shared Property [Default] As New TruePeakCache()
 
+
+    ''' <summary>
+    ''' Whether a measurement is queued, under way or calling back.
+    ''' </summary>
+    ''' <remarks>Any thread.</remarks>
+    Public ReadOnly Property IsMeasuring As Boolean
+        Get
+            SyncLock mWaiting
+                Return mBusyCount > 0
+            End SyncLock
+        End Get
+    End Property
+
 #End Region
 
 
 #Region " Init and clean-up "
 
+    ''' <summary>
+    ''' A cache that measures on <see cref="GetWorkerCount"/> threads.
+    ''' </summary>
     Public Sub New()
+        Me.New(GetWorkerCount(Environment.ProcessorCount))
+    End Sub
+
+
+    ''' <summary>
+    ''' A cache that measures on the given number of threads.
+    ''' </summary>
+    Public Sub New(workerCount As Integer)
         mWorker = New Lazy(Of BackgroundWorkerPool(Of (FileName As String, Timestamp As Date)))(
-            Function() New BackgroundWorkerPool(Of (FileName As String, Timestamp As Date))(1, AddressOf MeasureQueued))
+            Function() New BackgroundWorkerPool(Of (FileName As String, Timestamp As Date))(workerCount, AddressOf MeasureQueued))
     End Sub
 
 #End Region
@@ -70,11 +119,12 @@ Public NotInheritable Class TruePeakCache
     ''' Called when the measurement this request waits for has ended, also when the file could not be read; not called
     ''' when the peak is known already (read it with <see cref="TryGetPeak"/> after the request)
     ''' </param>
-    ''' <remarks>Any thread; returns at once. <paramref name="ended"/> runs on the measuring thread.</remarks>
+    ''' <remarks>Any thread; returns at once. <paramref name="ended"/> runs on a measuring thread.</remarks>
     Public Sub Request(fileName As String, timestamp As Date, Optional ended As Action = Nothing)
         If String.IsNullOrEmpty(fileName) Then Return
 
         Dim known As (Timestamp As Date, Peak As Single)
+        Dim key = GetWaitKey(fileName, timestamp)
 
         ' With the end of a measurement under one lock: a peak stored after the check calls this request's callback
         SyncLock mWaiting
@@ -86,7 +136,6 @@ Public NotInheritable Class TruePeakCache
             End If
 
             If ended IsNot Nothing Then
-                Dim key = GetWaitKey(fileName, timestamp)
                 Dim waiting As List(Of Action) = Nothing
 
                 If Not mWaiting.TryGetValue(key, waiting) Then
@@ -96,11 +145,15 @@ Public NotInheritable Class TruePeakCache
 
                 waiting.Add(ended)
             End If
+
+            ' Queued or under way: this request's callback is called at its end
+            If Not mQueued.Add(key) Then Return
+
+            mBusyCount += 1
         End SyncLock
 
-        mWorker.Value.QueueWorkItem(
-            (fileName, timestamp),
-            Function(r) String.Equals(r.FileName, fileName, StringComparison.OrdinalIgnoreCase) AndAlso r.Timestamp = timestamp)
+        ' The queue takes every request: duplicates are kept out above
+        mWorker.Value.QueueWorkItem((fileName, timestamp), Function(r) False)
     End Sub
 
 
@@ -158,35 +211,79 @@ Public NotInheritable Class TruePeakCache
         Return True
     End Function
 
+
+    ''' <summary>
+    ''' The number of threads a cache measures on: a quarter of the processors, at least two and at most three (each
+    ''' measurement holds a whole file in memory).
+    ''' </summary>
+    Friend Shared Function GetWorkerCount(processorCount As Integer) As Integer
+        Return Math.Min(3, Math.Max(2, processorCount \ 4))
+    End Function
+
 #End Region
 
 
 #Region " Utility "
 
     ''' <summary>
-    ''' Measure one requested file, then call those who wait for it.
+    ''' Measure one requested file, then call those who wait for it; the last one of a pass raises
+    ''' <see cref="MeasurementsEnded"/>.
     ''' </summary>
-    ''' <remarks>The worker's thread: below normal, the show's threads come first.</remarks>
+    ''' <remarks>A worker's thread: below normal, the show's threads come first.</remarks>
     Private Sub MeasureQueued(request As (FileName As String, Timestamp As Date), token As CancellationToken)
-        Thread.CurrentThread.Priority = ThreadPriority.BelowNormal
-        Dim key = GetWaitKey(request.FileName, request.Timestamp)
-        Dim waiting As List(Of Action) = Nothing
+        Dim waiting As IList(Of Action) = Array.Empty(Of Action)()
 
         Try
-            Measure(request.FileName, request.Timestamp, token)
+            Thread.CurrentThread.Priority = ThreadPriority.BelowNormal
+
+            Try
+                Measure(request.FileName, request.Timestamp, token)
+            Finally
+                waiting = TakeWaiting(GetWaitKey(request.FileName, request.Timestamp))
+            End Try
+
+            For Each ended In waiting
+                ended()
+            Next
         Finally
-            SyncLock mWaiting
-                If mWaiting.TryGetValue(key, waiting) Then
-                    mWaiting.Remove(key)
-                End If
-            End SyncLock
+            EndMeasurement()
         End Try
+    End Sub
 
-        If waiting Is Nothing Then Return
 
-        For Each ended In waiting
-            ended()
-        Next
+    ''' <summary>
+    ''' The measurement has ended: it is no longer queued, and those who waited for it are taken off the list.
+    ''' </summary>
+    ''' <returns>Their callbacks, none when nobody waited</returns>
+    Private Function TakeWaiting(key As String) As IList(Of Action)
+        Dim waiting As List(Of Action) = Nothing
+
+        SyncLock mWaiting
+            mQueued.Remove(key)
+            If Not mWaiting.TryGetValue(key, waiting) Then Return Array.Empty(Of Action)()
+
+            mWaiting.Remove(key)
+        End SyncLock
+
+        Return waiting
+    End Function
+
+
+    ''' <summary>
+    ''' One measurement and its callbacks are done; after the last one of a pass <see cref="MeasurementsEnded"/> is
+    ''' raised.
+    ''' </summary>
+    Private Sub EndMeasurement()
+        Dim isLast As Boolean
+
+        SyncLock mWaiting
+            mBusyCount -= 1
+            isLast = mBusyCount = 0
+        End SyncLock
+
+        If isLast Then
+            RaiseEvent MeasurementsEnded(Me, EventArgs.Empty)
+        End If
     End Sub
 
 

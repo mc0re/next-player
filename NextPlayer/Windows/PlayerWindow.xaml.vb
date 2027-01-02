@@ -713,6 +713,7 @@ Class PlayerWindow
         ' Set up interface mappings
         InterfaceMapper.SetInstance(Of IMessageLog)(MessageLogger)
         InterfaceMapper.SetInstance(Of IDurationPlayer)(New NAudioPlayer())
+        AddHandler TruePeakCache.Default.MeasurementsEnded, AddressOf TruePeaksMeasuredHandler
 
         ' Start recognizer
         mVoiceControl = New SpeechRecognitionControl(Me)
@@ -808,6 +809,8 @@ Class PlayerWindow
         RunClosingStep(NameOf(mKeepAwake), Sub() mKeepAwake.Dispose())
         RunClosingStep(NameOf(IDurationPlayer), Sub() InterfaceMapper.GetImplementation(Of IDurationPlayer)().Dispose())
         RunClosingStep(NameOf(DurationLibrary.Shutdown), Sub() DurationLibrary.Shutdown())
+        RunClosingStep(NameOf(TruePeakCache),
+                       Sub() RemoveHandler TruePeakCache.Default.MeasurementsEnded, AddressOf TruePeaksMeasuredHandler)
         RunClosingStep(NameOf(WaveformStorage.Cleanup), Sub() WaveformStorage.Cleanup())
         RunClosingStep(NameOf(ShowUnexpectedErrors), AddressOf ShowUnexpectedErrors)
     End Sub
@@ -869,6 +872,20 @@ Class PlayerWindow
 
     Private Sub SaveTimerElapsedHandler() Handles mSaveTimer.Elapsed
         SaveSilentlyOrAsk(True)
+    End Sub
+
+
+    ''' <summary>
+    ''' The true peaks asked for are measured: save the playlist once for all of them.
+    ''' </summary>
+    ''' <remarks>A measuring thread.</remarks>
+    Private Sub TruePeaksMeasuredHandler(sender As Object, args As EventArgs)
+        Dispatcher.BeginInvoke(
+            Sub()
+                If ActionList.IsSaveNeeded Then
+                    SaveSilentlyOrAsk(True)
+                End If
+            End Sub)
     End Sub
 
 #End Region
@@ -1360,10 +1377,10 @@ Class PlayerWindow
         Dispatcher.BeginInvoke(
             Sub()
                 If ActionList.IsSaveNeeded AndAlso PlayerActionCollection.CanAffectXml(pargs) Then
-                    If My.Settings.SavePlaylistOnChange Then
-                        SaveSilentlyOrAsk(False)
-                    Else
+                    If Not My.Settings.SavePlaylistOnChange Then
                         IsListModified = True
+                    ElseIf Not PlayerActionCollection.IsMeasuredPeak(pargs) Then
+                        SaveSilentlyOrAsk(False)
                     End If
                 End If
 

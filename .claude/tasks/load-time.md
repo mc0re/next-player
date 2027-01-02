@@ -1,6 +1,7 @@
 Status: 2027-01-02, steps A to E done: no disk or network work for the waveforms on the UI thread, commands back 4.1 s
 after the start of a load of 72 rows (was 13.7 s); smoke scenario S31 measures and judges the three moments. Next:
-the 3.2 s of row creation (virtualizing the list, not now); the true peak pass of a fresh list (80 s, backlog).
+the 3.2 s of row creation (accepted). The true peak pass of a fresh list runs on 2 to 3 workers and saves once at its
+end (29 s instead of 88 s for 40 files in S31).
 
 # Load time of a playlist
 
@@ -79,7 +80,12 @@ with its true peaks, so it is a saved load. On a really fresh copy (smoke S31, 2
 4.1 s, commands enabled 3.7 to 5.0 s, waveforms done 3.8 to 5.4 s, but background work done after 80.6 and 88.0 s: the true peaks are
 measured one file at a time on one below-normal thread (`TruePeakCache`, about 2 s per 180 s file, the network
 files as fast), and the playlist is saved after each (39 saves). The fresh "before" 115 s is the same pass, longer
-under the old load.
+under the old load. Since the pass runs on `TruePeakCache.GetWorkerCount` workers (Min(3, Max(2, processors \ 4)),
+3 here with 16 processors) and the window saves once when it has ended (`TruePeakCache.MeasurementsEnded`;
+`PlayerActionCollection.IsMeasuredPeak` keeps each result from scheduling the auto-save), S31 `load-time\round3`:
+fresh rows shown 3.1 s, commands enabled 3.5 s, waveforms done 4.4 s, background work done 29.1 s with 3 saves (two
+about 1 s after the load, for the durations measured and a relayed `PresentationFile` change, one at the pass's end,
+before "background work done"), peak working set 1572 MB; saved 3.5 s, no save.
 
 Smoke scenario S31 (`.claude/tests/ui/smoke-tests.md`, `load/load-time.ps1`) generates the list into
 `C:\Temp\next-player\load-playlist`, loads "Load fresh.tpl" and "Load saved.tpl" in copy players and judges (1) at
@@ -102,4 +108,5 @@ most 10 s, (2) at most 12 s, (3) at most 240 s fresh / 20 s saved, the waveform 
 
 - The 3.2 s of row creation for 72 rows (about 45 ms a row) on the UI thread: accepted; a lighter row template
   would be the way if it matters again. Not profiled.
-- The true peak pass of a fresh list: 80 s for 40 files, one at a time, a save of the playlist after each (backlog).
+- Each measurement reads its file whole into memory (`CreateFileStream`): with three workers up to three files at
+  once (the fresh run's peak working set 1.6 GB against 0.95 GB saved). Reading from disk instead would cap it.

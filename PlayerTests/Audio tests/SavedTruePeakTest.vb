@@ -133,7 +133,7 @@ Public Class SavedTruePeakTest
 
         WaitForMeasurements()
 
-        Assert.AreEqual(1, mProvider.FileStreamCount)
+        Assert.AreEqual(0, mProvider.FileStreamCount)
         Assert.AreEqual(Of Single?)(SavedPeak, action.TruePeak)
         Assert.IsFalse(action.IsSaveNeeded)
     End Sub
@@ -237,6 +237,33 @@ Public Class SavedTruePeakTest
         End Try
     End Sub
 
+
+    <TestMethod>
+    Public Sub ActionCollection_PeakWhileMeasuring_SaveLeftForTheEnd()
+        Using gate As New ManualResetEventSlim(False)
+            mProvider.FileStreamHook = Sub() gate.Wait(5000)
+            TruePeakCache.Default = New TruePeakCache(2)
+            Dim list As New PlayerActionCollection()
+            Dim file = CreateAction()
+            list.Items.Add(file)
+            Dim changes As New List(Of PlayerNotifyCollectionChangedEventArgs)()
+            AddHandler list.CollectionChanged, Sub(sender, args) changes.Add(CType(args, PlayerNotifyCollectionChangedEventArgs))
+
+            TruePeakCache.Default.Request("C:\Sounds\other.wav", FileTime)
+            file.TruePeak = 0.5F
+            Dim whileMeasuring = PlayerActionCollection.IsMeasuredPeak(changes.Last())
+            gate.Set()
+            WaitForMeasurements()
+            Dim afterwards = PlayerActionCollection.IsMeasuredPeak(changes.Last())
+            file.Volume = 0.5F
+            Dim volume = PlayerActionCollection.IsMeasuredPeak(changes.Last())
+
+            Assert.IsTrue(whileMeasuring)
+            Assert.IsFalse(afterwards)
+            Assert.IsFalse(volume)
+        End Using
+    End Sub
+
 #End Region
 
 
@@ -254,14 +281,10 @@ Public Class SavedTruePeakTest
 
 
     ''' <summary>
-    ''' The measuring thread works its queue in order: when a request of another file is answered, the earlier ones are done.
+    ''' Wait until the measuring has ended and its callbacks have run.
     ''' </summary>
     Private Shared Sub WaitForMeasurements()
-        Using done As New ManualResetEventSlim(False)
-            TruePeakCache.Default.Request(Path.Combine(SoundFolder, "sentinel.wav"), FileTime, Sub() done.Set())
-
-            Assert.IsTrue(done.Wait(5000), "The measuring thread did not answer.")
-        End Using
+        Assert.IsTrue(SpinWait.SpinUntil(Function() Not TruePeakCache.Default.IsMeasuring, 5000), "The measuring did not end.")
     End Sub
 
 

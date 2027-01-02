@@ -272,6 +272,123 @@ Public Class TruePeakTest
         Assert.IsTrue(SpinWait.SpinUntil(Function() Volatile.Read(calls) = 2, 5000))
     End Sub
 
+
+    <TestMethod>
+    <DataRow(1, 2)>
+    <DataRow(4, 2)>
+    <DataRow(11, 2)>
+    <DataRow(12, 3)>
+    <DataRow(32, 3)>
+    Public Sub TruePeakCache_WorkerCount_TwoToThree(processors As Integer, expected As Integer)
+        Assert.AreEqual(expected, TruePeakCache.GetWorkerCount(processors))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TruePeakCache_TwoFilesRequested_MeasuredAtOnce()
+        Dim inside = 0
+
+        Using gate As New ManualResetEventSlim(False)
+            Dim provider = New TestInputStreamProvider(1, "0.5 x 44100") With {
+                .FileStreamHook =
+                    Sub()
+                        Interlocked.Increment(inside)
+                        gate.Wait(5000)
+                    End Sub}
+            InterfaceMapper.SetInstance(Of IInputStreamProvider)(provider)
+            Dim cache As New TruePeakCache(2)
+
+            cache.Request("a.wav", New Date(2020, 1, 1))
+            cache.Request("b.wav", New Date(2020, 1, 1))
+            Dim isBothInside = SpinWait.SpinUntil(Function() Volatile.Read(inside) = 2, 5000)
+            gate.Set()
+
+            Assert.IsTrue(isBothInside)
+            Assert.IsTrue(SpinWait.SpinUntil(Function() Not cache.IsMeasuring, 5000))
+        End Using
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TruePeakCache_Request_MeasuringUntilEnded()
+        Using gate As New ManualResetEventSlim(False)
+            Dim provider = New TestInputStreamProvider(1, "0.5 x 44100") With {
+                .FileStreamHook = Sub() gate.Wait(5000)}
+            InterfaceMapper.SetInstance(Of IInputStreamProvider)(provider)
+            Dim cache As New TruePeakCache(2)
+
+            cache.Request("a.wav", New Date(2020, 1, 1))
+            Dim wasMeasuring = cache.IsMeasuring
+            gate.Set()
+
+            Assert.IsTrue(wasMeasuring)
+            Assert.IsTrue(SpinWait.SpinUntil(Function() Not cache.IsMeasuring, 5000))
+        End Using
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TruePeakCache_ThreeFilesMeasured_EndedOnceAfterCallbacks()
+        Dim calls = 0
+        Dim callsAtEnd = -1
+        Dim ends = 0
+
+        Using done As New ManualResetEventSlim(False), gate As New ManualResetEventSlim(False)
+            ' No measurement ends before all three are asked for
+            InterfaceMapper.SetInstance(Of IInputStreamProvider)(
+                New TestInputStreamProvider(1, "0.5 x 44100") With {.FileStreamHook = Sub() gate.Wait(5000)})
+            Dim cache As New TruePeakCache(2)
+            AddHandler cache.MeasurementsEnded,
+                Sub(s, e)
+                    callsAtEnd = Volatile.Read(calls)
+                    Interlocked.Increment(ends)
+                    done.Set()
+                End Sub
+
+            cache.Request("a.wav", New Date(2020, 1, 1), Sub() Interlocked.Increment(calls))
+            cache.Request("b.wav", New Date(2020, 1, 1), Sub() Interlocked.Increment(calls))
+            cache.Request("c.wav", New Date(2020, 1, 1), Sub() Interlocked.Increment(calls))
+            gate.Set()
+
+            Assert.IsTrue(done.Wait(5000))
+            Thread.Sleep(200)
+            Assert.AreEqual(3, callsAtEnd)
+            Assert.AreEqual(1, Volatile.Read(ends))
+            Assert.IsFalse(cache.IsMeasuring)
+        End Using
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TruePeakCache_RequestKnown_NotMeasuring()
+        InterfaceMapper.SetInstance(Of IInputStreamProvider)(New TestInputStreamProvider(1, "0.5 x 44100"))
+        Dim cache As New TruePeakCache(2)
+        Assert.IsTrue(cache.Measure("a.wav", New Date(2020, 1, 1)))
+        Dim ends = 0
+        AddHandler cache.MeasurementsEnded, Sub(s, e) Interlocked.Increment(ends)
+
+        cache.Request("a.wav", New Date(2020, 1, 1))
+
+        Assert.IsFalse(cache.IsMeasuring)
+        Thread.Sleep(200)
+        Assert.AreEqual(0, Volatile.Read(ends))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub TruePeakCache_UnreadableRequestedAgain_EndedCalledAgain()
+        InterfaceMapper.SetInstance(Of IInputStreamProvider)(New TestInputStreamProvider())
+        Dim cache As New TruePeakCache(2)
+
+        Using first As New ManualResetEventSlim(False), second As New ManualResetEventSlim(False)
+            cache.Request("a.wav", New Date(2020, 1, 1), Sub() first.Set())
+            Assert.IsTrue(first.Wait(5000))
+
+            cache.Request("a.wav", New Date(2020, 1, 1), Sub() second.Set())
+            Assert.IsTrue(second.Wait(5000))
+        End Using
+    End Sub
+
 #End Region
 
 End Class

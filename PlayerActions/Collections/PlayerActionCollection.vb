@@ -1201,6 +1201,15 @@ Public Class PlayerActionCollection
 #Region " Notifications checkers "
 
     ''' <summary>
+    ''' Whether the change is a true peak measured while more are being measured: the playlist is saved once when the
+    ''' measuring has ended (<see cref="TruePeakCache.MeasurementsEnded"/>), not after each file.
+    ''' </summary>
+    Public Shared Function IsMeasuredPeak(args As PlayerNotifyCollectionChangedEventArgs) As Boolean
+        Return args.ChangedProperty?.Name = NameOf(PlayerActionFile.TruePeak) AndAlso TruePeakCache.Default.IsMeasuring
+    End Function
+
+
+    ''' <summary>
     ''' Check whether list modification can affect data saving.
     ''' </summary>
     ''' <returns>True if it can</returns>

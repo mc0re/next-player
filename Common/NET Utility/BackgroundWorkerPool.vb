@@ -99,6 +99,23 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
 #End Region
 
 
+#Region " PendingCount read-only property "
+
+    ''' <summary>
+    ''' The work items queued or running.
+    ''' </summary>
+    ''' <remarks>Any thread.</remarks>
+    Public ReadOnly Property PendingCount As Integer Implements IBackgroundWorkerPool(Of TItem).PendingCount
+        Get
+            SyncLock mLock
+                Return mWorkItemList.Count
+            End SyncLock
+        End Get
+    End Property
+
+#End Region
+
+
 #Region " Init and clean-up "
 
     ''' <summary>
@@ -168,7 +185,7 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
     ''' </summary>
     Private Sub Forget(workItem As TItem)
         SyncLock mLock
-            mWorkItemList.Remove(workItem)
+            If mWorkItemList.Remove(workItem) Then BackgroundWork.Remove(1)
         End SyncLock
     End Sub
 
@@ -191,12 +208,17 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
 
 
     ''' <summary>
-    ''' Release the queue and the token source once every worker has ended.
+    ''' Release the queue and the token source once every worker has ended; the items that never ran are no longer counted.
     ''' </summary>
     Private Sub ReleaseWhenEnded()
         Task.Factory.ContinueWhenAll(
             mWorkerList,
             Sub(workers)
+                SyncLock mLock
+                    BackgroundWork.Remove(mWorkItemList.Count)
+                    mWorkItemList.Clear()
+                End SyncLock
+
                 mWorkQueue.Dispose()
                 mShutdownToken.Dispose()
             End Sub)
@@ -225,6 +247,7 @@ Public NotInheritable Class BackgroundWorkerPool(Of TItem)
 
             mWorkItemList.Add(workItem)
             mWorkQueue.Add(workItem)
+            BackgroundWork.Add()
         End SyncLock
     End Sub
 

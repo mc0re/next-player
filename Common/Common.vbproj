@@ -183,6 +183,7 @@
     <Compile Include="NET Utility\OwnedPropertyChangedEventArgs.vb" />
     <Compile Include="NET Utility\SingleItemStorage.vb" />
     <Compile Include="NET Utility\TypeImplementationInfo.vb" />
+    <Compile Include="NET Utility\BackgroundWork.vb" />
     <Compile Include="NET Utility\BackgroundWorkerPool.vb" />
     <Compile Include="NET Utility\BoundedFileCheck.vb" />
     <Compile Include="NET Utility\RepeatedErrorFilter.vb" />

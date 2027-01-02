@@ -122,6 +122,52 @@ Public Class WaveformStorage
 #End Region
 
 
+#Region " Request statistics "
+
+    Private Shared sRequestCount As Integer
+
+
+    Private Shared sRequestTicks As Long
+
+
+    Private Shared sComputedCount As Integer
+
+
+    ''' <summary>
+    ''' The waveform requests (<see cref="GetGeometry"/>) and the time they took, and the waveforms computed, since
+    ''' <see cref="ResetRequestStatistics"/>.
+    ''' </summary>
+    ''' <remarks>Any thread.</remarks>
+    Public Shared Function GetRequestStatistics() As (Requests As Integer, Milliseconds As Double, Computed As Integer)
+        Return (Volatile.Read(sRequestCount),
+                Interlocked.Read(sRequestTicks) * 1000.0 / Stopwatch.Frequency,
+                Volatile.Read(sComputedCount))
+    End Function
+
+
+    ''' <summary>
+    ''' Count the requests and the waveforms computed from zero.
+    ''' </summary>
+    Public Shared Sub ResetRequestStatistics()
+        Interlocked.Exchange(sRequestCount, 0)
+        Interlocked.Exchange(sRequestTicks, 0)
+        Interlocked.Exchange(sComputedCount, 0)
+    End Sub
+
+
+    ''' <summary>
+    ''' The waveforms queued or being computed.
+    ''' </summary>
+    ''' <remarks>Any thread.</remarks>
+    Public Shared ReadOnly Property PendingCount As Integer
+        Get
+            Return WorkerPool.PendingCount
+        End Get
+    End Property
+
+#End Region
+
+
 #Region " Get API "
 
     ''' <summary>
@@ -136,6 +182,21 @@ Public Class WaveformStorage
     ''' <param name="fileName">Filename to read</param>
     ''' <param name="outWidth">Output window width (for optimization)</param>
     Public Shared Function GetGeometry(fileName As String, outWidth As Integer, disp As Dispatcher) As PathFigure
+        Dim started = Stopwatch.GetTimestamp()
+
+        Try
+            Return FindGeometry(fileName, outWidth, disp)
+        Finally
+            Interlocked.Increment(sRequestCount)
+            Interlocked.Add(sRequestTicks, Stopwatch.GetTimestamp() - started)
+        End Try
+    End Function
+
+
+    ''' <summary>
+    ''' The body of <see cref="GetGeometry"/>.
+    ''' </summary>
+    Private Shared Function FindGeometry(fileName As String, outWidth As Integer, disp As Dispatcher) As PathFigure
         If String.IsNullOrWhiteSpace(fileName) Then Return Nothing
 
         Dim fileTime = FileTimestampCheck.Default.GetLastWriteTime(fileName)
@@ -276,6 +337,7 @@ Public Class WaveformStorage
         Dim pts = SamplesToPoints(samples, samples.Count, item.Width)
         item.Output.Figure = PointsToFigure(item.Width, pts)
         GeometryCache.AddFigureToCache(fileName, timestamp, item.Width, item.Output.Figure)
+        Interlocked.Increment(sComputedCount)
 
         ForceUpdate(fileName, item.UiDispatcher)
     End Sub

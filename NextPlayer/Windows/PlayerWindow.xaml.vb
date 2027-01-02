@@ -110,6 +110,12 @@ Class PlayerWindow
     ''' </summary>
     Private ReadOnly mLogger As ILogger
 
+
+    ''' <summary>
+    ''' Logs how long each playlist load takes.
+    ''' </summary>
+    Private ReadOnly mLoadTiming As PlaylistLoadTiming
+
 #End Region
 
 
@@ -671,6 +677,7 @@ Class PlayerWindow
     ''' </summary>
     Public Sub New()
         mLogger = InterfaceMapper.GetImplementation(Of ILogger)()
+        mLoadTiming = New PlaylistLoadTiming(mLogger, Dispatcher, Function() MessageLogger.IsDurationBusy)
         InterfaceMapper.SetInstance(Of ISpeechSynthesizer)(New SpeechSynthesizerControl)
 
         ' Assume that configuration files are loaded
@@ -969,6 +976,7 @@ Class PlayerWindow
                     Mouse.OverrideCursor = Nothing
                     CommandManager.InvalidateRequerySuggested()
                     mLogger.Debug("Playlist loading ended, the commands are enabled again.")
+                    mLoadTiming.CommandsEnabled()
                 End Sub))
     End Sub
 
@@ -1005,6 +1013,7 @@ Class PlayerWindow
     ''' <remarks>Blocks the UI thread; call it through <see cref="LoadPlaylistAsync"/>.</remarks>
     Private Function LoadPlaylist(fileName As String) As Boolean
         mLogger.Information($"Loading playlist '{fileName}'.")
+        mLoadTiming.Begin()
 
         Dim loaded = PlayerActionCollection.LoadFromFile(fileName)
 
@@ -1021,6 +1030,7 @@ Class PlayerWindow
         IsListModified = False
 
         mLogger.Information($"Loaded playlist '{fileName}', {loaded.Items.Count} items.")
+        mLoadTiming.Shown()
         AppConfiguration.Instance.LastPlaylistFile = fileName
         AddToRecentPlaylists(fileName)
 

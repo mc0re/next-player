@@ -22,6 +22,12 @@ Public Interface IBackgroundWorkerPool(Of TItem)
 
 
 	''' <summary>
+	''' The work items queued or running.
+	''' </summary>
+	ReadOnly Property PendingCount As Integer
+
+
+	''' <summary>
 	''' Executes an asynchronous fire and forget background operation, registering it with ASP.NET.
 	''' All exceptions are ignored. If you want to catch exceptions, you'll have to do it yourself.
 	''' Dont use async with QueueWorkItem

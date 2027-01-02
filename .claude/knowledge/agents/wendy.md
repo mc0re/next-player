@@ -925,3 +925,26 @@
 - Stand-in of an empty physical description: a not hit-testable grid behind the `TextBox` (transparent background),
   `PlaceholderTextStyle` (skin entry "Placeholder text"), shown by a `MultiDataTrigger` on the box's `Text` = "" and
   not `IsKeyboardFocused`, hidden while `AudioInterface.DeviceDisplayName` is Nothing.
+
+
+## Playlist load time, waveforms
+
+- Timing of a load: the `Playlist load: <moment> after N ms; ...` lines (`NextPlayer/Diagnostics/PlaylistLoadTiming.vb`,
+  moments `rows shown`, `commands enabled`, `UI idle`, `waveforms done`, `background work done`). The log of a copy
+  player is the highest-numbered `C:\Temp\NextPlayer_0NN.log`, shared with the user's player: match the playlist path.
+- Test playlists: `.claude/tests/ui/load/make-load-playlist.ps1` (`-Folder -Files -NetworkFiles -Seconds`; 72 rows,
+  606 MB by default; `-Files 1 -NetworkFiles 0` gives the fixed start-up cost, 0.65 s). "Load saved.tpl" / "Load
+  fresh.tpl" (with or without saved times, durations, true peaks). A heavy load peaks at about 1 GB now (2.9 GB with
+  the old sample lists): check free memory first.
+- `WaveformStorage.GetGeometry` runs once per row and per width change, about 3 per row in a load; anything slow in it
+  multiplies (it asked the file time there: 7 s of 13.7 s). It must stay a cache lookup; the worker asks the time
+  once per load (`FileTimes`). A computed waveform refreshes its rows through `WaveformTargets` (the converter
+  registers each element), not by a global toggle.
+- Dispatcher order for "after the rows are drawn": Loaded (6) runs after layout and render and before Input and the
+  Background results; `EndPlaylistLoading` uses it. A Background post comes after every Background result queued before.
+- Old vs new waveform drawing, pixel for pixel: `C:\Temp\next-player\load-time\round1\scripts\compare-pixels.ps1`
+  (Windows PowerShell STA, a copy of `bin\Debug` as `-Bin`; reads 16-bit WAV itself: NAudio targets netstandard,
+  which Add-Type of PowerShell 5.1 cannot reference). Renders `PathFigure`s as the rows do (Path, Stretch Fill).
+- `player.ps1 shot` is black on a locked desktop: use `Save-FreshShot` of the `player-screenshots` skill.
+- After the waveform change a row costs about 45 ms of UI time at a load (template creation and layout; the list is
+  not virtualized). Not profiled; the VS collector (`Team Tools\DiagnosticsHub\Collector`) is the only profiler here.

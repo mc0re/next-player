@@ -171,6 +171,27 @@ Public Class AppEnvironmentConfiguration
 		Next
 	End Sub
 
+
+	''' <summary>
+	''' The environments to offer for a playlist: the local settings of its environment names, in its order, and the
+	''' current one.
+	''' </summary>
+	''' <param name="names">The playlist's environment names, of any computer</param>
+	''' <remarks>A name without local settings is left out; the current one is taken for its name, or added last.</remarks>
+	Public Shared Function SelectOffered(list As IEnumerable(Of AppEnvironmentConfiguration), names As IEnumerable(Of String),
+										 current As AppEnvironmentConfiguration) As List(Of AppEnvironmentConfiguration)
+		Dim offered = names.Distinct().
+			Select(Function(n) If(current IsNot Nothing AndAlso current.Name = n, current, list.FirstOrDefault(Function(e) e.Name = n))).
+			Where(Function(e) e IsNot Nothing).
+			ToList()
+
+		If current IsNot Nothing AndAlso Not offered.Contains(current) Then
+			offered.Add(current)
+		End If
+
+		Return offered
+	End Function
+
 #End Region
 
 

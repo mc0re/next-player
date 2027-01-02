@@ -60,19 +60,6 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   `keep-awake-during-playback.md`, Claus.
 - Output smoke test: is a loopback capture of the device wanted as well (proves what the device received, but
   depends on the device and its volume)? `output-smoke-test.md` (Open questions).
-- The environment drop-down of the settings window lists every environment name of every playlist opened since
-  2026-12-29 (`EnvironmentSelector.xaml` binds `AppConfiguration.EnvironmentSettingsList`, the per-computer settings,
-  which a load only extends: decision 2 of `audio-configuration-review.md`, "none removed"). Choosing a name the open
-  playlist lacks adds a default environment of that name (default device, default links) to the playlist
-  (`PlayerActionCollection.EnvironmentName` setter), which auto-save writes into the file: "НГ 2019.tpl" got "Headset"
-  and "Full room" for MC-ASPIRE that way (saved 2026-12-30 18:16; the example playlist's names). Options: (a) leave it;
-  (b) the drop-down lists only the open playlist's environments (any computer) and the current one, the local
-  settings of the others kept in `user.config` (recommended; data in `AppConfiguration`, binding Wendy's); (c) a load
-  replaces the local list again (the per-environment settings of the others are lost, as before 2026-12-29). The
-  junk environments of "НГ 2019.tpl" can be deleted in "Manage..." (not touched). Claus, 2026-12-30.
-- The current environment is not kept across a restart: `AppConfiguration.SaveSettings` does not write
-  `My.Settings.EnvironmentName` (`AppConfiguration.vb:1061-1078`), so every start opens "Default" (the app.config
-  default). On purpose or not? Reading, Claus, 2026-12-30.
 
 
 ## Playback and triggers

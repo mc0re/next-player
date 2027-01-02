@@ -38,6 +38,61 @@ Public Class EnvironmentSettingsTest
 
 
     <TestMethod>
+    Public Sub AppEnvironment_SelectOffered_PlaylistNamesInItsOrder()
+        Dim defaultEnv As New AppEnvironmentConfiguration With {.Name = "Default"}
+        Dim showEnv As New AppEnvironmentConfiguration With {.Name = "Show"}
+        Dim tourEnv As New AppEnvironmentConfiguration With {.Name = "Tour"}
+        Dim headsetEnv As New AppEnvironmentConfiguration With {.Name = "Headset"}
+        Dim list As New List(Of AppEnvironmentConfiguration) From {defaultEnv, showEnv, tourEnv, headsetEnv}
+
+        Dim offered = AppEnvironmentConfiguration.SelectOffered(list, {"Tour", "Default", "Tour"}, defaultEnv)
+
+        Assert.AreEqual(2, offered.Count)
+        Assert.AreSame(tourEnv, offered(0))
+        Assert.AreSame(defaultEnv, offered(1))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub AppEnvironment_SelectOffered_CurrentNotInPlaylist_AddedLast()
+        Dim defaultEnv As New AppEnvironmentConfiguration With {.Name = "Default"}
+        Dim showEnv As New AppEnvironmentConfiguration With {.Name = "Show"}
+        Dim list As New List(Of AppEnvironmentConfiguration) From {defaultEnv, showEnv}
+
+        Dim offered = AppEnvironmentConfiguration.SelectOffered(list, {"Show"}, defaultEnv)
+
+        Assert.AreEqual(2, offered.Count)
+        Assert.AreSame(showEnv, offered(0))
+        Assert.AreSame(defaultEnv, offered(1))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub AppEnvironment_SelectOffered_NameWithoutLocal_LeftOut()
+        Dim defaultEnv As New AppEnvironmentConfiguration With {.Name = "Default"}
+        Dim list As New List(Of AppEnvironmentConfiguration) From {defaultEnv}
+
+        Dim offered = AppEnvironmentConfiguration.SelectOffered(list, {"Hall", "Default"}, defaultEnv)
+
+        Assert.AreEqual(1, offered.Count)
+        Assert.AreSame(defaultEnv, offered(0))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub AppEnvironment_SelectOffered_DuplicateLocalName_CurrentTaken()
+        Dim firstEnv As New AppEnvironmentConfiguration With {.Name = "Show"}
+        Dim secondEnv As New AppEnvironmentConfiguration With {.Name = "Show"}
+        Dim list As New List(Of AppEnvironmentConfiguration) From {firstEnv, secondEnv}
+
+        Dim offered = AppEnvironmentConfiguration.SelectOffered(list, {"Show"}, secondEnv)
+
+        Assert.AreEqual(1, offered.Count)
+        Assert.AreSame(secondEnv, offered(0))
+    End Sub
+
+
+    <TestMethod>
     Public Sub AppEnvironment_Clone_OwnWindowPosition()
         Dim env As New AppEnvironmentConfiguration With {.Name = "Show"}
         env.PlayerWindowPosition.Left = 100

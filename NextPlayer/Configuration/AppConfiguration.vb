@@ -1,4 +1,5 @@
-﻿Imports System.ComponentModel
+﻿Imports System.Collections.ObjectModel
+Imports System.ComponentModel
 Imports System.IO
 Imports System.Reflection
 Imports AudioChannelLibrary
@@ -865,6 +866,7 @@ Public Class AppConfiguration
         If ReferenceEquals(this.CurrentEnvironment, env) Then Return
 
         this.CurrentEnvironment = env
+        this.RefreshEnvironmentChoices()
         this.EnvironmentName = env.Name
         InterfaceMapper.GetImplementation(Of ISpeechSynthesizer)().Setup()
 
@@ -959,6 +961,43 @@ Public Class AppConfiguration
 #End Region
 
 
+#Region " EnvironmentChoices read-only property "
+
+    ''' <summary>
+    ''' The environments the settings window offers: those of the open playlist, of any computer, in its order, and the
+    ''' current one.
+    ''' </summary>
+    ''' <remarks>UI thread. The local settings of the other environments stay in <see cref="EnvironmentSettingsList"/>.</remarks>
+    Public ReadOnly Property EnvironmentChoices As New ObservableCollection(Of AppEnvironmentConfiguration)()
+
+
+    ''' <summary>
+    ''' Bring <see cref="EnvironmentChoices"/> up to date in place: the current environment, which the drop-down shows,
+    ''' is never taken out.
+    ''' </summary>
+    Private Sub RefreshEnvironmentChoices()
+        Dim names = If(CurrentActionCollectionTyped?.EnvironmentList.Select(Function(e) e.Name),
+                       Enumerable.Empty(Of String)())
+        Dim offered = AppEnvironmentConfiguration.SelectOffered(EnvironmentSettingsList, names, mCurrentEnvironment)
+
+        For idx = 0 To offered.Count - 1
+            Dim oldIdx = EnvironmentChoices.IndexOf(offered(idx))
+
+            If oldIdx < 0 Then
+                EnvironmentChoices.Insert(idx, offered(idx))
+            ElseIf oldIdx <> idx Then
+                EnvironmentChoices.Move(oldIdx, idx)
+            End If
+        Next
+
+        While EnvironmentChoices.Count > offered.Count
+            EnvironmentChoices.RemoveAt(EnvironmentChoices.Count - 1)
+        End While
+    End Sub
+
+#End Region
+
+
 #Region " CurrentActionCollection dependency property "
 
     Public Shared ReadOnly CurrentActionCollectionProperty As DependencyProperty = DependencyProperty.Register(
@@ -992,6 +1031,7 @@ Public Class AppConfiguration
         Dim this = DirectCast(obj, AppConfiguration)
         Dim newList = CType(args.NewValue, IPlaylist)
         this.mCurrentPlaylist = newList
+        this.RefreshEnvironmentChoices()
         OutputWarmUp.Request()
     End Sub
 
@@ -1006,6 +1046,11 @@ Public Class AppConfiguration
         ' Another environment of the playlist applied
         If args.PropertyName = NameOf(IPlaylist.CurrentEnvironment) Then
             OutputWarmUp.Request()
+        End If
+
+        ' Environments added, removed, renamed or moved in the playlist
+        If args.PropertyName = NameOf(PlayerActionCollection.EnvironmentList) Then
+            Dispatcher.BeginInvoke(Sub() RefreshEnvironmentChoices())
         End If
     End Sub
 
@@ -1094,7 +1139,20 @@ Public Class AppConfiguration
     Private Sub New()
         AddHandler PresenterFactory.PresenterChanged, AddressOf UpdatePresenterVersion
         LoadSettings()
+        AddHandler EnvironmentSettingsList.ListChanged, AddressOf EnvironmentSettingsListChanged
         AddHandler ConfigurationManager.ConfigurationChanged, AddressOf SaveSettings
+    End Sub
+
+#End Region
+
+
+#Region " Event listeners "
+
+    ''' <summary>
+    ''' A local environment added, removed or renamed: the offer follows.
+    ''' </summary>
+    Private Sub EnvironmentSettingsListChanged(sender As Object, args As ListChangedEventArgs)
+        RefreshEnvironmentChoices()
     End Sub
 
 #End Region

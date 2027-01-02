@@ -44,7 +44,7 @@
 
 				<ComboBox.ItemsSource>
                     <CompositeCollection>
-                        <CollectionContainer Collection="{res:ConfigBinding EnvironmentSettingsList, Mode=OneWay}"/>
+                        <CollectionContainer Collection="{res:ConfigBinding EnvironmentChoices, Mode=OneWay}"/>
                         <ComboBoxItem IsEnabled="False" ContentTemplate="{StaticResource SeparatorTemplate}"/>
 						<res:NamedCommand Name="Make a copy" Command="{Binding Element.Source.CopyCommand, Source={StaticResource CommandSource}}"/>
 						<res:NamedCommand Name="Manage..." Command="{Binding Element.Source.EditCommand, Source={StaticResource CommandSource}}"/>

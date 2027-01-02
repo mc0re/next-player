@@ -1,5 +1,6 @@
 Status: DONE 2026-12-29, all findings fixed (11 completed by `multichannel-panning-review.md`, the ASIO question of 8
 answered by `output-mixer.md`). Wendy's review of the view changes and a run with real devices are in `Backlog.md`.
+2027-01-02: decisions 9 and 10 built (drop-down, first environment, the order); reordering in the window is next (Wendy).
 
 # Audio configuration: review findings
 
@@ -83,6 +84,10 @@ and 10 probably apply).
    is cleaned at its next load and save (not edited by hand).
 7. Layout import implemented; export fixed.
 8. ASIO: no change; the question to the user is below.
+9. The environment drop-down offers only the open playlist's environments (of any computer) and the current one; the
+   local settings of the others stay in `user.config` (user, 2027-01-02).
+10. A playlist opens with its first environment: the first this computer has in the playlist's order, which the
+    "Manage environments" window can change (user, 2027-01-02: "open the first one").
 
 ## End state
 
@@ -100,10 +105,19 @@ characterise the text side as it was and stay green).
    physical channels: nothing can be heard."), at load, on environment and channel changes. Audio only.
 2. / 3. `AppConfiguration.SetEnvironments` adds missing names as copies of the current environment
    (`AppEnvironmentConfiguration.AddMissing`), removes nothing, keeps the current one in the list;
-   `EnvironmentSelector` writes nothing when the drop-down has no selection. A loaded playlist opens with the current
-   environment only when it has it for this computer, else with its first one for this computer
-   (`PlayerActionCollection.ChooseEnvironmentName`, passed to `IConfiguration.SetEnvironments`; 2026-12-30): from
-   2026-12-29 to then a load kept a name the playlist lacked and added a default environment of it to the playlist.
+   `EnvironmentSelector` writes nothing when the drop-down has no selection. The drop-down lists
+   `AppConfiguration.EnvironmentChoices` (`AppEnvironmentConfiguration.SelectOffered`: the local settings of the open
+   playlist's names in its order, then the current one; kept in place by `RefreshEnvironmentChoices` on a load, a
+   switch, a change of the playlist's `EnvironmentList` or of the local list), so choosing a name can no longer add a
+   default environment of another playlist's name to this one. A loaded playlist opens with the first environment this
+   computer has, in the playlist's order (`PlaylistEnvironmentConfigurationCollection.GetNames`, order of first
+   entries); without any for this computer with its first name, for which a default environment is added
+   (`PlayerActionCollection.ChooseEnvironmentName`, passed to `IConfiguration.SetEnvironments`). The current name of the
+   settings no longer matters at a load, so `My.Settings.EnvironmentName` is not saved (every start begins with
+   "Default" until the start playlist is loaded). A new playlist keeps one environment named like the current one.
+   The order is the saved order of `<EnvironmentList>`: `MoveName(name, offset)` moves a name with its entries of every
+   computer (one list reset, the playlist is marked modified); `ConfigurationManager.MoveEnvironment` does it for the
+   open playlist and raises `ConfigurationChanged`. No file format change.
 4. One-way device boxes for WASAPI and ASIO, the choice written by `SelectDeviceCommand`.
 5. "Make a copy" (`SettingsWindow.CreateCopyOfCurrentExecuted`) copies the local settings
    (`AppConfiguration.CloneCurrentEnvironment`) and the playlist's current environment for this computer
@@ -164,3 +178,8 @@ View changes for Wendy's review: `AudioOutputEditorControl.xaml` (WASAPI/ASIO bo
 `EnvironmentSelector.vb` (no write without selection), `ManageEnvironmentsWindow.xaml.vb`, `NamedEnvironmentInfo.vb`
 (rename refused silently: the box shows the old name; a message may be wanted), `SettingsWindow.xaml.vb` ("Make a
 copy").
+
+2027-01-02: `EnvironmentSelector.xaml` binds `EnvironmentChoices`. Open for Wendy: move up / down in "Manage
+environments" through `ConfigurationManager.MoveEnvironment`; the window still sorts its rows by name
+(`ManageEnvironmentsWindow.ReloadEnvironment`) and should show the playlist's order (`GetNames()`, local-only names
+after them).

@@ -31,8 +31,8 @@ $script:LoadMinFreeMemoryGB = 2
 $script:LoadMinFreeDiskGB = 2
 $script:LoadLineSlack = 500
 # Measured on this machine (2027-01-02, 16 logical processors): rows shown 3.0 to 4.0 s, commands enabled 0.1 to
-# 1.7 s later, background work done 3.9 to 6.3 s (saved) and 80.6 to 88.0 s (fresh: the true peaks are measured one
-# file at a time, about 2 s each), 213 to 222 waveform requests taking 17 to 25 ms on the UI thread, 41 computed.
+# 1.7 s later, background work done 3.5 to 6.3 s (saved) and about 29 s (fresh: the true peaks are measured on
+# three workers, about 2 s a file; 80 to 88 s with one worker), 213 to 222 waveform requests taking 17 to 25 ms on the UI thread, 41 computed.
 # Before the load-time work: 13.7 to 14.2 s for (1) and (2), 3139 requests taking 6.7 to 7.4 s, (3) 13.8 s saved.
 # The times get a factor of about 2.5 to 3 (a loaded machine must not fail them; they catch a stall or the old
 # 14 s); the waveform requests' count and UI time are the load-independent signal (10 and 2.7 times the measured).

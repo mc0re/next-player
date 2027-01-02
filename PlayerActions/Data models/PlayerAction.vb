@@ -1,5 +1,6 @@
 ﻿Imports System.ComponentModel
 Imports System.Reflection
+Imports System.Threading
 Imports System.Xml.Serialization
 Imports AudioPlayerLibrary
 Imports Common
@@ -590,20 +591,25 @@ Public MustInherit Class PlayerAction
 
 #Region " PlayPosition non-persistent notifying property and related overrides "
 
-    Private mPlayPosition As TimeSpan
+    ''' <summary>
+    ''' The play position in ticks, read and written whole (<see cref="Interlocked"/>): the player thread, the playback
+    ''' worker and the UI thread share it, and a 64-bit value is not read in one step in a 32-bit process.
+    ''' </summary>
+    Private mPlayPositionTicks As Long
 
 
     ''' <summary>
     ''' Current playing position.
     ''' </summary>
+    ''' <remarks>Any thread.</remarks>
     <XmlIgnore()>
     <IgnoreForReport()>
     Public Property PlayPosition As TimeSpan Implements IPlayerAction.PlayPosition
         Get
-            Return mPlayPosition
+            Return TimeSpan.FromTicks(Interlocked.Read(mPlayPositionTicks))
         End Get
         Set(value As TimeSpan)
-            If mPlayPosition = value Then Return
+            If PlayPosition = value Then Return
 
             SetPlayPosition(value)
             OnPlayPositionChanged()
@@ -615,7 +621,7 @@ Public MustInherit Class PlayerAction
     ''' Sets the property value and raises the event.
     ''' </summary>
     Protected Sub SetPlayPosition(value As TimeSpan)
-        mPlayPosition = value
+        Interlocked.Exchange(mPlayPositionTicks, value.Ticks)
         RaisePropertyChanged(Function() PlayPosition)
         RaisePropertyChanged(Function() PlayRemaining)
     End Sub
@@ -629,7 +635,7 @@ Public MustInherit Class PlayerAction
     Public Overridable Function UpdatePlayPosition() As TimeSpan? Implements IPlayerAction.UpdatePlayPosition
         If Not mIsPlaying AndAlso Not mIsPaused Then Return Nothing
 
-        Return mPlayPosition
+        Return PlayPosition
     End Function
 
 

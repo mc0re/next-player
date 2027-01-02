@@ -258,8 +258,14 @@ thread owns; failures are caught, logged and shown as a message.
   covers `IsPlaying`, `IsActive`, `PlayPosition` and `GeneratedEffects`), `AudioManagerQueueTest.Cue_EndsByItself_
   PauseLeavesIt`, `LateTickPlaybackTest.Clock_EndBetweenStateAndPositionReads_KeepsPosition` (the end right after the
   position read, `TestEndingProducer`). Each new rule was shown caught by a mutation (the report's number check, the
-  pause race, the seek's own position, a live `IsPlaying` read, the generator writing the target). The M5 stress
-  loop was not run: Rene's harness in `C:\Temp` is gone.
+  pause race, the seek's own position, a live `IsPlaying` read, the generator writing the target).
+- Stress (`.claude/skills/review-harness/StressMgr.cs`, the real manager, production queue and timer, the successor
+  of Rene's M5 loop): seeds 11, 22, 33, `all` (stress 20 x 2 s of random commands and edits, cues 60, missing 60,
+  fades 60 rounds): PASS, no failed operation, no unexpected report, no first-chance exception, no library read of
+  item state off the UI thread; cues seed 44 150 rounds PASS. Its first run found a race, fixed since: a cue that
+  ended by itself after the library had decided a pause was paused by the UI thread all the same (`IsPaused` stayed
+  True, never resumed, not cleared by a reset); `ApplyActions` now pauses a cue only while it is watched or playing
+  (tests `CueEndedBeforePause_ReportAfterIt_NotResumed`, `Cue_EndsAfterLibraryPausedIt_NotPausedNorResumed`).
 
 
 ### Tests for step 1 (Telma)

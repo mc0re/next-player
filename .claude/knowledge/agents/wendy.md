@@ -426,10 +426,28 @@
 - UI Automation lists an owned window under its owner, not at the top level: `smoke-lib.ps1`
   (`Get-PlayerWindowElements`) and `player.ps1` (`status`, `shot -Window`, `Get-PlayerWindows -Owned`) walk the
   Window children. Owner, taskbar, modality and minimum width checks: skill `window-check`.
-- A UI Automation call that opens a modal dialog synchronously (`SelectionItemPattern.Select` on the environment
-  list's "Manage...") does not return until it times out, and that client process's later calls time out too: run
-  it in a job and continue in a new process. Even then a second `TransformPattern.Move` of that dialog hangs for good
-  (the skill's script skips the move); `Invoke` of a button is asynchronous and safe (About, print, export).
+- A UI Automation call that opens a modal dialog synchronously does not return until the dialog closes, and while it
+  hangs every WPF automation request of the player stalls (the dialog's tree reads empty, `tree` takes 15 s; only
+  HWND-level things such as title, `TransformPattern.Resize`, `WM_CLOSE` work). Open such dialogs deferred
+  (`Dispatcher.BeginInvoke`): `SettingsWindow.ManageEnvironmentCommandExecuted` does, so selecting "Manage..." returns
+  after about 2 s and the dialog is fully scriptable. `Invoke` of a button is asynchronous and safe (About, print,
+  export).
+- "Manage environments" live, silent: `C:\Temp\next-player\manage-environments\scripts\manage-run.ps1 -Part
+  open|move|check|verify|skins -Out <dir>` with `manage-lib.ps1` (copy of HEAD's example, rows as `DataItem`s named
+  "<env>, N machines in playlist + local", selection by `SelectionItemPattern`, buttons "Move selected environment
+  up / down", drop-down items of `Dropdown`, shots nudged in a job). The example gives four environments and two
+  "NITRO-MC" columns (two fingerprints).
+- DataGrid traps (Manage environments): a `CellStyle` without `BasedOn` that sets `Background` hides the theme's
+  selection fill (style setters beat theme triggers), so give the selection a look of its own; a `DataGridRow` border
+  with side widths makes the rows wider than the star columns and shows a horizontal scroll bar (use `0,2`); a click
+  into a `TextBox` or `CheckBox` of a template cell does not select the row (`GotKeyboardFocus` +
+  `ItemsControl.ContainerFromElement` does). A Button does not ask `CanExecute` again when only its
+  `CommandParameter` changes (.NET 4.8), and a parameter bound to `SelectedItem` still holds the old row during
+  `SelectionChanged`: let the command read the selection and raise `CanExecuteChanged` in `SelectionChanged`.
+- Rows off-screen with the real container style and a real `PlayerActionText` (plain / disabled / by reference x
+  none / next / selected, every skin, pixel compare): `C:\Temp\next-player\disabled-by-reference\round1\scripts\
+  render-rows.ps1 -Bin <copy> -Out <dir>` (app-load; `$skin` is app-load's skin object and `$host` is reserved: do not
+  use either as a loop variable). An out-of-play-by-reference row is pixel-identical to a disabled one.
 - Dot-sourced helper scripts share the caller's script scope: a library that sets `$script:Owner` overwrites a
   parameter `$Owner` of the script that dot-sourced it (the skills' `shot-lib.ps1` copies its parameters first).
 - A style dictionary with a `pack://application:` image cannot be parsed in a test without

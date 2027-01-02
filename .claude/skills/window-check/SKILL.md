@@ -51,3 +51,11 @@ for a file, a volume effect and a panning effect.
   for 100 % off-screen (`offscreen-style-check`).
 - Keyboard focus moves between the windows and the real taskbar (only the window styles that decide it are read).
 - The "Manage environments" dialog is not moved to the second screen (it hangs, see above).
+
+## A modal dialog of the settings window ("Manage environments")
+
+`manage-run.ps1 -Part open|move|check|verify|skins -Out <folder>` (helpers in `manage-lib.ps1`) drives the dialog
+in a silent copy player on a copy of HEAD's example: rows, selection, the move buttons, the settings drop-down
+afterwards, a shot per step. Run the parts in that order, each as its own `pwsh` process: the client whose call
+opened a modal dialog stays stuck until it closes. On a locked desktop a shot needs a 1 px resize of the dialog
+first (`Save-ManageShot`). The pattern fits any modal dialog opened from the settings window.

@@ -526,9 +526,10 @@ built.
   file of about 8.7 MB with about 150 embedded pictures; to work out: how the About window would load and link the parts,
   what the split follows (the numbered sections, text apart from pictures), and what it does to the start-up time
   and the size of the build.
-- The window overview of section 2 shows the player idle since 2027-01-01 (clock 00:00:00, "Now: No action"): it was
-  retaken without sound. A shot during playback would show area 6 and the clock at work; it needs a run that may
-  play (or a silent device). Donald.
+- The file editor's time right of the waveform shows the time left while the file plays or is paused, but its tool
+  tip says "Duration" (`NextPlayer/Skins/PlayerActionControl.xaml:388`, bound to `PlayRemaining`), and manual 4.4
+  says "Current playback position and file duration". A tip such as "Time left (the duration while stopped)" and
+  the same words in 4.4 would fit; grep `.claude` for the tip first. Seen in the playback shots 2027-01-02, Donald.
 
 What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be checked in the update of 2026-12-25
 (Donald; UI Automation run with `-Copy`, no PowerPoint, no playback):

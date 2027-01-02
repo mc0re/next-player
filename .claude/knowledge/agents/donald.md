@@ -230,12 +230,25 @@
   before it, or in a `finally`.
 - Counting CR / LF bytes of the 8.7 MB RTF with a PowerShell pipeline takes minutes: use Python
   (`b.count(b'\r')`).
+- Shots during playback (user allowed it for the pass of 2027-01-02): scripts in
+  `C:\Temp\next-player\manual-playback\round1\scripts\` - `play2.ps1` presses "Next" ("Flute music"), scrolls the
+  message list (`SetScrollPercent(-1, 0)` then one `SmallIncrement` shows "Voice recognition stopped." and a
+  "Warning: " line), shoots, and pauses and resets in a `finally`; `play1.ps1` also opens Settings, "Setup channel"
+  of physical channel 1 and shoots the "Audio 1" window with a live level (`Set-WindowBounds` to the primary screen
+  first). Each locked-desktop step costs about 2 s (a shot 5 s): a run of four shots plays about a minute. The
+  committed example's "Undiscovered creature" has a "Cut end" stop: add `<StopLength>126040</StopLength>` after its
+  `<StopPosition>19311</StopPosition>` in the copy for "Play for". During playback the row shows the position under
+  the duration (in place of the mark time), the editor the time left right of the waveform.
 
 ## Pictures of the manual
 
-- After the stop-kind pass (2027-01-01): 151 numbered pictures, 140 shown by WPF, 8.74 MB. pic006 overview (idle),
-  pic073 4.4 waveform group with "Play for", pic074-pic076 the three stop kind switches (30 px, 360 twips), pic141
-  Voice control tab (1250 x 700, 9000 twips, end of the first 6.3.6 paragraph after `\line`).
+- After the stop-kind pass (2027-01-01): 151 numbered pictures, 140 shown by WPF, 8.74 MB. pic073 4.4 waveform group
+  with "Play for", pic074-pic076 the three stop kind switches (30 px, 360 twips), pic141 Voice control tab (1250 x
+  700, 9000 twips, end of the first 6.3.6 paragraph after `\line`).
+- Playback pass (2027-01-02, same numbering): pic006 overview during playback ("Flute music" playing, clock 00:00:15),
+  pic130 the "Audio 1" channel window with a live level (313 x 448 px, 3200 twips). Checked against live shots and
+  left: pic112 (5.2 waveform bar: it is the editor with "Common" collapsed, the look is unchanged), pic013, pic016,
+  pic020-pic022 (playing, paused, next icons). The "Clipped:" mark of 5.1 still has no picture.
 
 - After the 3.0.0 pass: 147 numbered pictures (136 shown by WPF), file 8.55 MB. Nine pictures were inserted (Load list in 3.1,
   parallel looks in 3.2.2, paused mark in 3.2.7, add list and panning icon in 3.3, Audio output tab with the help in

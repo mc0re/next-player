@@ -389,6 +389,98 @@ Public Class AudioManagerQueueTest
         Assert.IsFalse(Item("T").IsPaused)
     End Sub
 
+
+    <TestMethod>
+    Public Sub MissingSource_PassedOver_ReportedOnApply()
+        CreateManager("PA:60")
+        Producer("A").IsSourceMissing = True
+        Play("A")
+        RunInTurn()
+
+        Assert.AreEqual(StartChecks.SourceMissing, Producer("A").ReportedCheck)
+        Assert.IsFalse(Item("A").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub CrossFade_Started_GeneratedFadesSetAndDropped()
+        CreateManager("PA:60 PB:60")
+        Item("B").ExecutionType = ExecutionTypes.MainCrossFade
+        Item("B").DelayBefore = TimeSpan.FromSeconds(2)
+        Play("A")
+        RunInTurn()
+
+        Dim whilePlaying = Producer("A").GeneratedEffects.Count
+        mManager.Reset()
+        RunInTurn()
+
+        Assert.AreEqual(1, whilePlaying)
+        Assert.AreEqual(0, Producer("A").GeneratedEffects.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Reset_ItemPlayingUnknownToManager_Stopped()
+        CreateManager("PA:60 PB:60")
+        Play("A")
+        RunInTurn()
+        Producer("B").PrepareStart()
+        Producer("B").Start()
+
+        mManager.Reset()
+        RunInTurn()
+
+        Assert.IsFalse(Item("B").IsPlaying)
+        CollectionAssert.Contains(mEvents, "Ended B")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Cue_EndsInsideItsStart_ResetDoesNotStopIt()
+        CreateManager("PA:60")
+        mList.Items.Add(New TestPlayerCue With {
+            .Name = "T", .ExecutionType = ExecutionTypes.MainContinuePrev, .DelayType = DelayTypes.Manual
+        })
+        CType(Item("T"), TestPlayerCue).StartHook = Sub() Item("T").Stop(False)
+        Play("A")
+        RunInTurn()
+        Play("T")
+        RunInTurn()
+        mEvents.Clear()
+
+        mManager.Reset()
+        RunInTurn()
+
+        CollectionAssert.Contains(mEvents, "Ended A")
+        CollectionAssert.DoesNotContain(mEvents, "Ended T")
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Cue_ResumedThenEndsByItself_ResetDoesNotStopIt()
+        CreateManager("PA:60")
+        mList.Items.Add(New TestPlayerCue With {
+            .Name = "T", .ExecutionType = ExecutionTypes.MainContinuePrev, .DelayType = DelayTypes.Manual
+        })
+        Play("A")
+        RunInTurn()
+        Play("T")
+        RunInTurn()
+
+        mManager.PauseAll()
+        RunInTurn()
+        mManager.ResumeAll()
+        RunInTurn()
+        Item("T").Stop(False)
+        RunInTurn()
+        mEvents.Clear()
+
+        mManager.Reset()
+        RunInTurn()
+
+        CollectionAssert.DoesNotContain(mEvents, "Ended T")
+    End Sub
+
 #End Region
 
 

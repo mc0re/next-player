@@ -385,7 +385,7 @@
 							<TextBlock Style="{DynamicResource MainTextStyle}"
 									   HorizontalAlignment="Right" VerticalAlignment="Center"
 									   Text="{Binding PlayRemaining, Converter={StaticResource TimeSpanFormatConverter}}"
-                                       ToolTip="Duration"/>
+                                       ToolTip="Time left to the end of the file"/>
 						</DockPanel>
 					</Grid>
 				</Grid>

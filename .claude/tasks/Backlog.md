@@ -526,10 +526,6 @@ built.
   file of about 8.7 MB with about 150 embedded pictures; to work out: how the About window would load and link the parts,
   what the split follows (the numbered sections, text apart from pictures), and what it does to the start-up time
   and the size of the build.
-- The file editor's time right of the waveform shows the time left while the file plays or is paused, but its tool
-  tip says "Duration" (`NextPlayer/Skins/PlayerActionControl.xaml:388`, bound to `PlayRemaining`), and manual 4.4
-  says "Current playback position and file duration". A tip such as "Time left (the duration while stopped)" and
-  the same words in 4.4 would fit; grep `.claude` for the tip first. Seen in the playback shots 2027-01-02, Donald.
 
 What the manual (`NextPlayer/Resources/LocalHelp.rtf`) says and could not be checked in the update of 2026-12-25
 (Donald; UI Automation run with `-Copy`, no PowerPoint, no playback):

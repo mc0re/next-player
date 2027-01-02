@@ -62,14 +62,10 @@ time of the picture is not the time of the call. For a slow load to look at: a c
 on an unreachable share (`\\192.0.2.1\share\x.mp3`, inserted after `<Items>`): since `Common.FileTimestampCheck` each
 place waits at most 5 s before the file counts as missing.
 
-## Pictures for the manual (Donald's use)
+## Pictures for the manual
 
-- Take the editor shots with the player at the window size of the old pictures and crop with `Save-Crop`; collapse
-  the editor's "Common" expander (`ExpandCollapsePattern` of the Group named "Common") for taller effect graphs.
-- Effects that need keys to be added are written into the playlist copy as XML before the start (see
-  `.claude/knowledge/agents/donald.md`, "Runs for screenshots").
-- Embedding into `NextPlayer/Resources/LocalHelp.rtf` and checking it afterwards: the `rtf-check` skill and
-  Donald's knowledge file ("Pictures of the manual").
+The `manual-pictures` skill: the playlist copy from HEAD with effects written as XML, shots during playback, crops,
+the window overview, embedding into `NextPlayer/Resources/LocalHelp.rtf` and the checks afterwards.
 
 ## What it cannot show
 

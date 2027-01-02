@@ -14,7 +14,10 @@
   "the mark" where clear; it looks like "a line with a small flag" (the code says pennant). Keys `Ctrl+M`,
   `Shift+M`, `Ctrl+Shift+M`; voice "Mark here", "Remove mark", "Remove all marks".
 - Time tool tips name the format in brackets: `Duration (minutes:seconds)`, `"Play from here" mark
-  (minutes:seconds.milliseconds)`. A "not used" state reads `<reason>: not used`.
+  (minutes:seconds.milliseconds)`. A "not used" state reads `<reason>: not used`. The file editor's read-outs under
+  the waveform: `Playback position` (left) and `Time left to the end of the file` (right, `PlayRemaining` =
+  duration - position, so the whole file when loaded and duration - start point after a stop; it ignores the stop
+  point, Backlog); manual 4.4 says "Current playback position and the time left to the end of the file".
 - The clock at the top of the main window (area 5) is the "playlist clock" everywhere (user's decision): manual
   (area 5 paragraph, 4.3 delay references, keep-awake in 5.1), tool tips `Playlist clock: time since the playlist
   started, without pauses` and `Delay refers to the playlist clock`, code, task files and log (the log line
@@ -95,8 +98,8 @@
   `C:\Temp\next-player\<task>\round<N>\scripts\` also look up `HelpText` (tool tip) of other elements, e.g. the skin
   editor row. Grep `.claude` and `C:\Temp\next-player\<task>` before changing one.
 - Check box captions are UI Automation names: smoke S2 finds "Allow drag-and-drop in the playlist"
-  (`.claude/tests/ui/run-smoke.ps1`). The picture scripts of the manual (`manual-3\round1\scripts\s1a.ps1`, `s1n.ps1`)
-  crop by tool tip: update them with a tool tip change.
+  (`.claude/tests/ui/run-smoke.ps1`). Picture run scripts crop by tool tip (`Crop-Tip` of the `manual-pictures`
+  skill): a changed tip breaks the next picture pass's copies of them.
 - Voice phrases (third column of `Common/Voice commands/CommandList.vb`) are recognised; the second column is only a
   description. Command keys, `AutomationId`s and `CommandMessages` member names are code.
 - `TestMessageLog` records `CommandMessages` names and arguments, not texts, so message texts can change freely.
@@ -114,9 +117,9 @@
   effect, 4.7 Slide, 4.8 Text outputs, 4.9 Comment action, 4.10 Auto follow.
 - The sentence to change when the add bar gets a panning button: 3.3, after `[,]`: "The voice command “Add panning
   effect” does the same." (add the button picture as for `[.]`).
-- Pictures and text of the effect operations: 4.5 pic070 (the four volume buttons, `*` pressed) and pic071-pic074
-  (one icon per bullet), 4.6 pic082 (2D editor) and pic083 (3D, Y selected); crops of a 1000 x 940 shot at
-  (409, 390, 984, 698) still fit after the right pane's `MinWidth` change.
+- Pictures and text of the effect operations: 4.5 the four volume buttons (`*` pressed) and one icon per bullet, 4.6
+  the 2D editor and the 3D editor (Y selected), both 587 x 357 px (numbers shift: extract first); crops of a 1000 x 940
+  shot: effect settings box (409, 390, 984, 698), volume graph (408, 432, 982, 668), tool row (409, 670, 984, 697).
 - No key list; keys are written inline as `[Ctrl+M]` at the start of an item. Cross references read
   `(section 4.4 Audio file)`. Quotes are `\'93` / `\'94`, apostrophes `\rquote`, dashes `\endash`.
 - Section 5.1 is a run of picture-plus-key paragraphs; a plain body paragraph after `[Z]` (before the 5.2 heading)
@@ -157,8 +160,8 @@
   its own `\pard` after the first `{\listtext ...o\tab}}`, and the level-0 bullet after them a `\pard ... \ls6
   ...\lin720` again; the following items of the same level repeat only `\par {\listtext...}}`. WPF shows both levels
   as "•" in the plain text, nested.
-- A picture at a placeholder word: write the word (`STOPKINDFROMSTART`) into the text with the Edit tool, then let the
-  embed script replace it (`where = 'replace'` in `manual-stop\round1\scripts\embed_stop.py`).
+- Pictures: the `manual-pictures` skill (extract, shoot, crop, embed, check); a new picture in the text goes in at a
+  placeholder word written with the Edit tool.
 - 6.3.3.3 Audio link (about line 50053) holds the link editor: the "Input channel mapping" paragraph, then the row
   rule (ticked channels evenly along the balance control in file order, its dots; 5.1 WAV order; tick per physical
   channel) and the 3D row of points ("Stereo width" from first to last). The UI calls the row's slider "balance
@@ -171,74 +174,17 @@
 
 ## Runs for screenshots
 
-- The started player comes to the foreground: keys typed on the desktop meanwhile reach the playlist ("." added an
-  effect, Space started "Next" in the run of 2026-12-25; the message list showed "not ready for key '`'"). Keep the
-  run short, look at the log and the message list after it, restore the example with `git checkout` if it changed.
+- The procedure and its scripts are the `manual-pictures` skill (on top of `player-screenshots`); the run folders of
+  the earlier passes under `C:\Temp\next-player\manual-*` are not needed any more.
 - `player.ps1 invoke` works from the PowerShell tool, not from `powershell.exe -Command` or `pwsh -File`.
-- Locked session ("Windows Default Lock Screen" in the foreground, `LogonUI` running): a plain shot is black, but a
-  shot after a 1 px resize nudge is right. `C:\Temp\next-player\manual-panning\round2\scripts\lib.ps1`
-  (`Save-NudgedShot`: TransformPattern resize to height + 1, 700 ms, back, 900 ms, then `player.ps1 shot`) worked for
-  every shot of 2026-12-25, including after a row change and an expander collapse. Look at each picture anyway. Do not
-  leave a player running into the unlock (it takes the user's keys).
-- Taller effect graphs for pictures: collapse the editor's "Common" expander (`ExpandCollapsePattern` of the Group
-  named "Common"); the 3D axis buttons are radio buttons found by tool tip (`SelectionItemPattern.Select`). Crops at
-  the 1000 x 940 px window: effect settings box (409, 390, 984, 698), volume graph (408, 432, 982, 668), tool row
-  (409, 670, 984, 697); scale 7.06 twips per px like pic066.
-- `C:\Temp\next-player\manual-panning\round3\scripts\shots.ps1` takes the 2D, 3D (axis Y) and volume editor shots in
-  one run (about a minute with the player started on round1's `Panning example.tpl`); round3's `embed_pictures.py`
-  replaces pictures by name (`REPLACE`), checking each against a fresh extraction in `round3\old`.
-- Effects cannot be added without keys: write them into the playlist copy as XML
-  (`C:\Temp\next-player\manual-panning\round1\scripts\make_playlists.py`: a 2D and a 3D panning effect after "Love
-  letters" and "Flute music"; the `Source files` folder is copied beside `Playlists` so the relative paths work).
-
-- 3.0.0 picture pass (2026-12-31), scripts kept in `C:\Temp\next-player\manual-3\round1\scripts\` (the older
-  rounds' folders are gone: copy what is needed): `lib.ps1` (dot-sources the skill's `shot-lib.ps1`; `Sel`,
-  `Dump-Elements` = every element with type, name, tool tip, id and rect relative to the window, `Crop-Tip`,
-  `Save-FreshWindowShot` / `Save-WindowWithPopups` for dialogs, `Set-WindowBounds`), `crops.txt` + `crops.py` (crop
-  table: name shot x y w h; coordinates from the dumps), `overview.py` (numbered areas of section 2),
-  `extract_pictures.py`, `embed_pictures.py`, `contact.py` (contact sheets), `render.ps1` (FlowDocument pages to PNG),
-  `check.ps1` (rtf-check text diff, CR/LF, WPF image count), `make_pictures_tpl.py` (a long global parallel "Rain"
-  and a 3D panning effect "Fly over the audience" added to a copy), `recent.ps1` (a staged recent list).
-- Start the player once (`start.ps1`) and run short scripts against it: smoke-lib finds the running player by
-  `player.json`, so a script need not start or stop it.
-- Mixed DPI: the primary screen is 120 DPI (1536 x 864 logical), the second 96 DPI. The main window opens on the
-  primary, but Settings, About, the position editor open on the second; move them with `Set-WindowBounds` (it
-  corrects the TransformPattern units, which differ from the physical rects) before a shot, so the pictures share
-  the main window's scale. A Settings window resized without that grew to 3500 px.
-- `Save-WindowWithPopups` lays in only windows that UI Automation does not list as player windows (pop-ups);
-  otherwise an overlapping dialog is painted over the shot. The help pop-up "About output types and timing" needs
-  the dialog 1078 px high to fit.
-- Not shootable: a WPF ComboBox pop-up (the environment drop-down) - ExpandCollapse expands it and its items are
-  listed, but no visible window appears. Choosing a combo entry that opens a modal window ("Manage...") through
-  SelectionItemPattern times out, but the window does open and can be shot.
-- Parallel looks without the main line: a global parallel plays at once (and starts the playlist clock); "Pause
-  playback" then shows the paused arcs. A 1 s file is too short for a shot: use a long file in a playlist copy.
-- The copy player's recent list is `%LOCALAPPDATA%\MC\NextPlayer.exe_Url_jktqk5m0rvx4bltoqxsnfbytihevuhhv\
-  RecentPlaylists.xml`, shared by every `-Copy` run and read each time the list opens: back it up, write the list
-  for the picture (paths that exist, one that does not for "Not found", `IsPinned` + `PinnedAt`), restore after.
-
-- Stop-kind pass (2027-01-01), scripts in `C:\Temp\next-player\manual-stop\round1\scripts\` (copies of manual-3's,
-  paths changed): `start2.ps1` starts on `work\Playlists\All features example.tpl` written from `git show HEAD:` (NOT
-  `New-PlaylistCopy`, which copies the user's working copy), `s1.ps1` / `s6.ps1` editor and overview shots,
-  `s4.ps1` the Voice control tab at 1250 x 700 with a feedback voice chosen by ExpandCollapse + SelectionItem (the
-  copy's settings now keep "Microsoft David Desktop"), `crops-stop.txt`, `embed_stop.py`.
-- The overview needs no playback: idle, the file editor of "Undiscovered creature" shows the stop row, and the
-  message list scrolled one line (`ScrollPattern.Scroll(NoAmount, SmallIncrement)` on id `PART_Scroller`) shows
-  plain and "Warning: " lines instead of the load line with the temp path. Areas 8 (400, 277, 994, 818) and 9 (400,
-  820, 994, 936) in `overview.py` for the current layout.
-- `Get-CrashEvents` throws when the script did not start the player itself (no start time): call `Stop-SmokePlayer`
-  before it, or in a `finally`.
-- Counting CR / LF bytes of the 8.7 MB RTF with a PowerShell pipeline takes minutes: use Python
-  (`b.count(b'\r')`).
-- Shots during playback (user allowed it for the pass of 2027-01-02): scripts in
-  `C:\Temp\next-player\manual-playback\round1\scripts\` - `play2.ps1` presses "Next" ("Flute music"), scrolls the
-  message list (`SetScrollPercent(-1, 0)` then one `SmallIncrement` shows "Voice recognition stopped." and a
-  "Warning: " line), shoots, and pauses and resets in a `finally`; `play1.ps1` also opens Settings, "Setup channel"
-  of physical channel 1 and shoots the "Audio 1" window with a live level (`Set-WindowBounds` to the primary screen
-  first). Each locked-desktop step costs about 2 s (a shot 5 s): a run of four shots plays about a minute. The
-  committed example's "Undiscovered creature" has a "Cut end" stop: add `<StopLength>126040</StopLength>` after its
-  `<StopPosition>19311</StopPosition>` in the copy for "Play for". During playback the row shows the position under
-  the duration (in place of the mark time), the editor the time left right of the waveform.
+- Keys typed on the desktop during a run reach the player ("." added an effect, Space started "Next" on 2026-12-25):
+  restore the example with `git checkout` if it changed.
+- The idle overview: the file editor of "Undiscovered creature" shows the stop row; `Set-MessageListScroll 1` shows
+  plain and "Warning: " lines. During playback ("Next" = "Flute music") one step shows "Voice recognition stopped."
+  and a "Warning: " line.
+- The Voice control tab for pic141: 1250 x 700, a feedback voice chosen by ExpandCollapse + SelectionItem (the copy's
+  settings keep "Microsoft David Desktop"). The "Audio 1" window (pic130): Settings, "Audio output", the first
+  "Setup channel" button, `Set-WindowBounds` to (1010, 60, 313, 448).
 
 ## Pictures of the manual
 
@@ -250,36 +196,6 @@
   left: pic112 (5.2 waveform bar: it is the editor with "Common" collapsed, the look is unchanged), pic013, pic016,
   pic020-pic022 (playing, paused, next icons). The "Clipped:" mark of 5.1 still has no picture.
 
-- After the 3.0.0 pass: 147 numbered pictures (136 shown by WPF), file 8.55 MB. Nine pictures were inserted (Load list in 3.1,
-  parallel looks in 3.2.2, paused mark in 3.2.7, add list and panning icon in 3.3, Audio output tab with the help in
-  6.3.3, position editor in 6.3.4, Appearance tab in 6.3.7, About in 6.4): extract again before the next pass, the
-  numbers after each shifted. `embed_pictures.py` quantizes PNGs over 8 KB to 256 colours (no visible loss on these
-  screenshots, a third of the size) and writes 8 bit WMF fallbacks of at most 300 px.
 - The repository folder is `Docs/` (capital D, tracked as such): README links must say `Docs/images/...`.
-
-- 138 pictures in 256 `{\pict` groups (2026-12-25, after the panning pictures): an inline picture is `{\*\shppict{\pict ...\pngblip ...}}`
-  followed by `{\nonshppict{\pict ...\wmetafile8 ...}}` (the WMF fallback, same goal size); a floating picture is a
-  `{\shp ...}` with the PNG in `{\sp{\sn pib}{\sv {\pict ...}}}` and the WMF in `{\shprslt ...}`, and its own box
-  `\shpinst\shpleft\shptop\shpright\shpbottom` (twips) that must follow a size change. A `{\*\listpicture` in the
-  list table is pic001. The WPF reader shows 127 of them.
-- Displayed size = `\picwgoal` x `\picscalex` / 100 (twips; 567 per cm); `\picw` / `\pich` are the goal in 0.01 mm
-  (goal x 2540 / 1440), independent of the pixels. `\bliptag` is the first 32 bits of `\blipuid` (signed); a new
-  picture gets the MD5 of its PNG as uid. Hex lines are 128 characters, CRLF.
-- Old pictures: the default skin at about 100 %, small crops (icons 27 to 45 px, rows about 280 px wide), the window
-  overview (pic006, areas tinted and numbered) on a transparent canvas of aspect 1.373.
-- Tools of the first rounds (their folders under `C:\Temp` are gone; the 3.0.0 pass rewrote them, see above): `extract_pictures.py` (every group
-  to `picNNN.png` / `-fallback.wmf` plus `index.txt` with line, size and the text around), `embed_pictures.py`
-  (replace by name, insert at a placeholder word copied from a template picture, WMF fallback generated as an 8 bit
-  DIBSTRETCHBLT, shape boxes fitted, dry run without `--write`), `render-rtf.ps1` (FlowDocument pages to PNG, by
-  page or by text), `wmf-render.ps1` (a fallback WMF to PNG), `shot.ps1` (DPI-aware PrintWindow), `ui.ps1` (select,
-  tab, resize, close, invoke by position through UI Automation), `setmark.ps1` (the "play from here" lane takes a
-  `RangeValuePattern.SetValue` in ms: a mark without the mouse). Python with Pillow is installed (run without `-I`).
-- Numbering before the panning pictures (`C:\Temp\next-player\manual-panning\round2\old\index.txt`): pic006 window
-  overview, pic014 volume effect row, pic022 volume status bar, pic073 effect targets, pic078 volume graph, pic079
-  "Stop after" row, pic110 print window, pic112 export window. Four pictures were inserted after it (panning row in
-  3.2.4, status bar in 3.2.7, 2D and 3D editors in 4.6): extract again before the next pass. The embed script's `R`,
-  `REPLACE`, `INSERT` are edited per pass (round2's copy gives each insert its own `\shplid`); replacing an old picture
-  shrinks the file a lot (the old WMF fallbacks were uncompressed). A placeholder inside a bullet after `\line` puts
-  the picture under the bullet's text.
-- Numbering: the extraction names every group except a `\nonshppict` one, so a shape's WMF result has a number of
-  its own (pic026 after pic025); an inserted picture shifts the numbers after it in a new extraction.
+- Replacing an old picture shrinks the file a lot (the old WMF fallbacks were uncompressed). A `{\*\listpicture` in
+  the list table is pic001.

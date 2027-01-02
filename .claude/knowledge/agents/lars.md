@@ -16,4 +16,5 @@
 - Output mixer tests: `TruePeakCache.Default` is static, reset it in cleanup; `NAudioPlayerOutputTest` reaches a 48 kHz host with `TestFailingOutputInterface With {.HostSampleRate = 48000}` and `GetMixer(output).Inputs.Single()`.
 - A test signal that starts and ends with a full-scale step overshoots at the edges in `TruePeakMeter` (quarter-rate sine measures 1.4328, not sqrt 2 = 1.4142).
 - VB auto-properties cannot have `Private Set` blocks: use a backing field and a ReadOnly property.
+- Playback test files (`MissingFilePlaybackTest`, `DisabledTrackTest`) share one helper set (`CreatePlaylist`, `CreateEffectRowsPlaylist`, `Item`, `Producer`, `Effect`, `Play`, `AdvanceTo`, `Pending`); `TestMessageLog.Informations` is in `AudioLib helpers`.
 - Console output of one test: run `vstest.console.exe PlayerTests.dll /Platform:x64 /Settings:Tests.runsettings /TestCaseFilter:... /logger:"console;verbosity=detailed"` directly.

@@ -20,8 +20,6 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   pan point, a delay, window positions): restore it or keep it? Not to be committed as it is.
 - Rene has not reviewed the commits after `7f0a56c` (fixes of his second review, relative volume, the live-run
   fixes, the start-position fix, pause for parallels, the level measurement). Only on the user's word.
-- Threading step 3 is built on `feature/playback-threading-step3` (`playback-threading.md`): a review (Rene) only on
-  the user's word, then the merge.
 - Wording still open: "Out ch" or "device channel"; the position editor's list "Outputs" or "Physical channels".
 - A point table or keyboard access for the effect graphs; the HelixToolkit version (3 held back,
   `update-nuget-packages.md`); the numbers on disabled parallel buttons (hide them?).
@@ -52,9 +50,8 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   offset passes its end is not started but its end effects apply; a seek back changes nothing; no message-list line;
   playlist-clock items passed by a seek are caught up; a parallel's seek catches up its dependants.
   `start-offset-after-seek.md` (Decisions).
-- "Next" after an edit is the item after the main item started last (before: after the first main item started); a
-  manual start of a disabled item still plays it (only triggers check `IsEnabled`). To be confirmed by the user.
-  `triggers-survive-edits.md` (Open).
+- "Next" after an edit is the item after the main item started last (before: after the first main item started). To be
+  confirmed by the user. `triggers-survive-edits.md` (Open).
 - Keep-awake: a start by a trigger or a parallel during a manual pause keeps the pause, so the computer may sleep while
   that item plays, until "Resume" or a main start (`PlaybackKeepAwake.IsAwakeNeeded`: the playlist clock runs).
   `keep-awake-during-playback.md`, Claus.
@@ -138,16 +135,6 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
 - `PlayerActionCollection.CanAffectStructure` and `CanAffectTriggers` answer False for a change without a property
   (an item replaced with `Items(i) = x`, `ResetItem`): the structure is not arranged and no snapshot is taken. No
   code replaces items today. `PlayerActionCollection.vb` (`Notifications checkers`). Reading, Claus.
-- The effect rows below a disabled or deleted track act on the track above it: the structure attaches a main-line
-  effect row to the previous main producer (targets, "Last producer" reference) and, since the parallel fix, gives
-  the parallels below it to the action above as well. In the example, disabling only "Love letters" makes "Fade
-  effect" and "Pan effect" start with "Flute music" and fade and pan it; with manual rows "Next" lands on them.
-  Should a disabled (deleted) track take its effect rows with it? Needs the user. `PlaylistStructureLibrary.vb`
-  (`ArrangeMainAction`, `SetEffectTargets`); pinned as it is by `DisabledTrack_EffectRowsBelow_ActOnTrackAboveAndAreNext`
-  and `DeletedTrack_NextGivenForIt_StartsTheNextTheEditShows`. Reading, Claus.
-- When the track whose parallels are on offer is deleted and "Next" becomes an effect row (now attached to the track
-  above), only the global parallels are offered until the next main start: the offer reads the parallels of "Next",
-  and an effect row owns none. `AudioPlaybackLibrary.OfferParallels`. Reading, Claus.
 - The two outputs of one source may take a volume step one buffer apart: each link's `LinkWriter` takes its
   coefficients under its own lock at its own `Write` (`AudioChannelLibrary/Sample providers/LinkWriter.vb`, since the
   output mixer one read for all links, but the writers still latch one after the other, and the change thread updates
@@ -156,10 +143,6 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   0.4906, RMS 0.3275 and 0.3128 (`C:\Temp\next-player\output-smoke\round2\full\levels.txt`). One effect step
   (about 0.6 dB) on one side for part of a second: probably inaudible; whether the panning effect shows the same is
   not measured. S12 allows one step on its ramps. Run 2026-12-26, Steve.
-- A main start that fails still stops the track before it: with "Love letters" missing, "Next" on it ends "Flute
-  music" and the hall is silent until the operator presses "Next" again ("Now: No action"). Keeping the previous track
-  (or saying in the message line that it was stopped) would leave the operator time to react. Run 2026-12-26
-  (live-run round 1 and 2, S3), Vibeke.
 - A starting file waits for every cue of its batch: `AudioManager.ApplyActions` starts the non-producers between the
   producers' prepare and start (so effects apply at once), and a slide cue opens PowerPoint synchronously on the UI
   thread (`PlayerActionPowerPoint.Start` -> `OpenApplication`): the sound of a track whose slide starts with it is late
@@ -403,10 +386,6 @@ built.
   on the command "Delete" (`NextPlayer/Windows/PlayerWindow.xaml:218, 262, 410`). "Speakers only" and the
   room-division drop-down of the position editor (`AudioPositionEditorWindow.xaml:146`) describe the old triangle
   model that playback no longer uses: a design question, not wording. Reading, Donald.
-- Loading the playlist at start-up blocks the UI thread for 5 to 20 s on this machine (the window does not answer,
-  Windows may mark it "Not responding"); the window now shows the empty player in the skin's colours meanwhile.
-  `NextPlayer/Windows/PlayerWindow.xaml.vb` (`LoadStartPlaylist`, `LoadPlaylist`). Start-up capture of task
-  window-frame-and-startup, Wendy.
 - The volume effect's graph (row and editor) draws a slope from 0 up to a first point that is not at time 0, while
   the engine holds the first point's value from the start. The panning graph holds it
   (`PointsToPathConverter.HoldsFirstValue`); the volume graph was left as it was.
@@ -521,6 +500,13 @@ built.
   row is a `UniformGrid` with the division combo, each gets half of the left column; about 410 DIP needed),
   `NextPlayer/Windows/AudioPositionEditorWindow.xaml` (the bottom `UniformGrid` of `LowerEditor`). Seen in the
   off-screen renders, Wendy.
+- A row out of play because the track it belongs to or starts from is disabled (`PlayerAction.IsDisabledByReference`)
+  is only dimmed like a disabled row (`PlaylistItemContainerStyle`, `NextPlayer/Skins/PlaylistControl.xaml`): its
+  editor's "enabled" box stays ticked and nothing says why it will not play. A tool tip or a mark naming the track
+  would tell the operator. Claus, 2027-01-02.
+- "Manage environments" sorts its rows by name (`ManageEnvironmentsWindow.ReloadEnvironment`), not in the playlist's
+  order that decides which environment a playlist opens with; move up / down is to come
+  (`ConfigurationManager.MoveEnvironment`). Claus, 2027-01-02.
 
 ## Manual
 

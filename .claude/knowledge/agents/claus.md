@@ -226,8 +226,9 @@
   "File not found: <file>" (`ReportCannotStart`, from `AudioActions.CannotStart`).
   A producer passed over (either way) goes into `mPassedOver` until it starts; "Next" (pass-over branch, failed open
   unless chosen, the edit rule and "Next" on a deleted item, all through `GetMainAfter` / `PassOverIdleRows`) passes
-  the main-line effect rows whose targets are all passed over. Rows below a disabled or deleted track are attached
-  to the track above by the structure, so they are not passed (open question in the Backlog).
+  the main-line effect rows whose targets are all passed over. Rows that refer to a disabled track are out of play
+  (`IsDisabledByReference`, see "Playlist change events"); a deleted track's rows are disabled by
+  `PlayerActionCollection.Delete`.
   "Started main/parallel action" is logged only for an action that really starts (`Play`, after `PlayMain`).
 - Keep-awake: `PlaybackKeepAwake.IsAwakeNeeded(isActive, isManuallyPaused, isSounding)` is the one
   decision (user: held while the clock runs or a sound plays); the window updates it in `StateChangedHandler`.
@@ -393,6 +394,13 @@
 - `PlayerActions` references Serilog (since playback-threading step 1).
 - `PlaylistStructureLibrary.ArrangeStructure` clears `ReferenceAction` and `NextAction` of skipped (disabled) items
   and the `NextAction` of the last main item.
+- Disabled tracks (user 2027-01-02): `GetCutOffRows(list, isCutting)` (pure, `ReferenceSlots` mirrors the structure's
+  slots with dead rows included) gives the enabled rows belonging to / starting from / "Last"-targeting a cutting track,
+  transitively; `ArrangeStructure` stores it in `IsDisabledByReference` first and then skips those rows like disabled
+  ones (`IsInPlay`); `ActionValues.IsEnabled` = enabled and not cut, so the library needs no change. A disabled
+  non-producer is transparent (rows below re-anchor). `PlayerActionCollection.Delete` uses the same function with the
+  deleted tracks as seeds and sets the result disabled for real; window moves are remove + insert, so a removal
+  handler must never do that. Task `triggers-survive-edits.md`, "Disabled and deleted tracks".
 
 ## Tests
 
@@ -932,10 +940,15 @@
 - Measuring a file's true peak and the mix of one item silently: `round22\clip\ClipCheck.cs` (Mp3FileReader as the
   player's `FileCache`, the real `DeviceInput` / `DeviceMixer` at a volume x0.5 so the peak before the clamp is
   measured / 0.5; the chain is linear). A master at full scale resampled 44.1 -> 48 kHz overshoots by its true peak.
-- `PlayerActionCollection.AfterLoad` chooses the environment (`ChooseEnvironmentName`) and passes it to
+- `PlayerActionCollection.AfterLoad` chooses the environment (`ChooseEnvironmentName`: the first name this computer
+  has in `EnvironmentList.GetNames()` order, else the first name; user 2027-01-02) and passes it to
   `IConfiguration.SetEnvironments(list, name)`; `AppConfiguration` switches with `mIsPlaylistLoading` set, so the
   playlist still open is not touched (`EnvironmentNameChanged` would otherwise set the name on it and add a default
-  environment there). `AppConfiguration.EnvironmentName` is not written by `SaveSettings` (every start is "Default").
+  environment there). `AppConfiguration.EnvironmentName` is not written by `SaveSettings` (every start is "Default"
+  until the start playlist loads). The drop-down binds `AppConfiguration.EnvironmentChoices` (`SelectOffered`, kept in
+  place by `RefreshEnvironmentChoices`: clearing it would empty the combo's selection); the order is changed by
+  `EnvironmentList.MoveName` / `ConfigurationManager.MoveEnvironment`.
+- VB: `If(x?.Name = n, a, b)` has a `Boolean?` condition: write `x IsNot Nothing AndAlso x.Name = n`.
 
 ## NAudio internals and the devices of this machine (output mixer task)
 

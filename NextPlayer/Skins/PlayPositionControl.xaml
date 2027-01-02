@@ -169,7 +169,6 @@
 					<Binding Path="AbsFileToPlay"/>
 					<Binding Path="ActualWidth" RelativeSource="{RelativeSource Self}"/>
 					<Binding RelativeSource="{RelativeSource Self}"/>
-					<res:ConfigBinding Path="UpdatedCount"/>
 				</MultiBinding>
 			</Setter.Value>
 		</Setter>

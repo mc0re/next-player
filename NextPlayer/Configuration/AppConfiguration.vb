@@ -920,25 +920,6 @@ Public Class AppConfiguration
 #End Region
 
 
-#Region " UpdatedCount dependency property "
-
-    Public Shared ReadOnly UpdatedCountProperty As DependencyProperty = DependencyProperty.Register(
-        NameOf(UpdatedCount), GetType(Integer), GetType(AppConfiguration))
-
-
-    <Category("Common Properties"), Description("Changed whenever a new waveform update is received")>
-    Public Property UpdatedCount As Integer
-        Get
-            Return CInt(GetValue(UpdatedCountProperty))
-        End Get
-        Set(value As Integer)
-            SetValue(UpdatedCountProperty, value)
-        End Set
-    End Property
-
-#End Region
-
-
 #Region " PresenterVersion dependency property "
 
     Public Shared ReadOnly PresenterVersionProperty As DependencyProperty = DependencyProperty.Register(
@@ -1367,18 +1348,6 @@ Public Class AppConfiguration
 
         ' Set default interface
         InterfaceMapper.SetType(Of ITextOutputInterface, RenderTextInterface)()
-    End Sub
-
-#End Region
-
-
-#Region " Event subscription "
-
-    Private WithEvents mWaveformInstance As New WaveformStorage()
-
-
-    Private Sub GeometryUpdatedHandler(fileName As String) Handles mWaveformInstance.GeometryUpdated
-        UpdatedCount = 1 - UpdatedCount
     End Sub
 
 #End Region

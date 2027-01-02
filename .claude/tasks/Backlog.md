@@ -490,8 +490,6 @@ built.
   nothing (`NextPlayer/Skins/Buttons.xaml`, `ParallelPlayFileButtonStyle`). Reading, Wendy.
 - "Black and white", "next" row: the graph line of a panning effect row is white on white. Render
   `C:\Temp\next-player\paused-button\round1\after\bw-rows-PanningEffect-reference-on.png`, Wendy.
-- "Manage environments" opens at 438 x 250 px (96 DPI): the column "Environment" and the environment names are cut
-  to three letters, the computer columns need a horizontal scroll. Seen on the copy player 2026-12-31, Donald.
 - The settings dialog's tabs scroll (`ScrollViewerAutoStyle`), but their number fields take the mouse wheel whenever
   the pointer is over them (`MouseWheelActiveTrigger` `MouseOver` in `IntegerUpDownStyle` / `SingleUpDownStyle`,
   `NextPlayer/Skins/NumericUpDown.xaml:163`, `:173`): scrolling a tab past a field may change its value. The position
@@ -504,9 +502,9 @@ built.
   is only dimmed like a disabled row (`PlaylistItemContainerStyle`, `NextPlayer/Skins/PlaylistControl.xaml`): its
   editor's "enabled" box stays ticked and nothing says why it will not play. A tool tip or a mark naming the track
   would tell the operator. Claus, 2027-01-02.
-- "Manage environments" sorts its rows by name (`ManageEnvironmentsWindow.ReloadEnvironment`), not in the playlist's
-  order that decides which environment a playlist opens with; move up / down is to come
-  (`ConfigurationManager.MoveEnvironment`). Claus, 2027-01-02.
+- "Manage environments" shows one column per computer fingerprint under the computer's name only: the example
+  playlist gives two columns "NITRO-MC" that cannot be told apart (`ManageEnvironmentsWindow.LoadColumns`, header
+  `PlaylistHeaderTemplate`). Seen in the live run 2027-01-02, Wendy.
 
 ## Manual
 

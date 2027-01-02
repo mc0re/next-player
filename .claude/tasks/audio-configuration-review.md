@@ -179,7 +179,8 @@ View changes for Wendy's review: `AudioOutputEditorControl.xaml` (WASAPI/ASIO bo
 (rename refused silently: the box shows the old name; a message may be wanted), `SettingsWindow.xaml.vb` ("Make a
 copy").
 
-2027-01-02: `EnvironmentSelector.xaml` binds `EnvironmentChoices`. Open for Wendy: move up / down in "Manage
-environments" through `ConfigurationManager.MoveEnvironment`; the window still sorts its rows by name
-(`ManageEnvironmentsWindow.ReloadEnvironment`) and should show the playlist's order (`GetNames()`, local-only names
-after them).
+2027-01-02: `EnvironmentSelector.xaml` binds `EnvironmentChoices`. "Manage environments" lists its rows in the
+playlist's order, local-only names after them by name (`EnvironmentOrderRules.GetRowNames`), and moves the selected
+one with "Move selected environment up / down" (`ConfigurationManager.MoveEnvironment`; local-only names cannot move,
+`EnvironmentOrderRules.CanMove`); the settings drop-down follows at once. `SettingsWindow` opens the window after the
+drop-down has handled "Manage...", so UI Automation can drive it.

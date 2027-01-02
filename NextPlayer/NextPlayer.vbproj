@@ -296,7 +296,7 @@
     <Compile Include="Diagnostics\PlaylistLoadTiming.vb" />
     <Compile Include="Diagnostics\UnexpectedErrorLog.vb" />
     <Compile Include="Environment editor\DataGridTemplateBoundColumn.vb" />
-    <Compile Include="Environment editor\EnvironmentDescription.vb" />
+    <Compile Include="Environment editor\EnvironmentOrderRules.vb" />
     <Compile Include="Environment editor\MachineDescription.vb" />
     <Compile Include="Environment editor\NamedEnvironmentCollection.vb" />
     <Compile Include="Environment editor\NamedEnvironmentInfo.vb" />

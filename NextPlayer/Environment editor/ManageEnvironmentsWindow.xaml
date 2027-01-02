@@ -9,8 +9,8 @@
 		mc:Ignorable="d"
 		x:Name="Window"
         Title="Manage environments"
-		Height="200" Width="350"
-		MinHeight="78" MinWidth="200"
+		Height="330" Width="560"
+		MinHeight="220" MinWidth="360"
 		ShowInTaskbar="False"
 		Background="{DynamicResource BackgroundBrush}"
 		Foreground="{DynamicResource MainTextBrush}"
@@ -110,8 +110,30 @@
 			<Setter Property="Foreground" Value="{DynamicResource MainTextBrush}"/>
 			<Setter Property="BorderBrush" Value="{DynamicResource FrameBrush}"/>
 			<Setter Property="BorderThickness" Value="0"/>
+
+			<Style.Triggers>
+				<Trigger Property="IsSelected" Value="True">
+					<Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}"/>
+				</Trigger>
+			</Style.Triggers>
 		</Style>
-		
+
+
+		<!-- The selected row: lines above and below it, there on every row so that the height stays; a frame at the sides
+		     would make the rows wider than the table and show a horizontal scroll bar -->
+
+		<Style x:Key="DataGridRowStyle" TargetType="{x:Type DataGridRow}">
+			<Setter Property="Background" Value="{DynamicResource BackgroundBrush}"/>
+			<Setter Property="BorderBrush" Value="Transparent"/>
+			<Setter Property="BorderThickness" Value="0,2"/>
+
+			<Style.Triggers>
+				<Trigger Property="IsSelected" Value="True">
+					<Setter Property="BorderBrush" Value="{DynamicResource SelectedFrameBrush}"/>
+				</Trigger>
+			</Style.Triggers>
+		</Style>
+
 
 		<!-- DataGrid style -->
 		
@@ -122,6 +144,7 @@
 			<Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource FrameBrush}"/>
 			<Setter Property="VerticalGridLinesBrush" Value="{x:Null}"/>
 			<Setter Property="CellStyle" Value="{StaticResource DataGridCellStyle}"/>
+			<Setter Property="RowStyle" Value="{StaticResource DataGridRowStyle}"/>
 			<Setter Property="ColumnHeaderStyle" Value="{StaticResource DataGridColumnHeaderStyle}"/>
 			<Setter Property="AutoGenerateColumns" Value="False"/>
 			<Setter Property="SelectionMode" Value="Single"/>
@@ -134,24 +157,44 @@
 
 	
 	<Grid Grid.IsSharedSizeScope="True">
-		<DataGrid Name="EnvTable" Style="{StaticResource DataGridStyle}"
+		<Grid.RowDefinitions>
+			<RowDefinition Height="*"/>
+			<RowDefinition Height="Auto"/>
+		</Grid.RowDefinitions>
+
+		<DataGrid Name="EnvTable" Grid.Row="0" Style="{StaticResource DataGridStyle}"
 				  ItemsSource="{Binding EnvironmentList, RelativeSource={RelativeSource AncestorType={x:Type local:ManageEnvironmentsWindow}}}"
 				  FrozenColumnCount="1">
 
 			<DataGrid.Columns>
 				<local:DataGridTemplateBoundColumn
-					Width="*"
+					Width="*" MinWidth="120"
 					Binding="{Binding}"
 					HeaderTemplate="{StaticResource ConfigNameHeaderTemplate}"
 					CellTemplate="{StaticResource ConfigNameCellTemplate}"/>
 				
 				<local:DataGridTemplateBoundColumn
-					Width="*"
+					Width="Auto"
                     Header="Local"
 					Binding="{Binding}"
 					HeaderTemplate="{StaticResource LocalConfigHeaderTemplate}"
 					CellTemplate="{StaticResource LocalConfigCellTemplate}"/>
 			</DataGrid.Columns>
 		</DataGrid>
+
+		<!-- The playlist's order of its environments; the buttons act on the selected row -->
+		<DockPanel Grid.Row="1" Margin="0,4,0,0">
+			<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource MoveDownButtonImage}"
+					DockPanel.Dock="Right"
+					Command="{Binding MoveEnvironmentDownCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ManageEnvironmentsWindow}}}"
+					ToolTipService.ShowOnDisabled="True" ToolTip="Move selected environment down"/>
+			<Button Style="{DynamicResource RoundImageButtonStyle}" Content="{DynamicResource MoveUpButtonImage}"
+					DockPanel.Dock="Right"
+					Command="{Binding MoveEnvironmentUpCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ManageEnvironmentsWindow}}}"
+					ToolTipService.ShowOnDisabled="True" ToolTip="Move selected environment up"/>
+			<TextBlock Style="{DynamicResource MainTextStyle}"
+					   Margin="2,0,6,0" VerticalAlignment="Center" TextWrapping="Wrap"
+					   Text="The playlist opens with the topmost environment this computer has."/>
+		</DockPanel>
 	</Grid>
 </Window>

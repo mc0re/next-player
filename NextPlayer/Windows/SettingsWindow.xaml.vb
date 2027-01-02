@@ -43,11 +43,16 @@ Partial Public Class SettingsWindow
     Public Property ManageEnvironmentCommand As New DelegateCommand(AddressOf ManageEnvironmentCommandExecuted)
 
 
+    ''' <remarks>The dialog opens after the drop-down has handled the choice: the drop-down shows the environment again,
+    ''' and the call that chose "Manage..." (a click, UI Automation) returns instead of waiting for the dialog.</remarks>
     Private Sub ManageEnvironmentCommandExecuted(param As Object)
-        Dim wnd As New ManageEnvironmentsWindow() With {
-            .Owner = Me
-        }
-        wnd.ShowDialog()
+        Dispatcher.BeginInvoke(New Action(
+            Sub()
+                Dim wnd As New ManageEnvironmentsWindow() With {
+                    .Owner = Me
+                }
+                wnd.ShowDialog()
+            End Sub))
     End Sub
 
 #End Region

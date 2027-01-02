@@ -460,6 +460,7 @@
     <Compile Include="Audio tests\PlayFromMarkModelTest.vb" />
     <Compile Include="Audio tests\PlayFromMarkPlaybackTest.vb" />
     <Compile Include="Audio tests\PlayFromMarkRulesTest.vb" />
+    <Compile Include="Audio tests\EnvironmentOrderRulesTest.vb" />
     <Compile Include="Audio tests\MappingRowsRulesTest.vb" />
     <Compile Include="Audio tests\StopKindTest.vb" />
     <Compile Include="Common tests\OutsideTextKeyGestureTest.vb" />

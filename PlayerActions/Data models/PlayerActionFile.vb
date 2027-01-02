@@ -1244,23 +1244,33 @@ Public Class PlayerActionFile
     ''' Override it to update the playback position from inside the action.
     ''' Use SetPlayPosition(...) to set the value and raise the PropertyChanged.
     ''' </summary>
+    ''' <returns>
+    ''' The position read from the player, on its thread; while a start is prepared or the file opens, the position the
+    ''' start begins at; Nothing without a player (not started, ended, stopped) or once it has ended meanwhile
+    ''' </returns>
     ''' <remarks>
     ''' Runs on a pool thread (the tick) while the UI and the player thread may clear <see cref="mPlayer"/>:
     ''' the player is read once. Between a prepared start and the start the player is not read: it is not yet at the
     ''' start position. While it opens the file the tick does not wait for it.
     ''' </remarks>
-    Public Overrides Sub UpdatePlayPosition()
+    Public Overrides Function UpdatePlayPosition() As TimeSpan?
         Dim player = mPlayer
-        If player Is Nothing OrElse Volatile.Read(mIsStartPending) OrElse Volatile.Read(mIsOpening) Then Return
+        If player Is Nothing Then Return Nothing
+        If Volatile.Read(mIsStartPending) OrElse Volatile.Read(mIsOpening) Then Return PlayPosition
+
+        Dim position As TimeSpan? = Nothing
 
         player.Execute(
             Sub()
                 If mPlayer IsNot player OrElse Volatile.Read(mIsStartPending) Then Return
-                SetPlayPosition(player.Position)
+                position = player.Position
+                SetPlayPosition(position.Value)
                 Dim cut = StopPosition
-                If cut > TimeSpan.Zero AndAlso player.Position >= Duration - cut Then StopPlayer(False)
+                If cut > TimeSpan.Zero AndAlso position.Value >= Duration - cut Then StopPlayer(False)
             End Sub)
-    End Sub
+
+        Return position
+    End Function
 
 
     Protected Overrides Sub OnPlayPositionChanged()
@@ -1421,20 +1431,25 @@ Public Class PlayerActionFile
     ''' <see cref="BoundedFileCheck"/> waits: a path that does not answer by then (a network share that is gone)
     ''' counts as not reachable.
     ''' </remarks>
-    Public Function CheckCanStart() As Boolean Implements ISoundProducer.CheckCanStart
-        If Volatile.Read(mPlayer) IsNot Nothing Then Return True
+    Public Function CheckCanStart() As StartChecks Implements ISoundProducer.CheckCanStart
+        If Volatile.Read(mPlayer) IsNot Nothing Then Return StartChecks.CanStart
 
         Dim exists = BoundedFileCheck.Default.Exists(AbsFileToPlay)
-        If exists.GetValueOrDefault() Then Return True
+        If exists.GetValueOrDefault() Then Return StartChecks.CanStart
 
-        If exists.HasValue Then
+        Return If(exists.HasValue, StartChecks.SourceMissing, StartChecks.SourceUnreachable)
+    End Function
+
+
+    ''' <inheritdoc/>
+    ''' <remarks>A missing file is marked and told; one whose place did not answer is told only.</remarks>
+    Public Sub ReportCannotStart(check As StartChecks) Implements ISoundProducer.ReportCannotStart
+        If check = StartChecks.SourceMissing Then
             ReportMissingFile()
-        Else
+        ElseIf check = StartChecks.SourceUnreachable Then
             ReportUnreachableFile()
         End If
-
-        Return False
-    End Function
+    End Sub
 
 
     ''' <summary>

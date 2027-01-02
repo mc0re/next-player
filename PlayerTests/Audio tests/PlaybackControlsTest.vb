@@ -956,6 +956,7 @@ Public Class PlaybackControlsTest
         mList = New PlayerActionCollection()
         mList.Items.Add(file)
         Dim fade = CType(New EffectGenerator().Generate(GeneratedVolumeAutomationTypes.FadeOut, file, TimeSpan.FromSeconds(2)), PlayerActionEffect)
+        file.GeneratedEffects = {fade}
         file.PrepareStart()
         file.Start()
         fade.PrepareStart()
@@ -2060,7 +2061,7 @@ Public Class PlaybackControlsTest
         Assert.IsTrue(Item("B").IsPlaying)
         Assert.AreEqual(TimeSpan.FromSeconds(15), Producer("B").PlayPosition)
 
-        mDriver.Library.RecalculateNotifications()
+        mDriver.Library.RecalculateNotifications(Producer("A"), Producer("A").PlayPosition)
         mDriver.Tick(100)
 
         Assert.AreEqual(TimeSpan.FromSeconds(15), Producer("B").PlayPosition)

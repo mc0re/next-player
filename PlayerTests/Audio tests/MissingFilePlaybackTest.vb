@@ -416,10 +416,21 @@ Public Class MissingFilePlaybackTest
 
 
     <TestMethod>
-    Public Sub PlayerActionFile_CheckCanStartMissing_FalseAndMarked()
+    Public Sub PlayerActionFile_CheckCanStartMissing_SourceMissingNotMarked()
         Dim file = CreateMissingFile()
 
-        Assert.IsFalse(file.CheckCanStart())
+        Assert.AreEqual(StartChecks.SourceMissing, file.CheckCanStart())
+
+        Assert.IsFalse(file.IsLoadingFailed)
+        Assert.AreEqual(0, mLog.FileErrors.Count)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub PlayerActionFile_ReportCannotStartMissing_MarkedAndMessage()
+        Dim file = CreateMissingFile()
+
+        file.ReportCannotStart(StartChecks.SourceMissing)
 
         Assert.IsTrue(file.IsLoadingFailed)
         CollectionAssert.AreEqual({"File not found: rain.wav"}, mLog.FileErrors)

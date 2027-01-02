@@ -18,6 +18,9 @@ Public Interface IEffectGenerator
 	''' <param name="genType">Type of the generated effect</param>
 	''' <param name="target">Effect target</param>
 	''' <param name="duration">Nothing means default duration</param>
+	''' <remarks>
+	''' Runs on the playback worker: changes nothing on the target (the library gives it the effect through the UI thread).
+	''' </remarks>
 	Function Generate(genType As GeneratedVolumeAutomationTypes, target As ISoundProducer, duration As TimeSpan) As IPlayerAction
 
 End Interface

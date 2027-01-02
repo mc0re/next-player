@@ -1,5 +1,6 @@
 ﻿Imports System.Collections.Concurrent
 Imports System.Collections.Specialized
+Imports System.ComponentModel
 Imports System.Threading
 Imports AudioPlayerLibrary
 Imports Common
@@ -191,6 +192,21 @@ Public Class AudioManager
     ''' Reports a failed operation once while the same failure repeats.
     ''' </summary>
     Private ReadOnly mErrorFilter As New RepeatedErrorFilter()
+
+
+    ''' <summary>
+    ''' The text and slide actions started or resumed that may end by themselves, with the handler that reports the end.
+    ''' </summary>
+    ''' <remarks>Changed on the creator's thread and on the thread that ends a cue.</remarks>
+    Private ReadOnly mCueWatches As New ConcurrentDictionary(Of IPlayerAction, PropertyChangedEventHandler)()
+
+
+    ''' <summary>
+    ''' The number of the start of each text and slide action the creator's thread has started last: a resume and an
+    ''' end belong to that start.
+    ''' </summary>
+    ''' <remarks>Creator's thread only.</remarks>
+    Private ReadOnly mCueStarts As New Dictionary(Of IPlayerAction, Integer)()
 
 #End Region
 
@@ -705,14 +721,26 @@ Public Class AudioManager
     ''' Runs on the creator's thread. Each item is applied on its own: one that throws is reported
     ''' (<see cref="ReportFailure"/>) and the rest of the batch goes on. A starting producer whose prepare or start
     ''' throws is not reported started; the library passes it over as a failed open (<see cref="ProcessStartFailed"/>).
+    ''' The generated effects the library changed are set first, then the producers it passed over are reported. A
+    ''' reset also stops what still plays without the library knowing it. The text and slide actions started or resumed
+    ''' are watched until they end by themselves (<see cref="WatchCue"/>).
     ''' </remarks>
     Private Sub ApplyActions(
         playActions As AudioActions, runs As Dictionary(Of IPlayerAction, Integer), postAction As Action)
+
+        For Each pair In playActions.GeneratedEffects
+            ApplySafely(Sub() pair.Key.GeneratedEffects = pair.Value)
+        Next
+
+        For Each pair In playActions.CannotStart
+            ApplySafely(Sub() pair.Key.ReportCannotStart(pair.Value))
+        Next
 
         ' A stop that throws still counts: the item no longer plays for the library and the window
         For Each act In playActions.Pausing
             ApplySafely(Sub()
                             Try
+                                UnwatchCue(act)
                                 act.Stop(True)
                             Finally
                                 RaisePlaybackEnded(act)
@@ -720,9 +748,10 @@ Public Class AudioManager
                         End Sub)
         Next
 
-        For Each act In playActions.Stopping
+        For Each act In playActions.Stopping.Concat(GetUnknownPlaying(playActions)).ToList()
             ApplySafely(Sub()
                             Try
+                                UnwatchCue(act)
                                 act.Stop(False)
                             Finally
                                 UnwatchProducer(act)
@@ -753,6 +782,12 @@ Public Class AudioManager
                             act.Start()
                             RaisePlaybackStarted(act)
                         End Sub)
+
+            Dim number As Integer
+            If AudioPlaybackLibrary.IsCue(act) AndAlso playActions.StartNumbers.TryGetValue(act, number) Then
+                mCueStarts(act) = number
+                ApplySafely(Sub() WatchCue(act, number))
+            End If
         Next
 
         ' Finally start the producers, and those resumed with their applied automations
@@ -772,6 +807,11 @@ Public Class AudioManager
                             act.Start()
                             RaisePlaybackStarted(act)
                         End Sub)
+
+            Dim number As Integer
+            If mCueStarts.TryGetValue(act, number) Then
+                ApplySafely(Sub() WatchCue(act, number))
+            End If
         Next
 
         ' A producer that could not be prepared or started is passed over, as a failed open
@@ -787,8 +827,13 @@ Public Class AudioManager
                       Where(Function(pair) Not failed.Contains(TryCast(pair.Key, ISoundProducer))).
                       ToDictionary(Function(pair) pair.Key, Function(pair) pair.Value)
 
+        ' The playback flags turn to playing with this report: the window hears of it at once
         If started.Any() Then
-            StartOperation(Sub() mAudioLib.ActionsStarted(started))
+            StartOperation(Sub()
+                               If mAudioLib.ActionsStarted(started) Then
+                                   ReportState()
+                               End If
+                           End Sub)
         End If
 
         ApplySafely(Sub() RaiseStateChanged(Volatile.Read(mState)))
@@ -872,11 +917,73 @@ Public Class AudioManager
 
 
     ''' <summary>
+    ''' Watch a text or slide action the creator's thread has started or resumed: when it stops playing by itself (its
+    ''' text hidden, its slide replaced), tell the library once.
+    ''' </summary>
+    ''' <param name="number">The number of its start (<see cref="AudioActions.StartNumbers"/>)</param>
+    ''' <remarks>
+    ''' Runs on the creator's thread, right after the start or resume: one that does not play by then (a text shown
+    ''' without a timer) has ended already. The end is seen on the thread that ends the cue.
+    ''' </remarks>
+    Private Sub WatchCue(act As IPlayerAction, number As Integer)
+        UnwatchCue(act)
+
+        If Not act.IsPlaying Then
+            StartOperation(Sub() mAudioLib.NotifyCueEnded(act, number))
+            Return
+        End If
+
+        Dim notifying = TryCast(act, INotifyPropertyChanged)
+        If notifying Is Nothing Then Return
+
+        Dim handler As PropertyChangedEventHandler =
+            Sub(sender, args)
+                If args.PropertyName <> NameOf(IPlayerAction.IsPlaying) OrElse act.IsPlaying Then Return
+                If Not UnwatchCue(act) Then Return
+
+                StartOperation(Sub() mAudioLib.NotifyCueEnded(act, number))
+            End Sub
+
+        mCueWatches(act) = handler
+        AddHandler notifying.PropertyChanged, handler
+    End Sub
+
+
+    ''' <summary>
+    ''' Stop watching a text or slide action: the library stops or pauses it.
+    ''' </summary>
+    ''' <returns>Whether it was watched</returns>
+    ''' <remarks>Any thread; only the call that takes the watch removes the handler.</remarks>
+    Private Function UnwatchCue(act As IPlayerAction) As Boolean
+        Dim handler As PropertyChangedEventHandler = Nothing
+        If Not mCueWatches.TryRemove(act, handler) Then Return False
+
+        RemoveHandler CType(act, INotifyPropertyChanged).PropertyChanged, handler
+        Return True
+    End Function
+
+
+    ''' <summary>
+    ''' For a reset: the items of the list that still play though the library has not stopped them (left playing by a
+    ''' failed operation).
+    ''' </summary>
+    ''' <remarks>Runs on the creator's thread, which owns the items.</remarks>
+    Private Function GetUnknownPlaying(playActions As AudioActions) As IEnumerable(Of IPlayerAction)
+        If Not playActions.StopsAll Then Return Enumerable.Empty(Of IPlayerAction)()
+
+        Return mActionList.Items.Cast(Of IPlayerAction)().
+               Where(Function(a) a.IsPlaying AndAlso Not playActions.Stopping.Contains(a)).
+               ToList()
+    End Function
+
+
+    ''' <summary>
     ''' Event handler for sudden position change.
     ''' </summary>
-    ''' <remarks>Runs on the thread that moved the position.</remarks>
+    ''' <remarks>Runs on the thread that moved the position: the position is read there.</remarks>
     Private Sub PositionChangedHandler(sender As ISoundProducer)
-        StartOperation(Sub() mAudioLib.RecalculateNotifications())
+        Dim position = sender.PlayPosition
+        StartOperation(Sub() mAudioLib.RecalculateNotifications(sender, position))
     End Sub
 
 

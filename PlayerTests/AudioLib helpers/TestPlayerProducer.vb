@@ -107,6 +107,12 @@ Friend Class TestPlayerProducer
 
 
     ''' <summary>
+    ''' What the UI thread was told when the library passed it over (<see cref="ReportCannotStart"/>); Nothing before.
+    ''' </summary>
+    Public Property ReportedCheck As StartChecks?
+
+
+    ''' <summary>
     ''' Whether its start fails after the library has started it, as a file that cannot be opened.
     ''' </summary>
     Public Property IsOpenFailing As Boolean
@@ -223,9 +229,14 @@ Friend Class TestPlayerProducer
 
 #Region " ISoundProducer implementation "
 
-    Public Overridable Function CheckCanStart() As Boolean Implements ISoundProducer.CheckCanStart
-        Return Not IsSourceMissing
+    Public Overridable Function CheckCanStart() As StartChecks Implements ISoundProducer.CheckCanStart
+        Return If(IsSourceMissing, StartChecks.SourceMissing, StartChecks.CanStart)
     End Function
+
+
+    Public Sub ReportCannotStart(check As StartChecks) Implements ISoundProducer.ReportCannotStart
+        ReportedCheck = check
+    End Sub
 
 
     Public Function GetEffectiveVolume() As Double Implements ISoundProducer.GetEffectiveVolume

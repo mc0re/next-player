@@ -27,6 +27,27 @@
     ''' </summary>
     Public Property StartNumbers As New Dictionary(Of IPlayerAction, Integer)()
 
+
+    ''' <summary>
+    ''' The producers whose generated effects the library changed, with the new list: the UI thread sets it
+    ''' (<see cref="ISoundProducer.GeneratedEffects"/>) before it starts anything.
+    ''' </summary>
+    Public Property GeneratedEffects As New Dictionary(Of ISoundProducer, IReadOnlyList(Of ISoundAutomation))()
+
+
+    ''' <summary>
+    ''' The producers passed over because their source could not be found, with what the check found: the UI thread
+    ''' reports them (<see cref="ISoundProducer.ReportCannotStart"/>).
+    ''' </summary>
+    Public Property CannotStart As New Dictionary(Of ISoundProducer, StartChecks)()
+
+
+    ''' <summary>
+    ''' Whether it is a reset: the UI thread also stops every item of the list that still plays though the library
+    ''' does not know it (left playing by a failed operation).
+    ''' </summary>
+    Public Property StopsAll As Boolean
+
 #End Region
 
 
@@ -63,6 +84,16 @@
         For Each pair In other.StartNumbers
             StartNumbers(pair.Key) = pair.Value
         Next
+
+        For Each pair In other.GeneratedEffects
+            GeneratedEffects(pair.Key) = pair.Value
+        Next
+
+        For Each pair In other.CannotStart
+            CannotStart(pair.Key) = pair.Value
+        Next
+
+        StopsAll = StopsAll OrElse other.StopsAll
     End Sub
 
 
@@ -71,7 +102,10 @@
             StartingNonProducers.Any() OrElse
             Pausing.Any() OrElse
             Stopping.Any() OrElse
-            Resuming.Any()
+            Resuming.Any() OrElse
+            GeneratedEffects.Any() OrElse
+            CannotStart.Any() OrElse
+            StopsAll
 
         Return Not hasAny
     End Function

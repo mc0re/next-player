@@ -625,9 +625,12 @@ Public MustInherit Class PlayerAction
     ''' Override it to update the playback position from inside the action (by playback).
     ''' Use SetPlayPosition(...) to set the value and raise the PropertyChanged.
     ''' </summary>
-    Public Overridable Sub UpdatePlayPosition() Implements IPlayerAction.UpdatePlayPosition
-        ' Do nothing in the base version
-    End Sub
+    ''' <returns>The play position while the action plays or is paused, otherwise Nothing</returns>
+    Public Overridable Function UpdatePlayPosition() As TimeSpan? Implements IPlayerAction.UpdatePlayPosition
+        If Not mIsPlaying AndAlso Not mIsPaused Then Return Nothing
+
+        Return mPlayPosition
+    End Function
 
 
     ''' <summary>

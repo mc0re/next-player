@@ -407,6 +407,7 @@ Public Class PanningEffectFileTest
         Dim level = CreateVolume(EffectOperationTypes.Assign, 0.5F)
         Attach(file, level)
         Dim fade = CType(New EffectGenerator().Generate(GeneratedVolumeAutomationTypes.FadeOut, file, TimeSpan.FromSeconds(2)), PlayerActionEffect)
+        file.GeneratedEffects = {fade}
         StartFile(file)
         StartEffects(level, fade)
 
@@ -423,6 +424,7 @@ Public Class PanningEffectFileTest
         Dim level = CreateVolume(EffectOperationTypes.Assign, 0.5F)
         Attach(file, level)
         Dim fade = CType(New EffectGenerator().Generate(GeneratedVolumeAutomationTypes.FadeOut, file, TimeSpan.FromSeconds(2)), PlayerActionEffect)
+        file.GeneratedEffects = {fade}
         StartFile(file)
         StartEffects(fade, level)
 

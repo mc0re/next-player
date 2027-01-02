@@ -115,9 +115,30 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
+    ''' The text and slide actions started on the main line that still run: not ended by themselves
+    ''' (<see cref="NotifyCueEnded"/>), stopped or paused. They are not in <see cref="mPlayingList"/> either.
+    ''' </summary>
+    Private ReadOnly mRunningCues As New HashSet(Of IPlayerAction)()
+
+
+    ''' <summary>
+    ''' The play position of every started producer as the library knows it: where its start begins, then what each
+    ''' tick read from its playback, or where the operator moved it.
+    ''' </summary>
+    Private ReadOnly mPositions As New Dictionary(Of IPlayerAction, TimeSpan)()
+
+
+    ''' <summary>
     ''' A list of auto-generated actions, not to be saved.
     ''' </summary>
     Private ReadOnly mGeneratedList As New List(Of IPlayerAction)()
+
+
+    ''' <summary>
+    ''' The generated effects of each producer as the library made them; every change goes to the UI thread
+    ''' (<see cref="AudioActions.GeneratedEffects"/>), which sets them on the producer.
+    ''' </summary>
+    Private ReadOnly mGeneratedOf As New Dictionary(Of ISoundProducer, IReadOnlyList(Of ISoundAutomation))()
 
 
     ''' <summary>
@@ -208,7 +229,8 @@ Public Class AudioPlaybackLibrary
         mEffectGenerator = InterfaceMapper.GetImplementation(Of IEffectGenerator)()
         mTimeService = InterfaceMapper.GetImplementation(Of ITimeService)()
         PlaybackStatus = New PlaybackStatus(AddressOf ValuesOf)
-        mNotifications = New NotificationCollection(PlaybackStatus, AddressOf GetAnchor, AddressOf ValuesOf)
+        mNotifications = New NotificationCollection(
+            PlaybackStatus, AddressOf GetAnchor, AddressOf ValuesOf, AddressOf IsRunning)
     End Sub
 
 #End Region
@@ -242,6 +264,10 @@ Public Class AudioPlaybackLibrary
 
         For Each act In mValues.Keys.Where(Function(a) Not kept.Contains(a)).ToList()
             mValues.Remove(act)
+        Next
+
+        For Each producer In mGeneratedOf.Keys.Where(Function(p) Not kept.Contains(p)).ToList()
+            mGeneratedOf.Remove(producer)
         Next
 
         Return res
@@ -314,7 +340,7 @@ Public Class AudioPlaybackLibrary
         Dim chosenNext = If(mIsNextChosen, PlaybackStatus.NextAction, Nothing)
 
         TakeValues(snapshot)
-        DropGeneratedAtRest()
+        DropGeneratedAtRest(res)
 
         If Not PlaybackStatus.IsActive Then
             SetActiveActions()
@@ -335,7 +361,7 @@ Public Class AudioPlaybackLibrary
             End If
         End If
 
-        UpdateFadeOuts()
+        UpdateFadeOuts(res)
         SetActiveActions()
         SetNextAfterLastStarted(newList, kept)
         OfferParallels()
@@ -401,26 +427,31 @@ Public Class AudioPlaybackLibrary
     ''' <summary>
     ''' Reset all properties and internal states.
     ''' </summary>
-    ''' <returns>A list of individual stop actions to perform</returns>
+    ''' <returns>
+    ''' A list of individual stop actions to perform; the UI thread also stops what still plays without the library
+    ''' knowing it (<see cref="AudioActions.StopsAll"/>)
+    ''' </returns>
     Public Function Reset() As AudioActions
-        Dim res = New AudioActions()
+        Dim res = New AudioActions() With {.StopsAll = True}
 
         StopAllSounds(res)
         StopListedStillPlaying(res)
         mPausedCues.Clear()
+        mRunningCues.Clear()
         mNotifications.Clear()
         mPlayingList.Clear()
         mGeneratedList.Clear()
         mAnchors.Clear()
         mStartNumbers.Clear()
         mApplied.Clear()
+        mPositions.Clear()
         mLastStartedMain = Nothing
         mParallelOwner = Nothing
         mPassedOver.Clear()
         mFadingOut.Clear()
         mFadeCompanions.Clear()
         mIsNextChosen = False
-        DropGeneratedAtRest()
+        DropGeneratedAtRest(res)
 
         PlaybackStatus.Reset()
         SetActiveActions()
@@ -629,6 +660,8 @@ Public Class AudioPlaybackLibrary
         SetAnchorState(act, AnchorStates.Stopped)
         mNotifications.ClearDependentNotification(act)
         mPlayingList.Remove(act)
+        mRunningCues.Remove(act)
+        mPausedCues.Remove(act)
         FadedOut(act, res)
         VerifyPlayingStatus()
 
@@ -644,8 +677,8 @@ Public Class AudioPlaybackLibrary
     ''' <returns>The actions to pause</returns>
     ''' <remarks>
     ''' <see cref="ResumeAll"/> continues them. A start on the main line meanwhile ends the pause instead
-    ''' (<see cref="StopPaused"/>). Runs on the worker; reads <see cref="IPlayerAction.IsPlaying"/> of the cues live,
-    ''' as a reset does.
+    ''' (<see cref="StopPaused"/>). Runs on the worker; the cues still running are those the library started and has
+    ''' not heard end (<see cref="NotifyCueEnded"/>).
     ''' </remarks>
     Public Function PauseAll() As AudioActions
         PlaybackStatus.IsManuallyPaused = True
@@ -658,9 +691,10 @@ Public Class AudioPlaybackLibrary
             SetAnchorState(act, AnchorStates.Paused)
         Next
 
-        For Each act In mActionList.Where(Function(a) a.IsPlaying AndAlso Not mPlayingList.Contains(a)).ToList()
+        For Each act In mActionList.Where(AddressOf mRunningCues.Contains).ToList()
             res.Pausing.Add(act)
             SetAnchorState(act, AnchorStates.Paused)
+            mRunningCues.Remove(act)
             mPausedCues.Add(act)
         Next
 
@@ -676,7 +710,8 @@ Public Class AudioPlaybackLibrary
     ''' <returns>A list of individual start actions to perform; none when not paused</returns>
     ''' <remarks>
     ''' What plays meanwhile (a parallel started during the pause) goes on as it is. A trigger after the clock, which
-    ''' stood during the pause, is set again.
+    ''' stood during the pause, is set again. The playback flags show the resumed actions playing from the next tick
+    ''' on, once the UI thread has resumed them.
     ''' </remarks>
     Public Function ResumeAll() As AudioActions
         Dim res = New AudioActions()
@@ -693,7 +728,6 @@ Public Class AudioPlaybackLibrary
         Logger.Information($"Playback resumed: {res.Resuming.Count} action(s).")
 
         mLastPlayTick = Math.Min(mLastPlayTick, PlaybackStatus.PlaylistTime)
-        VerifyPlayingStatus()
         ReconcileTriggers()
 
         Return res
@@ -721,13 +755,22 @@ Public Class AudioPlaybackLibrary
             act.UpdatePlayPosition()
         Next
 
+        ' The producers whose playback this tick has read, at the position it read
+        Dim played As New HashSet(Of IPlayerAction)()
+
         For Each act In playingListCopy.Where(Function(a) TryCast(a, ISoundProducer) IsNot Nothing)
-            act.UpdatePlayPosition()
+            Dim position = act.UpdatePlayPosition()
+
+            ' Until its start is applied, the position belongs to an earlier run
+            If position.HasValue AndAlso mApplied.Contains(act) Then
+                mPositions(act) = position.Value
+                played.Add(act)
+            End If
         Next
 
         ' Update current time of the main line producer
         Dim timeBefore = PlaybackStatus.PlaylistTime
-        PlaybackStatus.PlaylistTime = AdjustPlaybackTime(PlaybackStatus, timeStep)
+        PlaybackStatus.PlaylistTime = AdjustPlaybackTime(PlaybackStatus, timeStep, played)
 
         ' One tick is the time that has passed, at least the tick interval, and the clock's advance up to one interval
         ' more; a trigger passed by more than this tick was passed by a seek
@@ -764,12 +807,12 @@ Public Class AudioPlaybackLibrary
 
         If act Is PlaybackStatus.ActiveMainProducer Then
             Dim producers = From a In mPlayingList.OfType(Of ISoundProducer)()
-                            Where Not IsParallel(a) AndAlso a.IsPlaying
+                            Where a IsNot act AndAlso Not IsParallel(a) AndAlso Not IsPaused(a)
             PlaybackStatus.SetMainProducer(producers.LastOrDefault())
 
         ElseIf act Is PlaybackStatus.ActiveMainAction Then
             Dim actions = From a In mPlayingList
-                          Where Not IsParallel(a) AndAlso a.IsPlaying
+                          Where a IsNot act AndAlso Not IsParallel(a) AndAlso Not IsPaused(a)
             PlaybackStatus.SetMainAction(actions.LastOrDefault(), True)
         End If
 
@@ -851,24 +894,31 @@ Public Class AudioPlaybackLibrary
     ''' The operator moved the play position of a producer: move the playlist clock along with the main producer,
     ''' recalculate every running end as now plus what is left to play, then set the triggers again.
     ''' </summary>
+    ''' <param name="producer">The producer the operator moved</param>
+    ''' <param name="position">Where the operator moved it, read on the thread that moved it</param>
     ''' <remarks>
-    ''' Runs on a pool thread.
+    ''' Runs on the worker. The other producers count from the positions the last tick read.
     ''' A trigger passed by a seek forward stays pending, also one the seek of its reference moved before the last
     ''' tick; the next tick catches it up (<see cref="CatchUpSkipped"/>). One moved after the playlist clock by a seek
-    ''' back is pending again.
+    ''' back is pending again. A seek of a start not yet applied belongs to the run before it: only the triggers are
+    ''' set again.
     ''' </remarks>
-    Public Sub RecalculateNotifications()
+    Public Sub RecalculateNotifications(producer As ISoundProducer, position As TimeSpan)
         If Not PlaybackStatus.IsActive Then Return
+
+        If producer IsNot Nothing AndAlso HasPlayPosition(producer) Then
+            mPositions(producer) = position
+        End If
 
         Dim mainProducer = PlaybackStatus.ActiveMainProducer
         If mainProducer IsNot Nothing AndAlso HasPlayPosition(mainProducer) Then
             PlaybackStatus.PlaylistTime = GetStartTime(mainProducer) +
-                                          mainProducer.PlayPosition.TotalMilliseconds -
+                                          mPositions(mainProducer).TotalMilliseconds -
                                           ValuesOf(mainProducer).StartPosition.TotalMilliseconds
         End If
 
         For Each anchor In mAnchors.Values.Where(Function(a) HasPlayPosition(a.Action))
-            anchor.CalculateEndTime(PlaybackStatus.PlaylistTime)
+            anchor.CalculateEndTime(PlaybackStatus.PlaylistTime, mPositions(anchor.Action))
         Next
 
         mLastPlayTick = Math.Min(mLastPlayTick, PlaybackStatus.PlaylistTime)
@@ -880,14 +930,50 @@ Public Class AudioPlaybackLibrary
     ''' The UI thread has applied these starts (<see cref="AudioActions.StartNumbers"/>): from now on the play position
     ''' of each producer belongs to that start, so the playlist clock and a seek may follow it.
     ''' </summary>
+    ''' <returns>Whether the playback flags changed: the started items play now</returns>
     ''' <remarks>Runs on the worker. A report of a start that a newer start has replaced is ignored.</remarks>
-    Public Sub ActionsStarted(startNumbers As IReadOnlyDictionary(Of IPlayerAction, Integer))
+    Public Function ActionsStarted(startNumbers As IReadOnlyDictionary(Of IPlayerAction, Integer)) As Boolean
+        Dim statusBefore = GetStatusFlags()
+
         For Each pair In startNumbers
             Dim number As Integer
             If mStartNumbers.TryGetValue(pair.Key, number) AndAlso number = pair.Value Then
                 mApplied.Add(pair.Key)
             End If
         Next
+
+        VerifyPlayingStatus()
+
+        Return GetStatusFlags() <> statusBefore
+    End Function
+
+
+    ''' <summary>
+    ''' A text or slide action has ended by itself (its text hidden, its slide replaced): it no longer runs, so a
+    ''' pause leaves it, a reset does not stop it and its trigger may start it again.
+    ''' </summary>
+    ''' <param name="startNumber">The number of the start that ended (<see cref="AudioActions.StartNumbers"/>)</param>
+    ''' <remarks>
+    ''' Runs on the worker. A report of a start that a newer start has replaced, or that a stop or reset has ended
+    ''' already, is ignored. A pause given before the report came has not paused it. The playback flags follow at the
+    ''' next tick.
+    ''' </remarks>
+    Public Sub NotifyCueEnded(act As IPlayerAction, startNumber As Integer)
+        Dim number As Integer
+        If Not mStartNumbers.TryGetValue(act, number) OrElse number <> startNumber OrElse Not IsCue(act) Then Return
+
+        Dim wasRunning = IsRunning(act)
+        mRunningCues.Remove(act)
+        mPausedCues.Remove(act)
+        mPlayingList.Remove(act)
+
+        If Not wasRunning Then Return
+
+        If IsPaused(act) Then
+            SetAnchorState(act, AnchorStates.Running)
+        End If
+
+        Logger.Information($"Action '{GetName(act)}' has ended by itself.")
     End Sub
 
 #End Region
@@ -896,11 +982,16 @@ Public Class AudioPlaybackLibrary
 #Region " Structural utility "
 
     ''' <summary>
-    ''' Set IsPlaying, depending on the action.IsPlaying statuses.
+    ''' Set IsPlaying and IsSounding from what the library holds playing.
     ''' </summary>
+    ''' <remarks>
+    ''' Main-line text and slide actions do not count. A start counts once the UI thread has reported it applied
+    ''' (<see cref="ActionsStarted"/>), a resume from the next tick on, a text or slide parallel until it has ended by
+    ''' itself (<see cref="NotifyCueEnded"/>, seen at the next tick).
+    ''' </remarks>
     Private Sub VerifyPlayingStatus()
-        PlaybackStatus.IsPlaying = (From act In mPlayingList Where act.IsPlaying).Any()
-        PlaybackStatus.IsSounding = mPlayingList.OfType(Of ISoundProducer)().Any(Function(p) p.IsPlaying)
+        PlaybackStatus.IsPlaying = mPlayingList.Any(AddressOf IsPlayingHere)
+        PlaybackStatus.IsSounding = mPlayingList.OfType(Of ISoundProducer)().Any(AddressOf IsPlayingHere)
     End Sub
 
 
@@ -909,6 +1000,15 @@ Public Class AudioPlaybackLibrary
     ''' </summary>
     Private Function IsParallel(act As IPlayerAction) As Boolean
         Return ValuesOf(act).ExecutionType = ExecutionTypes.Parallel
+    End Function
+
+
+    ''' <summary>
+    ''' Whether the action is neither a sound nor an effect (a text or slide action): it ends by itself, unheard by the
+    ''' library until the UI thread reports it (<see cref="NotifyCueEnded"/>).
+    ''' </summary>
+    Public Shared Function IsCue(act As IPlayerAction) As Boolean
+        Return TypeOf act IsNot ISoundProducer AndAlso TypeOf act IsNot ISoundAutomation
     End Function
 
 
@@ -1035,7 +1135,7 @@ Public Class AudioPlaybackLibrary
         End If
 
         ' A producer that cannot start is passed over; what its start stopped stays stopped
-        If isProducer AndAlso Not asProducer.CheckCanStart() Then
+        If isProducer AndAlso Not CanStart(asProducer, res) Then
             mNotifications.ActionStarted(act)
             mPassedOver.Add(act)
             SkipDependants(asProducer)
@@ -1051,22 +1151,24 @@ Public Class AudioPlaybackLibrary
 
         mPassedOver.Remove(act)
 
-        ' Only add audio-related actions to the internal list
+        ' Only add audio-related actions to the internal list; a text or slide action runs until it ends by itself
         Dim isAudio = isProducer OrElse TryCast(act, ISoundAutomation) IsNot Nothing
         If isAudio AndAlso Not mPlayingList.Contains(act) Then
             mPlayingList.Add(act)
+        ElseIf Not isAudio Then
+            mRunningCues.Add(act)
         End If
 
         ' Generate in-out effects
         If isProducer Then
-            DropStaleGenerated(asProducer)
+            DropStaleGenerated(asProducer, res)
         End If
 
         If isProducer AndAlso values.ExecutionType = ExecutionTypes.MainCrossFade Then
-            AddGenerated(CreateFadeInEffect(asProducer))
+            AddGenerated(asProducer, CreateFadeInEffect(asProducer), res)
         End If
 
-        If isProducer AndAlso AddFadeOutEffects(asProducer) Then
+        If isProducer AndAlso AddFadeOutEffects(asProducer, res) Then
             mNotifications.RemoveTriggeredNotifications()
         End If
 
@@ -1105,7 +1207,7 @@ Public Class AudioPlaybackLibrary
 
         Dim asProducer = TryCast(act, ISoundProducer)
 
-        If asProducer IsNot Nothing AndAlso Not asProducer.CheckCanStart() Then
+        If asProducer IsNot Nothing AndAlso Not CanStart(asProducer, res) Then
             mNotifications.ActionStarted(act)
             mPassedOver.Add(act)
             SkipDependants(asProducer)
@@ -1126,6 +1228,19 @@ Public Class AudioPlaybackLibrary
         End If
 
         Return res
+    End Function
+
+
+    ''' <summary>
+    ''' Whether a producer can start now (<see cref="ISoundProducer.CheckCanStart"/>); one that cannot goes to the UI
+    ''' thread with what its check found, to be marked and told.
+    ''' </summary>
+    Private Shared Function CanStart(producer As ISoundProducer, res As AudioActions) As Boolean
+        Dim check = producer.CheckCanStart()
+        If check = StartChecks.CanStart Then Return True
+
+        res.CannotStart(producer) = check
+        Return False
     End Function
 
 
@@ -1190,7 +1305,7 @@ Public Class AudioPlaybackLibrary
                           Concat(mGeneratedList).
                           Where(Function(a) IsDependantOf(a, chain) AndAlso
                                             Not chain.Contains(a) AndAlso
-                                            Not IsRunning(a, playActions)).
+                                            Not IsRunning(a)).
                           Select(Function(a) mNotifications.GetTriggerInfo(a, False)).
                           Where(Function(ni) ni IsNot Nothing AndAlso
                                              Not ni.IsAbsolute AndAlso
@@ -1259,6 +1374,7 @@ Public Class AudioPlaybackLibrary
         Else
             Logger.Information($"Action '{values.Name}' starts {offset} ms along, caught up.")
             SetCatchUpPosition(values, offset, playActions)
+            RecordStartPosition(act, playActions)
         End If
 
         AddTriggers({act}, playActions)
@@ -1391,25 +1507,26 @@ Public Class AudioPlaybackLibrary
     ''' </summary>
     ''' <param name="status">Source of information</param>
     ''' <param name="defaultTimeStep">How much to add if there is no sound been played [milliseconds]</param>
+    ''' <param name="played">The producers whose playback this tick has read (<see cref="mPositions"/>)</param>
     ''' <returns>New playlist time [milliseconds]</returns>
     ''' <remarks>
     ''' The clock follows the leading main track from its anchor (<see cref="GetStartTime"/>): a seek of the leader
     ''' moves the clock, a change of the leader does not. While the leader's start is not yet applied (its output may
     ''' still be opening) the clock waits for it: on wall time it would run ahead of the sound and then jump back.
-    ''' The position is read before <see cref="IPlayerAction.IsPlaying"/>: an end on the player thread clears that
-    ''' first, so a position read before a True one belongs to the run.
+    ''' It follows the position this tick read from the leader's playback, in one read on the player's thread: a
+    ''' leader that has ended meanwhile (its position back at the start) gave none.
     ''' </remarks>
-    Private Function AdjustPlaybackTime(status As PlaybackStatus, defaultTimeStep As Double) As Double
-        With status
-            Dim position = .ActiveMainProducer?.PlayPosition
+    Private Function AdjustPlaybackTime(
+        status As PlaybackStatus, defaultTimeStep As Double, played As ICollection(Of IPlayerAction)) As Double
 
+        With status
             If .ActiveMainProducer IsNot Nothing AndAlso IsStartPending(.ActiveMainProducer) Then
                 Return .PlaylistTime
 
-            ElseIf .ActiveMainProducer IsNot Nothing AndAlso mApplied.Contains(.ActiveMainProducer) AndAlso
-               .ActiveMainProducer.IsPlaying Then
+            ElseIf .ActiveMainProducer IsNot Nothing AndAlso played.Contains(.ActiveMainProducer) AndAlso
+               Not IsPaused(.ActiveMainProducer) Then
 
-                Dim duration = position.Value.TotalMilliseconds -
+                Dim duration = mPositions(.ActiveMainProducer).TotalMilliseconds -
                                ValuesOf(.ActiveMainProducer).StartPosition.TotalMilliseconds
                 Return GetStartTime(.ActiveMainProducer) + duration
 
@@ -1458,14 +1575,16 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' Stop every action of the list still marked playing (a slide or text action stays playing after its start), so
-    ''' a new run can trigger each of them again.
+    ''' Stop every text and slide action of the list still running (it stays playing after its start until it ends by
+    ''' itself), so a new run can trigger each of them again.
     ''' </summary>
     ''' <remarks>
     ''' Only for a reset; also those the operator has paused. Stopping a slide action sends nothing to PowerPoint.
+    ''' Anything else still playing that the library does not know is stopped by the UI thread
+    ''' (<see cref="AudioActions.StopsAll"/>).
     ''' </remarks>
     Private Sub StopListedStillPlaying(res As AudioActions)
-        Dim listed = mActionList.Where(Function(a) (a.IsPlaying OrElse mPausedCues.Contains(a)) AndAlso
+        Dim listed = mActionList.Where(Function(a) (mRunningCues.Contains(a) OrElse mPausedCues.Contains(a)) AndAlso
                                                    Not res.Stopping.Contains(a)).ToList()
 
         For Each act In listed
@@ -1557,6 +1676,7 @@ Public Class AudioPlaybackLibrary
         For Each act In mPausedCues.Where(Function(a) mActionList.Contains(a))
             res.Resuming.Add(act)
             SetAnchorState(act, AnchorStates.Running)
+            mRunningCues.Add(act)
         Next
 
         mPausedCues.Clear()
@@ -1640,7 +1760,7 @@ Public Class AudioPlaybackLibrary
 
         For Each companion In mFadeCompanions.ToList()
             Dim effect = TryCast(companion, ISoundAutomation)
-            If ValuesOf(effect).Targets.Any(Function(t) t IsNot act AndAlso t.IsPlaying) Then Continue For
+            If ValuesOf(effect).Targets.Any(Function(t) t IsNot act AndAlso mPlayingList.Contains(t)) Then Continue For
 
             mFadeCompanions.Remove(companion)
 
@@ -1729,8 +1849,9 @@ Public Class AudioPlaybackLibrary
     ''' <summary>
     ''' Stop an action that was deleted from the playlist, playing or paused, with its generated effects.
     ''' </summary>
+    ''' <remarks>A paused text or slide action of the main line is left as it is (not resumed).</remarks>
     Private Sub StopDeleted(act As IPlayerAction, res As AudioActions)
-        If mPlayingList.Remove(act) OrElse act.IsPlaying Then
+        If mPlayingList.Remove(act) OrElse mRunningCues.Remove(act) Then
             res.Stopping.Add(act)
         End If
 
@@ -1883,12 +2004,12 @@ Public Class AudioPlaybackLibrary
     ''' Generate the fade-outs of a main producer if the next main producer after it cross-fades.
     ''' </summary>
     ''' <returns>Whether fade-outs were generated</returns>
-    Private Function AddFadeOutEffects(producer As ISoundProducer) As Boolean
+    Private Function AddFadeOutEffects(producer As ISoundProducer, res As AudioActions) As Boolean
         Dim crossFade = GetCrossFadeAfter(producer)
         If crossFade Is Nothing Then Return False
 
         For Each fadeOut In CreateFadeOutEffects(producer, ValuesOf(crossFade).DelayBefore)
-            AddGenerated(fadeOut)
+            AddGenerated(producer, fadeOut, res)
         Next
 
         Return True
@@ -1896,11 +2017,13 @@ Public Class AudioPlaybackLibrary
 
 
     ''' <summary>
-    ''' Hold a generated effect: the library takes its values once, they never change.
+    ''' Hold a generated effect of the producer: the library takes its values once, they never change. The producer's
+    ''' new list of generated effects goes to the UI thread.
     ''' </summary>
-    Private Sub AddGenerated(effect As IPlayerAction)
+    Private Sub AddGenerated(producer As ISoundProducer, effect As IPlayerAction, res As AudioActions)
         mValues(effect) = ActionValues.Take(effect)
         mGeneratedList.Add(effect)
+        SetGeneratedOf(producer, GetGeneratedEffects(producer).Concat({CType(effect, ISoundAutomation)}).ToList(), res)
     End Sub
 
 
@@ -1909,7 +2032,7 @@ Public Class AudioPlaybackLibrary
     ''' producer has become or has stopped being a cross-fade.
     ''' </summary>
     ''' <remarks>A fade-out keeps its length: a cross-fade length changed by the edit applies from the next start.</remarks>
-    Private Sub UpdateFadeOuts()
+    Private Sub UpdateFadeOuts(res As AudioActions)
         Dim mainProducers = mPlayingList.OfType(Of ISoundProducer)().
                             Where(Function(p) Not IsParallel(p)).
                             ToList()
@@ -1921,8 +2044,8 @@ Public Class AudioPlaybackLibrary
             Dim isFadeWanted = GetCrossFadeAfter(producer) IsNot Nothing
             If isFadeWanted = fadeOuts.Any() Then Continue For
 
-            DropGenerated(producer, fadeOuts)
-            AddFadeOutEffects(producer)
+            DropGenerated(producer, fadeOuts, res)
+            AddFadeOutEffects(producer, res)
         Next
     End Sub
 
@@ -1931,13 +2054,12 @@ Public Class AudioPlaybackLibrary
     ''' Drop the generated effects of the producers at rest: neither playing nor paused, and none of their generated
     ''' effects pending or running. Their next start makes new ones.
     ''' </summary>
-    ''' <remarks>Runs on the worker; the UI thread only reads these lists, each one never changed once set.</remarks>
-    Private Sub DropGeneratedAtRest()
+    Private Sub DropGeneratedAtRest(res As AudioActions)
         For Each producer In mActionList.OfType(Of ISoundProducer)().Where(Function(p) Not mPlayingList.Contains(p))
-            Dim generated = producer.GeneratedEffects.ToList()
+            Dim generated = GetGeneratedEffects(producer).ToList()
             If generated.Count = 0 OrElse generated.Any(AddressOf IsGeneratedActive) Then Continue For
 
-            DropGenerated(producer, generated)
+            DropGenerated(producer, generated, res)
         Next
     End Sub
 
@@ -1945,8 +2067,8 @@ Public Class AudioPlaybackLibrary
     ''' <summary>
     ''' A starting producer drops the generated effects of an earlier start that neither wait nor run any more.
     ''' </summary>
-    Private Sub DropStaleGenerated(producer As ISoundProducer)
-        DropGenerated(producer, producer.GeneratedEffects.Where(Function(g) Not IsGeneratedActive(g)).ToList())
+    Private Sub DropStaleGenerated(producer As ISoundProducer, res As AudioActions)
+        DropGenerated(producer, GetGeneratedEffects(producer).Where(Function(g) Not IsGeneratedActive(g)).ToList(), res)
     End Sub
 
 
@@ -1962,14 +2084,37 @@ Public Class AudioPlaybackLibrary
     ''' Take the given generated effects from the producer and from the library.
     ''' </summary>
     ''' <remarks>The producer gets a new list: whoever reads the old one meanwhile reads it whole.</remarks>
-    Private Sub DropGenerated(producer As ISoundProducer, effects As List(Of ISoundAutomation))
+    Private Sub DropGenerated(producer As ISoundProducer, effects As List(Of ISoundAutomation), res As AudioActions)
         If effects.Count = 0 Then Return
 
         For Each effect In effects
             mGeneratedList.Remove(effect)
         Next
 
-        producer.GeneratedEffects = producer.GeneratedEffects.Except(effects).ToList()
+        SetGeneratedOf(producer, GetGeneratedEffects(producer).Except(effects).ToList(), res)
+    End Sub
+
+
+    ''' <summary>
+    ''' The generated effects of a producer as the library made them; none before its first start.
+    ''' </summary>
+    Private Function GetGeneratedEffects(producer As ISoundProducer) As IReadOnlyList(Of ISoundAutomation)
+        Dim generated As IReadOnlyList(Of ISoundAutomation) = Nothing
+        If mGeneratedOf.TryGetValue(producer, generated) Then Return generated
+
+        Return New List(Of ISoundAutomation)()
+    End Function
+
+
+    ''' <summary>
+    ''' Keep a new list of the producer's generated effects and give it to the UI thread, which sets it on the producer
+    ''' before anything of the batch starts.
+    ''' </summary>
+    Private Sub SetGeneratedOf(
+        producer As ISoundProducer, generated As IReadOnlyList(Of ISoundAutomation), res As AudioActions)
+
+        mGeneratedOf(producer) = generated
+        res.GeneratedEffects(producer) = generated
     End Sub
 
 
@@ -2019,7 +2164,7 @@ Public Class AudioPlaybackLibrary
                                             ValuesOf(a).DelayReference = DelayReferences.WallClock OrElse
                                             ValuesOf(a).DelayReference = DelayReferences.MainClock).
                           Except(starting).
-                          Where(Function(a) Not IsRunning(a, playActions)).
+                          Where(Function(a) Not IsRunning(a)).
                           ToList()
 
         mNotifications.SetNotificationTriggers(mLastWallTick, mLastPlayTick, triggerList, playActions.Stopping)
@@ -2074,6 +2219,23 @@ Public Class AudioPlaybackLibrary
         mStartNumbers(act) = mLastStartNumber
         mApplied.Remove(act)
         playActions.StartNumbers(act) = mLastStartNumber
+        RecordStartPosition(act, playActions)
+    End Sub
+
+
+    ''' <summary>
+    ''' A producer's play position is where its start begins (the mark, a catch-up, or its start position) until the
+    ''' first tick after the UI thread has started it reads its playback.
+    ''' </summary>
+    Private Sub RecordStartPosition(act As IPlayerAction, playActions As AudioActions)
+        If TryCast(act, ISoundProducer) Is Nothing Then Return
+
+        Dim position As TimeSpan
+        If Not playActions.StartPositions.TryGetValue(act, position) Then
+            position = ValuesOf(act).StartPosition
+        End If
+
+        mPositions(act) = position
     End Sub
 
 
@@ -2105,27 +2267,41 @@ Public Class AudioPlaybackLibrary
     ''' </summary>
     ''' <remarks>
     ''' Right after the start it cannot: the position is set later, on the UI thread; until then a restarted producer
-    ''' still shows the position of its previous run.
+    ''' still shows the position of its previous run. The position is the one the library knows
+    ''' (<see cref="mPositions"/>).
     ''' </remarks>
     Private Function HasPlayPosition(act As IPlayerAction) As Boolean
         Dim anchor As TriggerReference = Nothing
         If TryCast(act, ISoundProducer) Is Nothing OrElse Not mAnchors.TryGetValue(act, anchor) Then Return False
+        If Not mPositions.ContainsKey(act) Then Return False
 
         Return anchor.State = AnchorStates.Paused OrElse
-               (anchor.State = AnchorStates.Running AndAlso mApplied.Contains(act) AndAlso act.IsPlaying)
+               (anchor.State = AnchorStates.Running AndAlso mApplied.Contains(act) AndAlso mPlayingList.Contains(act))
     End Function
 
 
     ''' <summary>
-    ''' Whether the action is playing or paused, so it cannot be triggered.
+    ''' Whether the action is playing or paused, so it cannot be triggered: the library has started it and has not
+    ''' stopped it or heard it end.
     ''' </summary>
-    ''' <param name="playActions">
-    ''' What the current command or tick does: an action it stops plays only until the UI thread has stopped it
-    ''' </param>
-    Private Function IsRunning(act As IPlayerAction, Optional playActions As AudioActions = Nothing) As Boolean
-        If mPlayingList.Contains(act) OrElse mPausedCues.Contains(act) Then Return True
+    ''' <remarks>
+    ''' An action the library has stopped is not running, also while the UI thread has not yet stopped it.
+    ''' </remarks>
+    Private Function IsRunning(act As IPlayerAction) As Boolean
+        Return mPlayingList.Contains(act) OrElse mRunningCues.Contains(act) OrElse mPausedCues.Contains(act)
+    End Function
 
-        Return act.IsPlaying AndAlso (playActions Is Nothing OrElse Not playActions.Stopping.Contains(act))
+
+    ''' <summary>
+    ''' Whether an action the library holds playing (<see cref="mPlayingList"/>) plays now: the UI thread has started
+    ''' it (<see cref="ActionsStarted"/>) and it is not paused.
+    ''' </summary>
+    Private Function IsPlayingHere(act As IPlayerAction) As Boolean
+        Dim anchor As TriggerReference = Nothing
+
+        Return mApplied.Contains(act) AndAlso
+               mAnchors.TryGetValue(act, anchor) AndAlso
+               anchor.State = AnchorStates.Running
     End Function
 
 
@@ -2182,13 +2358,17 @@ Public Class AudioPlaybackLibrary
     ''' Whether an action whose trigger has fired starts: not when it was disabled after the trigger was set or when it
     ''' is already playing (the operator is told).
     ''' </summary>
+    ''' <remarks>
+    ''' Playing as the library knows it: started and neither paused, stopped nor ended (a text or slide action until it
+    ''' has ended by itself).
+    ''' </remarks>
     Private Function IsTriggerUsable(act As IPlayerAction) As Boolean
         If Not ValuesOf(act).IsEnabled Then
             Logger.Information($"Trigger of '{GetName(act)}' ignored, the action is disabled.")
             Return False
         End If
 
-        If act.IsActive Then
+        If (mPlayingList.Contains(act) AndAlso Not IsPaused(act)) OrElse mRunningCues.Contains(act) Then
             InterfaceMapper.GetImplementation(Of IMessageLog)().LogTriggerMessage(
                 "'{0}' is already playing, its trigger is ignored", ValuesOf(act).Text)
             Return False

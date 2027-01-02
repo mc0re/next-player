@@ -20,17 +20,27 @@
   `TestFailingProducer` throws there on demand).
 - Test the manager with `TestOperationQueue`, `TestTickSource`, `TestSynchronizationContext` and
   `AudioManagerQueueTest.RunInTurn` (one operation, then the UI callbacks): running all operations before any UI
-  callback lets the library see items not yet started (`IsPlaying` is read live).
-- Rene's harness for the real manager (`Verify2Mgr.cs`) builds against the current API in
-  `C:\Temp\next-player\playback-threading\round1\harness` (csc of VS 18, `-platform:x86`); its exe config needs the
-  runtime section of `NextPlayer.exe.config` (the old one has pre-upgrade redirects). `Verify2.exe mgr M5` runs one
-  scenario.
+  callback skips the started reports and the cue ends the UI thread posts.
+- Rene's harness for the real manager (`Verify2Mgr.cs`, the M1 to M8 stress) is gone (it lived in
+  `C:\Temp\next-player\playback-threading`, cleared by 2027-01-02): a new stress run means a new harness (skill
+  `review-harness`); keep it in a skill folder this time.
 - The library works on a `PlaylistSnapshot` taken on the UI thread (items + `ActionValues` per item); it reads values
-  only through `ValuesOf` (deleted items keep their last values, generated effects are taken when made). Still live:
-  `IsPlaying`, `IsActive`, `PlayPosition`, `GeneratedEffects`, and item code (`UpdatePlayPosition`, `CheckCanStart`).
-  A test that edits an item must give the edit (`mDriver.EditsDone()`; the driver flushes before `Play`); targets
-  set by hand need `mDriver.TargetsChanged()`. `TestAction.Guard()` + `PlaybackSnapshotThreadTest` prove no owned
-  value is read on another thread. The mark travels with the command (`Play(act, interrupt, command, mark)`).
+  only through `ValuesOf` (deleted items keep their last values, generated effects are taken when made). Since step 3
+  it reads no `IsPlaying`, `IsActive`, `PlayPosition` or `GeneratedEffects` of an item: its own record is
+  `mPlayingList`, `mRunningCues` / `mPausedCues` (main-line text and slide actions), the anchors, `mApplied`,
+  `mPositions` (start position, then what `UpdatePlayPosition` returned, or the seek's position) and `mGeneratedOf`.
+  Item code it still calls on the worker: `UpdatePlayPosition` (writes positions and effect values: kept on purpose),
+  `CheckCanStart` (the disk, changes nothing). A test that edits an item must give the edit (`mDriver.EditsDone()`;
+  the driver flushes before `Play`); targets set by hand need `mDriver.TargetsChanged()`. `TestAction.Guard()` +
+  `PlaybackSnapshotThreadTest` prove no owned value (also `IsPlaying`, `IsActive`, `PlayPosition`,
+  `GeneratedEffects` of `TestActionProducer`) is read on another thread. The mark travels with the command.
+- Cues (text, slide: `AudioPlaybackLibrary.IsCue`) end by themselves unseen by the library: `AudioManager.WatchCue`
+  (set in `ApplyActions` after a cue's start or resume, removed before the library's pause or stop) posts
+  `NotifyCueEnded(act, startNumber)` once; the driver mirrors it and gives it before the next tick. End a test cue
+  "by itself" with `cue.Stop(False)` from the test. `TestPlaybackDriver.StartNumbers` has the applied numbers.
+- Reports to the UI thread in `AudioActions`: `GeneratedEffects` (set first in `ApplyActions`), `CannotStart`
+  (`ISoundProducer.ReportCannotStart(StartChecks)` marks and tells), `StopsAll` (a reset also stops what plays
+  unknown to the library). `ActionsStarted` returns whether the flags changed; the manager then reports the state.
 - Starts are numbered (`AudioActions.StartNumbers`); the UI batch reports them (`ActionsStarted`); the clock and a
   seek follow a producer only after that (`mApplied`). The manager queues the immediate tick before that report, so
   the real orders are apply, tick, report (the driver's default) and tick, apply, report
@@ -129,9 +139,10 @@
   pending one (started ahead): `GetTriggerInfo` skips that anchor until the reference starts again.
 - `PlaylistChanged` copies every `Parallels` list it needs at its top: the UI thread rebuilds them in place
   (`ArrangeStructure` clears and refills), and a failure must happen before any state changes.
-- `PlaybackStatus.IsPlaying` flips on the first tick after the UI thread started the item (`VerifyPlayingStatus`),
-  not in `Play`. Every manager operation raises `StateChanged`; a tick only with actions or
-  `TimerTickResult.IsStatusChanged`. The window re-queries the commands (`CommandManager.InvalidateRequerySuggested`)
+- `PlaybackStatus.IsPlaying` flips with the started report (`ActionsStarted` -> `VerifyPlayingStatus`: in
+  `mPlayingList`, applied, anchor running), a resume at the next tick, not in `Play`. Every manager operation raises
+  `StateChanged`; a tick only with actions or `TimerTickResult.IsStatusChanged`; the started report when it changed
+  the flags. The window re-queries the commands (`CommandManager.InvalidateRequerySuggested`)
   in `StateChangedHandler`; the transport `CanExecute` handlers read the live flags.
 - Between a start and the next tick nothing "plays" (`IsPlaying` False) and a fired trigger is no longer pending:
   a state built on `IsPlaying` and the pending triggers flickers there (an `IsStarting` counter bridged it; removed
@@ -185,9 +196,10 @@
   not know of the delete yet.
 - Driver tests: one `AdvanceTo` over a trigger starts the item at that tick, anchored there: step through the
   trigger time (`AdvanceTo(5000)`, `AdvanceTo(8000)`) when a dependant of the dependant must fire at its own time.
-- `IsRunning(act, playActions)`: an item the current call stops (still `IsPlaying` until the UI thread stops it)
-  is not running, so "Play again" re-triggers or catches up its main-line dependants. `GetTriggerInfo` no longer
-  checks `IsPlaying`: its callers filter (`SetNotification` with `isStopping`, `IsRunning`).
+- `IsRunning(act)` is the library's record (`mPlayingList`, `mRunningCues`, `mPausedCues`): an item the library has
+  stopped is not running, also before the UI thread stopped it, so "Play again" re-triggers or catches up its
+  main-line dependants. `GetTriggerInfo` does not check it: its callers filter (`SetNotification` through the
+  collection's `isRunning` resolver, `IsRunning`).
 - `PlayMain` applies `interruptType` only to producers; an effect, text or PowerPoint row stops only by its own
   execution type. `mPlayingList` holds an item once.
 - Effects: `PlayerActionAutomation.Start` after `PrepareStart` / `PrepareStartAt` is a new start, without it a
@@ -202,7 +214,8 @@
   still playing, `LastMainProducer` = it for "Play again") and `NextAction` = its follower. An open that fails later
   raises `StartFailed` (UI or player thread); the manager passes it on run-checked like an end, `NotifyStartFailed`
   always returns the producer in `Stopping`. `PlayerActionFile.CheckCanStart` = has a player or the file exists
-  (a playing/paused file restarts from memory); it marks `IsLoadingFailed` and logs "File not found: <file>".
+  (a playing/paused file restarts from memory), as `StartChecks`; the UI thread marks `IsLoadingFailed` and logs
+  "File not found: <file>" (`ReportCannotStart`, from `AudioActions.CannotStart`).
   A producer passed over (either way) goes into `mPassedOver` until it starts; "Next" (pass-over branch, failed open
   unless chosen, the edit rule and "Next" on a deleted item, all through `GetMainAfter` / `PassOverIdleRows`) passes
   the main-line effect rows whose targets are all passed over. Rows below a disabled or deleted track are attached
@@ -221,10 +234,10 @@
   reported before the clock caught up keeps the "from start" triggers (`LateTickPlaybackTest`, with a `Run(wallMs,
   position)` helper that moves the wall clock and the reader apart). The clock, the triggers and the effects follow
   the reader, never the wall clock or the tick count: on a starved machine they stretch with the sound.
-  `AdjustPlaybackTime` reads the main producer's `PlayPosition` before `IsPlaying` (an end clears `IsPlaying` first,
-  then moves the position to the start; the other order let one tick put the clock back to the start).
-  `TestEndingProducer` re-implements `IPlayerAction.IsPlaying` (VB allows it; the interface demands a setter, which
-  throws) to end the item right after the worker's read: the way to test "between two reads" races.
+  `AdjustPlaybackTime` follows the position this tick's `UpdatePlayPosition` returned (read once on the player
+  thread; Nothing once the player is gone), never the item's `PlayPosition`, which an end puts back to the start.
+  `TestEndingProducer` overrides `UpdatePlayPosition` to end the item right after the read: the way to test "between
+  the read and the end report" races.
 - A smoke "trigger never started" on a loaded machine: first measure how long the reference's sound really lasted in
   the level lines (a 2.5 s tone over 2.5 s of lines in a good run, 4 to 6 s when starved); lines at full RMS do not
   prove gapless sound, a line averages what was read in its window.
@@ -380,6 +393,10 @@
 - To show that a test catches a fault: comment out the one call, `player.ps1 build`, run the named tests, restore.
 - `TestPlaybackDriver.Restart` mirrors "Again"; `TestMessageLog.Commands` records `LogCommandExecuted` as
   "Message arg1 arg2"; `TestFailingList` throws on enumeration on demand.
+- A worktree of my own branch beside another agent's main tree (2027-01-02): `git worktree add C:\Temp\next-player\
+  wt-<task> <branch>`, junction `packages`, restore; build with MSBuild `-p:PostBuildEvent=` (the GeometryVisualizers
+  post-build copies into the user's Documents) and run vstest with a `/ResultsDirectory` of its own (the scratch
+  `wt.ps1 restore|build|test` pattern); `player.ps1` of the worktree builds with the post-build event.
 - A new worktree may sit on an older commit than the branch with the latest fixes: compare with
   `git log HEAD..feature/<branch>` before starting and fast-forward (`git merge --ff-only`) while it is clean.
   A fresh worktree needs `MSBuild NextPlayer.sln -t:restore -p:RestorePackagesConfig=true` before the first build.

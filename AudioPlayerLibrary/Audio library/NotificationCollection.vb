@@ -34,6 +34,11 @@ Public Class NotificationCollection
     ''' </summary>
     Private ReadOnly mValuesOf As Func(Of IPlayerAction, ActionValues)
 
+    ''' <summary>
+    ''' Whether an action plays or is paused, so it gets no trigger.
+    ''' </summary>
+    Private ReadOnly mIsRunning As Func(Of IPlayerAction, Boolean)
+
 #End Region
 
 
@@ -79,7 +84,7 @@ Public Class NotificationCollection
     ''' A collection that reads the values of the actions from the actions themselves, on the calling thread.
     ''' </summary>
     Public Sub New(status As PlaybackStatus)
-        Me.New(status, Nothing, AddressOf ActionValues.Take)
+        Me.New(status, Nothing, AddressOf ActionValues.Take, Function(a) a.IsPlaying)
     End Sub
 
 
@@ -90,14 +95,17 @@ Public Class NotificationCollection
     ''' Gives the anchor of a reference action, shared by all its dependants; Nothing if it cannot trigger
     ''' </param>
     ''' <param name="valuesOf">Gives the values of an action</param>
+    ''' <param name="isRunning">Whether an action plays or is paused, as the caller knows it</param>
     Friend Sub New(
         status As PlaybackStatus,
         anchorResolver As Func(Of IPlayerAction, TriggerReference),
-        valuesOf As Func(Of IPlayerAction, ActionValues))
+        valuesOf As Func(Of IPlayerAction, ActionValues),
+        isRunning As Func(Of IPlayerAction, Boolean))
 
         mPlaybackStatus = status
         mAnchorResolver = anchorResolver
         mValuesOf = valuesOf
+        mIsRunning = isRunning
         mTimeService = InterfaceMapper.GetImplementation(Of ITimeService)()
     End Sub
 
@@ -305,7 +313,7 @@ Public Class NotificationCollection
     Friend Sub SetNotification(
         lastWallTick As Double, lastPlayTick As Double, act As IPlayerAction, Optional isStopping As Boolean = False)
 
-        Dim notif = If(act.IsPlaying AndAlso Not isStopping, Nothing, GetTriggerInfo(act))
+        Dim notif = If(mIsRunning(act) AndAlso Not isStopping, Nothing, GetTriggerInfo(act))
 
         ' Only add future triggers
         If notif IsNot Nothing AndAlso notif.IsActual(lastWallTick, lastPlayTick) Then

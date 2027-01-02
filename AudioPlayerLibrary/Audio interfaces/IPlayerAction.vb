@@ -171,7 +171,12 @@ Public Interface IPlayerAction
     ''' <summary>
     ''' Used to update the playback position from inside the action.
     ''' </summary>
-    Sub UpdatePlayPosition()
+    ''' <returns>
+    ''' The play position as the playback has it now (also paused); Nothing when nothing plays it (not started, ended,
+    ''' stopped)
+    ''' </returns>
+    ''' <remarks>Runs on the playback worker in every tick; the library follows the value it returns.</remarks>
+    Function UpdatePlayPosition() As TimeSpan?
 
 #End Region
 

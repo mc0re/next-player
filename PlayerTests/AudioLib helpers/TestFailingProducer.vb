@@ -1,4 +1,7 @@
-﻿''' <summary>
+﻿Imports AudioPlayerLibrary
+
+
+''' <summary>
 ''' A producer whose code run by the playback worker throws on demand (the start check, the position update), so a
 ''' library operation fails after it has changed the playback status; its stop throws on demand too.
 ''' </summary>
@@ -29,18 +32,18 @@ Friend Class TestFailingProducer
 
 #Region " Overrides "
 
-    Public Overrides Function CheckCanStart() As Boolean
+    Public Overrides Function CheckCanStart() As StartChecks
         If IsFailing Then Throw New InvalidOperationException("Start check failed.")
 
         Return MyBase.CheckCanStart()
     End Function
 
 
-    Public Overrides Sub UpdatePlayPosition()
+    Public Overrides Function UpdatePlayPosition() As TimeSpan?
         If IsFailing Then Throw New InvalidOperationException("Position not readable.")
 
-        MyBase.UpdatePlayPosition()
-    End Sub
+        Return MyBase.UpdatePlayPosition()
+    End Function
 
 
     Public Overrides Sub PrepareStart()

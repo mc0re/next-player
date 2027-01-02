@@ -28,7 +28,18 @@ Friend Class TestActionProducer
     Public Property Effects As IList(Of ISoundAutomation) = New List(Of ISoundAutomation)() Implements ISoundProducer.Effects
 
 
-    Public Property GeneratedEffects As IReadOnlyList(Of ISoundAutomation) = New List(Of ISoundAutomation)() Implements ISoundProducer.GeneratedEffects
+    Private mGeneratedEffects As IReadOnlyList(Of ISoundAutomation) = New List(Of ISoundAutomation)()
+
+    Public Property GeneratedEffects As IReadOnlyList(Of ISoundAutomation) Implements ISoundProducer.GeneratedEffects
+        Get
+            CheckThread(NameOf(GeneratedEffects))
+            Return mGeneratedEffects
+        End Get
+        Set(value As IReadOnlyList(Of ISoundAutomation))
+            CheckThread(NameOf(GeneratedEffects))
+            mGeneratedEffects = value
+        End Set
+    End Property
 
 
     Public Property IsMuted As Boolean Implements ISoundProducer.IsMuted
@@ -78,9 +89,14 @@ Friend Class TestActionProducer
 #Region " API "
 
 
-    Public Function CheckCanStart() As Boolean Implements ISoundProducer.CheckCanStart
-        Return True
+    Public Function CheckCanStart() As StartChecks Implements ISoundProducer.CheckCanStart
+        Return StartChecks.CanStart
     End Function
+
+
+    Public Sub ReportCannotStart(check As StartChecks) Implements ISoundProducer.ReportCannotStart
+
+    End Sub
 
 
     ''' <inheritdoc/>

@@ -20,7 +20,8 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   pan point, a delay, window positions): restore it or keep it? Not to be committed as it is.
 - Rene has not reviewed the commits after `7f0a56c` (fixes of his second review, relative volume, the live-run
   fixes, the start-position fix, pause for parallels, the level measurement). Only on the user's word.
-- The rest of threading step 3 (`playback-threading.md`, Rene's narrower plan). Not urgent.
+- Threading step 3 is built on `feature/playback-threading-step3` (`playback-threading.md`): a review (Rene) only on
+  the user's word, then the merge.
 - Wording still open: "Out ch" or "device channel"; the position editor's list "Outputs" or "Physical channels".
 - A point table or keyboard access for the effect graphs; the HelixToolkit version (3 held back,
   `update-nuget-packages.md`); the numbers on disabled parallel buttons (hide them?).
@@ -177,6 +178,18 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
   thread (`PlayerActionPowerPoint.Start` -> `OpenApplication`): the sound of a track whose slide starts with it is late
   by as long as PowerPoint takes. `PlayerActions/Audio manager/AudioManager.vb:747-766`. Reading (start-position
   defect), Claus.
+- A text or slide action that ends by itself keeps its row marked active: the window clears `IsActive` only on
+  `PlaybackEnded`, which the manager raises for the library's stops and pauses, not for a cue's own end
+  (`NextPlayer/Windows/PlayerWindow.xaml.vb:2676-2687`). The manager now sees that end (`AudioManager.WatchCue`) and
+  could raise `PlaybackEnded` there; a change of the view, so not done. Reading (threading step 3), Claus.
+- A paused text or slide action of the main line that is deleted during the pause is neither stopped nor resumed:
+  its text stays shown until a reset hides the text windows (`AudioPlaybackLibrary.StopDeleted` stops only what
+  runs, `ResumeCues` skips deleted ones). As before step 3. Reading (threading step 3), Claus.
+- `PlayerAction.PlayPosition` is a `TimeSpan` (64 bits) written on the player thread and read on others without a
+  lock or `Interlocked`, in an x86 process: a read may be torn (high and low half from two writes) when the high half
+  changes, about every 7 minutes of position. The clock no longer reads it (the library follows the value
+  `UpdatePlayPosition` returns); an effect's timeline (`PlayerActionAutomation.UpdatePlayPosition` reads
+  `TimelineTarget.PlayPosition` on the worker) and the views still do. Reading (threading step 3), Claus.
 
 
 ## Audio output, channels and 3D

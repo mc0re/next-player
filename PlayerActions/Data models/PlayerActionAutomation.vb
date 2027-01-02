@@ -210,17 +210,19 @@ Public MustInherit Class PlayerActionAutomation
     ''' keeps its position and its state: the library decides when it ends or pauses. When the timeline stops, a
     ''' target still playing takes over.
     ''' </remarks>
-    Public Overrides Sub UpdatePlayPosition()
+    Public Overrides Function UpdatePlayPosition() As TimeSpan?
         If TimelineTarget Is Nothing OrElse Not TimelineTarget.IsPlaying Then
             AssignTimeline()
         End If
 
-        If TimelineTarget Is Nothing OrElse Not TimelineTarget.IsPlaying Then Return
+        If TimelineTarget Is Nothing OrElse Not TimelineTarget.IsPlaying Then Return MyBase.UpdatePlayPosition()
 
         Dim relPos = TimelineTarget.PlayPosition - TimelineStart
         SetPlayPosition(relPos)
         ApplyEffect(OperationType)
-    End Sub
+
+        Return relPos
+    End Function
 
 #End Region
 

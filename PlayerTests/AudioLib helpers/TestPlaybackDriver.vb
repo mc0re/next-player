@@ -1,4 +1,5 @@
 ﻿Imports System.Collections.Specialized
+Imports System.ComponentModel
 Imports AudioPlayerLibrary
 Imports PlayerActions
 
@@ -44,6 +45,25 @@ Friend Class TestPlaybackDriver
     ''' </summary>
     Private ReadOnly mEnded As New List(Of ISoundProducer)()
 
+
+    ''' <summary>
+    ''' Text and slide items that stopped playing by themselves, with the number of their start; the library hears of
+    ''' them before the next tick or after the current call, as <see cref="AudioManager"/> posts them.
+    ''' </summary>
+    Private ReadOnly mCueEnds As New List(Of Tuple(Of IPlayerAction, Integer))()
+
+
+    ''' <summary>
+    ''' The text and slide items started or resumed, with the handler that notes their end.
+    ''' </summary>
+    Private ReadOnly mCueWatches As New Dictionary(Of IPlayerAction, PropertyChangedEventHandler)()
+
+
+    ''' <summary>
+    ''' The number of the last start of each text and slide item.
+    ''' </summary>
+    Private ReadOnly mCueStarts As New Dictionary(Of IPlayerAction, Integer)()
+
 #End Region
 
 
@@ -82,10 +102,17 @@ Friend Class TestPlaybackDriver
 
 
     ''' <summary>
-    ''' The status after each tick that changed it (<see cref="TimerTickResult.IsStatusChanged"/>), as
-    ''' <see cref="AudioManager"/> reports it: "Active", "Playing", "Paused" for the flags that are set.
+    ''' The status after each tick or report of the starts that changed it (<see cref="TimerTickResult.IsStatusChanged"/>,
+    ''' <see cref="AudioPlaybackLibrary.ActionsStarted"/>), as <see cref="AudioManager"/> reports it: "Active",
+    ''' "Playing", "Paused" for the flags that are set.
     ''' </summary>
     Public ReadOnly Property StatusReports As New List(Of String)()
+
+
+    ''' <summary>
+    ''' The number of the last start of each item applied (<see cref="AudioActions.StartNumbers"/>).
+    ''' </summary>
+    Public ReadOnly Property StartNumbers As New Dictionary(Of IPlayerAction, Integer)()
 
 
     ''' <summary>
@@ -200,8 +227,12 @@ Friend Class TestPlaybackDriver
     ''' <summary>
     ''' A tick of the playback timer.
     ''' </summary>
-    ''' <remarks>An end raised meanwhile (an effect that stops its targets) is passed to the library after the tick.</remarks>
+    ''' <remarks>
+    ''' An end raised meanwhile (an effect that stops its targets) is passed to the library after the tick; a text or
+    ''' slide item that has ended by itself since the last call, before it.
+    ''' </remarks>
     Public Sub Tick(stepMs As Double)
+        ProcessCueEnds()
         Dim res = Library.AdvancePlaylistTime(stepMs)
 
         If res.IsStatusChanged Then
@@ -264,10 +295,10 @@ Friend Class TestPlaybackDriver
 
 
     ''' <summary>
-    ''' As <see cref="AudioManager"/>: recalculate after a seek, the timer ticks later.
+    ''' As <see cref="AudioManager"/>: recalculate after a seek with the position read here, the timer ticks later.
     ''' </summary>
     Private Sub PositionChangedHandler(sender As ISoundProducer)
-        Library.RecalculateNotifications()
+        Library.RecalculateNotifications(sender, sender.PlayPosition)
     End Sub
 
 
@@ -296,11 +327,29 @@ Friend Class TestPlaybackDriver
             Tick(0)
         End If
 
+        For Each pair In actions.GeneratedEffects
+            pair.Key.GeneratedEffects = pair.Value
+        Next
+
+        For Each pair In actions.CannotStart
+            pair.Key.ReportCannotStart(pair.Value)
+        Next
+
         For Each act In actions.Pausing
+            UnwatchCue(act)
             act.Stop(True)
         Next
 
-        For Each act In actions.Stopping
+        Dim stopping = actions.Stopping.ToList()
+
+        ' As the manager: a reset also stops what still plays without the library knowing it
+        If actions.StopsAll Then
+            stopping.AddRange(mList.Items.Cast(Of IPlayerAction)().Where(Function(a) a.IsPlaying AndAlso
+                                                                                     Not stopping.Contains(a)).ToList())
+        End If
+
+        For Each act In stopping
+            UnwatchCue(act)
             act.Stop(False)
             Stopped.Add(act.Name)
         Next
@@ -328,6 +377,12 @@ Friend Class TestPlaybackDriver
 
             act.Start()
             Started.Add(act.Name)
+
+            Dim number As Integer
+            If AudioPlaybackLibrary.IsCue(act) AndAlso actions.StartNumbers.TryGetValue(act, number) Then
+                mCueStarts(act) = number
+                WatchCue(act, number)
+            End If
         Next
 
         For Each act In actions.StartingProducers
@@ -337,14 +392,23 @@ Friend Class TestPlaybackDriver
 
         For Each act In actions.Resuming
             act.Start()
+
+            Dim number As Integer
+            If mCueStarts.TryGetValue(act, number) Then
+                WatchCue(act, number)
+            End If
         Next
 
         If withTick AndAlso Not IsTickFirst Then
             Tick(0)
         End If
 
-        If actions.StartNumbers.Any() Then
-            Library.ActionsStarted(actions.StartNumbers)
+        For Each pair In actions.StartNumbers
+            StartNumbers(pair.Key) = pair.Value
+        Next
+
+        If actions.StartNumbers.Any() AndAlso Library.ActionsStarted(actions.StartNumbers) Then
+            StatusReports.Add(DescribeStatus())
         End If
 
         Dim failed = mFailedStarts.ToList()
@@ -362,12 +426,66 @@ Friend Class TestPlaybackDriver
     ''' Give the ends noted meanwhile to the library, one after the other.
     ''' </summary>
     Private Sub ProcessEnds()
+        ProcessCueEnds()
+
         Dim ended = mEnded.ToList()
         mEnded.Clear()
 
         For Each prod In ended
             Process(Library.NotifyEndReached(prod))
         Next
+    End Sub
+
+
+    ''' <summary>
+    ''' Give the text and slide items that have ended by themselves to the library.
+    ''' </summary>
+    Private Sub ProcessCueEnds()
+        Dim ended = mCueEnds.ToList()
+        mCueEnds.Clear()
+
+        For Each cueEnd In ended
+            Library.NotifyCueEnded(cueEnd.Item1, cueEnd.Item2)
+        Next
+    End Sub
+
+
+    ''' <summary>
+    ''' As <see cref="AudioManager"/>: note when a text or slide item started or resumed stops playing by itself.
+    ''' </summary>
+    Private Sub WatchCue(act As IPlayerAction, number As Integer)
+        UnwatchCue(act)
+
+        If Not act.IsPlaying Then
+            mCueEnds.Add(Tuple.Create(act, number))
+            Return
+        End If
+
+        Dim notifying = TryCast(act, INotifyPropertyChanged)
+        If notifying Is Nothing Then Return
+
+        Dim handler As PropertyChangedEventHandler =
+            Sub(sender, args)
+                If args.PropertyName <> NameOf(IPlayerAction.IsPlaying) OrElse act.IsPlaying Then Return
+
+                UnwatchCue(act)
+                mCueEnds.Add(Tuple.Create(act, number))
+            End Sub
+
+        mCueWatches(act) = handler
+        AddHandler notifying.PropertyChanged, handler
+    End Sub
+
+
+    ''' <summary>
+    ''' Stop noting the end of a text or slide item: the library stops or pauses it.
+    ''' </summary>
+    Private Sub UnwatchCue(act As IPlayerAction)
+        Dim handler As PropertyChangedEventHandler = Nothing
+        If Not mCueWatches.TryGetValue(act, handler) Then Return
+
+        mCueWatches.Remove(act)
+        RemoveHandler CType(act, INotifyPropertyChanged).PropertyChanged, handler
     End Sub
 
 

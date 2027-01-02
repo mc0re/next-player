@@ -10,13 +10,16 @@ from the level of each output (`.claude/tasks/output-smoke-test.md`), on a playl
 (see "Output level scenarios" below). S17 to S20 do the same for fixed settings without effects (a stereo file, the
 item's volume and balance, 3D positions) and for pause and resume, on a second playlist.
 
+S31 measures how long a large generated playlist takes to load (`.claude/tasks/load-time.md`): until the UI
+responds, until the playlist can be used, until the waveforms and the rest of the background work are done. Silent.
+
 ## How to run
 
 ```powershell
 & .\.claude\scripts\player.ps1 build                                   # the scenarios run the last Debug build
-& .\.claude\tests\ui\run-smoke.ps1 -Task update-nuget-packages -Round 2   # all S1 to S30; about 9 minutes
+& .\.claude\tests\ui\run-smoke.ps1 -Task update-nuget-packages -Round 2   # all S1 to S31; about 11 minutes
 & .\.claude\tests\ui\run-smoke.ps1 -Scenario S1,S2 -Round 2               # some
-& .\.claude\tests\ui\run-smoke.ps1 -Silent -Round 2                       # without S7 to S30, which play sound
+& .\.claude\tests\ui\run-smoke.ps1 -Silent -Round 2                       # S1 to S6 and S31: no sound
 ```
 
 Builds before the fix of `.claude/tasks/wasapi-crash.md` die in `MMDevAPI.dll` about a second after a playback
@@ -758,6 +761,49 @@ load lists `1 'Mono'`, and:
 | Q stereo 3D outside front (0, 2, 0) | 0.3750/0.1976 |
 
 and balance -1 is 0.5 +- 0.05 of balance 0 (by design, -6 dB). Evidence `S30-one-output.png`.
+
+## Load time (S31)
+
+### S31 Load time of a large playlist (about 2 minutes, silent; 30 s more the first time)
+
+Script `load/load-time.ps1`; the playlists come from `load/make-load-playlist.ps1` (defaults: 40 mono 16-bit WAV
+files of 180 s, 606 MB, the 32 local files twice and 8 more once through `\\localhost\c$`, 72 manual rows on the
+environment of `Output levels.tpl`). Nothing is pressed.
+
+1. NOT VALID when less than 2 GB of memory is free (the player holds about 1 GB of samples; the times would measure
+   the paging). Generate into the shared folder `C:\Temp\next-player\load-playlist` (not the round folder: the WAV
+   files are kept between runs; written the first time in about 30 s, NOT VALID with less than 2 GB free on the disk).
+   Both playlists are written anew every run: the player saves "Load fresh.tpl" while it measures it. NOT VALID when
+   the network path of `net-01.wav` does not answer (administrative share off).
+2. `player.ps1 start "C:\Temp\next-player\load-playlist\Load fresh.tpl" -Copy -Owner run-smoke` (nothing about the
+   files saved: durations, true peaks and formats are measured). Wait for the window `Load fresh - NexT Player`,
+   the tool bar, and in the log, after `Loading playlist '<that path>'.`, the lines `Playlist load: <moment> after
+   <N> ms; <R> waveform requests took <T> ms on the UI thread, <C> waveforms computed.` up to `background work
+   done` and `UI idle` (at most the limit of (3) plus 15 s). The log is shared: a line counts only when its time
+   after the `Loading playlist` line agrees with its N within 0.5 s. No `rows shown` line: NOT VALID (a build
+   without the measurement). Evidence `S31-load-fresh.png`.
+3. Stop it, the same with "Load saved.tpl" (time stamps, durations and true peaks saved: only the waveforms and the
+   format probes are computed), stop.
+4. Pass when, for each of the two loads:
+
+   | Check | Limit | Measured 2027-01-02 (fresh / saved) | Before the load-time work |
+   |---|---|---|---|
+   | log `Loaded playlist '...', 72 items.`; the list shows 72 rows | | | |
+   | (1) `rows shown` | at most 10 s | 3.0 to 4.1 s / 3.4 to 4.8 s | 13.7 s |
+   | (2) `commands enabled` | at most 12 s | 3.7 to 5.0 s / 3.8 to 4.9 s (0.1 to 1.7 s after the rows) | 13.7 to 14.2 s |
+   | (3) `background work done` | fresh at most 240 s, saved at most 20 s | 80.6 to 88.0 s / 3.9 to 6.3 s | 115 s / 13.8 s |
+   | waveform requests' time on the UI thread (the largest of the lines) | at most 250 ms | 17 to 25 ms | 6.7 to 7.4 s |
+   | waveform requests | at most 600 | 222 | 3139 |
+   | waveforms computed | at least 40 (one per file) | 41 | 41 |
+   | duration text of every row on screen | `03:00` | | |
+
+   The times get a factor of about 2.5 to 3 over the measured, so that a loaded machine does not fail them: they
+   catch a stall and the old 14 s. The count and the UI time of the waveform requests do not depend on the load of
+   the machine (no disk or network access on the UI thread) and are the firm signal of a regression. The fresh
+   background time is the true peak pass: one file at a time, about 2 s per file here (see the backlog).
+5. `results.md` lists per load all five moments, the request count and UI time, the player's peak working set (about
+   1.5 GB fresh, 0.95 GB saved) and the free memory at the start. Baseline:
+   `.claude/skills/ui-smoke/baselines/load-time-round2/results.md` (2027-01-02, exe 03:09:41, S1 and S31 pass).
 
 ## Not covered
 

@@ -5,7 +5,7 @@ description: Run the UI smoke tests of NexT Player against the built player and 
 
 # UI smoke tests
 
-Thirty scenarios are described step by step in `.claude/tests/ui/smoke-tests.md` and scripted in
+Thirty-one scenarios are described step by step in `.claude/tests/ui/smoke-tests.md` and scripted in
 `.claude/tests/ui/run-smoke.ps1` (helpers in `smoke-lib.ps1`, which can be dot-sourced to drive the player by hand):
 
 - S1 to S8 on the example playlist: start and load, settings, about, print preview, export, edit and automatic
@@ -34,6 +34,13 @@ Thirty scenarios are described step by step in `.claude/tests/ui/smoke-tests.md`
   channels of a stereo file; balance, stereo, 3D in Y and Z, sources outside the room) and S30 on
   `output/Output levels 4.tpl` (one output, mono and stereo), each in a player of its own: the outputs belong to
   the playlist's environment.
+- S31 the load time of a large playlist (`load/load-time.ps1`, silent): 72 rows of 40 generated WAV files (606 MB,
+  8 through `\\localhost\c$`) in `C:\Temp\next-player\load-playlist` (kept between runs; about 30 s to write the
+  first time), loaded as "Load fresh.tpl" and as "Load saved.tpl" in two players of its own. Judged from the
+  player's `Playlist load:` log lines: (1) rows shown at most 10 s, (2) commands enabled at most 12 s, (3) background
+  work done at most 240 s fresh / 20 s saved, the waveform requests at most 600 taking at most 250 ms on the UI
+  thread, at least 40 waveforms computed. NOT VALID with less than 2 GB of free memory, an unreachable
+  `\\localhost` path or no load lines.
 
 1. Build first: `.claude/scripts/player.ps1 build`. The runner tests the last build.
 2. Check that no player runs (`player.ps1 status`); the runner refuses to start beside one. Never stop a player
@@ -51,13 +58,15 @@ Thirty scenarios are described step by step in `.claude/tests/ui/smoke-tests.md`
      (TwoWay binding, change callback), as the channel tables' switches do; a toggle whose action is its command
      ("Set as next" of a row, "Test channel") changes its look and does nothing else. Drive those by Invoke of another
      control or not at all.
-3. Run: `pwsh -NoProfile -File .claude/tests/ui/run-smoke.ps1 -Round <N>` (about 9 minutes for all thirty:
+3. Run: `pwsh -NoProfile -File .claude/tests/ui/run-smoke.ps1 -Round <N>` (about 11 minutes for all thirty-one:
    about 110 s for S1 to S8, S8's own player included, about 2 minutes for S9 to S16, about 2.5 minutes for S17 to
-   S25, 45 s for S26 to S29 and 25 s for S30, each block in a player of its own).
+   S25, 45 s for S26 to S29, 25 s for S30 and about 2 minutes for S31 (most of it the fresh list's true peaks), each
+   block in a player of its own).
    - `-Scenario S1,S7` runs a selection. Any scenario of an output block plays that block's list once and judges
      the ones selected.
-   - `-Silent` skips S7 to S30, which press transport buttons and play sound. Run them only when the user has
-     agreed to sound or the volume is known to be 0 (S9 to S30 measure before the device: volume 0 is fine).
+   - `-Silent` skips S7 to S30, which press transport buttons and play sound (S1 to S6 and S31 stay; a scenario
+     is sound by its `Sound` flag or output block). Run them only when the user has agreed to sound or the volume
+     is known to be 0 (S9 to S30 measure before the device: volume 0 is fine).
    - Results are PASS, FAIL or NOT VALID (S9 to S30: no level log, another environment than the playlist's outputs,
      fewer than 2 level lines in a judged window, the button `1` or a pause pressed too early or too late). NOT
      VALID means the measurement could not be judged; look at `levels.txt` to `levels4.txt` before calling it a
@@ -117,6 +126,9 @@ Thirty scenarios are described step by step in `.claude/tests/ui/smoke-tests.md`
    `baselines\output-smoke-round5-final2\` (all pass but S21, which failed on a log error of a work-in-progress
    build). These predate the example change of 2026-12-26 ("Big Ben chime" disabled, S8 on its own copy) and the
    fades of 3d19e9a. The runs of the NuGet update and the WASAPI crash are no longer kept.
+   - S31: `baselines\load-time-round2\results.md` (2027-01-02, HEAD e3df6f8, exe 03:09:41; S1 and S31 pass: rows
+     shown 4.1 / 4.8 s, commands enabled 5.0 / 4.9 s, background work done 88.0 s fresh / 5.4 s saved, 222 waveform
+     requests taking 22 / 18 ms on the UI thread). The fresh background time is the true peak pass (backlog).
    - A new baseline: copy its `results.md` and `levels*.txt` (no pictures) into `baselines\<task>-round<N>\` and
      name it here.
    - The expected 3D levels of the output scenarios come from `expected-gains\` in this folder: `DistGains.cs`

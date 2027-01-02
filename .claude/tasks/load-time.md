@@ -1,5 +1,6 @@
 Status: 2027-01-02, steps A to E done: no disk or network work for the waveforms on the UI thread, commands back 4.1 s
-after the start of a load of 72 rows (was 13.7 s). Next: the 3.2 s of row creation (virtualizing the list, not now).
+after the start of a load of 72 rows (was 13.7 s); smoke scenario S31 measures and judges the three moments. Next:
+the 3.2 s of row creation (virtualizing the list, not now); the true peak pass of a fresh list (80 s, backlog).
 
 # Load time of a playlist
 
@@ -73,8 +74,17 @@ peaks saved, "Load fresh" none. Copy player (`player.ps1 start <tpl> -Copy`), ms
 | waveform requests / UI time | 3139 / 7384 ms | 213 / 19 ms | 3139 / 6679 ms | 222 / 25 ms |
 | peak working set | | 952 MB | 2.9 GB | 951 MB |
 
-Single runs. The fresh "before" background time (115 s) was not repeated; the likely cause is the single duration
-thread starved by 15 waveform workers and 2.9 GB of sample lists.
+Single runs. The "fresh, after" column was measured on a "Load fresh.tpl" that the "before" run had already saved
+with its true peaks, so it is a saved load. On a really fresh copy (smoke S31, 2027-01-02, two runs) rows shown 3.0 to
+4.1 s, commands enabled 3.7 to 5.0 s, waveforms done 3.8 to 5.4 s, but background work done after 80.6 and 88.0 s: the true peaks are
+measured one file at a time on one below-normal thread (`TruePeakCache`, about 2 s per 180 s file, the network
+files as fast), and the playlist is saved after each (39 saves). The fresh "before" 115 s is the same pass, longer
+under the old load.
+
+Smoke scenario S31 (`.claude/tests/ui/smoke-tests.md`, `load/load-time.ps1`) generates the list into
+`C:\Temp\next-player\load-playlist`, loads "Load fresh.tpl" and "Load saved.tpl" in copy players and judges (1) at
+most 10 s, (2) at most 12 s, (3) at most 240 s fresh / 20 s saved, the waveform requests at most 600 taking at most
+250 ms on the UI thread.
 
 ## Decisions
 
@@ -92,5 +102,4 @@ thread starved by 15 waveform workers and 2.9 GB of sample lists.
 
 - The 3.2 s of row creation for 72 rows (about 45 ms a row) on the UI thread: virtualization, or a lighter row
   template. Not profiled yet.
-- Smoke scenario: generate with the script above, start the copy player on "Load fresh.tpl", read the five
-  `Playlist load:` lines of the last `C:\Temp\NextPlayer_0NN.log`.
+- The true peak pass of a fresh list: 80 s for 40 files, one at a time, a save of the playlist after each (backlog).

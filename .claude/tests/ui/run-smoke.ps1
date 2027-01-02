@@ -23,9 +23,12 @@
     a paused volume effect; about 2.5 minutes) in another player, lines in <Out>\levels2.txt; S26 to S29 with
     "Output levels 3.tpl" (four outputs; about 45 s), lines in levels3.txt; S30 with "Output levels 4.tpl" (one
     output; about 25 s), lines in levels4.txt.
+    S31 (load\load-time.ps1) measures the load of a large generated playlist (72 rows, 606 MB of WAV files in
+    C:\Temp\next-player\load-playlist, written the first time in about 30 s), in two players of its own ("Load
+    fresh.tpl", then "Load saved.tpl"; about 2 minutes), from the player's "Playlist load:" log lines. Silent.
     NOT VALID: the measurement could not be judged (no level log, another environment, a starved reader, a press too
-    late); the exit code is 1 then as well.
-    S7 to S30 play sound: the computer's volume must be down. -Silent skips them.
+    late, no load lines, too little free memory); the exit code is 1 then as well.
+    S7 to S30 play sound: the computer's volume must be down. -Silent skips them (it keeps S1 to S6 and S31).
     -DropWasapiEnvironment removes from the copy the one environment that holds a WASAPI output: with it the player
     crashed in MMDevAPI.dll about a second after any playback started (2026-12-23, see .claude/tasks/wasapi-crash.md).
     -PlayerExe starts another build, for example C:\Temp\next-player\master-check\NextPlayer\bin\Debug\NextPlayer.exe
@@ -34,7 +37,7 @@
 #>
 param(
     [string[]]$Scenario = @('S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16',
-        'S17', 'S18', 'S19', 'S20', 'S21', 'S22', 'S23', 'S24', 'S25', 'S26', 'S27', 'S28', 'S29', 'S30'),
+        'S17', 'S18', 'S19', 'S20', 'S21', 'S22', 'S23', 'S24', 'S25', 'S26', 'S27', 'S28', 'S29', 'S30', 'S31'),
     [string]$Task = 'update-nuget-packages',
     [int]$Round = 1,
     [string]$Out,
@@ -45,6 +48,7 @@ param(
 
 . (Join-Path $PSScriptRoot 'smoke-lib.ps1')
 . (Join-Path $PSScriptRoot 'output\output-levels.ps1')
+. (Join-Path $PSScriptRoot 'load\load-time.ps1')
 
 if (-not $Out) { $Out = "C:\Temp\next-player\$Task\round$Round" + $(if ($DropWasapiEnvironment) { '\no-wasapi' } else { '' }) }
 if ($PlayerExe) { $script:SmokeExe = (Resolve-Path $PlayerExe).Path }
@@ -57,7 +61,6 @@ $BigBenFile = Join-Path $Examples 'Playlists\Big Ben enabled.tpl'
 $ErrorPattern = 'error|fail|cannot|could not|not found|exception|missing'
 # "pwsh -File run-smoke.ps1 -Scenario S7,S8" passes one string: split it
 $Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-if ($Silent) { $Scenario = @($Scenario | Where-Object { [int]($_ -replace '\D', '') -lt 7 }) }
 
 
 function Initialize-WorkCopy {
@@ -316,7 +319,7 @@ $Scenarios.S6 = @{ Title = 'Edit and automatic save (XML round trip)'; Body = {
     }
 }
 
-$Scenarios.S7 = @{ Title = 'Playback: next, pause, resume, next, reset (plays sound)'; Body = {
+$Scenarios.S7 = @{ Title = 'Playback: next, pause, resume, next, reset (plays sound)'; Sound = $true; Body = {
         Invoke-Ui -Tip 'Start next action "Flute music"'
         Wait-Pass { Get-LogSince $script:ScenarioStart | Where-Object { $_ -match "Started main action 'Flute music'" } } 5 'log: "Started main action ''Flute music''"'
         Wait-Pass { (Get-NowName) -eq 'Flute music' } 5 "Now panel: 'Flute music'"
@@ -356,7 +359,7 @@ $Scenarios.S7 = @{ Title = 'Playback: next, pause, resume, next, reset (plays so
     }
 }
 
-$Scenarios.S8 = @{ Title = 'Triggered start: "Big Ben chime" at playlist clock 5 s (plays sound)'; Playlist = $BigBenFile; Body = {
+$Scenarios.S8 = @{ Title = 'Triggered start: "Big Ben chime" at playlist clock 5 s (plays sound)'; Sound = $true; Playlist = $BigBenFile; Body = {
         # A player of its own on the copy with "Big Ben chime" enabled (disabled in the committed example)
         $script:Info += $script:BigBenNote
         Invoke-Ui -Tip 'Start the playlist in passive mode'
@@ -372,14 +375,17 @@ $Scenarios.S8 = @{ Title = 'Triggered start: "Big Ben chime" at playlist clock 5
     }
 }
 
-# S9 to S30: output\output-levels.ps1
+# S9 to S30: output\output-levels.ps1 (all play sound); S31: load\load-time.ps1 (a player of its own, silent)
 Add-OutputScenarios $Scenarios
+Add-LoadScenarios $Scenarios
 
 #endregion
 
 
 #region Run
 
+# -Silent: only the scenarios that press no transport button (no Sound flag, no output block); unknown names stay
+if ($Silent) { $Scenario = @($Scenario | Where-Object { -not $Scenarios.Contains($_) -or -not ($Scenarios[$_].Sound -or $Scenarios[$_].Output) }) }
 $unknown = @($Scenario | Where-Object { -not $Scenarios.Contains($_) })
 if ($unknown.Count -gt 0) { throw "Unknown scenario(s): $($unknown -join ', '); known: $($Scenarios.Keys -join ', ')." }
 if ($Scenario.Count -eq 0) { throw 'No scenario to run.' }
@@ -415,7 +421,8 @@ foreach ($s in $Scenario) {
             if (-not $t0) { $t0 = $script:ScenarioStart }
             if ($script:OL.Error) { $script:Info += "pass aborted at $($script:OL.Error)" }
         }
-        else {
+        elseif (-not $def.OwnPlayer) {
+            # An OwnPlayer scenario (S31) starts and stops its players itself (Use-Player)
             Use-Player $(if ($def.Playlist) { $def.Playlist } else { $PlaylistFile })
         }
 
@@ -469,7 +476,7 @@ $branch = git -C $SourceTree rev-parse --abbrev-ref HEAD
 $head = git -C $SourceTree log -1 --format='%h %s'
 $md = @("# UI smoke tests, $($runStart.ToString('yyyy-MM-dd HH:mm'))", '',
     "Build: NextPlayer.exe of $(($script:Builds | Select-Object -Unique) -join ', ') (one entry per build the player started from), tree $SourceTree, branch $branch, HEAD $head (plus its working tree; the example playlist as in HEAD of $($script:Repo)).",
-    "Run from the copy C:\Temp\next-player\run\Debug; playlist $PlaylistFile$(if ($DropWasapiEnvironment) { ' without its WASAPI environment' })$(if ($Scenario -contains 'S8') { "; S8: $BigBenFile" })$(($script:OutputPasses.Keys | Sort-Object | ForEach-Object { $p = $script:OutputPasses[$_]; "; $($p.Scenarios): $($p.Playlist) with -Levels, level lines in $(Join-Path $Out $script:OutputBlocks[$_].LevelFile)" }) -join '')."
+    "Run from the copy C:\Temp\next-player\run\Debug; playlist $PlaylistFile$(if ($DropWasapiEnvironment) { ' without its WASAPI environment' })$(if ($Scenario -contains 'S8') { "; S8: $BigBenFile" })$(if ($Scenario -contains 'S31') { "; S31: Load fresh.tpl and Load saved.tpl in $script:LoadFolder" })$(($script:OutputPasses.Keys | Sort-Object | ForEach-Object { $p = $script:OutputPasses[$_]; "; $($p.Scenarios): $($p.Playlist) with -Levels, level lines in $(Join-Path $Out $script:OutputBlocks[$_].LevelFile)" }) -join '')."
     "Windows $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion).", '',
     '| Scenario | Result | Time |', '|---|---|---|')
 $md += $results | ForEach-Object { "| $($_.Id) $($_.Title) | $($_.Result) | $($_.Seconds) s |" }

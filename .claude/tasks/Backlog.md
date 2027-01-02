@@ -302,6 +302,14 @@ three entries below are design notes that stay, by design, not changed:
   channel 'X' is clipping ..."). "is linked to no physical channel" would match, but the smoke runner matches the
   old phrase (`.claude/tests/ui/run-smoke.ps1:191`, `:193`, `.claude/tests/ui/smoke-lib.ps1:506`,
   `.claude/skills/ui-smoke/SKILL.md:15`, `:89`): change the text and those together. Wording pass, Donald; Steve.
+- The true peaks of a playlist without saved peaks are measured one file at a time: `TruePeakCache` has one
+  below-normal worker (`AudioChannelLibrary/Sample providers/TruePeakCache.vb:57`), about 2 s per 180 s mono file
+  here, and every measured peak changes the action, so the automatic save writes the whole playlist after each (39
+  saves of "Load fresh.tpl" in 80 s). A fresh list of 40 files reports "background work done" after 80.6 s, against
+  4 to 6 s once saved. The UI stays usable, but each save goes to the show's folder (a synced folder uploads every
+  one; the log of 2027-01-01 13:30 has nine saves of a show playlist within 15 s, likely the same pass). More
+  workers (as the waveforms have) and one save at the end of the pass would shorten both. Smoke S31
+  (`load-time\round2`), Steve.
 
 
 ## Threading

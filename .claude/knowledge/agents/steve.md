@@ -290,6 +290,23 @@
   define `Assert-True` to print, set `$script:OL = @{ Rows = Get-LevelRows <start>; Channels = ... }` and take the
   anchors from the `Anchors:` line of the level file (`scratchpad\stall-check.ps1`).
 
+## Load time smoke test (S31, `.claude/tests/ui/load/load-time.ps1`)
+
+- The player saves a playlist whose durations or true peaks it measured (automatic save): a "fresh" list is fresh
+  only once. Regenerate it before every load (`make-load-playlist.ps1` rewrites both `.tpl` and keeps the WAVs);
+  Wendy's first "fresh, after" numbers were taken on an already saved copy.
+- A fresh list of 40 files of 180 s: true peaks one file at a time (one worker, about 2 s each), 80.6 to 88 s to
+  "background work done", a save after each file. Saved list: 3.9 to 6.3 s. The gap rows shown -> commands enabled
+  varies 0.1 to 1.7 s (fresh larger): judge (2) absolutely, not as a gap.
+- The `Playlist load:` counts are running totals and "UI idle" may come after "background work done" (more requests
+  by then): wait for both and take the maximum of each count.
+- The log has no process id: match the lines of a load by the `Loading playlist '<path>'` line and by time (the line's
+  time minus the loading line's agrees with its "after N ms" within a few ms).
+- `-Silent` in `run-smoke.ps1` filters by the scenario's `Sound` flag or `Output` block, after the scenarios are
+  defined; a scenario with `OwnPlayer = $true` starts its players itself (`Use-Player`) and is not given one.
+- A scriptblock defined in a dot-sourced helper file (the scenario bodies) sees run-smoke's `$Out`, `$script:Info`
+  and functions: it runs in run-smoke's script scope.
+
 ## Playlist XML without the player (`.tpl`)
 
 - Windows PowerShell 5.1 (`powershell.exe`, .NET Framework) loads the built assemblies: copy `NextPlayer\bin\Debug`

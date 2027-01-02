@@ -56,6 +56,13 @@ Friend Class TestAudioPlayer
     ''' </summary>
     Public Property ExecuteCount As Integer
 
+
+    ''' <summary>
+    ''' Run once before the action of the next <see cref="Execute"/>, then cleared: something another thread does while
+    ''' the player thread is busy.
+    ''' </summary>
+    Public Property ExecuteHook As Action
+
 #End Region
 
 
@@ -63,6 +70,9 @@ Friend Class TestAudioPlayer
 
     Public Sub Execute(action As Action) Implements IAudioPlayer.Execute
         ExecuteCount += 1
+        Dim hook = ExecuteHook
+        ExecuteHook = Nothing
+        hook?.Invoke()
         action()
     End Sub
 

@@ -9,7 +9,8 @@ the operator mostly presses "Next". Visual Basic .NET, WPF, .NET Framework 4.8. 
 `NextPlayer.sln`: classic (non-SDK) projects with `packages.config`; `Option Strict On`, `Option Explicit On`,
 `Option Infer On`. Dependencies point downwards in this list:
 
-- `NextPlayer` - the application (`WinExe`, x86): `Windows/` (`PlayerWindow` is the main window, the dialogs),
+- `NextPlayer` - the application (`WinExe`; the solution builds it as AnyCPU, so it runs
+  as a 64-bit process on a 64-bit Windows): `Windows/` (`PlayerWindow` is the main window, the dialogs),
   `Settings/` (editors of the settings dialog), `Skins/` (resource dictionaries: styles and templates of the
   controls), `Configuration/` (`AppConfiguration`, see its `Readme.txt` for the four kinds of configuration),
   `Audio/` (`NAudioPlayer`), `Waveform/`.

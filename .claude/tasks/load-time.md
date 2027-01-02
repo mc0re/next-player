@@ -92,7 +92,7 @@ most 10 s, (2) at most 12 s, (3) at most 240 s fresh / 20 s saved, the waveform 
   gone (the design); the summary replaces only the kept sample lists.
 - The commands are released at Loaded priority rather than after the waveform pass (the old Background post came
   after every waveform result already queued).
-- No virtualization now. It would need a `VirtualizingStackPanel` as the direct content of the playlist's
+- No virtualization: dropped by the user (2027-01-02), the 3 s of row creation are accepted. It would need a `VirtualizingStackPanel` as the direct content of the playlist's
   `ScrollViewer` with `CanContentScroll="True"` (`ScrollUnit="Pixel"`), the add mark out of `PART_AddMarkHost`, and
   rework of what needs every row container: the drag and drop marks (`PlaylistControl.vb`, container lookups), the
   `SharedSizeGroup` `TimeGroup` column width (measured over realized rows only), the `KeyBinding`s on the
@@ -100,6 +100,6 @@ most 10 s, (2) at most 12 s, (3) at most 240 s fresh / 20 s saved, the waveform 
 
 ## Open
 
-- The 3.2 s of row creation for 72 rows (about 45 ms a row) on the UI thread: virtualization, or a lighter row
-  template. Not profiled yet.
+- The 3.2 s of row creation for 72 rows (about 45 ms a row) on the UI thread: accepted; a lighter row template
+  would be the way if it matters again. Not profiled.
 - The true peak pass of a fresh list: 80 s for 40 files, one at a time, a save of the playlist after each (backlog).

@@ -316,6 +316,30 @@ Public Class AudioManagerQueueTest
         CollectionAssert.DoesNotContain(mEvents, "Ended T")
     End Sub
 
+
+    <TestMethod>
+    Public Sub Cue_EndsAfterLibraryPausedIt_NotPausedNorResumed()
+        CreateManager("PA:60")
+        mList.Items.Add(New TestPlayerCue With {
+            .Name = "T", .ExecutionType = ExecutionTypes.MainContinuePrev, .DelayType = DelayTypes.Manual
+        })
+        Play("A")
+        RunInTurn()
+        Play("T")
+        RunInTurn()
+
+        mManager.PauseAll()
+        mQueue.RunNext()
+        Item("T").Stop(False)
+        RunInTurn()
+        mManager.ResumeAll()
+        RunInTurn()
+
+        Assert.IsFalse(Item("T").IsPaused)
+        Assert.IsFalse(Item("T").IsPlaying)
+        Assert.IsTrue(Item("A").IsPlaying)
+    End Sub
+
 #End Region
 
 

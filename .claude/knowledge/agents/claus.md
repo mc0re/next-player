@@ -21,9 +21,9 @@
 - Test the manager with `TestOperationQueue`, `TestTickSource`, `TestSynchronizationContext` and
   `AudioManagerQueueTest.RunInTurn` (one operation, then the UI callbacks): running all operations before any UI
   callback skips the started reports and the cue ends the UI thread posts.
-- Rene's harness for the real manager (`Verify2Mgr.cs`, the M1 to M8 stress) is gone (it lived in
-  `C:\Temp\next-player\playback-threading`, cleared by 2027-01-02): a new stress run means a new harness (skill
-  `review-harness`); keep it in a skill folder this time.
+- The stress harness of the real manager is `.claude/skills/review-harness/StressMgr.cs` (+ `build-harness.ps1`;
+  scenarios stress, cues, missing, fades; see its SKILL.md). It replaces Rene's lost `Verify2Mgr.cs`. C# doubles
+  re-implement `IPlayerAction.IsPlaying` explicitly to catch the library reading it off the UI thread.
 - The library works on a `PlaylistSnapshot` taken on the UI thread (items + `ActionValues` per item); it reads values
   only through `ValuesOf` (deleted items keep their last values, generated effects are taken when made). Since step 3
   it reads no `IsPlaying`, `IsActive`, `PlayPosition` or `GeneratedEffects` of an item: its own record is

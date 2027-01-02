@@ -5,27 +5,54 @@ description: Prove or refute a suspected defect of NexT Player playback during a
 
 # Review harness
 
-A reading finds a suspect; the harness shows whether it happens. Nothing is written into the repository: the
-harness lives under `C:\Temp\next-player\<task>\round<N>\`.
+A reading finds a suspect; the harness shows whether it happens. The harnesses worth repeating live in this folder;
+their builds and one-off variants go under `C:\Temp\next-player\<task>\round<N>\`.
 
-## Console harness (fast, no build of the solution)
+## The stress harness of the real manager (`StressMgr.cs`)
+
+The real `AudioManager` with its production queue and timer (20 ms ticks), a pumped `SynchronizationContext` on an
+STA thread as the UI thread (the manager is made and driven there, as by the window), silent producers whose position
+follows a stopwatch and which a "player" thread ends at their duration (as a file's `MediaEnded`), text / slide
+doubles that end by themselves on the UI thread after a set time (0 = inside their start, negative = never). No
+sound, no device, no player.
+
+```powershell
+.claude\scripts\player.ps1 build          # or the worktree's build; the harness compiles against its PlayerTests\bin\Debug
+pwsh -NoProfile -File .claude\skills\review-harness\build-harness.ps1 -Out C:\Temp\next-player\<task>\round<N>\harness
+C:\Temp\next-player\<task>\round<N>\harness\bin\StressMgr.exe [all|stress|cues|missing|fades] [rounds] [seed]
+```
+
+Scenarios: `stress` (random "Next", play selected, restart, pause, resume, stop, reset, set next, seeks, moves,
+delete-and-insert, delay edits and missing files on a list with every kind of item; the old M5 loop), `cues` (cues
+ending by themselves around pause, restart, stop and reset), `missing` (a producer whose file is missing, started by
+hand and by a trigger), `fades` (cross-fades with "Next", pauses and seeks near the end). Defaults take about five
+minutes for `all`. It prints `PASS` / `FAIL` per scenario and every count; exit code = scenarios failed.
+
+What counts as a failure (`FAIL` lines): a message-list error ("Playback operation failed"), an unexpected-error
+report, an exception on the UI thread, a first-chance exception (assembly probing excepted), a read of `IsPlaying`,
+`IsActive`, `PlayPosition` or `GeneratedEffects` by the library off the UI thread (found by the stack: the first frame
+in PlayerActions / AudioPlayerLibrary belongs to `AudioPlaybackLibrary`, `NotificationCollection`, `PlaybackStatus`,
+`TriggerReference`; effects reading their targets are item code, counted as `info`), a start, stop,
+`GeneratedEffects` set or `ReportCannotStart` off the UI thread, and the invariants after each round: a pause pauses
+exactly what plays and a resume resumes exactly that (`cues`), nothing plays or is paused after a reset, the manager
+is not active, no generated effects are left on a producer. Pass a seed to repeat a run.
+
+To add a case: a `Run<Name>` method (set-up with `Producer` / `Cue` / `CreateManager`, commands through the UI
+context, `Drain` before a check, `CheckNoOrphans` at the end of a round) and a line in `Run`.
+
+## Console harness of your own (fast, no build of the solution)
 
 1. Build the solution once (`.claude/scripts/player.ps1 build`) so `PlayerTests\bin\Debug` is current.
-2. Copy the DLLs of `PlayerTests\bin\Debug` into the harness folder and copy `PlayerTests.dll.config` as
-   `<harness>.exe.config` (it needs `legacyUnhandledExceptionPolicy` as the application has it).
-3. Write `<harness>.cs` and compile it with the Roslyn `csc` of Visual Studio, `-platform:x86`, referencing the
-   copied DLLs plus `WindowsBase.dll` and `Facades/netstandard.dll` of the .NET Framework 4.8 reference assemblies.
-4. Run the exe; print PASS / FAIL lines and counts ("races 0 of 300").
+2. Copy `StressMgr.cs` (or write `<harness>.cs`) and compile it with `build-harness.ps1 -Source <file> -Out <dir>`: it
+   copies the DLLs of `PlayerTests\bin\Debug`, takes `PlayerTests.dll.config` as `<harness>.exe.config` (binding
+   redirects, `legacyUnhandledExceptionPolicy`) and runs the Roslyn `csc` of Visual Studio, `-platform:x86`. Add
+   references there when the harness needs more assemblies.
+3. Run the exe; print PASS / FAIL lines and counts ("races 0 of 300").
 
-The first examples (`Verify2.cs`, `Verify2Mgr.cs` of the triggers task, `Rene3.cs`, `Rene3Mgr.cs`, `Tpl.cs` of the
-playback controls review) were in `C:\Temp` and are gone; what they did: the library, `PlayerActionCollection` and
-`PlayerActionFile` on one thread; the real `AudioManager` with a pumped `SynchronizationContext` as the UI thread,
-producers that follow a stopwatch, `AppDomain.FirstChanceException` to see what pool threads swallow; a C# copy of
-`TestPlaybackDriver` with the real `PlayerActionEffect`; random transport stress against the production queue and
-timer. Harnesses kept in the repository to copy the set-up from (`InterfaceMapper` registrations, a recorder, the
-build script that compiles any of them): skill `real-device-check` (`build-harness.ps1`, `SharedHost.cs`,
-`Round7.cs`) and `ui-smoke\expected-gains\DistGains.cs`. Keep a new harness that proves something worth repeating in
-a skill folder, not only in `C:\Temp`.
+`PlayerTests` helpers are `Friend` except a few (`TestConfig`, `TestInputStream...`, `TestAudioEnvironmentStorage`):
+write the doubles in C# (`StopwatchProducer` derives from `PlayerAction` and re-implements `IPlayerAction.IsPlaying`
+explicitly to see who reads it). Other harnesses to copy a set-up from: skill `real-device-check` (`SharedHost.cs`,
+`Round7.cs`) and `ui-smoke\expected-gains\DistGains.cs`.
 
 ## Test class in a detached worktree (when the helpers of `PlayerTests` are needed)
 

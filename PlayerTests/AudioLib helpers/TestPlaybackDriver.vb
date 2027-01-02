@@ -335,9 +335,11 @@ Friend Class TestPlaybackDriver
             pair.Key.ReportCannotStart(pair.Value)
         Next
 
+        ' As the manager: a cue that has ended by itself before the pause is not paused
         For Each act In actions.Pausing
-            UnwatchCue(act)
-            act.Stop(True)
+            If UnwatchCue(act) OrElse act.IsPlaying OrElse Not AudioPlaybackLibrary.IsCue(act) Then
+                act.Stop(True)
+            End If
         Next
 
         Dim stopping = actions.Stopping.ToList()
@@ -480,13 +482,15 @@ Friend Class TestPlaybackDriver
     ''' <summary>
     ''' Stop noting the end of a text or slide item: the library stops or pauses it.
     ''' </summary>
-    Private Sub UnwatchCue(act As IPlayerAction)
+    ''' <returns>Whether it was watched</returns>
+    Private Function UnwatchCue(act As IPlayerAction) As Boolean
         Dim handler As PropertyChangedEventHandler = Nothing
-        If Not mCueWatches.TryGetValue(act, handler) Then Return
+        If Not mCueWatches.TryGetValue(act, handler) Then Return False
 
         mCueWatches.Remove(act)
         RemoveHandler CType(act, INotifyPropertyChanged).PropertyChanged, handler
-    End Sub
+        Return True
+    End Function
 
 
     ''' <summary>

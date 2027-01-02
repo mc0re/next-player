@@ -27,6 +27,27 @@ pwsh -NoProfile -File .claude\skills\scratch-worktree\wt-run.ps1 -Worktree C:\Te
 5. Remove it when done: `-Remove` deletes the junction FIRST (`cmd /c rmdir`), checks that the repository's
    `packages` kept its entries (99 on 2026-12-30), then `git worktree remove --force`.
 
+## A task branch of its own (`wt-branch.ps1`)
+
+When the work is a branch of its own while another agent builds and commits in the main tree, check the branch out
+in a worktree and build, test and commit there (the mirror above is detached and reset at every call, so it is no
+place for commits):
+
+```powershell
+pwsh -NoProfile -File .claude\skills\scratch-worktree\wt-branch.ps1 create -Worktree C:\Temp\next-player\wt-<task> -Branch feature/<task>
+pwsh -NoProfile -File C:\Temp\next-player\wt-<task>\.claude\skills\scratch-worktree\wt-branch.ps1 build -Worktree C:\Temp\next-player\wt-<task>
+pwsh -NoProfile -File C:\Temp\next-player\wt-<task>\.claude\skills\scratch-worktree\wt-branch.ps1 test -Worktree C:\Temp\next-player\wt-<task> -Filter "FullyQualifiedName~X"
+pwsh -NoProfile -File .claude\skills\scratch-worktree\wt-branch.ps1 remove -Worktree C:\Temp\next-player\wt-<task>
+```
+
+- The branch must not be checked out anywhere else (create it with `git branch feature/<task> <commit>` first).
+- `build` passes `-p:PostBuildEvent=`: the GeometryVisualizers post-build of any tree copies into the user's
+  Visualizers folder. `test` writes its results to `<worktree>-results`, not to the main tree's `TestResults`.
+- Commit in the worktree with explicit paths (`git -C <wt> commit -- <paths>`); the commits are on the branch at once,
+  the main tree sees them without a checkout.
+- `remove` deletes the `packages` junction FIRST, checks the repository's `packages` kept its entries, and then runs
+  `git worktree remove` without `--force`: it refuses while the worktree has uncommitted changes.
+
 Traps:
 
 - `git worktree remove --force` (or any recursive delete) through the junction empties the REAL `packages` folder.

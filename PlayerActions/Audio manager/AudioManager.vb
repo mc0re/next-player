@@ -736,12 +736,14 @@ Public Class AudioManager
             ApplySafely(Sub() pair.Key.ReportCannotStart(pair.Value))
         Next
 
-        ' A stop that throws still counts: the item no longer plays for the library and the window
+        ' A stop that throws still counts: the item no longer plays for the library and the window.
+        ' A cue that has ended by itself before the pause reached the library is not paused: its end is on the way.
         For Each act In playActions.Pausing
             ApplySafely(Sub()
                             Try
-                                UnwatchCue(act)
-                                act.Stop(True)
+                                If UnwatchCue(act) OrElse act.IsPlaying OrElse Not AudioPlaybackLibrary.IsCue(act) Then
+                                    act.Stop(True)
+                                End If
                             Finally
                                 RaisePlaybackEnded(act)
                             End Try

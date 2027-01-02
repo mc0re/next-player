@@ -132,9 +132,12 @@ Public Class PlaybackRecordTest
 
         Item("T").Stop(False)
         mDriver.PauseAll()
+        Dim isPaused = Item("T").IsPaused
         mDriver.ResumeAll()
 
+        Assert.IsFalse(isPaused)
         Assert.IsFalse(Item("T").IsPlaying)
+        Assert.IsFalse(Item("T").IsPaused)
         Assert.IsTrue(Item("A").IsPlaying)
     End Sub
 

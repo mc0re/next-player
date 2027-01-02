@@ -149,4 +149,18 @@ Public Class ConfigurationManager
 		End If
 	End Sub
 
+
+	''' <summary>
+	''' Move an environment of the playlist up (-1) or down (+1) in its order; the first one this computer has opens with
+	''' the playlist.
+	''' </summary>
+	''' <returns>False when it cannot move that way</returns>
+	Public Shared Function MoveEnvironment(envName As String, offset As Integer) As Boolean
+		If Not AppConfiguration.Instance.CurrentActionCollectionTyped.EnvironmentList.MoveName(envName, offset) Then Return False
+
+		RaiseEvent ConfigurationChanged()
+
+		Return True
+	End Function
+
 End Class

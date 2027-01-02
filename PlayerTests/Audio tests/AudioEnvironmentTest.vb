@@ -507,17 +507,67 @@ Public Class AudioEnvironmentTest
 
 
     <TestMethod>
-    Public Sub Playlist_LoadWithCurrentEnvironment_Kept()
+    Public Sub Playlist_LoadWithCurrentEnvironment_FirstChosen()
         Dim config As New TestConfiguration With {.EnvironmentName = "Show"}
         InterfaceMapper.SetInstance(Of IConfiguration)(config)
 
         Dim loaded = SaveAndLoad(
             CreateSavedEnvironment("Default", "Own default"), CreateSavedEnvironment("Show", "Own show"))
 
-        Assert.AreEqual("Show", loaded.EnvironmentName)
-        Assert.AreEqual("Show", config.EnvironmentName)
-        Assert.AreEqual("Own show", loaded.CurrentEnvironment.AudioOutput.Physical.Channel(1).Description)
+        Assert.AreEqual("Default", loaded.EnvironmentName)
+        Assert.AreEqual("Default", config.EnvironmentName)
+        Assert.AreEqual("Own default", loaded.CurrentEnvironment.AudioOutput.Physical.Channel(1).Description)
         Assert.AreEqual("Default, Show", Names(loaded))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Playlist_LoadOwnEnvironmentAfterOthers_FirstOwnChosen()
+        Dim config As New TestConfiguration With {.EnvironmentName = "Show"}
+        InterfaceMapper.SetInstance(Of IConfiguration)(config)
+
+        Dim loaded = SaveAndLoad(
+            OnOtherComputer(CreateSavedEnvironment("Tour", "Other tour")),
+            CreateSavedEnvironment("Hall", "Own hall"),
+            CreateSavedEnvironment("Show", "Own show"))
+
+        Assert.AreEqual("Hall", loaded.EnvironmentName)
+        Assert.AreEqual("Own hall", loaded.CurrentEnvironment.AudioOutput.Physical.Channel(1).Description)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Playlist_EnvironmentMovedSavedAndLoaded_NewFirstOpens()
+        Dim config As New TestConfiguration With {.EnvironmentName = "Default"}
+        InterfaceMapper.SetInstance(Of IConfiguration)(config)
+        Dim first = SaveAndLoad(
+            CreateSavedEnvironment("Default", "Own default"), CreateSavedEnvironment("Show", "Own show"))
+        Dim fileName = Path.Combine(Path.GetTempPath(), $"environments-{Guid.NewGuid():N}.tpl")
+
+        Try
+            Using strm = File.Create(fileName)
+                first.Save(strm, fileName)
+            End Using
+
+            Assert.IsFalse(first.IsSaveNeeded)
+
+            first.EnvironmentList.MoveName("Show", -1)
+
+            Assert.IsTrue(first.IsSaveNeeded)
+
+            Using strm = File.Create(fileName)
+                first.Save(strm, fileName)
+            End Using
+
+            Dim loaded = PlayerActionCollection.LoadFromFile(fileName)
+
+            Assert.IsNotNull(loaded, String.Join("; ", mLog.FileErrors))
+            Assert.AreEqual("Show, Default", Names(loaded))
+            Assert.AreEqual("Show", loaded.EnvironmentName)
+            Assert.AreEqual("Show", config.EnvironmentName)
+        Finally
+            File.Delete(fileName)
+        End Try
     End Sub
 
 
@@ -537,7 +587,7 @@ Public Class AudioEnvironmentTest
 
 
     <TestMethod>
-    Public Sub Playlist_LoadNoneForThisComputer_CurrentNameAddedForIt()
+    Public Sub Playlist_LoadNoneForThisComputer_FirstNameAddedForIt()
         Dim config As New TestConfiguration With {.EnvironmentName = "Show"}
         InterfaceMapper.SetInstance(Of IConfiguration)(config)
 
@@ -545,9 +595,9 @@ Public Class AudioEnvironmentTest
             OnOtherComputer(CreateSavedEnvironment("Hall", "Other hall")),
             OnOtherComputer(CreateSavedEnvironment("Show", "Other show")))
 
-        Assert.AreEqual("Show", loaded.EnvironmentName)
-        Assert.AreEqual("Show", config.EnvironmentName)
-        Assert.AreEqual("Hall, Show, Show", Names(loaded))
+        Assert.AreEqual("Hall", loaded.EnvironmentName)
+        Assert.AreEqual("Hall", config.EnvironmentName)
+        Assert.AreEqual("Hall, Show, Hall", Names(loaded))
         Assert.AreEqual(System.Environment.MachineName, loaded.CurrentEnvironment.MachineName)
     End Sub
 
@@ -839,6 +889,45 @@ Public Class AudioEnvironmentTest
     End Sub
 
 
+    <TestMethod>
+    Public Sub EnvironmentList_GetNames_OrderOfFirstEntries()
+        Dim envs = CreateNamedList("A", "B", "A", "C")
+
+        CollectionAssert.AreEqual({"A", "B", "C"}, envs.GetNames())
+    End Sub
+
+
+    <TestMethod>
+    Public Sub EnvironmentList_MoveName_EntriesOfEveryComputerMoved()
+        Dim envs = CreateNamedList("A", "B", "A", "C")
+
+        Dim moved = envs.MoveName("C", -2)
+
+        Assert.IsTrue(moved)
+        Assert.AreEqual("C, A, A, B", Names(envs))
+        Assert.AreNotEqual("OTHER-PC", envs(1).MachineName)
+        Assert.AreEqual("OTHER-PC", envs(2).MachineName)
+    End Sub
+
+
+    <TestMethod>
+    <DataRow("A", -1)>
+    <DataRow("C", 1)>
+    <DataRow("X", 1)>
+    <DataRow("B", 0)>
+    Public Sub EnvironmentList_MoveNameOutOfList_NothingChanged(envName As String, offset As Integer)
+        Dim envs = CreateNamedList("A", "B", "C")
+        Dim changes = 0
+        AddHandler envs.ListChanged, Sub(s, e) changes += 1
+
+        Dim moved = envs.MoveName(envName, offset)
+
+        Assert.IsFalse(moved)
+        Assert.AreEqual("A, B, C", Names(envs))
+        Assert.AreEqual(0, changes)
+    End Sub
+
+
     Private Shared Function CreateEnvironment() As PlaylistEnvironmentConfiguration
         Dim env As New PlaylistEnvironmentConfiguration()
         env.AfterLoad()
@@ -892,7 +981,30 @@ Public Class AudioEnvironmentTest
 
 
     Private Shared Function Names(list As PlayerActionCollection) As String
-        Return String.Join(", ", list.EnvironmentList.Select(Function(e) e.Name))
+        Return Names(list.EnvironmentList)
+    End Function
+
+
+    Private Shared Function Names(envs As PlaylistEnvironmentConfigurationCollection) As String
+        Return String.Join(", ", envs.Select(Function(e) e.Name))
+    End Function
+
+
+    ''' <remarks>A name that comes again is the environment of that name for the other computer.</remarks>
+    Private Shared Function CreateNamedList(ParamArray envNames As String()) As PlaylistEnvironmentConfigurationCollection
+        Dim envs As New PlaylistEnvironmentConfigurationCollection()
+
+        For Each envName In envNames
+            Dim env As New PlaylistEnvironmentConfiguration With {.Name = envName}
+
+            If envs.Any(Function(e) e.Name = envName) Then
+                OnOtherComputer(env)
+            End If
+
+            envs.Add(env)
+        Next
+
+        Return envs
     End Function
 
 

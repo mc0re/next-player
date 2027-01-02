@@ -870,20 +870,18 @@ Public Class PlayerActionCollection
 
 
     ''' <summary>
-    ''' The environment a loaded playlist opens with: the current one when this computer has it in the playlist, else
-    ''' the playlist's first one for this computer; without any for this computer the current one, if the playlist has
-    ''' it for another computer, else its first one.
+    ''' The environment a loaded playlist opens with: the first of its environments that this computer has, in the
+    ''' playlist's order; without any for this computer its first one.
     ''' </summary>
     ''' <remarks>A new playlist (no environments) takes the current name.</remarks>
     Private Function ChooseEnvironmentName(currentName As String) As String
         If EnvironmentList.Count = 0 Then Return currentName
 
-        Dim own = EnvironmentList.Where(Function(e) mMachineId.IsMatching(e.MachineId)).ToList()
-        If own.Any(Function(e) e.Name = currentName) Then Return currentName
-        If own.Count > 0 Then Return own(0).Name
-        If EnvironmentList.Any(Function(e) e.Name = currentName) Then Return currentName
+        Dim names = EnvironmentList.GetNames()
+        Dim own = names.FirstOrDefault(
+            Function(n) EnvironmentList.Any(Function(e) e.Name = n AndAlso mMachineId.IsMatching(e.MachineId)))
 
-        Return EnvironmentList(0).Name
+        Return If(own, names(0))
     End Function
 
 

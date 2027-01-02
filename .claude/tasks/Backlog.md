@@ -287,10 +287,6 @@ three entries below are design notes that stay, by design, not changed:
   old name). `NamedEnvironmentInfo.vb`. Wendy / Donald: a message or a validation mark.
 - The text characterisation tests and the audio configuration tests set `InterfaceMapper` globals per test class;
   `PlayerActionCollection.CreateEmpty` in a test maps itself as `IPlaylist`. Harmless today (tests run one at a time).
-- Waveform work queued for the previous playlist still runs after a playlist switch and stores its samples and
-  figures (and reads its files into the file cache) after `PlaylistCaches.Clear`: the cache size then includes files
-  of the old list until the next switch. `NextPlayer/Waveform/WaveformStorage.vb` (`EnqueueTask`, `ClearCache`).
-  Reading, Claus.
 - The duration measuring and the file format probe open each file separately (`DurationLibrary` through the player
   and the file cache, `AudioFileFormatProbe` from the file header). Could be one probe. Reading, Claus.
 - The warning "Logical channel N 'x' is linked to no output in environment 'y': it cannot be heard."

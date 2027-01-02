@@ -339,6 +339,11 @@ Public Class UnreachableFileTest
 
     <TestMethod>
     Public Sub WaveformStorage_FileOnDeadShare_NoFigure()
+        InterfaceMapper.SetInstance(Of IInputStreamProvider)(FileCache.Instance)
+        PlaylistCaches.Clear()
+
+        Assert.IsNull(WaveformStorage.GetGeometry(DeadShare & "\a.mp3", 300, Dispatcher.CurrentDispatcher))
+        Assert.IsTrue(SpinWait.SpinUntil(Function() WaveformStorage.PendingCount = 0, 10000))
         Assert.IsNull(WaveformStorage.GetGeometry(DeadShare & "\a.mp3", 300, Dispatcher.CurrentDispatcher))
     End Sub
 

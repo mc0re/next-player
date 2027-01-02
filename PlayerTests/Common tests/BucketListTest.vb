@@ -127,4 +127,14 @@ Public Class BucketListTest
         Assert.AreEqual("300px", item2.Name)
     End Sub
 
+
+    <TestMethod>
+    Public Sub BucketList_Contains_StoredItemOnly()
+        Dim sut = New BucketList(Of TestStorageItem)()
+        Dim stored = sut.AddOrUpdate(200, Function(orig) New TestStorageItem With {.Name = "200px"}, Sub(el) el.Name = "200px")
+
+        Assert.IsTrue(sut.Contains(stored))
+        Assert.IsFalse(sut.Contains(New TestStorageItem()))
+    End Sub
+
 End Class

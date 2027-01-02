@@ -316,6 +316,8 @@
     <Compile Include="Waveform\MaxSampleConverter.vb" />
     <Compile Include="Waveform\WaveformConverter.vb" />
     <Compile Include="Waveform\WaveformStorage.vb" />
+    <Compile Include="Waveform\WaveformSummary.vb" />
+    <Compile Include="Waveform\WaveformTargets.vb" />
     <Compile Include="Windows\AboutWindow.xaml.vb">
       <DependentUpon>AboutWindow.xaml</DependentUpon>
     </Compile>

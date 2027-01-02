@@ -503,6 +503,9 @@
     <Compile Include="Common tests\MessageFeedbackTest.vb" />
     <Compile Include="Audio tests\ClippedOutputTest.vb" />
     <Compile Include="Audio tests\PlaylistCachesTest.vb" />
+    <Compile Include="Audio tests\WaveformSummaryTest.vb" />
+    <Compile Include="Audio tests\WaveformTargetsTest.vb" />
+    <Compile Include="Audio tests\WaveformStorageTest.vb" />
     <Compile Include="Audio tests\OutputDeviceHostTest.vb" />
     <Compile Include="Audio tests\OutputWarmUpTest.vb" />
     <Compile Include="Audio tests\MissingWaveOutDeviceTest.vb" />

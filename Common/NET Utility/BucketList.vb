@@ -82,6 +82,14 @@
                 Sum(Function(bucket) itemSz(bucket.Item2))
     End Function
 
+
+    ''' <summary>
+    ''' Whether one of the buckets holds the item.
+    ''' </summary>
+    Public Function Contains(item As T) As Boolean
+        Return mBuckets.Any(Function(bucket) bucket IsNot Nothing AndAlso Equals(bucket.Item2, item))
+    End Function
+
 #End Region
 
 

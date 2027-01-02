@@ -4,8 +4,6 @@ Public Class GeometryWorkItem
 
     Public Property FileName As String
 
-    Public Property Timestamp As Date
-
     Public Property Width As Integer
 
     Public Property Output As GeometryStorageItem

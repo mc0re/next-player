@@ -9,23 +9,30 @@ Imports NAudio.Wave
 ''' <summary>
 ''' Calculates and keeps waveforms for audio files.
 ''' </summary>
+''' <remarks>
+''' The UI thread only looks up what is known; the disk and the network are asked on the workers: a few threads below
+''' normal priority. Each file's last write time is asked once per playlist load (<see cref="ClearCache"/>) or after
+''' <see cref="Forget"/>; a file whose place does not answer has no waveform (<see cref="FileTimestampCheck"/>).
+''' </remarks>
 Public Class WaveformStorage
 
-#Region " Helper classes "
+#Region " GeometryUpdated events "
 
-    Private Class SampleCacheItem
-        Public Property FileName As String
-        Public Property Timestamp As DateTime
-        Public Property Samples As WeakReference(Of ICollection(Of Single))
-        Public Property MaxSample As Single
-    End Class
+    ''' <summary>
+    ''' A waveform of the file was computed.
+    ''' </summary>
+    ''' <remarks>On the UI thread, at Background priority (after input).</remarks>
+    Public Shared Event GeometryUpdated(fileName As String)
 
 #End Region
 
 
-#Region " GeometryUpdated events "
+#Region " Constants "
 
-    Public Shared Event GeometryUpdated(fileName As String)
+    ''' <summary>
+    ''' The waveforms computed at the same time: a few, so that a load leaves the UI and the show alone.
+    ''' </summary>
+    Private Shared ReadOnly WorkerCount As Integer = Math.Min(4, Math.Max(2, Environment.ProcessorCount \ 4))
 
 #End Region
 
@@ -37,76 +44,74 @@ Public Class WaveformStorage
 
     Private Shared mReporter As IMessageLog
 
+
+    ''' <summary>
+    ''' The last write time of each file, asked once on a worker; Nothing when its place did not answer.
+    ''' </summary>
+    Private Shared ReadOnly FileTimes As New ConcurrentDictionary(Of String, Lazy(Of Date?))()
+
 #End Region
 
 
-#Region " Sample cache "
+#Region " Summary cache "
 
     ''' <summary>
-    ''' Keeps already read samples.
+    ''' The summaries of the files read, by <see cref="GetSummaryKey"/>: read once, drawn at any width.
     ''' </summary>
-    Private Shared ReadOnly SampleCache As New ConcurrentDictionary(Of String, SampleCacheItem)
+    Private Shared ReadOnly SummaryCache As New ConcurrentDictionary(Of String, Lazy(Of WaveformSummary))()
 
 
     ''' <summary>
-    ''' Check sample cache, return sample list if available.
-    ''' If the timestamp does not match, return Nothing.
+    ''' The key of <see cref="SummaryCache"/>: one content of the file.
     ''' </summary>
-    Private Shared Function GetSampleFromCache(fileName As String, fileTimestamp As Date) As ICollection(Of Single)
-        Dim item As SampleCacheItem = Nothing
-        If Not SampleCache.TryGetValue(fileName, item) Then Return Nothing
-        If item.Timestamp <> fileTimestamp Then Return Nothing
-
-        Dim res As ICollection(Of Single) = Nothing
-        If Not item.Samples.TryGetTarget(res) Then Return Nothing
-
-        Return res
+    Private Shared Function GetSummaryKey(fileName As String, fileTime As Date) As String
+        Return $"{fileTime.Ticks}|{fileName}"
     End Function
 
 
     ''' <summary>
-    ''' Check sample cache, return sample list if available.
+    ''' The summary of the file's content with this last write time: read now, or taken from the cache (also while
+    ''' another worker reads it).
     ''' </summary>
-    Private Shared Function GetCacheItem(fileName As String) As SampleCacheItem
-        Dim item As SampleCacheItem = Nothing
-        If Not SampleCache.TryGetValue(fileName, item) Then Return Nothing
+    ''' <remarks>A worker.</remarks>
+    Private Shared Function GetSummary(fileName As String, fileTime As Date, cancel As CancellationToken) As WaveformSummary
+        Dim entry = SummaryCache.GetOrAdd(
+            GetSummaryKey(fileName, fileTime),
+            Function(key) New Lazy(Of WaveformSummary)(Function() ReadSummary(fileName, cancel)))
 
-        Return item
+        Dim summary = entry.Value
+        mReporter.LogSampleCacheInfo(GetSummaryCacheSize())
+
+        Return summary
     End Function
 
 
     ''' <summary>
-    ''' Add the given sample list to the cache.
+    ''' The bytes the summaries hold, at most <see cref="Integer.MaxValue"/>.
     ''' </summary>
-    Private Shared Sub AddSampleListToCache(fileName As String, fileTimestamp As Date, sample As IEnumerable(Of Single))
-        Dim sampleList = sample.ToList()
+    Private Shared Function GetSummaryCacheSize() As Integer
+        Dim size = SummaryCache.Values.
+            Where(Function(entry) entry.IsValueCreated).
+            Sum(Function(entry) entry.Value.Size)
 
-        Dim item As New SampleCacheItem() With {
-            .FileName = fileName, .Timestamp = fileTimestamp,
-            .Samples = New WeakReference(Of ICollection(Of Single))(sampleList),
-            .MaxSample = If(sampleList.Any(), (From s In sampleList Select Math.Abs(s)).Max(), 0)
-        }
-
-        SampleCache.AddOrUpdate(fileName, item, Function(fname, cacheItem) item)
-        InterfaceMapper.GetImplementation(Of IMessageLog)().LogSampleCacheInfo(GetSampleCacheSize())
-    End Sub
+        Return CInt(Math.Min(Integer.MaxValue, size))
+    End Function
 
 
     ''' <summary>
-    ''' The bytes of the samples the cache still holds (the collector may have taken some).
+    ''' The summary of the file known now, if any: the last write time asked and the file read.
     ''' </summary>
-    Private Shared Function GetSampleCacheSize() As Integer
-        Dim size = 0
+    ''' <remarks>Any thread; no disk access.</remarks>
+    Private Shared Function FindSummary(fileName As String) As WaveformSummary
+        Dim fileTime As Lazy(Of Date?) = Nothing
+        If Not FileTimes.TryGetValue(fileName, fileTime) OrElse Not fileTime.IsValueCreated Then Return Nothing
+        If Not fileTime.Value.HasValue Then Return Nothing
 
-        For Each cached In SampleCache.Values
-            Dim samples As ICollection(Of Single) = Nothing
+        Dim entry As Lazy(Of WaveformSummary) = Nothing
+        If Not SummaryCache.TryGetValue(GetSummaryKey(fileName, fileTime.Value.Value), entry) Then Return Nothing
+        If Not entry.IsValueCreated Then Return Nothing
 
-            If cached.Samples.TryGetTarget(samples) Then
-                size += samples.Count * 4
-            End If
-        Next
-
-        Return size
+        Return entry.Value
     End Function
 
 #End Region
@@ -172,12 +177,12 @@ Public Class WaveformStorage
 
     ''' <summary>
     ''' Get a waveform Geometry for the given audio file.
-    ''' If not cached, request processing and return Nothing.
+    ''' If not cached, request processing and return what is known (a figure of another width, or Nothing).
     ''' </summary>
     ''' <remarks>
-    ''' Executed in UI thread. If the waveform is not available, starts
-    ''' an asynchronous task, which, when finishes, raises GeometryUpdated event
-    ''' in UI thread. A file whose place does not answer has none (<see cref="FileTimestampCheck"/>).
+    ''' Executed in UI thread, without disk or network access. If the waveform is not available, queues its
+    ''' computation, which, when finished, raises GeometryUpdated event in UI thread. A file whose place does not
+    ''' answer has none (<see cref="FileTimestampCheck"/>).
     ''' </remarks>
     ''' <param name="fileName">Filename to read</param>
     ''' <param name="outWidth">Output window width (for optimization)</param>
@@ -199,22 +204,17 @@ Public Class WaveformStorage
     Private Shared Function FindGeometry(fileName As String, outWidth As Integer, disp As Dispatcher) As PathFigure
         If String.IsNullOrWhiteSpace(fileName) Then Return Nothing
 
-        Dim fileTime = FileTimestampCheck.Default.GetLastWriteTime(fileName)
-        If Not fileTime.HasValue Then Return Nothing
-
-        Dim timestamp = fileTime.Value
         Dim cacheItem As GeometryStorageItem = Nothing
 
-        If Not GeometryCache.GetFigureFromCache(fileName, timestamp, outWidth, cacheItem) Then
+        If Not GeometryCache.GetFigureFromCache(fileName, outWidth, cacheItem) Then
             If cacheItem Is Nothing Then
                 ' No data found
                 Dim fig = CreateEmptyWaveform(outWidth)
-                cacheItem = GeometryCache.AddFigureToCache(fileName, timestamp, outWidth, fig)
+                cacheItem = GeometryCache.AddFigureToCache(fileName, outWidth, fig)
             End If
 
             Dim workItem = New GeometryWorkItem With {
                 .FileName = fileName,
-                .Timestamp = timestamp,
                 .UiDispatcher = disp,
                 .Width = outWidth,
                 .Output = cacheItem}
@@ -228,24 +228,25 @@ Public Class WaveformStorage
 
     ''' <summary>
     ''' Get a maximum sample for the waveform.
-    ''' If not cached, return 0.
+    ''' If not computed yet, return 0.
     ''' </summary>
     ''' <param name="fileName">Filename to read</param>
+    ''' <remarks>Any thread; no disk access.</remarks>
     Public Shared Function GetMaxSample(fileName As String) As Single
-        If String.IsNullOrWhiteSpace(fileName) Then Return Nothing
+        If String.IsNullOrWhiteSpace(fileName) Then Return 0
 
-        Dim item = GetCacheItem(fileName)
-        If item Is Nothing Then Return 0
+        Dim summary = FindSummary(fileName)
+        If summary Is Nothing Then Return 0
 
-        Return item.MaxSample
+        Return summary.MaxSample
     End Function
 
 
     ''' <summary>
-    ''' Raises GeometryUpdated event on the given dispatcher.
+    ''' Raises GeometryUpdated event on the given dispatcher, at Background priority.
     ''' </summary>
     Public Shared Sub ForceUpdate(filename As String, disp As Dispatcher)
-        disp.BeginInvoke(Sub() RaiseEvent GeometryUpdated(filename))
+        disp.BeginInvoke(DispatcherPriority.Background, New Action(Sub() RaiseEvent GeometryUpdated(filename)))
     End Sub
 
 #End Region
@@ -254,13 +255,33 @@ Public Class WaveformStorage
 #Region " Clear API "
 
     ''' <summary>
-    ''' Forget the samples and the figures of all files: the next request computes them again from the file.
+    ''' Forget the file times, the summaries and the figures of all files: the next request asks and reads the files
+    ''' again.
     ''' </summary>
-    ''' <remarks>UI thread. A computation already queued or running stores its result afterwards.</remarks>
+    ''' <remarks>UI thread. A computation already queued or running for the files forgotten stores nothing.</remarks>
     Public Shared Sub ClearCache()
-        SampleCache.Clear()
+        FileTimes.Clear()
+        SummaryCache.Clear()
         InterfaceMapper.GetImplementation(Of IMessageLog)().LogSampleCacheInfo(0)
         GeometryCache.Clear()
+    End Sub
+
+
+    ''' <summary>
+    ''' Forget what is known of the file (a file replaced by one of the same name): the next request asks its time and
+    ''' reads it again.
+    ''' </summary>
+    ''' <remarks>UI thread. A computation already queued or running for it stores nothing.</remarks>
+    Public Shared Sub Forget(fileName As String)
+        If String.IsNullOrWhiteSpace(fileName) Then Return
+
+        FileTimes.TryRemove(fileName, Nothing)
+
+        For Each key In SummaryCache.Keys.Where(Function(k) k.EndsWith("|" & fileName, StringComparison.Ordinal)).ToList()
+            SummaryCache.TryRemove(key, Nothing)
+        Next
+
+        GeometryCache.Remove(fileName)
     End Sub
 
 #End Region
@@ -269,10 +290,10 @@ Public Class WaveformStorage
 #Region " Init and clean-up "
 
     ''' <summary>
-    ''' Kick-start the worker thread.
+    ''' Kick-start the worker threads.
     ''' </summary>
     Shared Sub New()
-        WorkerPool = New BackgroundWorkerPool(Of GeometryWorkItem)(AddressOf CalculateWaveform)
+        WorkerPool = New BackgroundWorkerPool(Of GeometryWorkItem)(WorkerCount, AddressOf CalculateWaveform)
         InterfaceMapper.SetInstance(WorkerPool)
     End Sub
 
@@ -305,15 +326,20 @@ Public Class WaveformStorage
 #Region " From queue "
 
     ''' <summary>
+    ''' Compute one waveform; one asked for a playlist or a file forgotten since is not computed.
     ''' </summary>
+    ''' <remarks>A worker, below normal priority: the show's threads and the UI come first.</remarks>
     Private Shared Sub CalculateWaveform(workItem As GeometryWorkItem, cancel As CancellationToken)
         If cancel.IsCancellationRequested Then Return
+
+        Thread.CurrentThread.Priority = ThreadPriority.BelowNormal
+        If Not GeometryCache.Contains(workItem.FileName, workItem.Output) Then Return
 
         mReporter.LogWaveformWork(True)
 
         Try
-            ProcessGeometry(workItem)
-        Catch ex As Exception
+            ProcessGeometry(workItem, cancel)
+        Catch ex As Exception When Not TypeOf ex Is OperationCanceledException
             mReporter.LogFileError("Exception {0} when processing '{1}'.", ex.Message, workItem.FileName)
         Finally
             mReporter.LogWaveformWork(False)
@@ -322,21 +348,32 @@ Public Class WaveformStorage
 
 
     ''' <summary>
-    ''' Process a single geometry request.
+    ''' Process a single geometry request: the file's time (asked once), its summary (read once), the figure at the
+    ''' request's width.
     ''' </summary>
-    Private Shared Sub ProcessGeometry(item As GeometryWorkItem)
+    ''' <remarks>A worker.</remarks>
+    Private Shared Sub ProcessGeometry(item As GeometryWorkItem, cancel As CancellationToken)
         Dim fileName = item.FileName
-        Dim timestamp = item.Timestamp
 
-        Dim samples = GetSampleFromCache(fileName, timestamp)
-        If samples Is Nothing Then
-            samples = LoadSamples(fileName)
-            AddSampleListToCache(fileName, timestamp, samples)
+        Dim fileTime = FileTimes.GetOrAdd(
+            fileName, Function(f) New Lazy(Of Date?)(Function() FileTimestampCheck.Default.GetLastWriteTime(f))).Value
+
+        ' Forgotten while its time was asked: not read
+        If Not GeometryCache.Contains(fileName, item.Output) Then Return
+
+        ' A file whose place does not answer has none
+        Dim figure As PathFigure = Nothing
+
+        If fileTime.HasValue Then
+            Dim summary = GetSummary(fileName, fileTime.Value, cancel)
+            figure = PointsToFigure(item.Width, summary.GetPoints(item.Width))
         End If
 
-        Dim pts = SamplesToPoints(samples, samples.Count, item.Width)
-        item.Output.Figure = PointsToFigure(item.Width, pts)
-        GeometryCache.AddFigureToCache(fileName, timestamp, item.Width, item.Output.Figure)
+        ' Forgotten meanwhile: the new request computes it again
+        If Not GeometryCache.Contains(fileName, item.Output) Then Return
+
+        item.Output.Figure = figure
+        GeometryCache.AddFigureToCache(fileName, item.Width, figure)
         Interlocked.Increment(sComputedCount)
 
         ForceUpdate(fileName, item.UiDispatcher)
@@ -348,103 +385,41 @@ Public Class WaveformStorage
 #Region " Sample utility "
 
     ''' <summary>
-    ''' Load samples from file.
+    ''' Read the file's samples into a summary; an empty one for a missing file or one that cannot be read.
     ''' </summary>
-    Private Shared Function LoadSamples(fname As String) As ICollection(Of Single)
+    ''' <remarks>
+    ''' A worker. Through the file cache (<see cref="IInputStreamProvider.CreateStream"/>): the file is then in memory
+    ''' for playback, also when its place is gone later.
+    ''' </remarks>
+    Private Shared Function ReadSummary(fname As String, cancel As CancellationToken) As WaveformSummary
         ' 44000-48000 samples/sec
         ' Buffer contains approximatelly 1 second worth of audio
         Const bufLength = 50000
 
-        If Not IO.File.Exists(fname) Then
-            Return Array.Empty(Of Single)()
-        End If
+        Dim summary As New WaveformSummary()
 
-        Try
-            'Dim sp As ISampleProvider = New AudioFileReader(fname)
-            Using wstrm = InterfaceMapper.GetImplementation(Of IInputStreamProvider)().CreateStream(fname)
-                Dim sp = wstrm.ToSampleProvider()
-
-                Dim sampleList As New List(Of Single)()
-
-                Dim lastRead As Integer
-                Do
+        If IO.File.Exists(fname) Then
+            Try
+                Using wstrm = InterfaceMapper.GetImplementation(Of IInputStreamProvider)().CreateStream(fname)
+                    Dim sp = wstrm.ToSampleProvider()
                     Dim buffer(bufLength - 1) As Single
-                    lastRead = sp.Read(buffer, 0, bufLength)
-                    sampleList.AddRange(buffer.Take(lastRead))
-                Loop Until lastRead = 0
+                    Dim lastRead As Integer
 
-                Return sampleList
-            End Using
+                    Do
+                        cancel.ThrowIfCancellationRequested()
+                        lastRead = sp.Read(buffer, 0, bufLength)
+                        summary.Add(buffer, lastRead)
+                    Loop Until lastRead = 0
+                End Using
 
-        Catch ex As Exception
-            InterfaceMapper.GetImplementation(Of IMessageLog)().LogFileError(ex.Message)
-            Return Array.Empty(Of Single)()
-        End Try
-    End Function
-
-
-    ''' <summary>
-    ''' Convert a list of samples into a PathGeometry.
-    ''' </summary>
-    ''' <remarks>
-    ''' Produce max two segments per pixel.
-    ''' </remarks>
-    Private Shared Function SamplesToPoints(
-        samples As IEnumerable(Of Single), inWidth As Long, outWidth As Integer
-    ) As IEnumerable(Of Point)
-
-        Dim pts As New List(Of Point)()
-
-        If inWidth * 2 < outWidth Then
-            ' Show as line
-            Dim inX = -1L
-
-            For Each value In samples
-                inX += 1
-                Dim outX = CInt(inX / inWidth * outWidth)
-                pts.Add(New Point(outX, value))
-            Next
-        Else
-            ' Show as area between positive and negative lines
-            Dim posValuesSum(outWidth) As Double
-            Dim posValuesCnt(outWidth) As Integer
-            Dim negValuesSum(outWidth) As Double
-            Dim negValuesCnt(outWidth) As Integer
-
-            Dim inX = -1L
-
-            For Each value In samples
-                inX += 1
-                Dim outX = CInt(inX / inWidth * outWidth)
-
-                If value > 0 Then
-                    posValuesSum(outX) += value
-                    posValuesCnt(outX) += 1
-                ElseIf value < 0 Then
-                    negValuesSum(outX) += value
-                    negValuesCnt(outX) += 1
-                Else ' value = 0
-                    posValuesCnt(outX) += 1
-                    negValuesCnt(outX) += 1
-                End If
-            Next
-
-            pts.Add(New Point(0, 0))
-
-            For posX = 0 To outWidth - 1
-                If posValuesCnt(posX) = 0 Then Continue For
-                pts.Add(New Point(posX, posValuesSum(posX) / posValuesCnt(posX)))
-            Next
-
-            For negX = outWidth - 1 To 0 Step -1
-                If negValuesCnt(negX) = 0 Then Continue For
-                pts.Add(New Point(negX, negValuesSum(negX) / negValuesCnt(negX)))
-            Next
-
-            pts.Add(New Point(0, 0))
+            Catch ex As Exception When Not TypeOf ex Is OperationCanceledException
+                InterfaceMapper.GetImplementation(Of IMessageLog)().LogFileError(ex.Message)
+                summary = New WaveformSummary()
+            End Try
         End If
 
-        Return pts
+        summary.Complete()
+        Return summary
     End Function
 
 

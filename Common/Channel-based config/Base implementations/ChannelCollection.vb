@@ -1,6 +1,7 @@
 ﻿Imports System.Collections.Specialized
 Imports System.ComponentModel
 Imports System.Threading
+Imports System.Xml.Serialization
 
 
 ''' <summary>
@@ -25,10 +26,26 @@ Public NotInheritable Class ChannelCollection(Of TElem As IChannel)
 	End Sub
 
 
-	Private Sub HandleCollectionChanged() Handles MyBase.ListChanged
+	''' <summary>
+	''' Keep the copy for other threads and pass the change on; a change of a channel's run-time state (a property
+	''' that is not saved, such as whether it is active) is not a change of the configuration.
+	''' </summary>
+	Private Sub HandleCollectionChanged(sender As Object, args As ListChangedEventArgs) Handles MyBase.ListChanged
 		Volatile.Write(mSnapshot, Items.ToArray())
+		If IsStateChange(args) Then Return
+
 		RaiseCollectionChanged()
 	End Sub
+
+
+	''' <summary>
+	''' Whether the change is one of a property of a channel that is not saved (<see cref="XmlIgnoreAttribute"/>).
+	''' </summary>
+	Private Shared Function IsStateChange(args As ListChangedEventArgs) As Boolean
+		Return args.ListChangedType = ListChangedType.ItemChanged AndAlso
+			args.PropertyDescriptor IsNot Nothing AndAlso
+			args.PropertyDescriptor.Attributes.OfType(Of XmlIgnoreAttribute)().Any()
+	End Function
 
 #End Region
 

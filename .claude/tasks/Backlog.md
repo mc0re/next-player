@@ -185,11 +185,6 @@ Not defects: things waiting for the user's word or for a free moment. An entry l
 - A parallel started by a trigger is anchored when the library decides the start, not when the UI thread has started
   it: its dependants count from a time earlier by the UI thread's delay. Step 3 has what is needed to re-base the
   anchor at the first tick after `ActionsStarted` (`mPositions`). Rene's review of threading step 3, 2027-01-02.
-- The log shows "Saved playlist" about one second after each main start during playback: something a start changes
-  is a saved property, so the auto-save writes the playlist (on the UI thread) each time. Candidates, not checked: the
-  file's `Duration` / `HasDuration` set again in `PlayerActionFile.MediaOpenedHandler` when the player's duration
-  differs from the measured one, or the stop line's two-way binding (`StartStopOverlayControl`) writing
-  `StopPosition` back rounded to whole milliseconds when the row's layout changes. Rene's review, 2027-01-02.
 - A text or slide action that ends by itself keeps its row marked active: the window clears `IsActive` only on
   `PlaybackEnded`, which the manager raises for the library's stops and pauses, not for a cue's own end
   (`NextPlayer/Windows/PlayerWindow.xaml.vb:2676-2687`). The manager now sees that end (`AudioManager.WatchCue`) and

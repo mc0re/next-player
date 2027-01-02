@@ -268,10 +268,14 @@ thread owns; failures are caught, logged and shown as a message.
   `ApplyActions` the driver only copies (the missing-file report, the generated effects, the reset's safety net, a
   cue ending inside its start or after a resume) and for the positions `PlayerActionFile.UpdatePlayPosition`
   returns. Left in the Backlog: a cue ending on another thread between `WatchCue`'s check and its handler, the
-  early anchor of a parallel applied late, the auto-save after each main start. The review's case "a paused cue
-  started by hand during the pause is started twice" does not happen: `AudioActions.Merge` drops the resume of an
-  item the same call starts (a test pins it). Stress after the fixes: seeds 55 and 66, `all`, PASS; with the resume
-  guard removed the `cues` scenario fails ("cue started again without a prepare or a pause").
+  early anchor of a parallel applied late. The auto-save after each main start (2027-01-02, fixed): a file's first
+  open for playback replaced an older player's saved duration (26 ms, one MP3 frame, longer) with the player's, and
+  a shown text set the text channels' `IsActive`, which `ChannelCollection` relayed as a change of the playlist's
+  saved channel lists; now `PlayerAction.ChangeWithoutSaveMark` (the duration at open, the slide a next / previous
+  slide action went to) and `ChannelCollection` passes no change of a property that is not saved. The review's case
+  "a paused cue started by hand during the pause is started twice" does not happen: `AudioActions.Merge` drops the
+  resume of an item the same call starts (a test pins it). Stress after the fixes: seeds 55 and 66, `all`, PASS; with
+  the resume guard removed the `cues` scenario fails ("cue started again without a prepare or a pause").
 - Stress (`.claude/skills/review-harness/StressMgr.cs`, the real manager, production queue and timer, the successor
   of Rene's M5 loop): seeds 11, 22, 33, `all` (stress 20 x 2 s of random commands and edits, cues 60, missing 60,
   fades 60 rounds): PASS, no failed operation, no unexpected report, no first-chance exception, no library read of

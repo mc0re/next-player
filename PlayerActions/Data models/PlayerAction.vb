@@ -36,7 +36,8 @@ Public MustInherit Class PlayerAction
 
 
     ''' <summary>
-    ''' Helper function to raise the event; a change of a saved property marks the action as modified.
+    ''' Helper function to raise the event; a change of a saved property marks the action as modified, unless playback
+    ''' makes it (<see cref="ChangeWithoutSaveMark"/>).
     ''' </summary>
     ''' <remarks>
     ''' The binding list relays the change on this thread but names only the base class's properties: the playlist
@@ -44,7 +45,7 @@ Public MustInherit Class PlayerAction
     ''' </remarks>
     Protected Sub RaisePropertyChanged(propName As String)
         Dim info = ActionPropertyInfo.Get(Me.GetType(), propName)
-        If info.IsSaved Then IsSaveNeeded = True
+        If info.IsSaved AndAlso sUnmarkedDepth = 0 Then IsSaveNeeded = True
 
         Dim outer = sRaisedProperty
         sRaisedProperty = info
@@ -70,6 +71,17 @@ Public MustInherit Class PlayerAction
 #Region " Constants "
 
     Public Shared ReadOnly PlaceHolder As PlayerAction = New PlayerActionPlaceholder()
+
+#End Region
+
+
+#Region " Fields "
+
+    ''' <summary>
+    ''' How many changes made by playback (<see cref="ChangeWithoutSaveMark"/>) the current thread is running.
+    ''' </summary>
+    <ThreadStatic>
+    Private Shared sUnmarkedDepth As Integer
 
 #End Region
 
@@ -847,6 +859,23 @@ Public MustInherit Class PlayerAction
 
 
 #Region " Utility "
+
+    ''' <summary>
+    ''' Run a change of saved properties that playback makes (the duration the player reads, the slide a slide action
+    ''' went to): it does not mark the action modified, so playback alone never saves the playlist. The next save
+    ''' writes the new value.
+    ''' </summary>
+    ''' <remarks>Any thread; the change is raised on the calling thread as usual.</remarks>
+    Protected Sub ChangeWithoutSaveMark(change As Action)
+        sUnmarkedDepth += 1
+
+        Try
+            change()
+        Finally
+            sUnmarkedDepth -= 1
+        End Try
+    End Sub
+
 
     ''' <summary>
     ''' Round a volume to the four decimals the relative volume steps keep.

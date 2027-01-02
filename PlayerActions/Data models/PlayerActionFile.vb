@@ -1791,14 +1791,23 @@ Public Class PlayerActionFile
 #Region " Event listeners "
 
     ''' <summary>
-    ''' File opened - go along and say it.
+    ''' The file has opened: take the duration the player reads.
     ''' </summary>
+    ''' <remarks>
+    ''' Player thread, or the UI thread for a file started again. The duration is a change playback makes: it does not
+    ''' mark the action modified (a duration saved by an older player may differ by a frame).
+    ''' </remarks>
     Private Sub MediaOpenedHandler(sender As Object, args As EventArgs)
         Volatile.Write(mIsOpening, False)
-        HasDuration = mPlayer.NaturalDuration.HasTimeSpan
-        If HasDuration Then
-            Duration = mPlayer.NaturalDuration.TimeSpan
-        End If
+
+        ChangeWithoutSaveMark(
+            Sub()
+                HasDuration = mPlayer.NaturalDuration.HasTimeSpan
+
+                If HasDuration Then
+                    Duration = mPlayer.NaturalDuration.TimeSpan
+                End If
+            End Sub)
     End Sub
 
 

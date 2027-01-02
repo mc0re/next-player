@@ -282,6 +282,42 @@ Public Class TextChannelTest
     End Sub
 
 
+    <TestMethod>
+    Public Sub Playlist_TextShown_NoSavedChangeRaised()
+        InterfaceMapper.SetInstance(Of IConfiguration)(New TestConfiguration())
+        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig())
+        Dim list = PlayerActionCollection.CreateEmpty()
+        Dim logical = list.TextLogicalChannels.CreateNewChannel()
+        list.CurrentEnvironment.TextOutput.Links.CreateNewLink(logical.Channel, 1)
+        Dim names As New List(Of String)()
+        AddHandler list.PropertyChanged, Sub(sender, args) names.Add(args.PropertyName)
+
+        logical.ShowText("Hello")
+        list.CurrentEnvironment.TextOutput.Physical(0).IsActive = True
+
+        Assert.AreEqual("Hello", mRenderers.ShownText(1))
+        Assert.AreEqual(0, names.Count, String.Join(", ", names))
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Playlist_TextChannelsRenamed_SavedChangesRaised()
+        InterfaceMapper.SetInstance(Of IConfiguration)(New TestConfiguration())
+        InterfaceMapper.SetInstance(Of IVolumeConfiguration)(New TestConfig())
+        Dim list = PlayerActionCollection.CreateEmpty()
+        Dim logical = list.TextLogicalChannels.CreateNewChannel()
+        list.CurrentEnvironment.TextOutput.Links.CreateNewLink(logical.Channel, 1)
+        Dim names As New List(Of String)()
+        AddHandler list.PropertyChanged, Sub(sender, args) names.Add(args.PropertyName)
+
+        logical.Description = "Stage"
+        list.CurrentEnvironment.TextOutput.Physical(0).Description = "Screen"
+
+        CollectionAssert.Contains(names, NameOf(PlayerActionCollection.TextLogicalChannels))
+        CollectionAssert.Contains(names, NameOf(PlayerActionCollection.EnvironmentList))
+    End Sub
+
+
     <TestCleanup>
     Public Sub Cleanup()
         ' Other tests expect no configuration (SkinEditorControlTest)

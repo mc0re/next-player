@@ -142,7 +142,7 @@ Public Class PlayerActionPowerPoint
 		Dim pres = GetReferences()
 		Debug.Assert(pres IsNot Nothing AndAlso pres.IsInitialized)
 
-		SlideIndex = pres.CurrentSlideNumber + 1
+		ChangeWithoutSaveMark(Sub() SlideIndex = pres.CurrentSlideNumber + 1)
 		SetSlideByNumber(SlideIndex)
 	End Sub
 
@@ -154,7 +154,7 @@ Public Class PlayerActionPowerPoint
 		Dim pres = GetReferences()
 		Debug.Assert(pres IsNot Nothing AndAlso pres.IsInitialized)
 
-		SlideIndex = pres.CurrentSlideNumber - 1
+		ChangeWithoutSaveMark(Sub() SlideIndex = pres.CurrentSlideNumber - 1)
 		SetSlideByNumber(SlideIndex)
 	End Sub
 

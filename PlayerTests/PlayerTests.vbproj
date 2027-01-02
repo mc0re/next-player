@@ -489,6 +489,7 @@
     <Compile Include="AudioLib helpers\TestAudioChannelStorage.vb" />
     <Compile Include="Audio tests\PanningEffectTest.vb" />
     <Compile Include="Audio tests\PanningEffectFileTest.vb" />
+    <Compile Include="Audio tests\PlaybackSaveTest.vb" />
     <Compile Include="Audio tests\RelativeVolumeTest.vb" />
     <Compile Include="Audio tests\AudioOutputTest.vb" />
     <Compile Include="Audio tests\DeviceInputTest.vb" />

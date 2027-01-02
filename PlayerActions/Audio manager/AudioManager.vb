@@ -324,7 +324,16 @@ Public Class AudioManager
         mActionList = actionList
         Dim snapshot = PlaylistSnapshot.Take(actionList.Items.Cast(Of IPlayerAction)())
 
+        ' The items of the old list are stopped by the reset: forget their runs and watches
+        For Each act In mCueWatches.Keys.ToList()
+            UnwatchCue(act)
+        Next
+
+        mCueStarts.Clear()
+        mAppliedRuns.Clear()
+
         StartOperation(Sub()
+                           mIssuedRuns.Clear()
                            ProcessActions(mAudioLib.SetPlaylist(snapshot), False)
                            ReportState()
                        End Sub)

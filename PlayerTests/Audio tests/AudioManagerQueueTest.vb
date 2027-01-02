@@ -340,6 +340,55 @@ Public Class AudioManagerQueueTest
         Assert.IsTrue(Item("A").IsPlaying)
     End Sub
 
+
+    <TestMethod>
+    Public Sub Cue_EndedBeforePauseThenMainStart_NotStartedAgain()
+        CreateManager("PA:60 PB:60")
+        mList.Items.Insert(1, New TestPlayerCue With {
+            .Name = "T", .ExecutionType = ExecutionTypes.MainContinuePrev, .DelayType = DelayTypes.Manual
+        })
+        Dim starts = 0
+        CType(Item("T"), TestPlayerCue).StartHook = Sub() starts += 1
+        Play("A")
+        RunInTurn()
+        Play("T")
+        RunInTurn()
+
+        mManager.PauseAll()
+        mQueue.RunNext()
+        mManager.Play(Item("B"), ExecutionTypes.MainContinuePrev, ManualStarts.PlaySelected)
+        Item("T").Stop(False)
+        RunInTurn()
+
+        Assert.AreEqual(1, starts)
+        Assert.IsFalse(Item("T").IsPlaying)
+        Assert.IsTrue(Item("B").IsPlaying)
+    End Sub
+
+
+    <TestMethod>
+    Public Sub Cue_PausedThenStartedByHand_StartedOnce()
+        CreateManager("PA:60")
+        mList.Items.Add(New TestPlayerCue With {
+            .Name = "T", .ExecutionType = ExecutionTypes.MainContinuePrev, .DelayType = DelayTypes.Manual
+        })
+        Dim starts = 0
+        CType(Item("T"), TestPlayerCue).StartHook = Sub() starts += 1
+        Play("A")
+        RunInTurn()
+        Play("T")
+        RunInTurn()
+
+        mManager.PauseAll()
+        RunInTurn()
+        mManager.Play(Item("T"), ExecutionTypes.MainContinuePrev, ManualStarts.PlaySelected)
+        RunInTurn()
+
+        Assert.AreEqual(2, starts)
+        Assert.IsTrue(Item("T").IsPlaying)
+        Assert.IsFalse(Item("T").IsPaused)
+    End Sub
+
 #End Region
 
 

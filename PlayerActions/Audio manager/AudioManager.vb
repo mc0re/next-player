@@ -804,7 +804,8 @@ Public Class AudioManager
             End If
         Next
 
-        For Each act In playActions.Resuming
+        ' A cue not paused (it had ended before the pause, or this batch has started it) is not started again
+        For Each act In playActions.Resuming.Where(AddressOf IsResumable)
             ApplySafely(Sub()
                             act.Start()
                             RaisePlaybackStarted(act)
@@ -962,6 +963,16 @@ Public Class AudioManager
 
         RemoveHandler CType(act, INotifyPropertyChanged).PropertyChanged, handler
         Return True
+    End Function
+
+
+    ''' <summary>
+    ''' Whether an item the library resumes can be resumed: a text or slide action only while it is paused; a start
+    ''' without a pause would show the text again or advance the slide.
+    ''' </summary>
+    ''' <remarks>Runs on the creator's thread, which owns the items.</remarks>
+    Public Shared Function IsResumable(act As IPlayerAction) As Boolean
+        Return Not AudioPlaybackLibrary.IsCue(act) OrElse If(TryCast(act, PlayerAction)?.IsPaused, True)
     End Function
 
 

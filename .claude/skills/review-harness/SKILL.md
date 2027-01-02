@@ -24,7 +24,8 @@ C:\Temp\next-player\<task>\round<N>\harness\bin\StressMgr.exe [all|stress|cues|m
 
 Scenarios: `stress` (random "Next", play selected, restart, pause, resume, stop, reset, set next, seeks, moves,
 delete-and-insert, delay edits and missing files on a list with every kind of item; the old M5 loop), `cues` (cues
-ending by themselves around pause, restart, stop and reset), `missing` (a producer whose file is missing, started by
+ending by themselves around pause, restart, stop, reset and a main start during a pause; a cue started without a
+prepare or a pause is a failure: it would show its text again), `missing` (a producer whose file is missing, started by
 hand and by a trigger), `fades` (cross-fades with "Next", pauses and seeks near the end). Defaults take about five
 minutes for `all`. It prints `PASS` / `FAIL` per scenario and every count; exit code = scenarios failed.
 
